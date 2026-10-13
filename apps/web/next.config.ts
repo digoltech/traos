@@ -4,6 +4,9 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   async redirects() {
     return [
+      { source: "/dashboard/superadmin", destination: "/platform", permanent: true },
+      { source: "/superadmin", destination: "/platform", permanent: true },
+      { source: "/dashboard/roles/:path*", destination: "/dashboard/team/roles/:path*", permanent: true },
       { source: "/auth", destination: "/auth/login", permanent: false },
       ...["login", "register", "forgot-password", "verify-email"].map((page) => ({
         source: `/${page}`,
@@ -21,7 +24,7 @@ const nextConfig: NextConfig = {
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
       { key: "Content-Security-Policy", value: "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'" },
-    ] }, ...["dashboard", "auth", "newsletter", "onboaridng", "api", "agencies", "agents", "bookings", "branches", "buses", "drivers", "finance", "profile", "routes", "seat-layout", "settings", "superadmin", "trips"].map((path) => ({
+    ] }, ...["dashboard", "platform", "auth", "newsletter", "onboaridng", "api", "agencies", "agents", "bookings", "branches", "buses", "drivers", "finance", "profile", "routes", "seat-layout", "settings", "superadmin", "trips"].map((path) => ({
       source: `/${path}/:path*`,
       headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
     })), { source: "/privacy/request", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];

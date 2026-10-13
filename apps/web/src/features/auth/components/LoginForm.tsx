@@ -38,7 +38,7 @@ export function LoginForm() {
     setLoading(true);
     try {
       const result = await login(email, password);
-      router.push(result.user.emailVerified === false ? "/auth/verify-email" : result.user.onboardingCompleted ? (result.user.role === "SUPER_ADMIN" ? "/dashboard/superadmin" : "/dashboard/home") : "/onboaridng/");
+      router.push(result.user.emailVerified === false ? "/auth/verify-email" : result.user.onboardingCompleted ? (result.user.role === "SUPER_ADMIN" ? "/platform" : "/dashboard/home") : "/onboaridng/");
       router.refresh();
     } catch (requestError) {
       setError(

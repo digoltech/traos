@@ -174,7 +174,9 @@ export function getNotifications(cursor?: string) {
       channel: "IN_APP" | "EMAIL" | "SMS" | "WHATSAPP";
       createdAt: string;
       readAt: string | null;
-    }[]; nextCursor: string | null }
+      bookingId: string | null;
+      booking?: { pnr: string } | null;
+    }[]; nextCursor: string | null; unreadCount: number }
   >(`/api/notifications${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`);
 }
 export function getNotificationPreferences() {
@@ -190,6 +192,12 @@ export function markNotificationRead(id: string) {
   return request<unknown>(`/api/notifications/${encodeURIComponent(id)}/read`, {
     method: "POST",
   });
+}
+export function markNotificationUnread(id: string) {
+  return request<unknown>(`/api/notifications/${encodeURIComponent(id)}/unread`, { method: "POST" });
+}
+export function deleteNotification(id: string) {
+  return request<unknown>(`/api/notifications/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 export function getAgencySettings() {
   return request<AgencyBranding>("/api/agency/settings");
@@ -307,6 +315,7 @@ export function getAuditLogs(filters: Record<string, string> = {}) {
       entityId: string | null;
       branchId: string | null;
       branch: { id: string; name: string } | null;
+      agency?: { id: string; name: string } | null;
       createdAt: string;
       actor: { id: string; firstName: string; lastName: string } | null;
     }[]
@@ -514,6 +523,10 @@ export type Stop = {
 };
 export type Trip = {
   id: string;
+  type: "TRANSPORT" | "TOUR";
+  capacity?: number | null;
+  itinerary?: { id?: string; sequence: number; place: string; arrivalTime: string; departureTime: string; notes?: string | null }[];
+  _count?: { bookings: number };
   tripCode: string;
   travelDate: string;
   departureTime: string;
@@ -521,8 +534,8 @@ export type Trip = {
   status: string;
   fare: number | string;
   route: Route;
-  bus: Bus;
-  driver: Driver;
+  bus: Bus | null;
+  driver: Driver | null;
   branch: Branch;
 };
 
@@ -542,7 +555,7 @@ export type SeatAvailability = {
   discountCap: { type: "FIXED" | "PERCENTAGE"; value: number };
 };
 export type BookingPassengerInput = {
-  seatName: string;
+  seatName?: string | null;
   firstName: string;
   lastName: string;
   age: number;
@@ -563,6 +576,18 @@ export function searchBookingTrips(params: {
 }
 export function getSeatAvailability(tripId: string) {
   return request<SeatAvailability>(`/api/bookings/trips/${tripId}/seats`);
+}
+export function getTourAvailability(tripId: string) {
+  return request<{ trip: Trip; availablePlaces: number; pricing: { taxRate: number; gstAfterDiscount: boolean }; discountCap: { type: "FIXED" | "PERCENTAGE"; value: number } }>(`/api/bookings/tours/${tripId}/availability`);
+}
+export function createTourHold(tripId: string, quantity: number, holdToken?: string) {
+  return request<{ holdToken: string; expiresAt: string }>("/api/bookings/tours/holds", { method: "POST", body: JSON.stringify({ tripId, quantity, holdToken }) });
+}
+export function releaseTourHold(token: string) {
+  return request<{ released: boolean }>(`/api/bookings/tours/holds/${token}`, { method: "DELETE" });
+}
+export function confirmTourBooking(data: { tripId: string; holdToken: string; idempotencyKey: string; passengers: BookingPassengerInput[]; discountType?: "FIXED" | "PERCENTAGE"; discountValue?: number; initialPayment?: { mode: "FULL" | "PARTIAL"; amount?: number; method: FinanceMethod; reference?: string } }) {
+  return request<BookingRecord>("/api/bookings/tours", { method: "POST", body: JSON.stringify(data) });
 }
 export function createSeatHold(
   tripId: string,
@@ -745,9 +770,9 @@ export type BookingRecord = {
   discountAmount: number | string;
   totalAmount: number | string;
   passengers: BookingPassengerInput[];
-  trip: Trip & { route: Route; bus: Bus };
-  boardingStop: { id: string; name: string; city?: string | null; address?: string | null; estimatedMinutesFromOrigin?: number | null };
-  dropOffStop: { id: string; name: string; city?: string | null; address?: string | null; estimatedMinutesFromOrigin?: number | null };
+  trip: Trip & { route: Route };
+  boardingStop: { id: string; name: string; city?: string | null; address?: string | null; estimatedMinutesFromOrigin?: number | null } | null;
+  dropOffStop: { id: string; name: string; city?: string | null; address?: string | null; estimatedMinutesFromOrigin?: number | null } | null;
 };
 export type CustomerRecord = { id: string; firstName: string; lastName: string; phone: string; email: string | null; bookings: number; latestBooking: { pnr: string; status: string; createdAt: string; route: string } | null };
 export function getCustomers(params: { search?: string; page?: number; limit?: number } = {}) {

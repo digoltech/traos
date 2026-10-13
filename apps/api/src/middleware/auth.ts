@@ -15,7 +15,8 @@ export async function authenticate(
 ) {
   // Routers may overlap (for example booking payments). Authenticate once per request,
   // while retaining a fresh database session/permission check on every new request.
-  if (request.auth) return next();
+  if (request.auth)
+    return enforcePlatformMutationBoundary(request, response, next);
   try {
     const token = readCookie(request, AUTH_COOKIE) ?? readBearerToken(request);
     if (!token)
@@ -44,7 +45,7 @@ export async function authenticate(
         "EMAIL_VERIFICATION_REQUIRED",
         "Verify your email address to continue",
       );
-    return next();
+    return enforcePlatformMutationBoundary(request, response, next);
   } catch {
     return sendError(
       response,
@@ -53,6 +54,49 @@ export async function authenticate(
       "Authentication is invalid or expired",
     );
   }
+}
+
+const platformMutationAllowlist = [
+  ["POST", /^\/api\/auth\/(logout|verify-email\/resend)$/],
+  ["PATCH", /^\/api\/auth\/profile$/],
+  ["POST", /^\/api\/auth\/profile\/email-change$/],
+  ["POST", /^\/api\/agencies$/],
+  ["PATCH", /^\/api\/agencies\/[^/]+$/],
+  ["PUT", /^\/api\/admin\/agencies\/[^/]+\/subscription$/],
+  ["POST", /^\/api\/subscription\/invoices$/],
+  ["POST", /^\/api\/subscription\/invoices\/[^/]+\/paid$/],
+  ["POST", /^\/api\/privacy\/requests\/[^/]+\/review$/],
+  ["PUT", /^\/api\/notifications\/preferences$/],
+  ["POST", /^\/api\/notifications\/[^/]+\/(read|unread)$/],
+  ["DELETE", /^\/api\/notifications\/[^/]+$/],
+] as const;
+
+export function isPlatformMutationAllowed(method: string, path: string) {
+  const normalizedMethod = method.toUpperCase();
+  if (["GET", "HEAD", "OPTIONS"].includes(normalizedMethod)) return true;
+  const normalizedPath = path.split("?")[0].replace(/\/$/, "");
+  return platformMutationAllowlist.some(
+    ([allowedMethod, pattern]) =>
+      allowedMethod === normalizedMethod && pattern.test(normalizedPath),
+  );
+}
+
+function enforcePlatformMutationBoundary(
+  request: Request,
+  response: Response,
+  next: NextFunction,
+) {
+  if (
+    request.auth?.role === "SUPER_ADMIN" &&
+    !isPlatformMutationAllowed(request.method, request.originalUrl)
+  )
+    return sendError(
+      response,
+      403,
+      "PLATFORM_OPERATION_READ_ONLY",
+      "Platform administrators have read-only access to agency operations",
+    );
+  return next();
 }
 
 function readBearerToken(request: Request) {

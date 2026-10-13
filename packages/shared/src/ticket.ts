@@ -23,23 +23,25 @@ export type TicketSource = {
   passengers: {
     firstName: string;
     lastName: string;
-    seatName: string;
+    seatName?: string | null;
     age?: number;
     gender?: string;
     phone?: string | null;
   }[];
   trip: {
+    type?: "TRANSPORT" | "TOUR";
+    itinerary?: { place: string; arrivalTime: string | Date; departureTime: string | Date; notes?: string | null }[];
     tripCode: string;
     travelDate: string | Date;
     departureTime: string | Date;
     arrivalTime?: string | Date;
     route: { name?: string; source: string; destination: string };
-    bus: {
+    bus?: {
       busNumber: string;
       registrationNumber?: string;
       busType?: string;
       operatorName?: string | null;
-    };
+    } | null;
   };
   boardingStop?: {
     name: string;
@@ -113,6 +115,14 @@ const amount = (value?: Amount) => {
 };
 const dateString = (value?: Date | string) =>
   value ? new Date(value).toISOString() : undefined;
+function tourDay(start: string, visit: string) {
+  const day = (value: string) => {
+    const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(value));
+    const number = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0);
+    return Date.UTC(number("year"), number("month") - 1, number("day"));
+  };
+  return Math.max(1, Math.round((day(visit) - day(start)) / 86400000) + 1);
+}
 export function createTicketDocument(source: TicketSource) {
   const offsetTime = (offset?: number | null) =>
     offset == null
@@ -127,7 +137,7 @@ export function createTicketDocument(source: TicketSource) {
     currency: source.currency,
     agency: {
       name:
-        source.agency?.name ?? source.trip.bus.operatorName ?? "Digol Tours",
+        source.agency?.name ?? source.trip.bus?.operatorName ?? "Digol Tours",
       email: source.agency?.email,
       phone: source.agency?.phone,
       address: [
@@ -145,6 +155,8 @@ export function createTicketDocument(source: TicketSource) {
     journey: {
       ...source.trip.route,
       ...source.trip.bus,
+      type: source.trip.type ?? "TRANSPORT",
+      itinerary: (source.trip.itinerary ?? []).map((stop) => ({ ...stop, arrivalTime: dateString(stop.arrivalTime)!, departureTime: dateString(stop.departureTime)! })),
       tripCode: source.trip.tripCode,
       travelDate: dateString(source.trip.travelDate)!,
       departureTime: dateString(source.trip.departureTime)!,
@@ -164,7 +176,7 @@ export function createTicketDocument(source: TicketSource) {
     },
     passengers: source.passengers.map((p) => ({
       name: `${p.firstName} ${p.lastName}`.trim(),
-      seat: p.seatName,
+      seat: p.seatName ?? undefined,
       age: p.age,
       gender: p.gender,
       phone: p.phone,
@@ -215,19 +227,21 @@ export function renderTicketText(ticket: TicketDocument) {
   const j = ticket.journey;
   const money = (v: number) => ticketMoney(ticket, v);
   return [
-    `${ticket.agency.name} — ${ticket.status === "CANCELLED" ? "Booking cancelled" : "Bus e-ticket"}`,
+    `${ticket.agency.name} — ${ticket.status === "CANCELLED" ? "Booking cancelled" : ticket.journey.type === "TOUR" ? "Tour confirmation" : "Bus e-ticket"}`,
     `PNR: ${ticket.pnr} · Status: ${ticket.status}`,
     `${j.source} → ${j.destination}`,
     `Travel date: ${ticketDate(j.travelDate)}`,
     `Departure: ${ticketDate(j.departureTime, "en-IN", true)} IST`,
     `Arrival: ${ticketDate(j.arrivalTime, "en-IN", true)} IST`,
-    `Bus: ${j.busNumber}${j.registrationNumber ? ` (${j.registrationNumber})` : ""} · ${j.busType?.replaceAll("_", " ") ?? ""}`,
+    ...(j.type === "TOUR" ? [] : [`Bus: ${j.busNumber}${j.registrationNumber ? ` (${j.registrationNumber})` : ""} · ${j.busType?.replaceAll("_", " ") ?? ""}`]),
     `Trip: ${j.tripCode}`,
-    `Boarding: ${ticket.boarding.name}${ticket.boarding.address ? `, ${ticket.boarding.address}` : ""}`,
-    `Drop-off: ${ticket.dropOff.name}${ticket.dropOff.address ? `, ${ticket.dropOff.address}` : ""}`,
+    ...(j.type === "TOUR" ? j.itinerary.map((stop) => `${stop.place}: ${ticketDate(stop.arrivalTime, "en-IN", true)}–${ticketDate(stop.departureTime, "en-IN", true)}${stop.notes ? ` · ${stop.notes}` : ""}`) : [
+      `Boarding: ${ticket.boarding.name}${ticket.boarding.address ? `, ${ticket.boarding.address}` : ""}`,
+      `Drop-off: ${ticket.dropOff.name}${ticket.dropOff.address ? `, ${ticket.dropOff.address}` : ""}`,
+    ]),
     ...ticket.passengers.map(
       (p) =>
-        `${p.name} · Seat ${p.seat}${p.age != null ? ` · Age ${p.age}` : ""}`,
+        `${p.name}${p.seat ? ` · Seat ${p.seat}` : ""}${p.age != null ? ` · Age ${p.age}` : ""}`,
     ),
     `Base fare: ${money(ticket.fare.base)} · Discount: ${money(ticket.fare.discount)} · Tax: ${money(ticket.fare.tax)}`,
     `Booking total: ${money(ticket.fare.total)}`,
@@ -241,7 +255,7 @@ export function renderTicketText(ticket: TicketDocument) {
           "This cancelled ticket is not valid for travel. Contact the agency for refund assistance.",
         ]
       : [
-          "Present this PNR and a valid ID at boarding. Please arrive 20 minutes before your boarding time.",
+          j.type === "TOUR" ? "Keep this confirmation and a valid ID for your tour." : "Present this PNR and a valid ID at boarding. Please arrive 20 minutes before your boarding time.",
         ]),
     `Agency support: ${[ticket.agency.phone, ticket.agency.email].filter(Boolean).join(" · ") || "Contact your booking agency"}`,
   ].join("\n");
@@ -253,6 +267,12 @@ export function renderTicketMarkup(
   translate: (key: string) => string = (key) => key,
   dense = false,
 ) {
+  if (ticket.journey.type === "TOUR") {
+    const e = escapeTicketHtml;
+    const j = ticket.journey;
+    const rows = j.itinerary.map((stop) => `<tr><td style="padding:8px;border-bottom:1px solid #ddd">${tourDay(j.departureTime, stop.arrivalTime)}</td><td style="padding:8px;border-bottom:1px solid #ddd"><strong>${e(stop.place)}</strong>${stop.notes ? `<br>${e(stop.notes)}` : ""}</td><td style="padding:8px;border-bottom:1px solid #ddd">${e(ticketDate(stop.arrivalTime, locale, true))}</td><td style="padding:8px;border-bottom:1px solid #ddd">${e(ticketDate(stop.departureTime, locale, true))}</td></tr>`).join("");
+    return `<div data-ticket-document style="font-family:Arial,sans-serif;padding:20px;color:#102a36;background:white"><h2>${e(ticket.agency.name)} · ${e(translate("Tour confirmation"))}</h2><p><strong>PNR:</strong> ${e(ticket.pnr)} · ${e(ticket.status)}</p><h3>${e(j.source)} → ${e(j.destination)}</h3><p>${e(ticketDate(j.departureTime, locale, true))} IST – ${e(ticketDate(j.arrivalTime, locale, true))} IST</p>${rows ? `<h4>${e(translate("Itinerary"))}</h4><table style="border-collapse:collapse;width:100%"><thead><tr><th>Day</th><th>Place</th><th>Arrival</th><th>Departure</th></tr></thead><tbody>${rows}</tbody></table>` : ""}<h4>${e(translate("Travellers"))}</h4><ul>${ticket.passengers.map((p) => `<li>${e(p.name)}</li>`).join("")}</ul><p><strong>${e(translate("Booking total"))}:</strong> ${e(ticketMoney(ticket, ticket.fare.total, locale))}</p><p>${e(translate("Keep this confirmation and a valid ID for your tour."))}</p></div>`;
+  }
   const e = escapeTicketHtml;
   const t = (key: string) => e(translate(key));
   const thermal = format === "thermal";

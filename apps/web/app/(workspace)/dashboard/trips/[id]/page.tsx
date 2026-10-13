@@ -99,10 +99,12 @@ export default function TripDetailPage() {
         trip
           ? [
               { label: "Status", value: trip.status.replaceAll("_", " ") },
+              { label: "Type", value: trip.type === "TOUR" ? "Whole tour" : "Transport" },
+              ...(trip.type === "TOUR" ? [{ label: "Capacity", value: String(trip.capacity ?? "—") }] : []),
               {
                 label: "Bus",
-                value: trip.bus.busNumber,
-                href: `/dashboard/buses/${trip.bus.id}`,
+                value: trip.bus?.busNumber ?? (trip.type === "TOUR" ? "Whole tour" : "—"),
+                href: trip.bus ? `/dashboard/buses/${trip.bus.id}` : undefined,
               },
               { label: "Branch", value: trip.branch.name },
             ]
@@ -229,10 +231,9 @@ export default function TripDetailPage() {
                   <small>
                     <Translate text="Bus" />
                   </small>
-                  <strong>{trip.bus.busNumber}</strong>
+                  <strong>{trip.bus?.busNumber ?? "Not assigned"}</strong>
                   <span>
-                    {trip.bus.registrationNumber} ·{" "}
-                    {trip.bus.busType.replaceAll("_", " ")}
+                    {trip.bus ? `${trip.bus.registrationNumber} · ${trip.bus.busType.replaceAll("_", " ")}` : "Optional for tours"}
                   </span>
                 </div>
               </div>
@@ -245,9 +246,9 @@ export default function TripDetailPage() {
                     <Translate text="Driver" />
                   </small>
                   <strong>
-                    {trip.driver.firstName} {trip.driver.lastName}
+                    {trip.driver ? `${trip.driver.firstName} ${trip.driver.lastName}` : "Not assigned"}
                   </strong>
-                  <span>{trip.driver.phone}</span>
+                  <span>{trip.driver?.phone ?? "Optional for tours"}</span>
                 </div>
               </div>
               <div className="trip-resource">
@@ -266,12 +267,12 @@ export default function TripDetailPage() {
             </Card>
             <Card className="trip-profile-panel">
               <p className="eyebrow">
-                <Translate text="Route sequence" />
+                <Translate text={trip.type === "TOUR" ? "Tour itinerary" : "Route sequence"} />
               </p>
               <h2>
-                <Translate text="Stops" />
+                <Translate text={trip.type === "TOUR" ? "Day-by-day stops" : "Stops"} />
               </h2>
-              {trip.route.stops.length ? (
+              {trip.type === "TOUR" ? (trip.itinerary?.length ? <ol className="trip-stops">{trip.itinerary.map((stop, index) => <li key={stop.id ?? index}><span className="trip-stop-marker">{index + 1}</span><div><strong>{stop.place}</strong><span>{new Date(stop.arrivalTime).toLocaleString(locale, { timeZone: "Asia/Kolkata" })} → {new Date(stop.departureTime).toLocaleString(locale, { timeZone: "Asia/Kolkata" })}</span>{stop.notes && <span>{stop.notes}</span>}</div></li>)}</ol> : <p>No itinerary stops added.</p>) : trip.route.stops.length ? (
                 <ol className="trip-stops">
                   {trip.route.stops.map((stop, index) => (
                     <li key={stop.id}>

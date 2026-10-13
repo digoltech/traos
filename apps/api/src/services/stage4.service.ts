@@ -145,7 +145,7 @@ export async function sendBookingNotifications(
           brandColor: true,
         },
       },
-      trip: { include: { route: true, bus: true } },
+      trip: { include: { route: true, bus: true, itinerary: { orderBy: { sequence: "asc" } } } },
     },
   });
   if (!booking) return;
@@ -252,18 +252,23 @@ export async function updatePreferences(
   });
 }
 export async function listNotifications(context: AuthContext, cursor?: string) {
-  const rows = await prisma.notification.findMany({
+  const where = {
+    agencyId: context.agencyId ?? "__missing__",
+    OR: [{ userId: context.userId }, { channel: "IN_APP" as const, userId: null }],
+  };
+  const [rows, unreadCount] = await Promise.all([prisma.notification.findMany({
     where: {
-      agencyId: context.agencyId ?? "__missing__",
-      OR: [{ userId: context.userId }, { channel: "IN_APP", userId: null }],
+      ...where,
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    include: { booking: { select: { pnr: true } } },
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     take: 51,
-  });
+  }), prisma.notification.count({ where: { agencyId: context.agencyId ?? "__missing__", userId: context.userId, channel: "IN_APP", readAt: null } })]);
   return {
     items: rows.slice(0, 50),
     nextCursor: rows.length > 50 ? rows[49].id : null,
+    unreadCount,
   };
 }
 export async function markNotificationRead(context: AuthContext, id: string) {
@@ -280,6 +285,14 @@ export async function markNotificationRead(context: AuthContext, id: string) {
     where: { id },
     data: { readAt: new Date() },
   });
+}
+export async function updateNotificationState(context: AuthContext, id: string, action: "unread" | "delete") {
+  const item = await prisma.notification.findFirst({
+    where: { id, agencyId: context.agencyId ?? "__missing__", userId: context.userId, channel: "IN_APP" },
+  });
+  if (!item) fail(404, "NOT_FOUND", "Notification not found");
+  if (action === "delete") return prisma.notification.delete({ where: { id } });
+  return prisma.notification.update({ where: { id }, data: { readAt: null } });
 }
 
 async function loadBooking(context: AuthContext, id: string) {
@@ -558,6 +571,7 @@ export async function listAuditLogs(
     },
     include: {
       actor: { select: { id: true, firstName: true, lastName: true } },
+      agency: { select: { id: true, name: true } },
     },
     orderBy: { createdAt: "desc" },
     take: 500,

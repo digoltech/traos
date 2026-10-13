@@ -54,6 +54,10 @@ export const markRead = (req: Request, res: Response) =>
   run(res, () =>
     service.markNotificationRead(req.auth!, id.parse(req.params.id)),
   );
+export const markUnread = (req: Request, res: Response) =>
+  run(res, () => service.updateNotificationState(req.auth!, id.parse(req.params.id), "unread"));
+export const deleteNotification = (req: Request, res: Response) =>
+  run(res, () => service.updateNotificationState(req.auth!, id.parse(req.params.id), "delete"));
 export const requestCancellation = (req: Request, res: Response) =>
   run(
     res,

@@ -5,7 +5,7 @@ import { formatDecimal, getFormattingLocale } from "../../i18n/format-client";
 import { Translate } from "../../i18n/Translate";
 
 import { useEffect, useState } from "react";
-import { Check, Save } from "lucide-react";
+import { Check, Save, CreditCard, FileText, CalendarClock } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import { Button } from "../../ui/Button";
@@ -207,12 +207,14 @@ export function AgencySettingsWorkspace({ section }: { section: "agency" | "bill
         <SubscriptionAdmin />
       ) : (
         <>
+          <div className="billing-overview" aria-label="Subscription overview">
+            <Card><CreditCard size={22} /><span><small>Current plan</small><strong>{subscription?.planName ?? "Loading"}</strong><em>{subscription?.status ?? ""}</em></span></Card>
+            <Card><CalendarClock size={22} /><span><small>Plan price</small><strong>{subscription ? `${subscription.currency} ${formatDecimal(Number(subscription.price))}` : "—"}</strong><em>per billing month</em></span></Card>
+            <Card><FileText size={22} /><span><small>Invoices to review</small><strong>{invoices.filter((bill) => bill.status === "OPEN").length}</strong><em>{invoices.length} total invoices</em></span></Card>
+          </div>
           <Card className={cn("settings-card", "settings-style-203")}>
             <p className={cn("eyebrow")}><Translate text={"SUBSCRIPTION"} /></p>
-            <h2>
-              {subscription?.planName ?? "Plan"} ·{" "}
-              {subscription?.status ?? "Loading"}
-            </h2>
+            <h2>Subscription details</h2>
             <p>
               <LocalizedValue value={subscription?.status === "TRIAL" && subscription.trialEndsAt
                 ? `Trial ends ${new Date(subscription.trialEndsAt).toLocaleDateString(getFormattingLocale())}.`

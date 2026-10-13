@@ -348,3 +348,7 @@
 .ticket-export-footer {
   position: static;
 }
+.ticket-lookup-filters { display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); gap: 10px; margin: 16px 0; }
+.ticket-lookup-filters label { display: grid; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 700; }
+.ticket-lookup-filters select, .ticket-lookup-filters input { width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); font: inherit; }
+@media (max-width: 760px) { .ticket-lookup-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

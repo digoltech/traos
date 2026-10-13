@@ -23,7 +23,7 @@ export function TicketView({
             <strong>{t("Booking confirmed")}</strong>
             <p>
               {t(
-                "Your seats are reserved. Save or print the ticket for boarding.",
+                booking.trip.type === "TOUR" ? "Your tour places are reserved. Save or print the confirmation." : "Your seats are reserved. Save or print the ticket for boarding.",
               )}
             </p>
           </div>

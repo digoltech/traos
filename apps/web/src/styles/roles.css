@@ -103,14 +103,14 @@
 }
 .roles-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+  gap: 10px;
 }
 .roles-card {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 20px;
+  padding: 14px;
   border: 1px solid #e0e7e8;
   border-radius: 14px;
   background: #fff;
@@ -129,8 +129,8 @@
 }
 .roles-card-icon {
   display: grid;
-  width: 39px;
-  height: 39px;
+  width: 34px;
+  height: 34px;
   place-items: center;
   border-radius: 11px;
   background: #fbeaea;
@@ -146,8 +146,8 @@
   text-transform: uppercase;
 }
 .roles-card h3 {
-  margin: 14px 0 4px;
-  font-size: 16px;
+  margin: 10px 0 4px;
+  font-size: 14px;
 }
 .roles-card > p {
   margin: 0;
@@ -159,7 +159,7 @@
   flex-wrap: wrap;
   gap: 6px;
   min-height: 30px;
-  margin: 16px 0 18px;
+  margin: 10px 0 8px;
 }
 .roles-card-permissions span {
   align-self: flex-start;

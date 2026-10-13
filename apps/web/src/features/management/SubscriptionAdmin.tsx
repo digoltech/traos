@@ -128,7 +128,11 @@ export function SubscriptionAdmin() {
         </label>
         {agencyId && (
           <>
-            <p><Translate text={"Current status:"} />{" "}{subscription?.status ?? "No subscription"}</p>
+            <div className="billing-overview">
+              <Card><span><small>Current plan</small><strong>{subscription?.planName ?? "No subscription"}</strong><em>{subscription?.status ?? ""}</em></span></Card>
+              <Card><span><small>Monthly price</small><strong>INR {formatDecimal(Number(subscription?.price ?? 0))}</strong><em>per billing month</em></span></Card>
+              <Card><span><small>Open invoices</small><strong>{invoices.filter((invoice) => invoice.status === "OPEN").length}</strong><em>{invoices.length} total invoices</em></span></Card>
+            </div>
             {subscription?.requestedPlanName && (
               <p>
                 <Translate text={"Requested:"} />{" "}{subscription.requestedPlanName} <Translate text={"· INR"} />{" "}
@@ -190,12 +194,9 @@ export function SubscriptionAdmin() {
               <Button variant="secondary" onClick={() => void createInvoice()}>
                 <Translate text={"Create invoice"} /></Button>
             </div>
-            {invoices.map((invoice) => (
-              <p key={invoice.id}>
-                {invoice.number} · {invoice.status} <Translate text={"· INR"} />{" "}
-                {formatDecimal(Number(invoice.amount))}
-              </p>
-            ))}
+            <div className="billing-invoice-list">{invoices.map((invoice) => (
+              <div key={invoice.id}><strong>{invoice.number}</strong><span>{invoice.status}</span><b>INR {formatDecimal(Number(invoice.amount))}</b></div>
+            ))}</div>
           </>
         )}
       </Card>

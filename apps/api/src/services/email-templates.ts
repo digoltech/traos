@@ -24,15 +24,15 @@ export function buildBookingEmail(ticket: TicketDocument) {
     ? "Your booking has been cancelled"
     : "Your journey is confirmed";
   return {
-    subject: `${ticket.agency.name} · ${cancelled ? "Booking cancelled" : "Bus ticket confirmed"} · ${ticket.pnr}`,
+    subject: `${ticket.agency.name} · ${cancelled ? "Booking cancelled" : ticket.journey.type === "TOUR" ? "Tour confirmed" : "Bus ticket confirmed"} · ${ticket.pnr}`,
     text: renderTicketText(ticket),
     html: emailLayout(
       title,
-      `<p>${cancelled ? "Your updated booking details are below. This ticket is no longer valid for travel. Please contact the agency for help with refunds." : "Thank you for booking. Your bus e-ticket contains your journey, seat assignments, boarding locations and fare details. Keep it with you when travelling."}</p>${renderTicketMarkup(ticket)}`,
+      `<p>${cancelled ? "Your updated booking details are below. This ticket is no longer valid for travel. Please contact the agency for help with refunds." : ticket.journey.type === "TOUR" ? "Your tour booking is confirmed. Keep this itinerary and booking reference with you." : "Thank you for booking. Your bus e-ticket contains your journey, seat assignments, boarding locations and fare details. Keep it with you when travelling."}</p>${renderTicketMarkup(ticket)}`,
       {
         eyebrow: cancelled ? "BOOKING UPDATE" : "READY FOR BOARDING",
         preheader: `${ticket.pnr} · ${ticket.journey.source} to ${ticket.journey.destination} · ${ticket.passengers.length} passenger(s)`,
-        footer: `Issued by ${escapeHtml(ticket.agency.name)}. ${cancelled ? "Refunds are processed according to the agency's cancellation policy." : "Please check your boarding point and departure time before travelling. All times are shown in Indian Standard Time (IST)."}`,
+        footer: `Issued by ${escapeHtml(ticket.agency.name)}. ${cancelled ? "Refunds are processed according to the agency's cancellation policy." : ticket.journey.type === "TOUR" ? "Please review your itinerary and departure time. All times are shown in Indian Standard Time (IST)." : "Please check your boarding point and departure time before travelling. All times are shown in Indian Standard Time (IST)."}`,
       },
     ),
   };

@@ -1,5 +1,6 @@
 "use client";
 import { DataTable } from "../../../../src/ui/DataTable";
+import { useTablePageSize } from "../../../../src/ui/useTablePageSize";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -12,6 +13,7 @@ import { PageHeader } from "../../../../src/ui/PageHeader";
 import "../../../../src/styles/experience.css";
 
 export default function CustomersPage() {
+  const pageSize = useTablePageSize();
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [rows, setRows] = useState<CustomerRecord[]>([]);
@@ -23,7 +25,7 @@ export default function CustomersPage() {
     setLoading(true);
     setError("");
     try {
-      const result = await getCustomers({ search, page });
+      const result = await getCustomers({ search, page, limit: pageSize });
       setRows(result.data);
       setTotal(result.meta.total);
       setPages(result.meta.totalPages);
@@ -34,7 +36,7 @@ export default function CustomersPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, page]);
+  }, [search, page, pageSize]);
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 200);
     return () => window.clearTimeout(timer);
@@ -48,7 +50,7 @@ export default function CustomersPage() {
       {error && <div className="state-message state-error" role="alert">{error}</div>}
       <DataTable title="Customers" data={rows} rowKey={(customer) => customer.id} loading={loading}
         searchValue={search} onSearchChange={setSearch} searchPlaceholder="Search name, phone or email"
-        pagination={{ page, pageSize: 20, total, totalPages: pages, onPageChange: setPage }}
+        pagination={{ page, pageSize, total, totalPages: pages, onPageChange: setPage }}
         columns={[
           { id: "name", header: "Customer", render: (customer) => <Link className="text-link" href={`/dashboard/customers/${encodeURIComponent(customer.id)}`}>{customer.firstName} {customer.lastName}</Link> },
           { id: "phone", header: "Phone", render: (customer) => customer.phone },

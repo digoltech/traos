@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 const protectedPaths = [
+  "/platform",
   "/dashboard",
   "/onboaridng",
   "/agencies",
@@ -39,15 +40,39 @@ export async function proxy(request: NextRequest) {
       );
       if (response.ok) {
         const payload = (await response.json()) as {
-          data?: { onboardingCompleted?: boolean; emailVerified?: boolean } & Record<string, unknown>;
+          data?: {
+            onboardingCompleted?: boolean;
+            emailVerified?: boolean;
+            role?: string;
+          } & Record<string, unknown>;
         };
         authenticated = true;
         if (payload.data?.emailVerified !== true)
-          return NextResponse.redirect(new URL("/auth/verify-email", request.url));
+          return NextResponse.redirect(
+            new URL("/auth/verify-email", request.url),
+          );
         const onboardingDone = payload.data?.onboardingCompleted === true;
-        if (request.nextUrl.pathname.replace(/\/$/, "") === "/onboaridng" && onboardingDone)
+        const isPlatformPath =
+          request.nextUrl.pathname === "/platform" ||
+          request.nextUrl.pathname.startsWith("/platform/");
+        const isPlatformAdmin = payload.data?.role === "SUPER_ADMIN";
+        if (isPlatformPath && !isPlatformAdmin)
           return NextResponse.redirect(new URL("/dashboard/home", request.url));
-        if (request.nextUrl.pathname.replace(/\/$/, "") !== "/onboaridng" && !onboardingDone)
+        if (
+          !isPlatformPath &&
+          isPlatformAdmin &&
+          request.nextUrl.pathname.replace(/\/$/, "") !== "/onboaridng"
+        )
+          return NextResponse.redirect(new URL("/platform", request.url));
+        if (
+          request.nextUrl.pathname.replace(/\/$/, "") === "/onboaridng" &&
+          onboardingDone
+        )
+          return NextResponse.redirect(new URL("/dashboard/home", request.url));
+        if (
+          request.nextUrl.pathname.replace(/\/$/, "") !== "/onboaridng" &&
+          !onboardingDone
+        )
           return NextResponse.redirect(new URL("/onboaridng/", request.url));
         if (payload.data) {
           const requestHeaders = new Headers(request.headers);
@@ -69,6 +94,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/platform/:path*",
     "/dashboard/:path*",
     "/onboaridng/:path*",
     "/agencies/:path*",

@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
 import * as service from "../services/booking.service.js";
+import * as tours from "../services/tour-booking.service.js";
 import { listCustomers } from "../services/customer.service.js";
 import { sendError } from "../utils/api-response.js";
 
@@ -50,8 +51,8 @@ export const searchTrips = (r: Request, s: Response) =>
       r.auth!,
       z
         .object({
-          source: z.string().min(1),
-          destination: z.string().min(1),
+          source: z.string().optional(),
+          destination: z.string().optional(),
           date: z.string(),
         })
         .parse(r.query),
@@ -59,6 +60,12 @@ export const searchTrips = (r: Request, s: Response) =>
   );
 export const availability = (r: Request, s: Response) =>
   run(s, () => service.tripAvailability(r.auth!, id.parse(r.params.tripId)));
+export const tourAvailability = (r: Request, s: Response) =>
+  run(s, () => tours.availability(r.auth!, id.parse(r.params.tripId)));
+export const tourHold = (r: Request, s: Response) =>
+  run(s, () => tours.hold(r.auth!, z.object({ tripId: id, quantity: z.number().int().positive(), holdToken: z.string().uuid().optional() }).parse(r.body)), 201);
+export const releaseTourHold = (r: Request, s: Response) =>
+  run(s, () => tours.release(r.auth!, id.parse(r.params.token)));
 export const hold = (r: Request, s: Response) =>
   run(
     s,
@@ -116,6 +123,11 @@ const bookingPayload = z.object({
     )
     .min(1),
 });
+const tourBookingPayload = bookingPayload.omit({ boardingStopId: true, dropOffStopId: true }).extend({
+  passengers: bookingPayload.shape.passengers.element.omit({ seatName: true }).array().min(1),
+});
+export const confirmTour = (r: Request, s: Response) =>
+  run(s, () => tours.confirm(r.auth!, tourBookingPayload.parse(r.body)), 201);
 export const confirm = (r: Request, s: Response) =>
   run(
     s,
@@ -136,6 +148,9 @@ export const list = (r: Request, s: Response) =>
           search: z.string().trim().max(200).optional(),
           tripCode: z.string().optional(),
           date: z.string().optional(),
+          status: z.enum(["CONFIRMED", "CANCELLED"]).optional(),
+          sortBy: z.enum(["createdAt", "pnr", "totalAmount", "status", "travelDate"]).optional(),
+          sortOrder: z.enum(["asc", "desc"]).optional(),
         })
         .parse(r.query),
     ),

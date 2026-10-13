@@ -121,7 +121,7 @@ export function RolesPage() {
                 <Link
                   prefetch={false}
                   className="button button-primary"
-                  href={`/dashboard/roles/new${query}`}
+                  href={`/dashboard/team/roles/new${query}`}
                 >
                   <Plus size={16} />
                   {t("Create role")}
@@ -146,7 +146,7 @@ export function RolesPage() {
                       <Link
                         prefetch={false}
                         className="text-link"
-                        href={`/dashboard/roles/${role.id}${query}`}
+                        href={`/dashboard/team/roles/${role.id}${query}`}
                       >
                         {role.name}
                       </Link>
@@ -162,7 +162,7 @@ export function RolesPage() {
                     </div>
                     {admin && !role.isSystem && (
                       <EditRecordLink
-                        href={`/dashboard/roles/${role.id}/edit${query}`}
+                        href={`/dashboard/team/roles/${role.id}/edit${query}`}
                       />
                     )}
                   </article>
@@ -269,7 +269,7 @@ export function RolesPage() {
                       <Link
                         prefetch={false}
                         className="text-link"
-                        href={`/dashboard/roles/${role.id}${query}`}
+                        href={`/dashboard/team/roles/${role.id}${query}`}
                       >
                         {role.name}
                       </Link>
@@ -288,7 +288,7 @@ export function RolesPage() {
                     (isPlatformAdmin ||
                       user?.permissions.includes("agent:update")) ? (
                       <EditRecordLink
-                        href={`/dashboard/roles/members/${member.id}/edit${query}`}
+                        href={`/dashboard/team/roles/members/${member.id}/edit${query}`}
                       />
                     ) : (
                       "—"

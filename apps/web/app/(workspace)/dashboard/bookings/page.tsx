@@ -1,6 +1,7 @@
-import { TicketLookup } from "../../../../src/features/booking/TicketLookup";
 import { BookingHistory } from "../../../../src/features/booking/BookingHistory";
 import { PageHeader } from "../../../../src/ui/PageHeader";
+import Link from "next/link";
+import { Search } from "lucide-react";
 import { redirect } from "next/navigation";
 export default async function Page({
   searchParams,
@@ -14,8 +15,8 @@ export default async function Page({
       <PageHeader
         title="Bookings"
         description="Browse passenger bookings and open a ticket to manage its details."
+        action={<Link className="button button-secondary" href="/dashboard/bookings/find"><Search size={16} /> Find ticket</Link>}
       />
-      <TicketLookup />
       <BookingHistory initialSearch={search} />
     </>
   );

@@ -8,6 +8,7 @@ import { cn } from "./lib/utils";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { Brand } from "./ui/Brand";
+import { NotificationQuickView } from "./features/management/NotificationQuickView";
 import { LanguageSelector } from "./i18n/LanguageSelector";
 import { useTranslations } from "./i18n/LocaleProvider";
 import { Button } from "./ui/Button";
@@ -22,7 +23,6 @@ import {
   Activity,
   ArrowRight,
   Search,
-  Bell,
   Bus,
   CalendarDays,
   ChevronDown,
@@ -396,7 +396,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
   useEffect(() => {
-    try { document.documentElement.dataset.density = localStorage.getItem("digol-density") === "compact" ? "compact" : "comfortable"; } catch { /* Use the default when storage is unavailable. */ }
+    try { document.documentElement.dataset.density = localStorage.getItem("digol-density") === "compact" ? "compact" : "comfortable"; document.documentElement.dataset.motion = localStorage.getItem("digol-motion") ?? "standard"; document.documentElement.dataset.focus = localStorage.getItem("digol-focus") ?? "standard"; } catch { /* Use the default when storage is unavailable. */ }
   }, []);
   useEffect(() => {
     if (!user?.agencyId) {
@@ -589,14 +589,7 @@ export function Shell({ children }: { children: ReactNode }) {
             )}
             <div className={cn("topbar-actions")}>
               <HeaderSearch user={user} />
-              <Link
-                className={cn("icon-button notification-button")}
-                href="/dashboard/notifications"
-                aria-label={t("Notifications")}
-                title={t("Notifications")}
-              >
-                <Bell size={19} />
-              </Link>
+              <NotificationQuickView />
               <details className={cn("profile-menu")} onKeyDown={(event) => { if (event.key === "Escape") event.currentTarget.open = false; }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }} onClick={(event) => { if (event.target instanceof Element && event.target.closest("a")) event.currentTarget.open = false; }}>
                 <summary className={cn("profile profile-compact")} role="button" aria-label={t("User menu")} title={t("User menu")}>
                   <span className={cn("profile-symbol")}><UserRound size={20} /></span>

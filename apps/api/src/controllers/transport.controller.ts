@@ -223,9 +223,13 @@ export const upsertPointController = wrap(async (r) =>
 const tripPayload = z.object({
   agencyId: agency,
   branchId: id,
-  routeId: id,
-  busId: id,
-  driverId: id,
+  routeId: id.optional(),
+  newRoute: routePayload.omit({ agencyId: true }).optional(),
+  busId: id.nullish(),
+  driverId: id.nullish(),
+  type: z.enum(["TRANSPORT", "TOUR"]).default("TRANSPORT"),
+  capacity: z.coerce.number().int().positive().optional(),
+  itinerary: z.array(z.object({ place: z.string().trim().min(1), arrivalTime: z.string().datetime(), departureTime: z.string().datetime(), notes: z.string().optional() })).optional(),
   tripCode: z.string().min(1),
   travelDate: z.string().datetime(),
   departureTime: z.string().datetime(),
@@ -267,7 +271,7 @@ export const updateTripController = wrap(async (r) =>
   service.updateTrip(
     r.auth!,
     id.parse(param(r.params.id)),
-    tripPayload.partial().omit({ agencyId: true }).parse(r.body),
+    tripPayload.partial().omit({ agencyId: true, newRoute: true }).parse(r.body),
   ),
 );
 export const deleteTripController = wrap(async (r) =>

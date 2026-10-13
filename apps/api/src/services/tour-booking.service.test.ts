@@ -1,0 +1,274 @@
+import { beforeEach, describe, expect, mock, test } from "bun:test";
+import {
+  createTicketDocument,
+  renderTicketMarkup,
+} from "@a-one-tours/shared/ticket";
+
+type Hold = {
+  tripId: string;
+  heldById: string;
+  token: string;
+  quantity: number;
+  expiresAt: Date;
+};
+type Booking = {
+  id: string;
+  tripId: string;
+  agencyId: string;
+  branchId: string;
+  status: string;
+  idempotencyKey: string;
+  passengers: unknown[];
+};
+const state: { holds: Hold[]; bookings: Booking[]; serial: Promise<void> } = {
+  holds: [],
+  bookings: [],
+  serial: Promise.resolve(),
+};
+const trip = {
+  id: "tour-1",
+  type: "TOUR",
+  agencyId: "agency-1",
+  branchId: "branch-1",
+  status: "SCHEDULED",
+  departureTime: new Date("2099-06-01T04:00:00Z"),
+  capacity: 2,
+  fare: 100,
+  route: { source: "Delhi", destination: "Jaipur" },
+  itinerary: [],
+  branch: { status: "ACTIVE" },
+  agency: {
+    status: "ACTIVE",
+    maxDiscountType: "PERCENTAGE",
+    maxDiscountValue: 20,
+  },
+};
+const client = {
+  $queryRaw: async () => [],
+  trip: { findUnique: async () => trip },
+  tourHold: {
+    aggregate: async ({
+      where,
+    }: {
+      where: { tripId: string; token?: { not: string } };
+    }) => ({
+      _sum: {
+        quantity: state.holds
+          .filter(
+            (h) =>
+              h.tripId === where.tripId &&
+              h.token !== where.token?.not &&
+              h.expiresAt > new Date(),
+          )
+          .reduce((n, h) => n + h.quantity, 0),
+      },
+    }),
+    findUnique: async ({ where }: { where: { token: string } }) =>
+      state.holds.find((h) => h.token === where.token) ?? null,
+    upsert: async ({
+      where,
+      create,
+      update,
+    }: {
+      where: { token: string };
+      create: Hold;
+      update: Partial<Hold>;
+    }) => {
+      const found = state.holds.find((h) => h.token === where.token);
+      if (found) Object.assign(found, update);
+      else state.holds.push(create);
+      return found ?? create;
+    },
+    delete: async ({ where }: { where: { token: string } }) => {
+      state.holds = state.holds.filter((h) => h.token !== where.token);
+    },
+    deleteMany: async ({
+      where,
+    }: {
+      where: { token: string; heldById: string };
+    }) => {
+      state.holds = state.holds.filter(
+        (h) => h.token !== where.token || h.heldById !== where.heldById,
+      );
+    },
+  },
+  bookingPassenger: {
+    count: async () =>
+      state.bookings
+        .filter((b) => b.status === "CONFIRMED")
+        .reduce((n, b) => n + b.passengers.length, 0),
+  },
+  booking: {
+    create: async ({
+      data,
+    }: {
+      data: {
+        tripId: string;
+        agencyId: string;
+        branchId: string;
+        idempotencyKey: string;
+        passengers: { create: unknown[] };
+      };
+    }) => {
+      const record = {
+        id: `booking-${state.bookings.length + 1}`,
+        tripId: data.tripId,
+        agencyId: data.agencyId,
+        branchId: data.branchId,
+        status: "CONFIRMED",
+        idempotencyKey: data.idempotencyKey,
+        passengers: data.passengers.create,
+      };
+      state.bookings.push(record);
+      return record;
+    },
+  },
+  paymentRecord: { create: async () => ({}) },
+  financeLedger: { create: async () => ({}) },
+  agentCommission: { create: async () => ({}) },
+  auditLog: { create: async () => ({}) },
+};
+const prisma = {
+  trip: { findUnique: async () => trip },
+  financeSettings: { findUnique: async () => null },
+  tourHold: client.tourHold,
+  booking: {
+    ...client.booking,
+    findUnique: async ({ where }: { where: { idempotencyKey: string } }) =>
+      state.bookings.find((b) => b.idempotencyKey === where.idempotencyKey) ??
+      null,
+  },
+  bookingPassenger: client.bookingPassenger,
+  $transaction: async <T>(work: (tx: typeof client) => Promise<T>) => {
+    let unlock!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      unlock = resolve;
+    });
+    const previous = state.serial;
+    state.serial = previous.then(() => gate);
+    await previous;
+    try {
+      return await work(client);
+    } finally {
+      unlock();
+    }
+  },
+};
+mock.module("../config/prisma.js", () => ({ prisma }));
+mock.module("./stage4.service.js", () => ({
+  sendBookingNotifications: async () => undefined,
+}));
+const service = await import("./tour-booking.service.js");
+const agent = {
+  userId: "agent-1",
+  role: "AGENT",
+  agencyId: "agency-1",
+  branchId: "branch-1",
+  permissions: ["booking:create"],
+} as Parameters<typeof service.hold>[0];
+beforeEach(() => {
+  state.holds = [];
+  state.bookings = [];
+  state.serial = Promise.resolve();
+});
+
+describe("whole-tour booking", () => {
+  test("confirmation document shows itinerary and travellers without seats", () => {
+    const document = createTicketDocument({
+      pnr: "TOUR123",
+      status: "CONFIRMED",
+      currency: "INR",
+      baseFare: 200,
+      discountAmount: 0,
+      totalAmount: 200,
+      passengers: [{ firstName: "Riya", lastName: "Shah", seatName: null }],
+      trip: {
+        type: "TOUR",
+        tripCode: "T1",
+        travelDate: "2099-06-01",
+        departureTime: "2099-06-01T04:00:00Z",
+        arrivalTime: "2099-06-03T04:00:00Z",
+        route: { source: "Delhi", destination: "Jaipur" },
+        bus: null,
+        itinerary: [
+          {
+            place: "Jaipur",
+            arrivalTime: "2099-06-01T10:00:00Z",
+            departureTime: "2099-06-02T10:00:00Z",
+            notes: "Overnight",
+          },
+        ],
+      },
+    });
+    const html = renderTicketMarkup(document);
+    expect(html).toContain("Tour confirmation");
+    expect(html).toContain("Jaipur");
+    expect(html).toContain("Riya Shah");
+    expect(html).not.toContain("SEAT");
+  });
+  test("only one of two concurrent holds can take the final places", async () => {
+    const outcomes = await Promise.allSettled([
+      service.hold(agent, { tripId: trip.id, quantity: 2 }),
+      service.hold(agent, { tripId: trip.id, quantity: 2 }),
+    ]);
+    expect(outcomes.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    expect(outcomes.filter((x) => x.status === "rejected")).toHaveLength(1);
+    expect((await service.availability(agent, trip.id)).availablePlaces).toBe(
+      0,
+    );
+  });
+  test("confirms held travellers once and releases capacity on cancellation", async () => {
+    const held = await service.hold(agent, { tripId: trip.id, quantity: 2 });
+    const request = {
+      tripId: trip.id,
+      holdToken: held.holdToken,
+      idempotencyKey: "once",
+      passengers: [
+        {
+          firstName: "Riya",
+          lastName: "Shah",
+          age: 30,
+          gender: "Female",
+          phone: "9876543210",
+        },
+        {
+          firstName: "Aman",
+          lastName: "Shah",
+          age: 32,
+          gender: "Male",
+          phone: "9876543211",
+        },
+      ],
+    };
+    const booking = await service.confirm(agent, request);
+    expect(booking.passengers).toHaveLength(2);
+    expect((await service.confirm(agent, request)).id).toBe(booking.id);
+    expect((await service.availability(agent, trip.id)).availablePlaces).toBe(
+      0,
+    );
+    state.bookings[0].status = "CANCELLED";
+    expect((await service.availability(agent, trip.id)).availablePlaces).toBe(
+      2,
+    );
+  });
+  test("expired holds cannot be confirmed", async () => {
+    const held = await service.hold(agent, { tripId: trip.id, quantity: 1 });
+    state.holds[0].expiresAt = new Date(0);
+    await expect(
+      service.confirm(agent, {
+        tripId: trip.id,
+        holdToken: held.holdToken,
+        idempotencyKey: "expired",
+        passengers: [
+          {
+            firstName: "Riya",
+            lastName: "Shah",
+            age: 30,
+            gender: "Female",
+            phone: "9876543210",
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({ code: "HOLD_EXPIRED" });
+  });
+});

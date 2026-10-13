@@ -5,6 +5,7 @@ import {
 } from "../../ui/ConfirmationModal";
 import Link from "next/link";
 import { DataTable } from "../../ui/DataTable";
+import { useTablePageSize } from "../../ui/useTablePageSize";
 import { LocalizedValue } from "../../i18n/LocalizedValue";
 import { localizeText } from "../../i18n/errors";
 import { formatDecimal, getFormattingLocale } from "../../i18n/format-client";
@@ -103,6 +104,7 @@ const localDate = (date: Date) => {
 };
 
 export function FinanceWorkspace() {
+  const tablePageSize = useTablePageSize();
   const { user } = useAuth();
   const confirm = useConfirmation();
   const [tab, setTab] = useState("overview");
@@ -162,6 +164,7 @@ export function FinanceWorkspace() {
     filters,
     debouncedSearch,
     reportStatus,
+    tablePageSize,
   ]);
   const reportPage =
     reportPosition.scope === reportScope ? reportPosition.page : 1;
@@ -191,7 +194,7 @@ export function FinanceWorkspace() {
         filters,
         {
           page: reportPage,
-          limit: 20,
+          limit: tablePageSize,
           search: debouncedSearch,
           status: reportStatus,
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -212,7 +215,7 @@ export function FinanceWorkspace() {
     } finally {
       if (requestId === reportRequest.current) setLoading(false);
     }
-  }, [from, to, filters, reportPage, debouncedSearch, reportStatus]);
+  }, [from, to, filters, reportPage, debouncedSearch, reportStatus, tablePageSize]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => void refresh());
@@ -1046,7 +1049,7 @@ export function FinanceWorkspace() {
             onSearchChange={setReportSearch}
             pagination={{
               page: reportPage,
-              pageSize: 20,
+              pageSize: tablePageSize,
               total: reports?.meta.total ?? 0,
               totalPages: reports?.meta.totalPages ?? 1,
               onPageChange: (page) =>
@@ -1066,13 +1069,13 @@ export function FinanceWorkspace() {
               },
             ]}
             columns={[
-              { id: "0", header: "Booking" },
-              { id: "1", header: "Date" },
-              { id: "2", header: "Status" },
-              { id: "3", header: "Total" },
-              { id: "4", header: "Tax" },
-              { id: "5", header: "Commission" },
-              { id: "6", header: "Refund" },
+              { id: "0", header: "Booking", sortValue: (row: FinanceBooking) => row.pnr },
+              { id: "1", header: "Date", sortValue: (row: FinanceBooking) => row.createdAt },
+              { id: "2", header: "Status", sortValue: (row: FinanceBooking) => row.status },
+              { id: "3", header: "Total", sortValue: (row: FinanceBooking) => Number(row.totalAmount) },
+              { id: "4", header: "Tax", sortValue: (row: FinanceBooking) => Number(row.taxAmount) },
+              { id: "5", header: "Commission", sortValue: (row: FinanceBooking) => Number(row.commissionAmount) },
+              { id: "6", header: "Refund", sortValue: (row: FinanceBooking) => row.refunds.reduce((sum, refund) => sum + Number(refund.amount), 0) },
             ]}
             renderRow={(row: FinanceBooking) => (
               <tr key={row.id}>

@@ -1,0 +1,444 @@
+import { Prisma, type DiscountType } from "@prisma/client";
+import { randomBytes, randomUUID } from "node:crypto";
+import { prisma } from "../config/prisma.js";
+import { canAccessTenant } from "../middleware/tenant-policy.js";
+import type { AuthContext } from "../types/auth.js";
+import {
+  calculateCommission,
+  calculateTax,
+  money,
+} from "./finance-calculations.js";
+import { sendBookingNotifications } from "./stage4.service.js";
+
+type ServiceError = Error & { statusCode?: number; code?: string };
+function fail(statusCode: number, code: string, message: string): never {
+  const error = new Error(message) as ServiceError;
+  error.statusCode = statusCode;
+  error.code = code;
+  throw error;
+}
+async function tour(context: AuthContext, tripId: string) {
+  const trip = await prisma.trip.findUnique({
+    where: { id: tripId },
+    include: {
+      route: true,
+      itinerary: { orderBy: { sequence: "asc" } },
+      agency: true,
+      branch: true,
+    },
+  });
+  if (!trip || trip.type !== "TOUR") fail(404, "NOT_FOUND", "Tour not found");
+  if (!canAccessTenant(context, trip.agencyId, trip.branchId))
+    fail(403, "FORBIDDEN", "You cannot access this tour");
+  if (
+    trip.status !== "SCHEDULED" ||
+    trip.departureTime <= new Date() ||
+    trip.branch.status !== "ACTIVE" ||
+    trip.agency.status !== "ACTIVE"
+  )
+    fail(409, "TRIP_UNAVAILABLE", "This tour is not available for booking");
+  return trip;
+}
+async function remaining(
+  tx: Prisma.TransactionClient,
+  tripId: string,
+  capacity: number,
+  excludeToken?: string,
+) {
+  const [booked, held] = await Promise.all([
+    tx.bookingPassenger.count({
+      where: { booking: { tripId, status: "CONFIRMED" } },
+    }),
+    tx.tourHold.aggregate({
+      where: {
+        tripId,
+        expiresAt: { gt: new Date() },
+        ...(excludeToken ? { token: { not: excludeToken } } : {}),
+      },
+      _sum: { quantity: true },
+    }),
+  ]);
+  return capacity - booked - (held._sum.quantity ?? 0);
+}
+export async function availability(context: AuthContext, tripId: string) {
+  const trip = await tour(context, tripId);
+  const [availablePlaces, settings] = await Promise.all([
+    prisma.$transaction((tx) => remaining(tx, tripId, trip.capacity ?? 0)),
+    prisma.financeSettings.findUnique({ where: { agencyId: trip.agencyId } }),
+  ]);
+  return {
+    trip,
+    availablePlaces: Math.max(0, availablePlaces),
+    pricing: {
+      taxRate: Number(settings?.gstRate ?? 0),
+      gstAfterDiscount: settings?.gstAfterDiscount !== false,
+    },
+    discountCap: {
+      type: trip.agency.maxDiscountType,
+      value: Number(trip.agency.maxDiscountValue),
+    },
+  };
+}
+export async function hold(
+  context: AuthContext,
+  input: { tripId: string; quantity: number; holdToken?: string },
+) {
+  const trip = await tour(context, input.tripId);
+  if (!Number.isInteger(input.quantity) || input.quantity < 1)
+    fail(400, "INVALID_REQUEST", "Choose at least one traveller");
+  const token = input.holdToken ?? randomUUID();
+  const expiresAt = new Date(Date.now() + 10 * 60_000);
+  try {
+    return await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "Trip" WHERE id = ${trip.id} FOR UPDATE`;
+        const current = await tx.trip.findUnique({
+          where: { id: trip.id },
+          select: { status: true, departureTime: true, capacity: true },
+        });
+        if (
+          !current ||
+          current.status !== "SCHEDULED" ||
+          current.departureTime <= new Date()
+        )
+          fail(409, "TRIP_UNAVAILABLE", "This tour is no longer available");
+        const existing = await tx.tourHold.findUnique({ where: { token } });
+        if (
+          existing &&
+          (existing.tripId !== trip.id || existing.heldById !== context.userId)
+        )
+          fail(403, "FORBIDDEN", "Hold belongs to another booking");
+        if (
+          (await remaining(
+            tx,
+            trip.id,
+            current.capacity ?? 0,
+            existing?.token,
+          )) < input.quantity
+        )
+          fail(409, "PLACES_UNAVAILABLE", "Not enough tour places remain");
+        await tx.tourHold.upsert({
+          where: { token },
+          create: {
+            tripId: trip.id,
+            heldById: context.userId,
+            token,
+            quantity: input.quantity,
+            expiresAt,
+          },
+          update: { quantity: input.quantity, expiresAt },
+        });
+        return { holdToken: token, expiresAt };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2034"
+    )
+      fail(
+        409,
+        "PLACES_UNAVAILABLE",
+        "Places changed; refresh availability and try again",
+      );
+    throw error;
+  }
+}
+export async function release(context: AuthContext, token: string) {
+  await prisma.tourHold.deleteMany({
+    where: { token, heldById: context.userId },
+  });
+  return { released: true };
+}
+export type TourBookingInput = {
+  tripId: string;
+  holdToken: string;
+  idempotencyKey: string;
+  discountType?: DiscountType;
+  discountValue?: number;
+  initialPayment?: {
+    mode: "FULL" | "PARTIAL";
+    amount?: number;
+    method: "CASH" | "BANK_TRANSFER" | "CARD" | "UPI" | "OTHER";
+    reference?: string;
+  };
+  passengers: {
+    firstName: string;
+    lastName: string;
+    age: number;
+    gender: string;
+    phone: string;
+    email?: string;
+    documentType?: string;
+    documentReference?: string;
+  }[];
+};
+export async function confirm(context: AuthContext, input: TourBookingInput) {
+  const existing = await prisma.booking.findUnique({
+    where: { idempotencyKey: input.idempotencyKey },
+    include: {
+      passengers: true,
+      trip: { include: { route: true, itinerary: true, bus: true } },
+      boardingStop: true,
+      dropOffStop: true,
+    },
+  });
+  if (existing) {
+    if (existing.tripId !== input.tripId || !canAccessTenant(context, existing.agencyId, existing.branchId))
+      fail(403, "FORBIDDEN", "You cannot access this booking");
+    return existing;
+  }
+  const trip = await tour(context, input.tripId);
+  if (!input.passengers.length)
+    fail(400, "INVALID_REQUEST", "Add at least one traveller");
+  const baseFare = money(Number(trip.fare) * input.passengers.length);
+  const discountValue = input.discountValue ?? 0;
+  if (
+    discountValue < 0 ||
+    (input.discountType === "PERCENTAGE" && discountValue > 100)
+  )
+    fail(400, "INVALID_DISCOUNT", "Discount is invalid");
+  if (
+    input.discountType &&
+    (input.discountType !== trip.agency.maxDiscountType ||
+      discountValue > Number(trip.agency.maxDiscountValue))
+  )
+    fail(400, "DISCOUNT_CAP_EXCEEDED", "Discount exceeds agency limit");
+  const discountAmount =
+    input.discountType === "PERCENTAGE"
+      ? money((baseFare * discountValue) / 100)
+      : input.discountType === "FIXED"
+        ? discountValue
+        : 0;
+  if (discountAmount > baseFare)
+    fail(400, "INVALID_DISCOUNT", "Discount exceeds fare");
+  const settings = await prisma.financeSettings.findUnique({
+    where: { agencyId: trip.agencyId },
+  });
+  const taxRate = Number(settings?.gstRate ?? 0);
+  const taxAmount = calculateTax(
+    baseFare,
+    discountAmount,
+    taxRate,
+    settings?.gstAfterDiscount !== false,
+  );
+  const commissionType = settings?.commissionType ?? "PERCENTAGE";
+  const commissionRate = Number(settings?.commissionValue ?? 0);
+  const commissionAmount = calculateCommission(
+    baseFare,
+    discountAmount,
+    input.passengers.length,
+    commissionType,
+    commissionRate,
+  );
+  const totalAmount = money(baseFare - discountAmount + taxAmount);
+  const paymentAmount =
+    input.initialPayment?.mode === "FULL"
+      ? totalAmount
+      : (input.initialPayment?.amount ?? 0);
+  if (input.initialPayment) {
+    if (
+      context.role !== "SUPER_ADMIN" &&
+      !context.permissions.includes("finance:payment")
+    )
+      fail(403, "FORBIDDEN", "You cannot record payments");
+    if (
+      !Number.isFinite(paymentAmount) ||
+      paymentAmount <= 0 ||
+      paymentAmount > totalAmount
+    )
+      fail(400, "INVALID_REQUEST", "Payment must be within the booking total");
+  }
+  try {
+    const booking = await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "Trip" WHERE id = ${trip.id} FOR UPDATE`;
+        const current = await tx.trip.findUnique({
+          where: { id: trip.id },
+          select: { status: true, departureTime: true, capacity: true },
+        });
+        if (
+          !current ||
+          current.status !== "SCHEDULED" ||
+          current.departureTime <= new Date()
+        )
+          fail(409, "TRIP_UNAVAILABLE", "This tour is no longer available");
+        const held = await tx.tourHold.findUnique({
+          where: { token: input.holdToken },
+        });
+        if (
+          !held ||
+          held.tripId !== trip.id ||
+          held.heldById !== context.userId ||
+          held.expiresAt <= new Date() ||
+          held.quantity !== input.passengers.length
+        )
+          fail(409, "HOLD_EXPIRED", "Tour place hold expired or changed");
+        if (
+          (await remaining(tx, trip.id, current.capacity ?? 0, held.token)) <
+          held.quantity
+        )
+          fail(
+            409,
+            "PLACES_UNAVAILABLE",
+            "Tour places are no longer available",
+          );
+        const created = await tx.booking.create({
+          data: {
+            pnr: `A1${randomBytes(5).toString("hex").toUpperCase()}`,
+            idempotencyKey: input.idempotencyKey,
+            holdToken: input.holdToken,
+            agencyId: trip.agencyId,
+            branchId: trip.branchId,
+            tripId: trip.id,
+            bookedById: context.userId,
+            baseFare,
+            discountType: input.discountType,
+            discountValue,
+            discountAmount,
+            totalAmount,
+            taxRate,
+            taxAmount,
+            commissionType,
+            commissionRate,
+            commissionAmount,
+            passengers: {
+              create: input.passengers.map((p) => ({
+                ...p,
+                firstName: p.firstName.trim(),
+                lastName: p.lastName.trim(),
+                phone: p.phone.replace(/[ ()-]/g, ""),
+                email: p.email || null,
+                documentType: p.documentType || null,
+                documentReference: p.documentReference || null,
+              })),
+            },
+          },
+          include: {
+            passengers: true,
+            trip: { include: { route: true, itinerary: true, bus: true } },
+            boardingStop: true,
+            dropOffStop: true,
+          },
+        });
+        await tx.tourHold.delete({ where: { token: held.token } });
+        if (input.initialPayment) {
+          await tx.paymentRecord.create({
+            data: {
+              bookingId: created.id,
+              agencyId: trip.agencyId,
+              recordedById: context.userId,
+              amount: paymentAmount,
+              method: input.initialPayment.method,
+              reference: input.initialPayment.reference || null,
+            },
+          });
+          await tx.financeLedger.create({
+            data: {
+              agencyId: trip.agencyId,
+              branchId: trip.branchId,
+              bookingId: created.id,
+              type: "PAYMENT",
+              amount: paymentAmount,
+              description: `Payment received for booking ${created.pnr}`,
+            },
+          });
+          await tx.auditLog.create({
+            data: {
+              agencyId: trip.agencyId,
+              branchId: trip.branchId,
+              actorId: context.userId,
+              action: "PAYMENT_RECORDED",
+              entityType: "Booking",
+              entityId: created.id,
+              details: {
+                amount: paymentAmount,
+                method: input.initialPayment.method,
+              },
+            },
+          });
+        }
+        await tx.agentCommission.create({
+          data: {
+            bookingId: created.id,
+            agencyId: trip.agencyId,
+            agentId: context.userId,
+            amount: commissionAmount,
+          },
+        });
+        await tx.financeLedger.create({
+          data: {
+            agencyId: trip.agencyId,
+            branchId: trip.branchId,
+            bookingId: created.id,
+            type: "COMMISSION",
+            party: "AGENT",
+            partyId: context.userId,
+            amount: commissionAmount,
+            description: `Commission earned for booking ${created.pnr}`,
+          },
+        });
+        await tx.financeLedger.create({
+          data: {
+            agencyId: trip.agencyId,
+            branchId: trip.branchId,
+            bookingId: created.id,
+            type: "OPERATOR_PAYABLE",
+            party: "OPERATOR",
+            partyId: trip.agencyId,
+            amount: Math.max(0, totalAmount - taxAmount - commissionAmount),
+            description: `Operator payable accrued for booking ${created.pnr}`,
+          },
+        });
+        await tx.auditLog.create({
+          data: {
+            agencyId: trip.agencyId,
+            branchId: trip.branchId,
+            actorId: context.userId,
+            action: "BOOKING_CONFIRMED",
+            entityType: "Booking",
+            entityId: created.id,
+            details: { pnr: created.pnr },
+          },
+        });
+        return created;
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+    void sendBookingNotifications(booking.id, "BOOKING_CONFIRMED").catch(
+      (error) => console.error("Booking notification failed", error),
+    );
+    return booking;
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2034"
+    )
+      fail(
+        409,
+        "BOOKING_CONFLICT",
+        "Places changed; refresh availability and try again",
+      );
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      const retried = await prisma.booking.findUnique({
+        where: { idempotencyKey: input.idempotencyKey },
+        include: {
+          passengers: true,
+          trip: { include: { route: true, itinerary: true, bus: true } },
+          boardingStop: true,
+          dropOffStop: true,
+        },
+      });
+      if (retried) {
+        if (retried.tripId !== input.tripId || !canAccessTenant(context, retried.agencyId, retried.branchId))
+          fail(403, "FORBIDDEN", "You cannot access this booking");
+        return retried;
+      }
+    }
+    throw error;
+  }
+}

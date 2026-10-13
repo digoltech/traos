@@ -906,6 +906,7 @@ export async function updateAgent(
   data: Partial<{
     firstName: string;
     lastName: string;
+    email: string;
     phone: string | null;
     branchId: string | null;
     status: RecordStatus;
@@ -936,6 +937,16 @@ export async function updateAgent(
   }
   ensureBranchAccess(context, agent.agencyId, agent.branchId);
   assertManagedMember(context, agent);
+
+  if (data.email && data.email.trim().toLowerCase() !== agent.email) {
+    const existing = await prisma.user.findUnique({ where: { email: data.email.trim().toLowerCase() }, select: { id: true } });
+    if (existing && existing.id !== agentId) {
+      const error = new Error("This email address is already in use") as Error & { statusCode?: number; code?: string };
+      error.statusCode = 409;
+      error.code = "CONFLICT";
+      throw error;
+    }
+  }
 
   if (isBranchScoped(context) && data.branchId !== undefined && data.branchId !== context.branchId) {
     const error = new Error("You can only assign agents to your branch") as Error & { statusCode?: number; code?: string };
@@ -976,6 +987,9 @@ export async function updateAgent(
       ...(data.lastName !== undefined
         ? { lastName: data.lastName.trim() }
         : {}),
+      ...(data.email !== undefined && data.email.trim().toLowerCase() !== agent.email
+        ? { email: data.email.trim().toLowerCase(), emailVerifiedAt: null }
+        : {}),
       ...(data.phone !== undefined
         ? { phone: data.phone?.trim() || null }
         : {}),
@@ -987,7 +1001,7 @@ export async function updateAgent(
     },
     include: { agency: true, branch: true, role: true },
     });
-    if (roleId || data.branchId !== undefined || data.status !== undefined) {
+    if (roleId || data.branchId !== undefined || data.status !== undefined || (data.email !== undefined && data.email.trim().toLowerCase() !== agent.email)) {
       await tx.session.updateMany({ where: { userId: agentId, revokedAt: null }, data: { revokedAt: new Date() } });
       await tx.invitation.updateMany({ where: { userId: agentId, acceptedAt: null }, data: { roleId: result.roleId, branchId: result.branchId } });
     }

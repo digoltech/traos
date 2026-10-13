@@ -160,7 +160,7 @@ export function ManagementPage({ resource, initialAgencyId = "", initialBranchId
                 </select>
               </label>
             )}
-            {resource === "agents" && isAgencyOwner(user?.role) && <Link prefetch={false} className="button button-secondary" href={`/dashboard/roles/new${scopeAgencyId ? `?agencyId=${encodeURIComponent(scopeAgencyId)}` : ""}`}><Plus size={16}/>{t("Add custom role")}</Link>}
+            {resource === "agents" && isAgencyOwner(user?.role) && <Link prefetch={false} className="button button-secondary" href={`/dashboard/team/roles/new${scopeAgencyId ? `?agencyId=${encodeURIComponent(scopeAgencyId)}` : ""}`}><Plus size={16}/>{t("Add custom role")}</Link>}
             {can("create") && (
               <Link
                 prefetch={false}

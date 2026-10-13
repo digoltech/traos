@@ -69,9 +69,17 @@ export function SeatLayoutEditor({
     });
   }
 
-  function selectSleeperLayout(columns = value.columns) {
+  async function confirmReset() {
+    if (!Object.keys(value.seatDetails).length && !value.disabledSeats.length) return true;
+    return confirm({ title: "Change the seat arrangement?", description: "Changing the layout will reset seat types, restrictions and unavailable seats. Save the bus to apply the new arrangement.", confirmLabel: "Change layout" });
+  }
+  async function selectSleeperLayout(columns = value.columns) {
+    if (!(await confirmReset())) return;
+    setSelectedSeat("");
     update({
       columns,
+      rows: Math.ceil(seatCount / columns),
+      disabledSeats: [],
       seatDetails: Object.fromEntries(
         Array.from({ length: seatCount }, (_, index) => [
           seatName(index, columns),
@@ -100,8 +108,9 @@ export function SeatLayoutEditor({
               type="number"
               min="1"
               max="26"
-              value={value.rows}
-              onChange={(event) => update({ rows: Math.max(1, Math.min(26, Number(event.target.value))) })}
+              value={Math.ceil(seatCount / value.columns)}
+              readOnly
+              title="Rows follow the bus seat count and seats per row"
             />
           </label>
           <label>
@@ -110,14 +119,14 @@ export function SeatLayoutEditor({
               min="1"
               max="8"
               value={value.columns}
-              onChange={(event) => update({ columns: Math.max(1, Math.min(8, Number(event.target.value))) })}
+              onChange={(event) => { const columns = Math.max(1, Math.min(8, Number(event.target.value))); void confirmReset().then((approved) => { if (approved) { update({ columns, rows: Math.ceil(seatCount / columns), seatDetails: {}, disabledSeats: [] }); setSelectedSeat(""); } }); }}
             />
           </label>
         </div>
         <div className={cn("seat-layout-controls")}>
           <div className={cn("layout-mode-switch")} role="group" aria-label="Bus layout type">
-            <button type="button" className={cn(value.columns === 4 ? "active" : "")} onClick={() => update({ columns: 4 })}><Armchair size={15} /> <Translate text={"Seater"} /></button>
-            <button type="button" className={cn(value.columns === 2 ? "active" : "")} onClick={() => selectSleeperLayout(2)}><Bed size={15} /> <Translate text={"Sleeper coach"} /></button>
+            <button type="button" className={cn(value.columns === 4 ? "active" : "")} onClick={() => { void confirmReset().then((approved) => { if (approved) { update({ columns: 4, rows: Math.ceil(seatCount / 4), seatDetails: {}, disabledSeats: [] }); setSelectedSeat(""); } }); }}><Armchair size={15} /> <Translate text={"Seater"} /></button>
+            <button type="button" className={cn(value.columns === 2 ? "active" : "")} onClick={() => void selectSleeperLayout(2)}><Bed size={15} /> <Translate text={"Sleeper coach"} /></button>
           </div>
           <span className={cn("muted")}><Translate text={"Select seats to edit their type, passenger rules, or availability."} /></span>
         </div>

@@ -1,5 +1,6 @@
 "use client";
 import { DataTable } from "../../ui/DataTable";
+import { useTablePageSize } from "../../ui/useTablePageSize";
 import { LocalizedValue } from "../../i18n/LocalizedValue";
 import { localizeText } from "../../i18n/errors";
 import { useFormattingLocale } from "../../i18n/format-client";
@@ -13,7 +14,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus, Save } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { EditRecordLink, RecordPage } from "../../ui/RecordPage";
+import { TripWizard } from "./TripWizard";
+import { EditRecordLink } from "../../ui/RecordPage";
 import {
   useConfirmation,
   confirmStatusChange,
@@ -57,6 +59,7 @@ export function TripPage({
   tripId?: string;
 }) {
   const t = useTranslations();
+  const pageSize = useTablePageSize();
   const router = useRouter();
   const confirm = useConfirmation();
   const [originalStatus, setOriginalStatus] = useState<string>();
@@ -106,6 +109,7 @@ export function TripPage({
     try {
       const result = await getTrips({
         page: String(page),
+        limit: String(pageSize),
         search,
         status,
         travelDate: travelDateFilter,
@@ -123,7 +127,7 @@ export function TripPage({
     } finally {
       setLoading(false);
     }
-  }, [page, search, status, travelDateFilter, routeFilter]);
+  }, [page, pageSize, search, status, travelDateFilter, routeFilter]);
   useEffect(() => {
     if (mode !== "list") return;
     if (skipInitialLoad.current) {
@@ -136,6 +140,7 @@ export function TripPage({
     return () => window.clearTimeout(timer);
   }, [load, mode]);
   useEffect(() => {
+    if (mode !== "list") return;
     const timer = window.setTimeout(() => {
       void Promise.all([
         getRoutes({ limit: "100", status: tripId ? "" : "ACTIVE" }),
@@ -170,7 +175,7 @@ export function TripPage({
         );
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [tripId, user?.agencyId, user?.role]);
+  }, [mode, tripId, user?.agencyId, user?.role]);
   async function save() {
     if (!can(editingId ? "update" : "create") || !optionsReady || !recordReady)
       return;
@@ -304,7 +309,7 @@ export function TripPage({
     }
   }
   useEffect(() => {
-    if (!tripId) return;
+    if (mode !== "list" || !tripId) return;
     let active = true;
     void getTrip(tripId)
       .then((trip) => {
@@ -323,8 +328,8 @@ export function TripPage({
             "",
           branchId: trip.branch.id,
           routeId: trip.route.id,
-          busId: trip.bus.id,
-          driverId: trip.driver.id,
+          busId: trip.bus?.id ?? "",
+          driverId: trip.driver?.id ?? "",
           travelDate: trip.travelDate.slice(0, 10),
           departureTime: localDate(trip.departureTime),
           arrivalTime: localDate(trip.arrivalTime),
@@ -342,7 +347,7 @@ export function TripPage({
     return () => {
       active = false;
     };
-  }, [tripId, user?.agencyId]);
+  }, [mode, tripId, user?.agencyId]);
   const content = (
     <>
       {mode === "list" && (
@@ -722,7 +727,7 @@ export function TripPage({
           ]}
           pagination={{
             page,
-            pageSize: initialPage?.meta.limit ?? 20,
+            pageSize,
             total,
             totalPages: pages,
             onPageChange: setPage,
@@ -764,6 +769,7 @@ export function TripPage({
                 </>
               ),
             },
+            { id: "type", header: "Type", render: (trip) => trip.type === "TOUR" ? "Whole tour" : "Transport" },
             {
               id: "date",
               header: "Travel date",
@@ -781,12 +787,12 @@ export function TripPage({
               render: (trip) =>
                 `${new Date(trip.departureTime).toLocaleTimeString(formattingLocale, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })} – ${new Date(trip.arrivalTime).toLocaleTimeString(formattingLocale, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}`,
             },
-            { id: "bus", header: "Bus", render: (trip) => trip.bus.busNumber },
+            { id: "bus", header: "Bus", render: (trip) => trip.bus?.busNumber ?? "—" },
             {
               id: "driver",
               header: "Driver",
               render: (trip) =>
-                `${trip.driver.firstName} ${trip.driver.lastName}`,
+                trip.driver ? `${trip.driver.firstName} ${trip.driver.lastName}` : "—",
             },
             {
               id: "branch",
@@ -797,7 +803,7 @@ export function TripPage({
               id: "fare",
               header: "Fare",
               render: (trip) =>
-                `₹${Number(trip.fare).toLocaleString(formattingLocale)}`,
+                `₹${Number(trip.fare).toLocaleString(formattingLocale)} / person${trip.type === "TOUR" ? ` · ${trip.capacity} places` : ""}`,
             },
             {
               id: "status",
@@ -833,15 +839,5 @@ export function TripPage({
   );
   return mode === "list" ? (
     content
-  ) : (
-    <RecordPage
-      title={mode === "edit" ? "Edit trip" : "Create trip"}
-      description="Choose the route, crew and departure schedule for this trip."
-      backHref={tripId ? `/dashboard/trips/${tripId}` : "/dashboard/trips"}
-      backLabel={tripId ? "Back to details" : "Back to list"}
-      eyebrow={mode === "edit" ? "Edit schedule" : "New schedule"}
-    >
-      {content}
-    </RecordPage>
-  );
+  ) : <TripWizard tripId={tripId} />;
 }

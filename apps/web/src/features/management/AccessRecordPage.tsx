@@ -77,7 +77,7 @@ export function AccessRecordPage({
       ? `?agencyId=${encodeURIComponent(agencyId)}`
       : "";
   const base =
-    kind === "role" ? "/dashboard/roles" : "/dashboard/roles/members";
+    kind === "role" ? "/dashboard/team/roles" : "/dashboard/team/roles/members";
   const href = `${base}/${id}${query}`;
   useEffect(() => {
     if (user?.role !== "SUPER_ADMIN") return;
@@ -186,7 +186,7 @@ export function AccessRecordPage({
           scope,
           permissions: selected,
         });
-        router.push(`/dashboard/roles/${saved.id}${query}`);
+        router.push(`/dashboard/team/roles/${saved.id}${query}`);
       }
       router.refresh();
     } catch (cause) {
@@ -230,7 +230,7 @@ export function AccessRecordPage({
             ]
           : undefined
       }
-      backHref={mode === "edit" ? href : `/dashboard/roles${query}`}
+      backHref={mode === "edit" ? href : `/dashboard/team/roles${query}`}
       backLabel={mode === "edit" ? "Back to details" : "Back to list"}
       actions={
         mode === "detail" &&
@@ -292,7 +292,7 @@ export function AccessRecordPage({
                           value: role ? (
                             <Link
                               className="text-link"
-                              href={`/dashboard/roles/${role.id}${query}`}
+                              href={`/dashboard/team/roles/${role.id}${query}`}
                             >
                               {role.name}
                             </Link>
@@ -327,7 +327,7 @@ export function AccessRecordPage({
                 <RecordSection title="Customize role">
                   <Link
                     className="button button-secondary"
-                    href={`/dashboard/roles/new?copy=${role.id}&agencyId=${encodeURIComponent(agencyId)}`}
+                    href={`/dashboard/team/roles/new?copy=${role.id}&agencyId=${encodeURIComponent(agencyId)}`}
                   >
                     {t("Customize copy")}
                   </Link>
@@ -352,7 +352,7 @@ export function AccessRecordPage({
                       role.id,
                       user?.role === "SUPER_ADMIN" ? agencyId : undefined,
                     )
-                      .then(() => router.push(`/dashboard/roles${query}`))
+                      .then(() => router.push(`/dashboard/team/roles${query}`))
                       .catch((cause) => {
                         setError(
                           cause instanceof Error
@@ -598,7 +598,7 @@ export function AccessRecordPage({
             <div className="record-form-footer">
               <Link
                 className="button button-secondary"
-                href={mode === "new" ? `/dashboard/roles${query}` : href}
+                href={mode === "new" ? `/dashboard/team/roles${query}` : href}
               >
                 {t("Cancel")}
               </Link>

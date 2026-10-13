@@ -26,6 +26,7 @@
     "prisma:studio": "prisma studio --config prisma.config.ts",
     "prisma:seed": "bun prisma/seed.ts",
     "prisma:seed:demo": "bun prisma/seed-demo.ts",
+    "platform:bootstrap": "bun scripts/bootstrap-super-admin.ts",
     "security:supabase-audit": "bun scripts/supabase-security-audit.ts",
     "typecheck": "bun run typecheck:web && bun run typecheck:api",
     "typecheck:web": "bun --cwd apps/web typecheck",

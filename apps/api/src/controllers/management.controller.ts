@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
-import { RecordStatus } from "@prisma/client";
+import { Prisma, RecordStatus } from "@prisma/client";
 import {
   createAgency,
   createAgent,
@@ -21,6 +21,9 @@ import {
   updateBranch,
 } from "../services/management.service.js";
 import { sendError } from "../utils/api-response.js";
+import { createEmailVerificationToken } from "../services/auth.service.js";
+import { sendRegistrationConfirmation } from "../services/email.service.js";
+import { environment } from "../config/env.js";
 
 const idParam = z.string().min(1);
 const querySchema = z.object({
@@ -31,6 +34,8 @@ const querySchema = z.object({
 });
 
 function handleServiceError(response: Response, error: unknown) {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")
+    return sendError(response, 409, "CONFLICT", "A record with these details already exists");
   const status = error && typeof error === "object" && "statusCode" in error ? Number((error as { statusCode?: number }).statusCode) : 500;
   const code = error && typeof error === "object" && "code" in error ? String((error as { code?: string }).code) : "INTERNAL_SERVER_ERROR";
   const message = error instanceof Error ? error.message : "Request failed";
@@ -318,6 +323,7 @@ export async function updateAgentController(request: Request, response: Response
     const payload = z.object({
       firstName: z.string().min(1).optional(),
       lastName: z.string().min(1).optional(),
+      email: z.email().optional(),
       phone: z.string().optional(),
       branchId: z.string().nullable().optional(),
       status: z.enum(["ACTIVE", "INACTIVE"]).optional(),
@@ -326,11 +332,17 @@ export async function updateAgentController(request: Request, response: Response
     const agent = await updateAgent(request.auth!, agentId, {
       firstName: payload.firstName,
       lastName: payload.lastName,
+      email: payload.email,
       phone: payload.phone || null,
       branchId: payload.branchId,
       status: payload.status ? RecordStatus[payload.status as keyof typeof RecordStatus] : undefined,
       roleId: payload.roleId,
     });
+    if (payload.email && payload.email.trim().toLowerCase() === agent.email && !agent.emailVerifiedAt) {
+      void createEmailVerificationToken(agent.id).then((token) =>
+        sendRegistrationConfirmation({ email: agent.email, firstName: agent.firstName, verificationUrl: `${environment.WEB_URL}/auth/verify-email?token=${encodeURIComponent(token)}` }),
+      ).catch((error) => console.error("Team member verification email failed", error));
+    }
     return response.json({ success: true, data: agent });
   } catch (error) {
     if (error instanceof z.ZodError) return sendError(response, 400, "INVALID_REQUEST", "Agent update payload is invalid");

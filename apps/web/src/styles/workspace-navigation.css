@@ -32,6 +32,17 @@
 html[data-density="compact"] .app-shell .content { padding: 20px; }
 html[data-density="compact"] .app-shell .data-card, html[data-density="compact"] .app-shell .privacy-card { padding: 18px; }
 html[data-density="compact"] .app-shell .data-table td { padding-block: 8px; }
+html[data-density="compact"] .app-shell .sidebar .navigation a { padding-block: 7px; }
+html[data-density="compact"] .app-shell .record-section, html[data-density="compact"] .app-shell .settings-card { padding: 16px; }
+html[data-motion="reduced"] .app-shell *, html[data-motion="reduced"] .app-shell *::before, html[data-motion="reduced"] .app-shell *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+html[data-focus="enhanced"] .app-shell :focus-visible { outline: 3px solid #bc2029 !important; outline-offset: 3px !important; box-shadow: 0 0 0 6px #fff4f4 !important; }
+.ui-preferences .preference-row > span { display: grid; grid-template-columns: 24px 1fr; column-gap: 10px; align-items: center; }
+.ui-preferences .preference-row > span .preference-help { grid-column: 2; }
+.ui-preferences .preference-row > span > svg { grid-row: span 2; color: var(--brand); }
+.billing-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.billing-overview .card { display: flex; align-items: flex-start; gap: 14px; padding: 18px; }.billing-overview svg { color: var(--brand); flex: none; }.billing-overview span { display: grid; gap: 3px; }.billing-overview small, .billing-overview em { color: var(--muted); font-size: 12px; font-style: normal; }.billing-overview strong { font-size: 20px; line-height: 1.3; }
+@media (max-width: 760px) { .billing-overview { grid-template-columns: 1fr; } }
+.billing-invoice-list { display: grid; gap: 8px; margin-top: 16px; }.billing-invoice-list > div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fafcfb; font-size: 13px; }.billing-invoice-list span { color: var(--muted); }.billing-invoice-list b { margin-left: auto; }
 @media (max-width: 1100px) {
   .app-shell .topbar { flex-wrap: wrap; gap: 12px; }
   .app-shell .topbar-actions { flex: 1 1 400px; }

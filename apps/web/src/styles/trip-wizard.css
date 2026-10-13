@@ -1,0 +1,184 @@
+.trip-wizard {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.trip-wizard-steps {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 20px 0;
+}
+.trip-wizard-steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border, #dce5e8);
+  border-radius: 10px;
+  color: #687d86;
+  font-size: 13px;
+}
+.trip-wizard-steps li span {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: #edf2f4;
+  flex: none;
+}
+.trip-wizard-steps li.active {
+  border-color: #c62828;
+  color: #102a36;
+  font-weight: 700;
+}
+.trip-wizard-steps li.active span,
+.trip-wizard-steps li.done span {
+  background: #c62828;
+  color: white;
+}
+.trip-wizard-card {
+  padding: 24px;
+}
+.trip-wizard-card h2 {
+  margin: 0 0 18px;
+}
+.trip-type-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.trip-type-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 150px;
+  padding: 20px;
+  border: 1px solid #cedcdf;
+  border-radius: 12px;
+  background: white;
+  text-align: left;
+  cursor: pointer;
+  font-size: 24px;
+}
+.trip-type-grid button strong {
+  font-size: 18px;
+}
+.trip-type-grid button span {
+  font-size: 13px;
+  color: #657981;
+}
+.trip-type-grid button.selected {
+  border: 2px solid #c62828;
+  background: #fff8f7;
+}
+.trip-route-switch {
+  display: flex;
+  gap: 22px;
+  margin: 18px 0;
+}
+.trip-route-switch label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.trip-route-summary {
+  align-self: end;
+  padding: 12px;
+  background: #f5f8f9;
+  border-radius: 8px;
+}
+.trip-stop-card {
+  border: 1px solid #dce5e8;
+  border-radius: 10px;
+  padding: 16px;
+  margin: 14px 0;
+}
+.trip-stop-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.trip-stop-heading button {
+  border: 0;
+  background: none;
+  color: #b52121;
+  cursor: pointer;
+}
+.trip-review {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.trip-review div {
+  padding: 12px;
+  border: 1px solid #e0e7e9;
+  border-radius: 8px;
+}
+.trip-review dt {
+  font-size: 12px;
+  color: #667d86;
+}
+.trip-review dd {
+  margin: 5px 0 0;
+  font-weight: 600;
+}
+.trip-warning {
+  padding: 12px;
+  border-radius: 8px;
+  background: #fff4df;
+  color: #6b4800;
+}
+.trip-wizard-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  margin-top: 28px;
+}
+@media (max-width: 700px) {
+  .trip-wizard-steps {
+    grid-template-columns: 1fr 1fr;
+  }
+  .trip-type-grid,
+  .trip-review {
+    grid-template-columns: 1fr;
+  }
+  .trip-wizard-card {
+    padding: 16px;
+  }
+}
+.tour-booking-flow {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.trip-recurrence {
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid #dce5e8;
+  border-radius: 10px;
+}
+.trip-recurrence > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.trip-recurrence fieldset {
+  margin-top: 14px;
+  border: 0;
+  padding: 0;
+}
+.trip-weekdays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.trip-weekdays label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}

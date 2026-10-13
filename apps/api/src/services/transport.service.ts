@@ -1,4 +1,4 @@
-import { BusType, Prisma, RecordStatus, TripStatus } from "@prisma/client";
+import { BusType, Prisma, RecordStatus, TripStatus, TripType } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
 import type { AuthContext } from "../types/auth.js";
 import { isBranchScoped } from "../middleware/tenant-policy.js";
@@ -579,6 +579,8 @@ async function ownedTrip(context: AuthContext, id: string) {
       bus: true,
       driver: true,
       branch: true,
+      itinerary: { orderBy: { sequence: "asc" } },
+      _count: { select: { bookings: true } },
     },
   });
   if (!trip) fail(404, "NOT_FOUND", "Trip not found");
@@ -591,21 +593,24 @@ async function validateTripResources(
   input: {
     agencyId?: string;
     branchId: string;
-    routeId: string;
-    busId: string;
-    driverId: string;
+    routeId?: string;
+    busId?: string | null;
+    driverId?: string | null;
+    type?: TripType;
+    capacity?: number;
     departureTime: string;
     arrivalTime: string;
     fare?: number;
   },
   excludeId?: string,
+  checkRouteStops = false,
 ) {
   const agencyId = scopedAgency(context, input.agencyId);
   const [branch, route, bus, driver] = await Promise.all([
     prisma.branch.findUnique({ where: { id: input.branchId } }),
-    prisma.route.findUnique({ where: { id: input.routeId } }),
-    prisma.bus.findUnique({ where: { id: input.busId } }),
-    prisma.driver.findUnique({ where: { id: input.driverId } }),
+    input.routeId ? prisma.route.findUnique({ where: { id: input.routeId }, include: { stops: { where: { status: "ACTIVE" }, include: { points: { where: { status: "ACTIVE" } } } } } }) : null,
+    input.busId ? prisma.bus.findUnique({ where: { id: input.busId } }) : null,
+    input.driverId ? prisma.driver.findUnique({ where: { id: input.driverId } }) : null,
   ]);
   if (
     !branch ||
@@ -614,13 +619,22 @@ async function validateTripResources(
     !canAgency(context, agencyId, input.branchId)
   )
     fail(403, "FORBIDDEN", "Branch is outside your tenant");
-  if (!route || route.agencyId !== agencyId)
+  if (input.routeId && (!route || route.agencyId !== agencyId))
     fail(403, "FORBIDDEN", "Route is outside your tenant");
+  if (route && route.status !== "ACTIVE" && !excludeId)
+    fail(400, "INVALID_REQUEST", "Select an active route");
+  if (input.type !== "TOUR" && route && (!excludeId || checkRouteStops)) {
+    const boarding = route.stops.filter((stop) => stop.points.some((point) => point.pointType === "BOARDING" || point.pointType === "BOTH"));
+    const dropOff = route.stops.filter((stop) => stop.points.some((point) => point.pointType === "DROP_OFF" || point.pointType === "BOTH"));
+    if (!boarding.some((start) => dropOff.some((end) => start.sequence < end.sequence)))
+      fail(400, "INVALID_REQUEST", "Transport route needs ordered boarding and drop-off stops");
+  }
+  if (input.type === "TOUR" && (!Number.isInteger(input.capacity) || (input.capacity ?? 0) < 1))
+    fail(400, "INVALID_REQUEST", "Tour capacity must be positive");
+  if (input.type !== "TOUR" && (!input.busId || !input.driverId))
+    fail(400, "INVALID_REQUEST", "Transport trips require a bus and driver");
   if (
-    !bus ||
-    bus.agencyId !== agencyId ||
-    bus.branchId !== input.branchId ||
-    bus.status !== "ACTIVE"
+    input.busId && (!bus || bus.agencyId !== agencyId || bus.branchId !== input.branchId || bus.status !== "ACTIVE")
   )
     fail(
       400,
@@ -628,10 +642,7 @@ async function validateTripResources(
       "Bus must be active and assigned to the selected branch",
     );
   if (
-    !driver ||
-    driver.agencyId !== agencyId ||
-    driver.branchId !== input.branchId ||
-    driver.status !== "ACTIVE"
+    input.driverId && (!driver || driver.agencyId !== agencyId || driver.branchId !== input.branchId || driver.status !== "ACTIVE")
   )
     fail(
       400,
@@ -651,22 +662,22 @@ async function validateTripResources(
     arrivalTime: { gt: departure },
   };
   const [busConflict, driverConflict] = await Promise.all([
-    prisma.trip.findFirst({
+    input.busId ? prisma.trip.findFirst({
       where: {
         busId: input.busId,
         status: { not: "CANCELLED" },
         ...overlap,
         ...(excludeId ? { id: { not: excludeId } } : {}),
       },
-    }),
-    prisma.trip.findFirst({
+    }) : null,
+    input.driverId ? prisma.trip.findFirst({
       where: {
         driverId: input.driverId,
         status: { not: "CANCELLED" },
         ...overlap,
         ...(excludeId ? { id: { not: excludeId } } : {}),
       },
-    }),
+    }) : null,
   ]);
   if (busConflict)
     fail(409, "CONFLICT", "The bus is already assigned to an overlapping trip");
@@ -713,7 +724,7 @@ export async function listTrips(context: AuthContext, query: ListQuery) {
     prisma.trip.count({ where }),
     prisma.trip.findMany({
       where,
-      include: { route: true, bus: true, driver: true, branch: true },
+      include: { route: true, bus: true, driver: true, branch: true, itinerary: { orderBy: { sequence: "asc" } } },
       orderBy: { departureTime: "asc" },
       skip: (page - 1) * limit,
       take: limit,
@@ -724,14 +735,30 @@ export async function listTrips(context: AuthContext, query: ListQuery) {
 export async function getTrip(context: AuthContext, id: string) {
   return ownedTrip(context, id);
 }
+type ItineraryInput = { place: string; arrivalTime: string; departureTime: string; notes?: string };
+export function itineraryRows(rows: ItineraryInput[] | undefined, departure: Date, arrival: Date) {
+  let previous = departure;
+  return (rows ?? []).map((row, index) => {
+    const start = new Date(row.arrivalTime);
+    const end = new Date(row.departureTime);
+    if (!row.place.trim() || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || start < previous || end <= start || end > arrival)
+      fail(400, "INVALID_REQUEST", `Itinerary stop ${index + 1} must have ordered times within the trip`);
+    previous = end;
+    return { sequence: index + 1, place: row.place.trim(), arrivalTime: start, departureTime: end, notes: row.notes?.trim() || null };
+  });
+}
 export async function createTrip(
   context: AuthContext,
   input: {
     agencyId?: string;
     branchId: string;
-    routeId: string;
-    busId: string;
-    driverId: string;
+    routeId?: string;
+    newRoute?: { name: string; code: string; source: string; destination: string; description?: string };
+    busId?: string | null;
+    driverId?: string | null;
+    type?: TripType;
+    capacity?: number;
+    itinerary?: ItineraryInput[];
     tripCode: string;
     travelDate: string;
     departureTime: string;
@@ -740,18 +767,38 @@ export async function createTrip(
     status?: TripStatus;
   },
 ) {
+  if (Boolean(input.routeId) === Boolean(input.newRoute))
+    fail(400, "INVALID_REQUEST", "Select a route or create a new one");
+  if (input.newRoute && !isAgencyOwner(context.role))
+    fail(403, "FORBIDDEN", "Only agency owners can create shared routes");
+  if (input.type !== "TOUR" && input.itinerary?.length)
+    fail(400, "INVALID_REQUEST", "Itinerary stops are for whole tours");
   const resources = await validateTripResources(context, input);
+  const itinerary = itineraryRows(input.itinerary, resources.departure, resources.arrival);
   try {
-    const created = await prisma.trip.create({
+    const created = await prisma.$transaction(async (tx) => {
+      const routeId = input.routeId ?? (await tx.route.create({ data: {
+        ...input.newRoute!, agencyId: resources.agencyId,
+        code: input.newRoute!.code.trim().toUpperCase(),
+        ...(input.type !== "TOUR" ? { stops: { create: [
+          { name: input.newRoute!.source.trim(), city: input.newRoute!.source.trim(), sequence: 1, points: { create: [{ pointType: "BOARDING" }] } },
+          { name: input.newRoute!.destination.trim(), city: input.newRoute!.destination.trim(), sequence: 2, points: { create: [{ pointType: "DROP_OFF" }] } },
+        ] } } : {}),
+      } })).id;
+      return tx.trip.create({
       data: {
-        ...input,
+        branchId: input.branchId, routeId, busId: input.busId ?? null, driverId: input.driverId ?? null,
+        tripCode: input.tripCode, type: input.type ?? "TRANSPORT", capacity: input.type === "TOUR" ? input.capacity : null,
         agencyId: resources.agencyId,
         travelDate: new Date(input.travelDate),
         departureTime: resources.departure,
         arrivalTime: resources.arrival,
         status: input.status ?? "SCHEDULED",
         fare: input.fare ?? 0,
+        itinerary: { create: itinerary },
       },
+      include: { itinerary: true },
+    });
     });
     await audit(context, resources.agencyId, "TRIP_CREATED", "Trip", created.id, { branchId: created.branchId, tripCode: created.tripCode, travelDate: created.travelDate.toISOString() });
     return created;
@@ -853,8 +900,11 @@ export async function updateTrip(
   input: Partial<{
     branchId: string;
     routeId: string;
-    busId: string;
-    driverId: string;
+    busId: string | null;
+    driverId: string | null;
+    type: TripType;
+    capacity: number | null;
+    itinerary: ItineraryInput[];
     tripCode: string;
     travelDate: string;
     departureTime: string;
@@ -868,23 +918,56 @@ export async function updateTrip(
     agencyId: current.agencyId,
     branchId: input.branchId ?? current.branchId,
     routeId: input.routeId ?? current.routeId,
-    busId: input.busId ?? current.busId,
-    driverId: input.driverId ?? current.driverId,
+    busId: input.busId === undefined ? current.busId : input.busId,
+    driverId: input.driverId === undefined ? current.driverId : input.driverId,
+    type: input.type ?? current.type,
+    capacity: input.capacity ?? current.capacity ?? undefined,
     departureTime: input.departureTime ?? current.departureTime.toISOString(),
     arrivalTime: input.arrivalTime ?? current.arrivalTime.toISOString(),
     fare: input.fare ?? Number(current.fare),
   };
-  const resources = await validateTripResources(context, merged, id);
+  const resources = await validateTripResources(context, merged, id, merged.routeId !== current.routeId || merged.type !== current.type);
+  if (merged.type !== "TOUR" && input.itinerary?.length)
+    fail(400, "INVALID_REQUEST", "Itinerary stops are for whole tours");
+  if (merged.type === "TOUR") itineraryRows(input.itinerary ?? current.itinerary.map((row) => ({ place: row.place, arrivalTime: row.arrivalTime.toISOString(), departureTime: row.departureTime.toISOString(), notes: row.notes ?? undefined })), resources.departure, resources.arrival);
+  const itinerary = input.itinerary === undefined ? undefined : itineraryRows(input.itinerary, resources.departure, resources.arrival);
+  if (current.type !== (input.type ?? current.type) && await prisma.booking.count({ where: { tripId: id } }))
+    fail(409, "CONFLICT", "Trip type cannot change after bookings exist");
+  if (merged.type === "TOUR") {
+    const [booked, held] = await Promise.all([
+      prisma.bookingPassenger.count({ where: { booking: { tripId: id, status: "CONFIRMED" } } }),
+      prisma.tourHold.aggregate({ where: { tripId: id, expiresAt: { gt: new Date() } }, _sum: { quantity: true } }),
+    ]);
+    if (booked + (held._sum.quantity ?? 0) > (merged.capacity ?? 0))
+      fail(409, "CONFLICT", "Capacity cannot be lower than booked or held places");
+  }
   try {
-    const updated = await prisma.trip.update({
+    const updated = await prisma.$transaction(async (tx) => {
+      if (merged.type === "TOUR") {
+        await tx.$queryRaw`SELECT id FROM "Trip" WHERE id = ${id} FOR UPDATE`;
+        const [booked, held] = await Promise.all([
+          tx.bookingPassenger.count({ where: { booking: { tripId: id, status: "CONFIRMED" } } }),
+          tx.tourHold.aggregate({ where: { tripId: id, expiresAt: { gt: new Date() } }, _sum: { quantity: true } }),
+        ]);
+        if (booked + (held._sum.quantity ?? 0) > (merged.capacity ?? 0))
+          fail(409, "CONFLICT", "Capacity cannot be lower than booked or held places");
+      }
+      if (itinerary) await tx.tripItineraryStop.deleteMany({ where: { tripId: id } });
+      return tx.trip.update({
       where: { id },
       data: {
-        ...input,
+        branchId: input.branchId, routeId: input.routeId,
+        busId: input.busId, driverId: input.driverId,
+        tripCode: input.tripCode, type: input.type, capacity: merged.type === "TRANSPORT" ? null : input.capacity,
+        status: input.status, fare: input.fare,
         agencyId: current.agencyId,
         travelDate: input.travelDate ? new Date(input.travelDate) : undefined,
         departureTime: resources.departure,
         arrivalTime: resources.arrival,
+        ...(itinerary ? { itinerary: { create: itinerary } } : {}),
       },
+      include: { itinerary: { orderBy: { sequence: "asc" } } },
+    });
     });
     await audit(context, current.agencyId, "TRIP_UPDATED", "Trip", updated.id, { branchId: updated.branchId, tripCode: updated.tripCode });
     return updated;

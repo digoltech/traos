@@ -52,6 +52,18 @@ The Prisma schema and migrations include the current tenant, transport, booking,
 
 To populate the existing development accounts with a realistic example, run `bun run prisma:seed:demo`. It adds routes, stops, boarding points, buses, drivers, seat layouts, finance settings, seven days of upcoming trips, and two bookings with passengers and payments. The sample data belongs to the `agency-a` and `agency-b` development tenants; the bookings are visible to the `agent.a1@aone.local` account. The command preserves login accounts and existing demo records when run again. It is disabled when `NODE_ENV=production`.
 
+Create the first production platform owner once, after migrations, with environment variables rather than the development seed:
+
+```bash
+SUPER_ADMIN_EMAIL=owner@example.com \
+SUPER_ADMIN_PASSWORD='Replace-With-A-Unique-Strong-Password-2026!' \
+SUPER_ADMIN_FIRST_NAME=Platform \
+SUPER_ADMIN_LAST_NAME=Owner \
+bun run platform:bootstrap
+```
+
+The command requires a 12-character password with upper and lower case letters, a number, and a symbol. It refuses to create a second platform owner. The owner signs in through the normal login page and is routed to the separate `/platform` console.
+
 ## Running the applications
 
 ```bash
@@ -64,7 +76,7 @@ The frontend is a native Next.js App Router application. Navigation uses Next li
 
 The frontend design system uses shadcn/ui conventions with `class-variance-authority`, `clsx`, and `tailwind-merge`. Its visual language uses red, deep green, white, and warm neutral tones. Typography uses Space Grotesk for headings, Manrope for interface copy, and IBM Plex Mono for route and operational metrics.
 
-The API health endpoint is `GET http://localhost:4000/api/health` and returns `{ "success": true, "message": "API is running" }`. The Super Admin dashboard summarizes agencies, branches, agents, buses, drivers, routes, and trips.
+The API health endpoint is `GET http://localhost:4000/api/health` and returns `{ "success": true, "message": "API is running" }`. The platform owner console summarizes agencies, branches, employees, buses, routes, and trips, with separate agency lifecycle, billing, privacy, and audit workspaces.
 
 Bus seat layouts, trip fares, agency discount caps, finance settings, payments, cancellations, refunds, commissions, settlements, and ledger entries are stored in PostgreSQL and shared across authorized users. Payments and refunds are recorded manually; no payment gateway is configured. Cancellation requires agency-configured tiers. Finance reports include tenant-scoped revenue, occupancy, cancellation, refund, commission, settlement, and ledger data, with CSV and PDF downloads.
 

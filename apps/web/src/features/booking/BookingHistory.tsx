@@ -1,5 +1,6 @@
 "use client";
 import { DataTable } from "../../ui/DataTable";
+import { useTablePageSize } from "../../ui/useTablePageSize";
 import { LocalizedValue } from "../../i18n/LocalizedValue";
 import { localizeText } from "../../i18n/errors";
 import { formatDecimal, getFormattingLocale } from "../../i18n/format-client";
@@ -23,6 +24,7 @@ export function BookingHistory({
   initialSearch?: string;
 }) {
   const { user } = useAuth();
+  const preferredPageSize = useTablePageSize();
   const [pnr, setPnr] = useState(initialSearch);
   const [tripCode, setTripCode] = useState("");
   const [date, setDate] = useState("");
@@ -39,7 +41,7 @@ export function BookingHistory({
     try {
       const result = await getBookings({
         page: String(page),
-        limit: compact ? "5" : "20",
+        limit: String(compact ? 5 : preferredPageSize),
         search: pnr,
         tripCode,
         date,
@@ -56,7 +58,7 @@ export function BookingHistory({
     } finally {
       setLoading(false);
     }
-  }, [compact, date, page, pnr, tripCode]);
+  }, [compact, date, page, pnr, tripCode, preferredPageSize]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 200);
@@ -128,20 +130,20 @@ export function BookingHistory({
         }
         pagination={{
           page,
-          pageSize: compact ? 5 : 20,
+          pageSize: compact ? 5 : preferredPageSize,
           total,
           totalPages: pages,
           onPageChange: setPage,
         }}
         columns={[
-          { id: "0", header: "PNR" },
-          { id: "1", header: "Trip" },
-          { id: "2", header: "Route" },
-          { id: "3", header: "Travel date" },
-          { id: "4", header: "Passengers" },
-          { id: "5", header: "Total" },
-          { id: "6", header: "Status" },
-          { id: "7", header: "Actions" },
+          { id: "0", header: "PNR", sortValue: (row: BookingRecord) => row.pnr },
+          { id: "1", header: "Trip", sortValue: (row: BookingRecord) => row.trip.tripCode },
+          { id: "2", header: "Route", sortValue: (row: BookingRecord) => `${row.trip.route.source} ${row.trip.route.destination}` },
+          { id: "3", header: "Travel date", sortValue: (row: BookingRecord) => row.trip.travelDate },
+          { id: "4", header: "Passengers", sortValue: (row: BookingRecord) => row.passengers.length },
+          { id: "5", header: "Total", sortValue: (row: BookingRecord) => Number(row.totalAmount) },
+          { id: "6", header: "Status", sortValue: (row: BookingRecord) => row.status },
+          { id: "7", header: "Actions", sortable: false },
         ]}
         renderRow={(row) => (
           <tr key={row.id}>

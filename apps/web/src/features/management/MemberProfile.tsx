@@ -18,6 +18,10 @@ import {
   uploadUserDocument,
   deleteUserDocument,
   saveUserPersonalDetails,
+  updateAgent,
+  getBranches,
+  getWorkspaceRoles,
+  type WorkspaceRole,
   type TeamMemberProfile,
   type UserDocument,
   type UserPersonalDetails,
@@ -81,6 +85,9 @@ export function MemberProfile({
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [saving, setSaving] = useState(false);
+  const [core, setCore] = useState({ firstName: "", lastName: "", email: "", phone: "", status: "ACTIVE", branchId: "", roleId: "" });
+  const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
+  const [roles, setRoles] = useState<WorkspaceRole[]>([]);
   const [tab, setTab] = useState("overview");
   const [details, setDetails] = useState<UserPersonalDetails>({
     dateOfBirth: null,
@@ -108,7 +115,12 @@ export function MemberProfile({
       .then(([profile, files]) => {
         if (!active) return;
         setMember(profile);
+        setCore({ firstName: profile.firstName, lastName: profile.lastName, email: profile.email, phone: profile.phone ?? "", status: profile.status, branchId: profile.branchId ?? "", roleId: profile.role.id });
         setDocuments(files);
+        if (editPersonal) {
+          void getBranches(profile.agencyId).then((items) => setBranches(items as { id: string; name: string }[])).catch(() => undefined);
+          void getWorkspaceRoles(user?.role === "SUPER_ADMIN" ? profile.agencyId : undefined).then((data) => setRoles(data.roles)).catch(() => undefined);
+        }
         if (profile.personalDetails)
           setDetails({
             ...profile.personalDetails,
@@ -130,19 +142,30 @@ export function MemberProfile({
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, editPersonal, user?.role]);
   async function saveDetails(event: FormEvent) {
     event.preventDefault();
     if (!canWrite || saving) return;
+    if (!(await confirm({ title: "Save team member changes?", description: core.email !== member?.email ? `The sign-in email will change to ${core.email}. The member will need to verify the new address.` : "Review the updated contact, assignment and personal details before saving.", confirmLabel: "Save changes" }))) return;
     setSaving(true);
     setError("");
     setSuccess("");
     try {
+      const changes: Record<string, unknown> = {};
+      if (core.firstName.trim() !== member?.firstName) changes.firstName = core.firstName.trim();
+      if (core.lastName.trim() !== member?.lastName) changes.lastName = core.lastName.trim();
+      if (core.email.trim().toLowerCase() !== member?.email) changes.email = core.email.trim().toLowerCase();
+      if (core.phone.trim() !== (member?.phone ?? "")) changes.phone = core.phone.trim();
+      if (core.status !== member?.status) changes.status = core.status;
+      if ((core.branchId || null) !== member?.branchId) changes.branchId = core.branchId || null;
+      if (core.roleId !== member?.role.id) changes.roleId = core.roleId;
+      if (Object.keys(changes).length) await updateAgent(id, changes);
       const saved = await saveUserPersonalDetails(id, details);
+      const refreshed = await getTeamMemberProfile(id);
       setMember((current) =>
-        current ? { ...current, personalDetails: saved } : current,
+        current ? { ...refreshed, personalDetails: saved } : current,
       );
-      setSuccess(t("Personal information saved."));
+      setSuccess(t("Team member changes saved."));
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -300,6 +323,17 @@ export function MemberProfile({
         (editPersonal ? (
           canWrite ? (
             <form className="record-form" onSubmit={saveDetails}>
+              <RecordSection title="Account and assignment" description="Update identity, contact details and workspace access.">
+                <div className="record-form-grid">
+                  <label>{t("First name")}<input required value={core.firstName} onChange={(event) => setCore((value) => ({ ...value, firstName: event.target.value }))} /></label>
+                  <label>{t("Last name")}<input required value={core.lastName} onChange={(event) => setCore((value) => ({ ...value, lastName: event.target.value }))} /></label>
+                  <label>{t("Email")}<input type="email" required value={core.email} onChange={(event) => setCore((value) => ({ ...value, email: event.target.value }))} /></label>
+                  <label>{t("Phone")}<input type="tel" value={core.phone} onChange={(event) => setCore((value) => ({ ...value, phone: event.target.value }))} /></label>
+                  <label>{t("Status")}<select value={core.status} onChange={(event) => setCore((value) => ({ ...value, status: event.target.value }))}><option value="ACTIVE">{t("Active")}</option><option value="INACTIVE">{t("Inactive")}</option></select></label>
+                  <label>{t("Branch")}<select value={core.branchId} onChange={(event) => setCore((value) => ({ ...value, branchId: event.target.value }))}><option value="">{t("Agency wide")}</option>{branches.map((branch) => <option value={branch.id} key={branch.id}>{branch.name}</option>)}</select></label>
+                  <label>{t("Role")}<select value={core.roleId} onChange={(event) => setCore((value) => ({ ...value, roleId: event.target.value }))}>{roles.length ? roles.map((role) => <option value={role.id} key={role.id}>{role.name}</option>) : <option value={core.roleId}>{member.role.name}</option>}</select></label>
+                </div>
+              </RecordSection>
               <RecordSection
                 title="Personal information"
                 description="Keep contact, address and emergency details up to date."
@@ -549,7 +583,7 @@ export function MemberProfile({
                   <div className="member-access-actions">
                     <Link
                       className="button button-secondary"
-                      href={`/dashboard/roles/${member.role.id}?agencyId=${member.agencyId}`}
+                      href={`/dashboard/team/roles/${member.role.id}?agencyId=${member.agencyId}`}
                     >
                       {t("View role")}
                       <ArrowUpRight size={15} />
@@ -557,7 +591,7 @@ export function MemberProfile({
                     {member.id !== user.id && (
                       <Link
                         className="button button-primary"
-                        href={`/dashboard/roles/members/${id}/edit?agencyId=${member.agencyId}`}
+                        href={`/dashboard/team/roles/members/${id}/edit?agencyId=${member.agencyId}`}
                       >
                         {t("Change role & permissions")}
                       </Link>

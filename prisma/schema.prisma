@@ -43,6 +43,11 @@ enum TripStatus {
   CANCELLED
 }
 
+enum TripType {
+  TRANSPORT
+  TOUR
+}
+
 enum PointType {
   BOARDING
   DROP_OFF
@@ -444,8 +449,10 @@ model Trip {
   agencyId      String
   branchId      String
   routeId       String
-  busId         String
-  driverId      String
+  busId         String?
+  driverId      String?
+  type          TripType   @default(TRANSPORT)
+  capacity      Int?
   tripCode      String
   travelDate    DateTime   @db.Date
   departureTime DateTime
@@ -457,8 +464,10 @@ model Trip {
   agency        Agency     @relation(fields: [agencyId], references: [id], onDelete: Cascade)
   branch        Branch     @relation(fields: [branchId], references: [id], onDelete: Restrict)
   route         Route      @relation(fields: [routeId], references: [id], onDelete: Restrict)
-  bus           Bus        @relation(fields: [busId], references: [id], onDelete: Restrict)
-  driver        Driver     @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  bus           Bus?       @relation(fields: [busId], references: [id], onDelete: Restrict)
+  driver        Driver?    @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  itinerary     TripItineraryStop[]
+  tourHolds     TourHold[]
   seats         TripSeat[]
   bookings      Booking[]
 
@@ -472,6 +481,31 @@ model Trip {
   @@index([routeId])
   @@index([tripCode(ops: raw("gin_trgm_ops"))], type: Gin, map: "Trip_tripCode_trgm_idx")
 
+}
+
+model TripItineraryStop {
+  id            String   @id @default(cuid())
+  tripId        String
+  sequence      Int
+  place         String
+  arrivalTime   DateTime
+  departureTime DateTime
+  notes         String?
+  trip          Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, sequence])
+}
+
+model TourHold {
+  id        String   @id @default(cuid())
+  tripId    String
+  token     String   @unique
+  heldById  String
+  quantity  Int
+  expiresAt DateTime
+  trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([tripId, expiresAt])
 }
 
 model PasswordResetOtp {
@@ -528,8 +562,8 @@ model Booking {
   branchId            String
   tripId              String
   bookedById          String
-  boardingStopId      String
-  dropOffStopId       String
+  boardingStopId      String?
+  dropOffStopId       String?
   status              BookingStatus        @default(CONFIRMED)
   currency            String               @default("INR")
   baseFare            Decimal              @db.Decimal(10, 2)
@@ -546,8 +580,8 @@ model Booking {
   createdAt           DateTime             @default(now())
   agency              Agency               @relation(fields: [agencyId], references: [id], onDelete: Restrict)
   trip                Trip                 @relation(fields: [tripId], references: [id], onDelete: Restrict)
-  boardingStop        Stop                 @relation("BookingBoardingStop", fields: [boardingStopId], references: [id], onDelete: Restrict)
-  dropOffStop         Stop                 @relation("BookingDropOffStop", fields: [dropOffStopId], references: [id], onDelete: Restrict)
+  boardingStop        Stop?                @relation("BookingBoardingStop", fields: [boardingStopId], references: [id], onDelete: Restrict)
+  dropOffStop         Stop?                @relation("BookingDropOffStop", fields: [dropOffStopId], references: [id], onDelete: Restrict)
   passengers          BookingPassenger[]
   seats               TripSeat[]
   payments            PaymentRecord[]
@@ -570,7 +604,7 @@ model Booking {
 model BookingPassenger {
   id                String  @id @default(cuid())
   bookingId         String
-  seatName          String
+  seatName          String?
   firstName         String
   lastName          String
   age               Int

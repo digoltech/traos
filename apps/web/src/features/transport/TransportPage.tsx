@@ -1,5 +1,6 @@
 "use client";
 import { DataTable } from "../../ui/DataTable";
+import { useTablePageSize } from "../../ui/useTablePageSize";
 import { localizeText } from "../../i18n/errors";
 import { Translate } from "../../i18n/Translate";
 
@@ -36,6 +37,7 @@ const copy = {
 } as const;
 
 export function TransportPage({ resource }: { resource: Resource }) {
+  const pageSize = useTablePageSize();
   const { user } = useAuth();
   const [rows, setRows] = useState<Row[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
@@ -57,6 +59,7 @@ export function TransportPage({ resource }: { resource: Resource }) {
         resource === "buses"
           ? await getBuses({
               page: String(page),
+              limit: String(pageSize),
               search,
               status: statusFilter,
               branchId: branchFilter,
@@ -65,12 +68,14 @@ export function TransportPage({ resource }: { resource: Resource }) {
           : resource === "drivers"
             ? await getDrivers({
                 page: String(page),
+                limit: String(pageSize),
                 search,
                 status: statusFilter,
                 branchId: branchFilter,
               })
             : await getRoutes({
                 page: String(page),
+                limit: String(pageSize),
                 search,
                 status: statusFilter,
               });
@@ -86,7 +91,7 @@ export function TransportPage({ resource }: { resource: Resource }) {
     } finally {
       setLoading(false);
     }
-  }, [resource, page, search, statusFilter, branchFilter, busTypeFilter]);
+  }, [resource, page, pageSize, search, statusFilter, branchFilter, busTypeFilter]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void load();
@@ -171,7 +176,7 @@ export function TransportPage({ resource }: { resource: Resource }) {
         ]}
         pagination={{
           page,
-          pageSize: 20,
+          pageSize,
           total,
           totalPages: pages,
           onPageChange: setPage,
@@ -196,7 +201,12 @@ export function TransportPage({ resource }: { resource: Resource }) {
               : ["Route", "Code", "From", "To", "Stops"]),
           "Status",
           "Actions",
-        ].map((header) => ({ id: header, header }))}
+        ].map((header) => ({ id: header, header, sortable: header !== "Actions", sortValue: (row: Row) => {
+          if (header === "Status") return row.status;
+          if (resource === "buses") { const bus = row as Bus; return ({ Bus: bus.busNumber, Registration: bus.registrationNumber, Type: bus.busType, Seats: bus.totalSeats, Branch: bus.branch.name } as Record<string, string | number>)[header] ?? ""; }
+          if (resource === "drivers") { const driver = row as Driver; return ({ Name: `${driver.firstName} ${driver.lastName}`, Phone: driver.phone, License: driver.licenseNumber, Branch: driver.branch.name } as Record<string, string | number>)[header] ?? ""; }
+          const route = row as Route; return ({ Route: route.name, Code: route.code, From: route.source, To: route.destination, Stops: route._count?.stops ?? 0 } as Record<string, string | number>)[header] ?? "";
+        } }))}
         renderRow={(row) => (
           <tr key={row.id}>
             {resource === "buses" ? (

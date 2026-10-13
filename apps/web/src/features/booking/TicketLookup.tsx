@@ -1,26 +1,35 @@
 "use client";
 import { useId, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
 import { Search, Ticket } from "lucide-react";
 import Link from "next/link";
 import { getBookings, type BookingRecord } from "../auth/services/api-client";
 import { useFormattingLocale } from "../../i18n/format-client";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { Button } from "../../ui/Button";
+import { DataTable } from "../../ui/DataTable";
+import { useTablePageSize } from "../../ui/useTablePageSize";
 import "../../styles/ticket.css";
 import "../../styles/booking-flow.css";
 export function TicketLookup() {
   const t = useTranslations();
   const locale = useFormattingLocale();
-  const router = useRouter();
+  const pageSize = useTablePageSize();
   const id = useId();
   const [pnr, setPnr] = useState("");
   const [matches, setMatches] = useState<BookingRecord[]>([]);
   const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [status, setStatus] = useState("");
+  const [travelDate, setTravelDate] = useState("");
+  const [sortBy, setSortBy] = useState("createdAt");
+  const [sortOrder, setSortOrder] = useState("desc");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function search(event: FormEvent) {
     event.preventDefault();
+    await loadPage(1);
+  }
+  async function loadPage(nextPage: number) {
     if (busy) return;
     const value = pnr.trim();
     setPnr(value);
@@ -28,13 +37,10 @@ export function TicketLookup() {
     setBusy(true);
     setMatches([]);
     try {
-      const result = await getBookings({ search: value, limit: "20" });
+      const result = await getBookings({ search: value, limit: String(pageSize), page: String(nextPage), status, date: travelDate, sortBy, sortOrder });
       setTotal(result.meta.total);
-      if (result.data.length === 1)
-        router.push(
-          `/dashboard/bookings/${encodeURIComponent(result.data[0].pnr)}`,
-        );
-      else if (!result.data.length)
+      setPage(nextPage);
+      if (!result.data.length)
         setError("No tickets found for this search.");
       else setMatches(result.data);
     } catch (cause) {
@@ -76,6 +82,12 @@ export function TicketLookup() {
             {t("Find ticket")}
           </Button>
         </div>
+        <div className="ticket-lookup-filters">
+          <label>{t("Status")}<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">{t("All statuses")}</option><option value="CONFIRMED">{t("Confirmed")}</option><option value="CANCELLED">{t("Cancelled")}</option></select></label>
+          <label>{t("Travel date")}<input type="date" value={travelDate} onChange={(event) => setTravelDate(event.target.value)} /></label>
+          <label>{t("Sort by")}<select value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="createdAt">{t("Booked date")}</option><option value="travelDate">{t("Travel date")}</option><option value="pnr">{t("PNR")}</option><option value="totalAmount">{t("Total")}</option><option value="status">{t("Status")}</option></select></label>
+          <label>{t("Order")}<select value={sortOrder} onChange={(event) => setSortOrder(event.target.value)}><option value="desc">{t("Descending")}</option><option value="asc">{t("Ascending")}</option></select></label>
+        </div>
         <p id={`${id}-help`} className="ticket-lookup-help">
           {t("Enter any of these details to find matching passenger tickets.")}
         </p>
@@ -94,32 +106,15 @@ export function TicketLookup() {
           <p>
             {total} {t("matching tickets")}
           </p>
-          {matches.map((booking) => (
-            <Link
-              key={booking.id}
-              href={`/dashboard/bookings/${encodeURIComponent(booking.pnr)}`}
-              className="record-related-link"
-            >
-              <span>
-                <strong>{booking.pnr}</strong>
-                <small>
-                  {booking.trip.route.source} → {booking.trip.route.destination}{" "}
-                  · {new Date(booking.trip.travelDate).toLocaleDateString(locale, { timeZone: "UTC" })} ·{" "}
-                  {booking.passengers
-                    .map((passenger) => passenger.firstName)
-                    .join(", ")}
-                </small>
-              </span>
-              <span>{t(booking.status)} →</span>
-            </Link>
-          ))}
-          {total > matches.length && (
-            <Link
-              href={`/dashboard/bookings?search=${encodeURIComponent(pnr.trim())}`}
-            >
-              {t("View all results")}
-            </Link>
-          )}
+          <DataTable title="Matching tickets" data={matches} rowKey={(booking) => booking.id} hideSearch hideSorting pagination={{ page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)), onPageChange: (next) => void loadPage(next) }}
+            columns={[
+              { id: "pnr", header: "PNR", sortValue: (row) => row.pnr, render: (row) => <Link href={`/dashboard/bookings/${encodeURIComponent(row.pnr)}`}>{row.pnr}</Link> },
+              { id: "passenger", header: "Passengers", sortValue: (row) => row.passengers.map((passenger) => `${passenger.firstName} ${passenger.lastName}`).join(", "), render: (row) => row.passengers.map((passenger) => `${passenger.firstName} ${passenger.lastName}`).join(", ") },
+              { id: "route", header: "Journey", sortValue: (row) => `${row.trip.route.source} ${row.trip.route.destination}`, render: (row) => `${row.trip.route.source} → ${row.trip.route.destination}` },
+              { id: "date", header: "Travel date", sortValue: (row) => row.trip.travelDate, render: (row) => new Date(row.trip.travelDate).toLocaleDateString(locale, { timeZone: "UTC" }) },
+              { id: "status", header: "Status", sortValue: (row) => row.status, filterValue: (row) => row.status, render: (row) => t(row.status) },
+            ]}
+          />
         </div>
       )}
     </section>
