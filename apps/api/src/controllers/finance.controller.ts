@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
+import ExcelJS from "exceljs";
 import * as service from "../services/finance.service.js";
 import { sendError } from "../utils/api-response.js";
 export const people = (req: Request, res: Response) =>
@@ -68,6 +69,25 @@ export const bookingFinance = (req: Request, res: Response) =>
       z.string().min(1).parse(req.params.pnr),
     ),
   );
+export const cancellationQuote = (req: Request, res: Response) =>
+  run(res, () =>
+    service.getCancellationQuote(
+      req.auth!,
+      z.string().min(1).parse(req.params.id),
+      {
+        mode: z
+          .enum(["NONE", "FIXED"])
+          .default("NONE")
+          .parse(req.query.chargeMode),
+        amount: z.coerce
+          .number()
+          .min(0)
+          .multipleOf(0.01)
+          .optional()
+          .parse(req.query.chargeAmount),
+      },
+    ),
+  );
 export const payment = (req: Request, res: Response) =>
   run(res, () =>
     service.recordPayment(
@@ -84,13 +104,20 @@ export const payment = (req: Request, res: Response) =>
   );
 export const cancellation = (req: Request, res: Response) =>
   run(res, async () => {
+    const input = z
+      .object({
+        reason: z.string().max(500).optional(),
+        chargeMode: z.enum(["NONE", "FIXED"]).default("NONE"),
+        chargeAmount: z.number().min(0).multipleOf(0.01).optional(),
+      })
+      .parse(req.body);
     const result = await service.cancelBooking(
       req.auth!,
       z.string().min(1).parse(req.params.id),
-      z.object({ reason: z.string().max(500).optional() }).parse(req.body)
-        .reason,
+      input.reason,
+      { mode: input.chargeMode, amount: input.chargeAmount },
     );
-    void sendBookingNotifications(
+    await sendBookingNotifications(
       result.bookingId,
       "CANCELLATION_APPROVED",
     ).catch((error) =>
@@ -130,6 +157,15 @@ export const settlement = (req: Request, res: Response) =>
 export const ledger = (req: Request, res: Response) =>
   run(res, () =>
     service.listLedger(
+      req.auth!,
+      reportDate(req, "from"),
+      reportDate(req, "to"),
+      reportFilters(req),
+    ),
+  );
+export const cancellationActivity = (req: Request, res: Response) =>
+  run(res, () =>
+    service.getCancellationActivity(
       req.auth!,
       reportDate(req, "from"),
       reportDate(req, "to"),
@@ -182,52 +218,99 @@ export const reports = (req: Request, res: Response) =>
   );
 export async function exportReport(req: Request, res: Response) {
   try {
-    const report = await service.getReports(
-      req.auth!,
-      reportDate(req, "from"),
-      reportDate(req, "to"),
-      reportFilters(req),
-      { allBookings: true },
-    );
-    const rows = [
-      [
-        "PNR",
-        "Created",
-        "Status",
-        "Amount",
-        "GST",
-        "Commission",
-        "Cancellation fee",
-        "Refund eligible",
-        "Refund paid",
-      ],
-      ...report.bookings.map((b) => [
-        b.pnr,
-        b.createdAt.toISOString(),
-        b.status,
-        Number(b.totalAmount).toFixed(2),
-        Number(b.taxAmount).toFixed(2),
-        Number(b.commissionAmount).toFixed(2),
-        Number(b.cancellation?.feeAmount ?? 0).toFixed(2),
-        Number(b.cancellation?.eligibleRefund ?? 0).toFixed(2),
-        b.refunds
-          .reduce((sum, item) => sum + Number(item.amount), 0)
-          .toFixed(2),
-      ]),
-    ];
+    const from = reportDate(req, "from");
+    const to = reportDate(req, "to");
+    const filters = reportFilters(req);
+    const activity =
+      req.query.reportType === "cancellations"
+        ? await service.getCancellationActivity(req.auth!, from, to, filters)
+        : null;
+    const report = activity
+      ? null
+      : await service.getReports(req.auth!, from, to, filters, {
+          allBookings: true,
+          search: z.string().trim().max(100).optional().parse(req.query.search),
+          status: z
+            .enum(["CONFIRMED", "CANCELLED"])
+            .optional()
+            .parse(req.query.status),
+        });
+    const rows = activity
+      ? [
+          [
+            "PNR",
+            "Event date",
+            "Type",
+            "Booking total",
+            "Cancellation fee",
+            "Refund eligible",
+            "Amount",
+            "Method",
+            "Reference",
+          ],
+          ...activity.map((item) => [
+            item.pnr,
+            item.date.toISOString(),
+            item.type,
+            Number(item.bookingTotal).toFixed(2),
+            Number(item.feeAmount ?? 0).toFixed(2),
+            Number(item.eligibleRefund ?? 0).toFixed(2),
+            Number(item.amount).toFixed(2),
+            item.method ?? "",
+            item.reference ?? "",
+          ]),
+        ]
+      : [
+          [
+            "PNR",
+            "Created",
+            "Status",
+            "Amount",
+            "GST",
+            "Commission",
+            "Cancellation fee",
+            "Refund eligible",
+            "Refund recorded",
+          ],
+          ...report!.bookings.map((b) => [
+            b.pnr,
+            b.createdAt.toISOString(),
+            b.status,
+            Number(b.totalAmount).toFixed(2),
+            Number(b.taxAmount).toFixed(2),
+            Number(b.commissionAmount).toFixed(2),
+            Number(b.cancellation?.feeAmount ?? 0).toFixed(2),
+            Number(b.cancellation?.eligibleRefund ?? 0).toFixed(2),
+            b.refunds
+              .reduce((sum, item) => sum + Number(item.amount), 0)
+              .toFixed(2),
+          ]),
+        ];
     const kind = req.params.format;
     if (kind === "excel") {
-      const body = rows
-        .map((row) =>
-          row.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(","),
-        )
-        .join("\r\n");
-      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      const workbook = new ExcelJS.Workbook();
+      const sheet = workbook.addWorksheet(activity ? "Cancellations" : "Bookings", {
+        views: [{ state: "frozen", ySplit: 1 }],
+      });
+      sheet.addRows(rows);
+      sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+      sheet.getRow(1).fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FF17334A" },
+      };
+      sheet.getRow(1).height = 24;
+      sheet.columns.forEach((column, index) => {
+        column.width = Math.min(32, Math.max(14, ...rows.map((row) => String(row[index] ?? "").length + 2)));
+      });
+      sheet.autoFilter = `A1:${String.fromCharCode(64 + rows[0]!.length)}1`;
+      const body = await workbook.xlsx.writeBuffer();
+      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
       res.setHeader(
         "Content-Disposition",
-        "attachment; filename=finance-report.csv",
+        `attachment; filename=${activity ? "cancellation-refund" : "finance"}-report.xlsx`,
       );
-      return res.send(`\uFEFF${body}`);
+      return res.send(Buffer.from(body));
     }
     if (kind !== "pdf")
       return sendError(
@@ -236,7 +319,9 @@ export async function exportReport(req: Request, res: Response) {
         "INVALID_FORMAT",
         "Export format must be excel or pdf",
       );
-    const lines = rows.map((row) => row.join("  |  ").slice(0, 110));
+    const lines = rows.flatMap(
+      (row) => row.join("  |  ").replace(/\s+/g, " ").match(/.{1,100}/g) ?? [""],
+    );
     const pages = Array.from(
       { length: Math.max(1, Math.ceil(lines.length / 48)) },
       (_, page) => lines.slice(page * 48, (page + 1) * 48),
@@ -274,7 +359,7 @@ export async function exportReport(req: Request, res: Response) {
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader(
       "Content-Disposition",
-      "attachment; filename=finance-report.pdf",
+      `attachment; filename=${activity ? "cancellation-refund" : "finance"}-report.pdf`,
     );
     return res.send(Buffer.from(pdf));
   } catch (error) {

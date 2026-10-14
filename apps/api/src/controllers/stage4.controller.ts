@@ -55,9 +55,21 @@ export const markRead = (req: Request, res: Response) =>
     service.markNotificationRead(req.auth!, id.parse(req.params.id)),
   );
 export const markUnread = (req: Request, res: Response) =>
-  run(res, () => service.updateNotificationState(req.auth!, id.parse(req.params.id), "unread"));
+  run(res, () =>
+    service.updateNotificationState(
+      req.auth!,
+      id.parse(req.params.id),
+      "unread",
+    ),
+  );
 export const deleteNotification = (req: Request, res: Response) =>
-  run(res, () => service.updateNotificationState(req.auth!, id.parse(req.params.id), "delete"));
+  run(res, () =>
+    service.updateNotificationState(
+      req.auth!,
+      id.parse(req.params.id),
+      "delete",
+    ),
+  );
 export const requestCancellation = (req: Request, res: Response) =>
   run(
     res,
@@ -81,6 +93,8 @@ export const cancellationRequests = (req: Request, res: Response) =>
             .object({
               approve: z.boolean(),
               note: z.string().max(500).optional(),
+              chargeMode: z.enum(["NONE", "FIXED"]).default("NONE"),
+              chargeAmount: z.number().min(0).multipleOf(0.01).optional(),
             })
             .parse(req.body),
         ),

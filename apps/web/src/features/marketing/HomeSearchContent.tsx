@@ -7,7 +7,7 @@ const questions = [
   { question: "What is Digol TravelOS?", answer: "Digol TravelOS is bus booking and travel agency management software. It brings trip schedules, seat reservations, passenger details, fleet records, branch teams and financial records into one workspace." },
   { question: "How does the ticket booking workflow work?", answer: "Staff choose a route and trip, review available buses and timings, select seats, enter required passenger details and record payment. Tickets can be searched using PNR, passenger email or phone number." },
   { question: "Can an agency manage multiple branches?", answer: "Yes. An agency owner manages all branches and appoints branch admins. Branch admins manage employees in their own branch, while employees work on their branch’s operational records." },
-  { question: "Does Digol TravelOS process online payments?", answer: "The current workflow records manual payments, refunds and settlements. Recording a payment does not charge a card or connect an online payment gateway." },
+  { question: "Does Digol TravelOS process online payments?", answer: "The workflow records payments and settlements, and cancellation automatically creates a refund record. It does not charge a card, send a refund transfer, or connect an online payment gateway." },
 ];
 
 export function HomeSearchContent() {

@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { Check, X } from "lucide-react";
 import {
   getCancellationRequests,
+  getCancellationQuote,
   getFinanceLedger,
   reviewCancellationRequest,
+  type CancellationQuote,
 } from "../auth/services/api-client";
 import { useAuth } from "../auth/components/AuthProvider";
 import { useConfirmation } from "../../ui/ConfirmationModal";
@@ -19,6 +21,10 @@ import {
 } from "../../ui/RecordPage";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { useFormattingLocale } from "../../i18n/format-client";
+import {
+  CancellationChargePicker,
+  type CancellationCharge,
+} from "./CancellationChargePicker";
 type Cancellation = Awaited<ReturnType<typeof getCancellationRequests>>[number];
 export function FinanceRecordPage({
   id,
@@ -35,6 +41,8 @@ export function FinanceRecordPage({
   const router = useRouter();
   const { user } = useAuth();
   const [request, setRequest] = useState<Cancellation | null>(null);
+  const [quote, setQuote] = useState<CancellationQuote | null>(null);
+  const [charge, setCharge] = useState<CancellationCharge>({ mode: "NONE" });
   const [entry, setEntry] = useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -43,6 +51,9 @@ export function FinanceRecordPage({
   const canReview =
     user?.role === "SUPER_ADMIN" ||
     Boolean(user?.permissions.includes("finance:cancel"));
+  const canCharge = ["BRANCH_ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN"].includes(
+    user?.role ?? "",
+  );
   useEffect(() => {
     let active = true;
     async function load() {
@@ -75,13 +86,51 @@ export function FinanceRecordPage({
       active = false;
     };
   }, [id, kind]);
+  useEffect(() => {
+    if (!request) return;
+    let active = true;
+    getCancellationQuote(request.booking.id, charge)
+      .then((result) => {
+        if (active) {
+          setQuote(result);
+          setError("");
+        }
+      })
+      .catch((cause) => {
+        if (active) {
+          setQuote(null);
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "Unable to load cancellation quote",
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [request, charge]);
   async function review(approve: boolean) {
-    if (!canReview || saving) return;
+    if (!canReview || saving || !request) return;
+    let currentQuote = quote;
+    if (approve) {
+      try {
+        currentQuote = await getCancellationQuote(request.booking.id, charge);
+        setQuote(currentQuote);
+      } catch (cause) {
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : "Unable to refresh cancellation quote",
+        );
+        return;
+      }
+    }
     if (
       !(await confirm({
         title: approve ? "Approve cancellation?" : "Reject cancellation?",
         description: approve
-          ? `${request?.booking.pnr}: approving cancels the ticket and releases its seats. Cancellation fees follow the agency policy.`
+          ? `${request.booking.pnr}: charge ₹${currentQuote?.feeAmount ?? 0}; refund record ₹${currentQuote?.refundableNow ?? 0}. Approval releases all seats and records the refund. No money transfer is initiated.`
           : `${request?.booking.pnr}: rejecting closes this request and keeps the ticket confirmed.`,
         confirmLabel: approve ? "Approve" : "Reject",
       }))
@@ -90,7 +139,7 @@ export function FinanceRecordPage({
     setSaving(true);
     setError("");
     try {
-      await reviewCancellationRequest(id, approve, note);
+      await reviewCancellationRequest(id, approve, note, charge);
       router.push("/dashboard/finance");
       router.refresh();
     } catch (cause) {
@@ -201,12 +250,54 @@ export function FinanceRecordPage({
                     label: "Reason",
                     value: request.reason || t("No reason provided"),
                   },
+                  ...(quote
+                    ? [
+                        {
+                          label: "Paid",
+                          value: Number(quote.paidAmount).toLocaleString(
+                            locale,
+                          ),
+                        },
+                        {
+                          label: "Pending payment",
+                          value: Number(quote.pendingPayment).toLocaleString(
+                            locale,
+                          ),
+                        },
+                        {
+                          label: "Cancellation charge",
+                          value: `${Number(quote.feeAmount).toLocaleString(locale)} (${quote.feePercent}%)`,
+                        },
+                        {
+                          label: "Refund eligible",
+                          value: Number(quote.eligibleRefund).toLocaleString(
+                            locale,
+                          ),
+                        },
+                        {
+                          label: "Refundable from payments",
+                          value: Number(quote.refundableNow).toLocaleString(
+                            locale,
+                          ),
+                        },
+                      ]
+                    : []),
                 ]}
               />
             </RecordSection>
           )}
           {request && mode === "edit" && canReview && (
             <RecordSection title="Review decision">
+              {canCharge && (
+                <CancellationChargePicker
+                  value={charge}
+                  onChange={(next) => {
+                    setQuote(null);
+                    setCharge(next);
+                  }}
+                  disabled={saving}
+                />
+              )}
               <label className="record-form">
                 {t("Review note")}
                 <textarea
@@ -224,7 +315,10 @@ export function FinanceRecordPage({
                   <X size={15} />
                   {t("Reject")}
                 </Button>
-                <Button onClick={() => void review(true)} disabled={saving}>
+                <Button
+                  onClick={() => void review(true)}
+                  disabled={saving || !quote}
+                >
                   <Check size={15} />
                   {t("Approve")}
                 </Button>

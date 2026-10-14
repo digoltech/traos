@@ -145,7 +145,13 @@ export async function sendBookingNotifications(
           brandColor: true,
         },
       },
-      trip: { include: { route: true, bus: true, itinerary: { orderBy: { sequence: "asc" } } } },
+      trip: {
+        include: {
+          route: true,
+          bus: true,
+          itinerary: { orderBy: { sequence: "asc" } },
+        },
+      },
     },
   });
   if (!booking) return;
@@ -254,17 +260,30 @@ export async function updatePreferences(
 export async function listNotifications(context: AuthContext, cursor?: string) {
   const where = {
     agencyId: context.agencyId ?? "__missing__",
-    OR: [{ userId: context.userId }, { channel: "IN_APP" as const, userId: null }],
+    OR: [
+      { userId: context.userId },
+      { channel: "IN_APP" as const, userId: null },
+    ],
   };
-  const [rows, unreadCount] = await Promise.all([prisma.notification.findMany({
-    where: {
-      ...where,
-    },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    include: { booking: { select: { pnr: true } } },
-    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-    take: 51,
-  }), prisma.notification.count({ where: { agencyId: context.agencyId ?? "__missing__", userId: context.userId, channel: "IN_APP", readAt: null } })]);
+  const [rows, unreadCount] = await Promise.all([
+    prisma.notification.findMany({
+      where: {
+        ...where,
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      include: { booking: { select: { pnr: true } } },
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: 51,
+    }),
+    prisma.notification.count({
+      where: {
+        agencyId: context.agencyId ?? "__missing__",
+        userId: context.userId,
+        channel: "IN_APP",
+        readAt: null,
+      },
+    }),
+  ]);
   return {
     items: rows.slice(0, 50),
     nextCursor: rows.length > 50 ? rows[49].id : null,
@@ -286,9 +305,18 @@ export async function markNotificationRead(context: AuthContext, id: string) {
     data: { readAt: new Date() },
   });
 }
-export async function updateNotificationState(context: AuthContext, id: string, action: "unread" | "delete") {
+export async function updateNotificationState(
+  context: AuthContext,
+  id: string,
+  action: "unread" | "delete",
+) {
   const item = await prisma.notification.findFirst({
-    where: { id, agencyId: context.agencyId ?? "__missing__", userId: context.userId, channel: "IN_APP" },
+    where: {
+      id,
+      agencyId: context.agencyId ?? "__missing__",
+      userId: context.userId,
+      channel: "IN_APP",
+    },
   });
   if (!item) fail(404, "NOT_FOUND", "Notification not found");
   if (action === "delete") return prisma.notification.delete({ where: { id } });
@@ -384,7 +412,12 @@ export async function listCancellationRequests(context: AuthContext) {
 export async function reviewCancellation(
   context: AuthContext,
   id: string,
-  input: { approve: boolean; note?: string },
+  input: {
+    approve: boolean;
+    note?: string;
+    chargeMode?: "NONE" | "FIXED";
+    chargeAmount?: number;
+  },
 ) {
   const item = await prisma.cancellationRequest.findUnique({
     where: { id },
@@ -396,43 +429,63 @@ export async function reviewCancellation(
   if (item.status !== "PENDING")
     fail(409, "REQUEST_CLOSED", "This request has already been reviewed");
   if (input.approve)
-    await cancelBooking(context, item.bookingId, item.reason ?? undefined);
-  const updated = await prisma.cancellationRequest.update({
+    await cancelBooking(
+      context,
+      item.bookingId,
+      item.reason ?? undefined,
+      {
+        mode: input.chargeMode ?? "NONE",
+        amount: input.chargeAmount,
+      },
+      { requestId: id, note: input.note },
+    );
+  else {
+    const reviewed = await prisma.cancellationRequest.updateMany({
+      where: { id, status: "PENDING" },
+      data: {
+        status: "REJECTED",
+        reviewedBy: context.userId,
+        reviewNote: input.note?.trim() || null,
+        reviewedAt: new Date(),
+      },
+    });
+    if (reviewed.count !== 1)
+      fail(409, "REQUEST_CLOSED", "This request has already been reviewed");
+  }
+  const updated = await prisma.cancellationRequest.findUniqueOrThrow({
     where: { id },
-    data: {
-      status: input.approve ? "APPROVED" : "REJECTED",
-      reviewedBy: context.userId,
-      reviewNote: input.note?.trim() || null,
-      reviewedAt: new Date(),
-    },
   });
-  await audit(
-    context,
-    item.agencyId,
-    input.approve ? "CANCELLATION_APPROVED" : "CANCELLATION_REJECTED",
-    "Booking",
-    item.bookingId,
-    { requestId: id, note: input.note ?? null },
-  );
-  await prisma.notification.create({
-    data: {
-      agencyId: item.agencyId,
-      userId: item.requestedBy,
-      bookingId: item.bookingId,
-      channel: "IN_APP",
-      status: "SENT",
-      recipient: item.requestedBy,
-      subject: input.approve
-        ? "CANCELLATION_APPROVED"
-        : "CANCELLATION_REJECTED",
-      message: input.approve
-        ? `Your cancellation request for ${item.booking.pnr} was approved.`
-        : `Your cancellation request for ${item.booking.pnr} was rejected.${input.note ? ` ${input.note}` : ""}`,
-      sentAt: new Date(),
-    },
-  });
+  try {
+    await audit(
+      context,
+      item.agencyId,
+      input.approve ? "CANCELLATION_APPROVED" : "CANCELLATION_REJECTED",
+      "Booking",
+      item.bookingId,
+      { requestId: id, note: input.note ?? null },
+    );
+    await prisma.notification.create({
+      data: {
+        agencyId: item.agencyId,
+        userId: item.requestedBy,
+        bookingId: item.bookingId,
+        channel: "IN_APP",
+        status: "SENT",
+        recipient: item.requestedBy,
+        subject: input.approve
+          ? "CANCELLATION_APPROVED"
+          : "CANCELLATION_REJECTED",
+        message: input.approve
+          ? `Your cancellation request for ${item.booking.pnr} was approved. Refund records are available on the booking.`
+          : `Your cancellation request for ${item.booking.pnr} was rejected.${input.note ? ` ${input.note}` : ""}`,
+        sentAt: new Date(),
+      },
+    });
+  } catch (error) {
+    console.error("Cancellation review follow-up failed", error);
+  }
   if (input.approve)
-    void sendBookingNotifications(
+    await sendBookingNotifications(
       item.bookingId,
       "CANCELLATION_APPROVED",
     ).catch((error) =>

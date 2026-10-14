@@ -24,6 +24,11 @@ financeRouter.get(
   requirePermission("finance:read"),
   controller.bookingFinance,
 );
+financeRouter.get(
+  "/bookings/:id/cancellation-quote",
+  requirePermission("finance:read"),
+  controller.cancellationQuote,
+);
 financeRouter.post(
   "/bookings/:id/payments",
   requirePermission("finance:payment"),
@@ -48,6 +53,11 @@ financeRouter.get(
   "/finance/ledger",
   requirePermission("finance:read"),
   controller.ledger,
+);
+financeRouter.get(
+  "/finance/cancellations",
+  requirePermission("finance:read"),
+  controller.cancellationActivity,
 );
 financeRouter.get(
   "/finance/reports",

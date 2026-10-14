@@ -9,18 +9,34 @@ import "../../styles/finance.css";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { EditRecordLink } from "../../ui/RecordPage";
-import { getCancellationRequests } from "../auth/services/api-client";
+import {
+  getCancellationActivity,
+  getCancellationRequests,
+  type FinanceFilters,
+} from "../auth/services/api-client";
 
-export function CancellationRequests() {
+export function CancellationRequests({
+  filters = {},
+}: {
+  filters?: FinanceFilters;
+}) {
   const [rows, setRows] = useState<
     Awaited<ReturnType<typeof getCancellationRequests>>
+  >([]);
+  const [activity, setActivity] = useState<
+    Awaited<ReturnType<typeof getCancellationActivity>>
   >([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   async function refresh() {
     setLoading(true);
     try {
-      setRows(await getCancellationRequests());
+      const [requests, events] = await Promise.all([
+        getCancellationRequests(),
+        getCancellationActivity(filters),
+      ]);
+      setRows(requests);
+      setActivity(events);
       setError("");
     } catch (cause) {
       setError(
@@ -32,10 +48,13 @@ export function CancellationRequests() {
       setLoading(false);
     }
   }
+  const filterKey = JSON.stringify(filters);
   useEffect(() => {
     const timer = window.setTimeout(() => void refresh(), 0);
     return () => window.clearTimeout(timer);
-  }, []);
+    // The key changes only when the selected report filters change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filterKey]);
   return (
     <section className="cancellation-requests-style-49">
       <div className="card-heading">
@@ -97,6 +116,81 @@ export function CancellationRequests() {
                 href={`/dashboard/cancellations/${row.id}/edit`}
               />
             ),
+          },
+        ]}
+      />
+      <div className="card-heading">
+        <div>
+          <p className="eyebrow">
+            <Translate text="CANCELLATION & REFUND REPORT" />
+          </p>
+          <h2>
+            <Translate text="Recorded activity" />
+          </h2>
+        </div>
+      </div>
+      <DataTable
+        title="Cancellation and refund activity"
+        data={activity}
+        rowKey={(row) => row.id}
+        loading={loading}
+        emptyMessage="No cancellations or refunds in this period."
+        searchPlaceholder="Search PNR, method or reference"
+        searchText={(row) =>
+          `${row.pnr} ${row.type} ${row.method ?? ""} ${row.reference ?? ""}`
+        }
+        columns={[
+          {
+            id: "date",
+            header: "Event date",
+            render: (row) =>
+              new Date(row.date).toLocaleString(getFormattingLocale()),
+          },
+          {
+            id: "pnr",
+            header: "PNR",
+            render: (row) => (
+              <Link
+                className="text-link"
+                href={`/dashboard/bookings/${encodeURIComponent(row.pnr)}`}
+              >
+                {row.pnr}
+              </Link>
+            ),
+          },
+          {
+            id: "type",
+            header: "Type",
+            render: (row) =>
+              row.type === "CANCELLATION" ? "Cancellation" : "Refund",
+          },
+          {
+            id: "fee",
+            header: "Fee",
+            render: (row) =>
+              row.type === "CANCELLATION"
+                ? `₹${Number(row.feeAmount ?? 0).toFixed(2)}`
+                : "—",
+          },
+          {
+            id: "eligible",
+            header: "Refund eligible",
+            render: (row) =>
+              row.type === "CANCELLATION"
+                ? `₹${Number(row.eligibleRefund ?? 0).toFixed(2)}`
+                : "—",
+          },
+          {
+            id: "amount",
+            header: "Refund recorded",
+            render: (row) =>
+              row.type === "REFUND" ? `₹${Number(row.amount).toFixed(2)}` : "—",
+          },
+          {
+            id: "method",
+            header: "Method / reference",
+            render: (row) =>
+              [row.method, row.reference].filter(Boolean).join(" · ") || "—",
           },
         ]}
       />

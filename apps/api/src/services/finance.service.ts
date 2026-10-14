@@ -1,12 +1,12 @@
 import { financeBookingSummary } from "./finance-report-summary.js";
 import { Prisma, type BookingStatus } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
+import { calculateCancellationSettlement } from "./finance-calculations.js";
 import type { AuthContext } from "../types/auth.js";
 import {
   canAccessTenant,
   isBranchScoped,
 } from "../middleware/tenant-policy.js";
-import { calculateCancellation } from "./finance-calculations.js";
 
 type FinanceMethod = "CASH" | "BANK_TRANSFER" | "CARD" | "UPI" | "OTHER";
 type Party = "AGENT" | "OPERATOR";
@@ -45,6 +45,73 @@ export async function getBookingFinanceByPnr(
   if (!booking) fail(404, "NOT_FOUND", "Booking not found");
   assertAgency(context, booking.agencyId, booking.branchId);
   return booking;
+}
+type CancellationCharge = { mode: "NONE" | "FIXED"; amount?: number };
+function assertChargePermission(
+  context: AuthContext,
+  charge: CancellationCharge,
+) {
+  if (
+    charge.mode !== "NONE" &&
+    !["BRANCH_ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN"].includes(context.role)
+  )
+    fail(
+      403,
+      "FORBIDDEN",
+      "Only a branch or agency administrator can apply a cancellation charge",
+    );
+  if (
+    charge.mode === "FIXED" &&
+    (!Number.isFinite(charge.amount) || (charge.amount ?? 0) < 0)
+  )
+    fail(400, "INVALID_REQUEST", "Enter a non-negative cancellation charge");
+}
+export async function getCancellationQuote(
+  context: AuthContext,
+  bookingId: string,
+  charge: CancellationCharge = { mode: "NONE" },
+) {
+  assertChargePermission(context, charge);
+  const booking = await loadBooking(context, bookingId);
+  if (booking.status !== "CONFIRMED")
+    fail(409, "BOOKING_CLOSED", "Booking is already cancelled");
+  return cancellationQuote(booking, charge);
+}
+function cancellationQuote(
+  booking: Awaited<ReturnType<typeof loadBooking>>,
+  charge: CancellationCharge,
+) {
+  const totalAmount = Number(booking.totalAmount);
+  const paidAmount =
+    Math.round(
+      booking.payments.reduce(
+        (sum, payment) => sum + Number(payment.amount),
+        0,
+      ) * 100,
+    ) / 100;
+  const hoursBeforeDeparture =
+    (booking.trip.departureTime.getTime() - Date.now()) / 3600000;
+  const { feeAmount, feePercent, eligibleRefund } =
+    calculateCancellationSettlement(
+      totalAmount,
+      paidAmount,
+      charge.mode === "FIXED" ? (charge.amount ?? 0) : 0,
+    );
+  return {
+    bookingId: booking.id,
+    totalAmount,
+    paidAmount,
+    pendingPayment: Math.max(
+      0,
+      Math.round((totalAmount - paidAmount) * 100) / 100,
+    ),
+    hoursBeforeDeparture,
+    chargeMode: charge.mode,
+    feePercent,
+    feeAmount,
+    eligibleRefund,
+    refundableNow: eligibleRefund,
+  };
 }
 export async function saveSettings(
   context: AuthContext,
@@ -233,33 +300,28 @@ export async function cancelBooking(
   context: AuthContext,
   bookingId: string,
   reason?: string,
+  charge: CancellationCharge = { mode: "NONE" },
+  review?: { requestId: string; note?: string },
 ) {
+  assertChargePermission(context, charge);
   const booking = await loadBooking(context, bookingId);
   if (booking.status !== "CONFIRMED")
     fail(409, "BOOKING_CLOSED", "Booking is already cancelled");
-  const tiers = await prisma.cancellationTier.findMany({
-    where: { agencyId: booking.agencyId },
-    orderBy: { hoursBeforeDeparture: "desc" },
-  });
-  if (!tiers.length)
-    fail(
-      409,
-      "CANCELLATION_POLICY_MISSING",
-      "The agency must configure cancellation tiers before bookings can be cancelled",
-    );
-  const hours = (booking.trip.departureTime.getTime() - Date.now()) / 3600000;
-  const total = Number(booking.totalAmount);
-  const cancellation = calculateCancellation(
-    total,
-    hours,
-    tiers.map((t) => ({
-      hoursBeforeDeparture: Number(t.hoursBeforeDeparture),
-      feePercent: Number(t.feePercent),
-    })),
-  );
-  const { feePercent, feeAmount, eligibleRefund } = cancellation;
-  const reverseRatio = total ? eligibleRefund / total : 0;
   return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Booking" WHERE id = ${bookingId} FOR UPDATE`;
+    const current = await tx.booking.findUniqueOrThrow({
+      where: { id: bookingId },
+      include: { payments: true, refunds: true, trip: true },
+    });
+    if (current.status !== "CONFIRMED")
+      fail(409, "BOOKING_CLOSED", "Booking has already been cancelled");
+    const quote = cancellationQuote(current, charge);
+    const { feeAmount, eligibleRefund } = quote;
+    const { reverseRatio } = calculateCancellationSettlement(
+      quote.totalAmount,
+      quote.paidAmount,
+      feeAmount,
+    );
     const updated = await tx.booking.updateMany({
       where: { id: bookingId, status: "CONFIRMED" },
       data: { status: "CANCELLED", cancellationFee: feeAmount },
@@ -275,6 +337,43 @@ export async function cancelBooking(
         reason: reason || null,
       },
     });
+    if (eligibleRefund > 0) {
+      await tx.refundRecord.create({
+        data: {
+          bookingId,
+          agencyId: booking.agencyId,
+          amount: eligibleRefund,
+          method: "OTHER",
+          reference: "AUTO-CANCELLATION-RECORD",
+          recordedById: context.userId,
+        },
+      });
+      await tx.financeLedger.create({
+        data: {
+          agencyId: booking.agencyId,
+          branchId: booking.branchId,
+          bookingId,
+          type: "REFUND",
+          amount: -eligibleRefund,
+          description: `Refund automatically recorded for cancelled booking ${booking.pnr}`,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          agencyId: booking.agencyId,
+          branchId: booking.branchId,
+          actorId: context.userId,
+          action: "REFUND_AUTO_RECORDED",
+          entityType: "Booking",
+          entityId: bookingId,
+          details: {
+            amount: eligibleRefund,
+            method: "OTHER",
+            transferInitiated: false,
+          },
+        },
+      });
+    }
     await tx.auditLog.create({
       data: {
         agencyId: booking.agencyId,
@@ -338,11 +437,31 @@ export async function cancelBooking(
         },
       });
     }
+    if (review) {
+      const reviewed = await tx.cancellationRequest.updateMany({
+        where: { id: review.requestId, bookingId, status: "PENDING" },
+        data: {
+          status: "APPROVED",
+          reviewedBy: context.userId,
+          reviewNote: review.note?.trim() || null,
+          reviewedAt: new Date(),
+        },
+      });
+      if (reviewed.count !== 1)
+        fail(409, "REQUEST_CLOSED", "This request has already been reviewed");
+    } else {
+      await tx.cancellationRequest.updateMany({
+        where: { bookingId, status: "PENDING" },
+        data: {
+          status: "APPROVED",
+          reviewedBy: context.userId,
+          reviewedAt: new Date(),
+        },
+      });
+    }
     return {
-      bookingId,
-      feeAmount,
-      eligibleRefund,
-      feePercent,
+      ...quote,
+      refundRecorded: eligibleRefund,
       seatsReleased: true,
     };
   });
@@ -372,9 +491,12 @@ export async function recordRefund(
       (sum, r) => sum + Number(r.amount),
       0,
     );
-    const cap = Math.min(
-      paid,
-      Number(current.cancellation?.eligibleRefund ?? 0),
+    const cap = Math.max(
+      0,
+      Math.min(
+        paid - Number(current.cancellation?.feeAmount ?? 0),
+        Number(current.cancellation?.eligibleRefund ?? 0),
+      ),
     );
     if (current.status !== "CANCELLED" || refunded + input.amount > cap + 0.001)
       fail(
@@ -399,7 +521,7 @@ export async function recordRefund(
         bookingId,
         type: "REFUND",
         amount: -input.amount,
-        description: `Refund issued for booking ${booking.pnr}`,
+        description: `Refund recorded for booking ${booking.pnr}`,
       },
     });
     await tx.auditLog.create({
@@ -597,6 +719,103 @@ export async function listFinancePeople(
     select: { id: true, firstName: true, lastName: true, branchId: true },
     orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
   });
+}
+export async function getCancellationActivity(
+  context: AuthContext,
+  from?: string,
+  to?: string,
+  filters: {
+    agencyId?: string;
+    branchId?: string;
+    agentId?: string;
+    tripId?: string;
+  } = {},
+) {
+  if (
+    isBranchScoped(context) &&
+    filters.branchId &&
+    filters.branchId !== context.branchId
+  )
+    fail(403, "FORBIDDEN", "You can only report on your assigned branch");
+  const agencyId =
+    context.role === "SUPER_ADMIN"
+      ? filters.agencyId
+      : (context.agencyId ?? "__missing__");
+  const branchId = isBranchScoped(context)
+    ? (context.branchId ?? "__missing__")
+    : filters.branchId;
+  const booking = {
+    ...(agencyId ? { agencyId } : {}),
+    ...(branchId ? { branchId } : {}),
+    ...(filters.agentId ? { bookedById: filters.agentId } : {}),
+    ...(filters.tripId ? { tripId: filters.tripId } : {}),
+  };
+  const eventDate = {
+    ...(from ? { gte: new Date(`${from}T00:00:00.000Z`) } : {}),
+    ...(to ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}),
+  };
+  const [cancellations, refunds] = await Promise.all([
+    prisma.bookingCancellation.findMany({
+      where: { booking, ...(from || to ? { cancelledAt: eventDate } : {}) },
+      include: {
+        booking: {
+          select: {
+            pnr: true,
+            branchId: true,
+            totalAmount: true,
+            currency: true,
+          },
+        },
+      },
+      orderBy: { cancelledAt: "desc" },
+    }),
+    prisma.refundRecord.findMany({
+      where: { booking, ...(from || to ? { refundedAt: eventDate } : {}) },
+      include: {
+        booking: {
+          select: {
+            pnr: true,
+            branchId: true,
+            totalAmount: true,
+            currency: true,
+          },
+        },
+      },
+      orderBy: { refundedAt: "desc" },
+    }),
+  ]);
+  return [
+    ...cancellations.map((item) => ({
+      id: `cancel-${item.bookingId}`,
+      type: "CANCELLATION" as const,
+      date: item.cancelledAt,
+      bookingId: item.bookingId,
+      pnr: item.booking.pnr,
+      branchId: item.booking.branchId,
+      currency: item.booking.currency,
+      bookingTotal: item.booking.totalAmount,
+      feeAmount: item.feeAmount,
+      eligibleRefund: item.eligibleRefund,
+      amount: item.feeAmount,
+      method: null,
+      reference: null,
+    })),
+    ...refunds.map((item) => ({
+      id: `refund-${item.id}`,
+      type: "REFUND" as const,
+      date: item.refundedAt,
+      bookingId: item.bookingId,
+      pnr: item.booking.pnr,
+      branchId: item.booking.branchId,
+      currency: item.booking.currency,
+      bookingTotal: item.booking.totalAmount,
+      feeAmount: null,
+      eligibleRefund: null,
+      amount: item.amount,
+      method: item.method,
+      reference: item.reference,
+    })),
+  ].sort((a, b) => b.date.getTime() - a.date.getTime());
 }
 export async function getReports(
   context: AuthContext,

@@ -26,12 +26,10 @@ import {
   Download,
   FileSpreadsheet,
   FilterX,
-  Plus,
   RefreshCw,
   Save,
   Search,
   ShieldCheck,
-  Trash2,
   Users,
   Wallet,
 } from "lucide-react";
@@ -45,6 +43,7 @@ import {
   getAgencies,
   getFinancePeople,
   getBookingFinanceByPnr,
+  getCancellationQuote,
   getBranches,
   getFinanceReports,
   getFinanceSettings,
@@ -55,6 +54,10 @@ import {
   saveFinanceSettings,
 } from "../auth/services/api-client";
 import { CancellationRequests } from "./CancellationRequests";
+import {
+  CancellationChargePicker,
+  type CancellationCharge,
+} from "./CancellationChargePicker";
 
 type FinanceSettings = {
   gstRate: string;
@@ -133,6 +136,10 @@ export function FinanceWorkspace() {
   const [booking, setBooking] = useState<Awaited<
     ReturnType<typeof getBookingFinanceByPnr>
   > | null>(null);
+  const [cancellationQuote, setCancellationQuote] = useState<Awaited<
+    ReturnType<typeof getCancellationQuote>
+  > | null>(null);
+  const [charge, setCharge] = useState<CancellationCharge>({ mode: "NONE" });
   const [formAmount, setFormAmount] = useState("");
   const [method, setMethod] = useState<FinanceMethodValue>("CASH");
   const [reference, setReference] = useState("");
@@ -148,6 +155,33 @@ export function FinanceWorkspace() {
     (user?.roleScope === "AGENCY" &&
       user?.permissions.includes("finance:settings"));
   const canSettle = user?.permissions.includes("finance:settlement");
+  const canCharge = ["BRANCH_ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN"].includes(
+    user?.role ?? "",
+  );
+  const refundRemaining = booking?.cancellation
+    ? Math.max(
+        0,
+        Number(booking.cancellation.eligibleRefund) -
+          booking.refunds.reduce(
+            (sum, refund) => sum + Number(refund.amount),
+            0,
+          ),
+      )
+    : 0;
+  useEffect(() => {
+    if (!booking || booking.status !== "CONFIRMED") return;
+    let active = true;
+    getCancellationQuote(booking.id, charge)
+      .then((quote) => {
+        if (active) setCancellationQuote(quote);
+      })
+      .catch(() => {
+        if (active) setCancellationQuote(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [booking, charge]);
   const filters = useMemo(
     () => ({
       ...(user?.role === "SUPER_ADMIN" && agencyId ? { agencyId } : {}),
@@ -215,7 +249,15 @@ export function FinanceWorkspace() {
     } finally {
       if (requestId === reportRequest.current) setLoading(false);
     }
-  }, [from, to, filters, reportPage, debouncedSearch, reportStatus, tablePageSize]);
+  }, [
+    from,
+    to,
+    filters,
+    reportPage,
+    debouncedSearch,
+    reportStatus,
+    tablePageSize,
+  ]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => void refresh());
@@ -375,7 +417,11 @@ export function FinanceWorkspace() {
       await operation();
       setMessage(success);
       await refresh();
-      if (booking) setBooking(await getBookingFinanceByPnr(booking.pnr));
+      if (booking) {
+        const updated = await getBookingFinanceByPnr(booking.pnr);
+        setBooking(updated);
+        setCancellationQuote(null);
+      }
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -395,7 +441,10 @@ export function FinanceWorkspace() {
     setError("");
     setMessage("");
     try {
-      setBooking(await getBookingFinanceByPnr(pnr.trim()));
+      const found = await getBookingFinanceByPnr(pnr.trim());
+      setBooking(found);
+      setCancellationQuote(null);
+      setCharge({ mode: "NONE" });
       setFormAmount("");
     } catch (cause) {
       setBooking(null);
@@ -403,6 +452,29 @@ export function FinanceWorkspace() {
         cause instanceof Error
           ? cause.message
           : localizeText("Booking not found"),
+      );
+    }
+  }
+
+  async function cancelSelectedBooking() {
+    if (!booking || busy) return;
+    try {
+      const quote = await getCancellationQuote(booking.id, charge);
+      setCancellationQuote(quote);
+      await act(
+        () => cancelBookingFinance(booking.id, undefined, charge),
+        "Booking cancelled, seats released and refund recorded",
+        {
+          title: "Cancel booking?",
+          description: `${booking.pnr}: charge ${money(quote.feeAmount)}; automatic refund record ${money(quote.refundableNow)}. All seats will be released. No money transfer is initiated.`,
+          confirmLabel: "Cancel booking",
+        },
+      );
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : localizeText("Unable to load cancellation quote"),
       );
     }
   }
@@ -472,7 +544,7 @@ export function FinanceWorkspace() {
       color: "mint",
     },
     {
-      label: "Refunded",
+      label: "Refunds recorded",
       value: money(reports?.totals.refunds ?? 0),
       detail: "Refunds recorded",
       icon: ArrowDownRight,
@@ -551,7 +623,7 @@ export function FinanceWorkspace() {
       </nav>
       {tab === "cancellations" &&
         user?.permissions.includes("finance:cancel") && (
-          <CancellationRequests />
+          <CancellationRequests filters={{ ...filters, from, to }} />
         )}
       <div className={cn("finance-toolbar-card")}>
         <div className={cn("finance-filter-heading")}>
@@ -711,13 +783,29 @@ export function FinanceWorkspace() {
           </button>
           <a
             className={cn("button button-secondary finance-export-button")}
-            href={financeExportUrl("excel", from, to, filters)}
+            href={financeExportUrl(
+              "excel",
+              from,
+              to,
+              filters,
+              tab === "cancellations"
+                ? { reportType: "cancellations" }
+                : { search: debouncedSearch, status: reportStatus },
+            )}
           >
             <FileSpreadsheet size={15} /> <Translate text={"Export Excel"} />
           </a>
           <a
             className={cn("button button-secondary finance-export-button")}
-            href={financeExportUrl("pdf", from, to, filters)}
+            href={financeExportUrl(
+              "pdf",
+              from,
+              to,
+              filters,
+              tab === "cancellations"
+                ? { reportType: "cancellations" }
+                : { search: debouncedSearch, status: reportStatus },
+            )}
           >
             <Download size={15} /> <Translate text={"Export PDF"} />
           </a>
@@ -919,7 +1007,7 @@ export function FinanceWorkspace() {
           {(
             [
               ["Collected", Number(reports?.totals.revenue ?? 0), "collected"],
-              ["Refunded", Number(reports?.totals.refunds ?? 0), "refunded"],
+              ["Refunds recorded", Number(reports?.totals.refunds ?? 0), "refunded"],
               [
                 "Commission",
                 Number(reports?.totals.commission ?? 0),
@@ -1069,13 +1157,46 @@ export function FinanceWorkspace() {
               },
             ]}
             columns={[
-              { id: "0", header: "Booking", sortValue: (row: FinanceBooking) => row.pnr },
-              { id: "1", header: "Date", sortValue: (row: FinanceBooking) => row.createdAt },
-              { id: "2", header: "Status", sortValue: (row: FinanceBooking) => row.status },
-              { id: "3", header: "Total", sortValue: (row: FinanceBooking) => Number(row.totalAmount) },
-              { id: "4", header: "Tax", sortValue: (row: FinanceBooking) => Number(row.taxAmount) },
-              { id: "5", header: "Commission", sortValue: (row: FinanceBooking) => Number(row.commissionAmount) },
-              { id: "6", header: "Refund", sortValue: (row: FinanceBooking) => row.refunds.reduce((sum, refund) => sum + Number(refund.amount), 0) },
+              {
+                id: "0",
+                header: "Booking",
+                sortValue: (row: FinanceBooking) => row.pnr,
+              },
+              {
+                id: "1",
+                header: "Date",
+                sortValue: (row: FinanceBooking) => row.createdAt,
+              },
+              {
+                id: "2",
+                header: "Status",
+                sortValue: (row: FinanceBooking) => row.status,
+              },
+              {
+                id: "3",
+                header: "Total",
+                sortValue: (row: FinanceBooking) => Number(row.totalAmount),
+              },
+              {
+                id: "4",
+                header: "Tax",
+                sortValue: (row: FinanceBooking) => Number(row.taxAmount),
+              },
+              {
+                id: "5",
+                header: "Commission",
+                sortValue: (row: FinanceBooking) =>
+                  Number(row.commissionAmount),
+              },
+              {
+                id: "6",
+                header: "Refund",
+                sortValue: (row: FinanceBooking) =>
+                  row.refunds.reduce(
+                    (sum, refund) => sum + Number(refund.amount),
+                    0,
+                  ),
+              },
             ]}
             renderRow={(row: FinanceBooking) => (
               <tr key={row.id}>
@@ -1182,19 +1303,93 @@ export function FinanceWorkspace() {
                     <LocalizedValue value={booking.status.toLowerCase()} />
                   </span>
                   <span>
-                    <Translate text={"Booking total"} />{" "}
-                    <b>{money(booking.totalAmount)}</b>
+                    <Translate text={"Ticket amount"} />{" "}
+                    <b>{money(booking.baseFare)}</b>
+                  </span>
+                  <span>
+                    <Translate text={"Discount"} />{" "}
+                    <b>{money(booking.discountAmount)}</b>
                   </span>
                   <span>
                     <Translate text={"GST"} /> <b>{money(booking.taxAmount)}</b>
                   </span>
+                  <span>
+                    <Translate text={"Net payable"} />{" "}
+                    <b>{money(booking.totalAmount)}</b>
+                  </span>
+                  <span>
+                    <Translate text={"Agent commission"} />{" "}
+                    <b>{money(booking.commissionAmount)}</b>
+                  </span>
+                  <span>
+                    <Translate text={"Payment status"} />{" "}
+                    <b>
+                      {booking.status === "CANCELLED"
+                        ? "Closed"
+                        : Number(
+                              booking.payments.reduce(
+                                (sum, payment) => sum + Number(payment.amount),
+                                0,
+                              ),
+                            ) >= Number(booking.totalAmount)
+                          ? "Paid"
+                          : "Pending"}
+                    </b>
+                    {booking.status === "CONFIRMED" && " · "}
+                    {booking.status === "CONFIRMED" && (
+                      <b>
+                        {money(
+                          Math.max(
+                            0,
+                            Number(booking.totalAmount) -
+                              booking.payments.reduce(
+                                (sum, payment) => sum + Number(payment.amount),
+                                0,
+                              ),
+                          ),
+                        )}
+                      </b>
+                    )}
+                  </span>
                   {booking.cancellation && (
+                    <>
+                      <span>
+                        <Translate text={"Cancellation charge"} />{" "}
+                        <b>{money(booking.cancellation.feeAmount)}</b>
+                      </span>
+                      <span>
+                        <Translate text={"Refund eligible"} />{" "}
+                        <b>{money(booking.cancellation.eligibleRefund)}</b>
+                      </span>
+                      <span>
+                        <Translate text={"Refund pending"} />{" "}
+                        <b>{money(refundRemaining)}</b>
+                      </span>
+                    </>
+                  )}
+                  {booking.status === "CONFIRMED" && cancellationQuote && (
                     <span>
-                      <Translate text={"Eligible refund"} />{" "}
-                      <b>{money(booking.cancellation.eligibleRefund)}</b>
+                      <Translate text={"Cancellation charge"} />{" "}
+                      <b>
+                        {money(cancellationQuote.feeAmount)} (
+                        {cancellationQuote.feePercent}%)
+                      </b>
+                      {" · "}
+                      <Translate text={"Refundable from payments"} />{" "}
+                      <b>{money(cancellationQuote.refundableNow)}</b>
                     </span>
                   )}
                 </div>
+                {booking.status === "CONFIRMED" && canCharge && (
+                  <CancellationChargePicker
+                    value={charge}
+                    onChange={(next) => {
+                      setCancellationQuote(null);
+                      setCharge(next);
+                    }}
+                    disabled={busy}
+                  />
+                )}
                 <div className={cn("finance-entry-grid")}>
                   <label>
                     <Translate text={"Amount"} />
@@ -1255,12 +1450,7 @@ export function FinanceWorkspace() {
                   <Button
                     variant="secondary"
                     disabled={busy || booking.status === "CANCELLED"}
-                    onClick={() =>
-                      void act(
-                        () => cancelBookingFinance(booking.id),
-                        "Booking cancelled and seats released",
-                      )
-                    }
+                    onClick={() => void cancelSelectedBooking()}
                   >
                     <Ban size={15} /> <Translate text={"Cancel booking"} />
                   </Button>
@@ -1269,7 +1459,8 @@ export function FinanceWorkspace() {
                     disabled={
                       busy ||
                       booking.status !== "CANCELLED" ||
-                      !(Number(formAmount) > 0)
+                      !(Number(formAmount) > 0) ||
+                      Number(formAmount) > refundRemaining
                     }
                     onClick={() =>
                       void act(
@@ -1452,11 +1643,13 @@ export function FinanceWorkspace() {
                   <Translate text={"AGENCY POLICY"} />
                 </span>
                 <h2>
-                  <Translate text={"Tax, commission & cancellation"} />
+                  <Translate text={"Tax and commission"} />
                 </h2>
                 <p>
                   <Translate
-                    text={"Set the defaults applied to new bookings."}
+                    text={
+                      "Set GST and commission for new bookings. Cancellation charges are chosen when a booking is cancelled."
+                    }
                   />
                 </p>
               </div>
@@ -1551,107 +1744,6 @@ export function FinanceWorkspace() {
                 />
               </label>
             </div>
-            <div className={cn("finance-tier-heading")}>
-              <div>
-                <h3>
-                  <Translate text={"Cancellation tiers"} />
-                </h3>
-                <p>
-                  <Translate
-                    text={"Fee percentage applied by hours before departure."}
-                  />
-                </p>
-              </div>
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  setSettings({
-                    ...settings,
-                    tiers: [
-                      ...settings.tiers,
-                      { hoursBeforeDeparture: "24", feePercent: "0" },
-                    ],
-                  })
-                }
-              >
-                <Plus size={15} /> <Translate text={"Add tier"} />
-              </Button>
-            </div>
-            {settings.tiers.length === 0 && (
-              <p className={cn("finance-policy-empty")}>
-                <Translate text={"No cancellation tiers configured yet."} />
-              </p>
-            )}
-            {settings.tiers.map((tier, index) => (
-              <div className={cn("finance-tier-row")} key={index}>
-                <label>
-                  <Translate text={"Hours before departure"} />
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.5"
-                    value={tier.hoursBeforeDeparture}
-                    onChange={(event) =>
-                      setSettings({
-                        ...settings,
-                        tiers: settings.tiers.map((item, i) =>
-                          i === index
-                            ? {
-                                ...item,
-                                hoursBeforeDeparture: event.target.value,
-                              }
-                            : item,
-                        ),
-                      })
-                    }
-                  />
-                </label>
-                <label>
-                  <Translate text={"Cancellation fee (%)"} />
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="0.01"
-                    value={tier.feePercent}
-                    onChange={(event) =>
-                      setSettings({
-                        ...settings,
-                        tiers: settings.tiers.map((item, i) =>
-                          i === index
-                            ? { ...item, feePercent: event.target.value }
-                            : item,
-                        ),
-                      })
-                    }
-                  />
-                </label>
-                <button
-                  className={cn("finance-remove-tier")}
-                  type="button"
-                  aria-label={`Remove cancellation tier ${index + 1}`}
-                  onClick={async () => {
-                    if (
-                      !(await confirm({
-                        title: "Remove cancellation tier?",
-                        description: `Remove tier ${index + 1} from the policy? Save the policy to apply this change.`,
-                        confirmLabel: "Remove",
-                      }))
-                    )
-                      return;
-                    setSettings({
-                      ...settings,
-                      tiers: settings.tiers.filter((_, i) => i !== index),
-                    });
-                  }}
-                >
-                  <Trash2 size={15} />
-                  <span className="finance-style-1287">
-                    <Translate text={"Remove"} />
-                  </span>
-                </button>
-              </div>
-            ))}
           </Card>
         )}
         {tab === "ledger" && (

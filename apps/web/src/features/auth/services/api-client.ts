@@ -233,10 +233,19 @@ export function reviewCancellationRequest(
   id: string,
   approve: boolean,
   note = "",
+  charge: { mode: "NONE" | "FIXED"; amount?: number } = { mode: "NONE" },
 ) {
   return request<{ status: string }>(
     `/api/cancellation-requests/${encodeURIComponent(id)}/review`,
-    { method: "POST", body: JSON.stringify({ approve, note }) },
+    {
+      method: "POST",
+      body: JSON.stringify({
+        approve,
+        note,
+        chargeMode: charge.mode,
+        chargeAmount: charge.amount,
+      }),
+    },
   );
 }
 export function getSubscription() {
@@ -678,13 +687,35 @@ export function getFinanceReports(
 export function getFinanceLedger() {
   return request<Record<string, unknown>[]>("/api/finance/ledger");
 }
+export function getCancellationActivity(filters: FinanceFilters = {}) {
+  return request<
+    {
+      id: string;
+      type: "CANCELLATION" | "REFUND";
+      date: string;
+      bookingId: string;
+      pnr: string;
+      branchId: string;
+      currency: string;
+      bookingTotal: number | string;
+      feeAmount: number | string | null;
+      eligibleRefund: number | string | null;
+      amount: number | string;
+      method: string | null;
+      reference: string | null;
+    }[]
+  >(`/api/finance/cancellations?${financeQuery(filters)}`);
+}
 export function getBookingFinanceByPnr(pnr: string) {
   return request<{
     id: string;
     pnr: string;
     status: string;
+    baseFare: number | string;
+    discountAmount: number | string;
     totalAmount: number | string;
     taxAmount: number | string;
+    commissionAmount: number | string;
     payments: {
       id: string;
       amount: number | string;
@@ -714,15 +745,46 @@ export function recordBookingPayment(
     body: JSON.stringify(data),
   });
 }
-export function cancelBookingFinance(id: string, reason?: string) {
+export function cancelBookingFinance(
+  id: string,
+  reason?: string,
+  charge: { mode: "NONE" | "FIXED"; amount?: number } = { mode: "NONE" },
+) {
   return request<{
     eligibleRefund: number;
     feeAmount: number;
     feePercent: number;
   }>(`/api/bookings/${id}/cancel`, {
     method: "POST",
-    body: JSON.stringify({ reason }),
+    body: JSON.stringify({
+      reason,
+      chargeMode: charge.mode,
+      chargeAmount: charge.amount,
+    }),
   });
+}
+export type CancellationQuote = {
+  bookingId: string;
+  totalAmount: number;
+  paidAmount: number;
+  pendingPayment: number;
+  hoursBeforeDeparture: number;
+  chargeMode: "NONE" | "FIXED";
+  feePercent: number;
+  feeAmount: number;
+  eligibleRefund: number;
+  refundableNow: number;
+};
+export function getCancellationQuote(
+  id: string,
+  charge: { mode: "NONE" | "FIXED"; amount?: number } = { mode: "NONE" },
+) {
+  const query = new URLSearchParams({ chargeMode: charge.mode });
+  if (charge.amount !== undefined)
+    query.set("chargeAmount", String(charge.amount));
+  return request<CancellationQuote>(
+    `/api/bookings/${encodeURIComponent(id)}/cancellation-quote?${query}`,
+  );
 }
 export function recordBookingRefund(
   id: string,
@@ -750,8 +812,13 @@ export function financeExportUrl(
   from?: string,
   to?: string,
   scope: Omit<FinanceFilters, "from" | "to"> = {},
+  options: {
+    search?: string;
+    status?: string;
+    reportType?: "cancellations";
+  } = {},
 ) {
-  const query = financeQuery({ ...scope, from, to });
+  const query = financeQuery({ ...scope, from, to, ...options });
   return `${apiUrl}/api/finance/reports/export/${format}?${query}`;
 }
 export type BookingRecord = {

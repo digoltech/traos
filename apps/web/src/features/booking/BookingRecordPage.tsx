@@ -55,6 +55,21 @@ export function BookingRecordPage({
   const can = (permission: string) =>
     user?.role === "SUPER_ADMIN" ||
     Boolean(user?.permissions.includes(permission));
+  const refundableRemaining =
+    booking?.status === "CANCELLED"
+      ? Math.max(
+          0,
+          (booking.payments ?? []).reduce(
+            (sum, payment) => sum + Number(payment.amount),
+            0,
+          ) -
+            Number(booking.cancellationFee ?? 0) -
+            (booking.refunds ?? []).reduce(
+              (sum, refund) => sum + Number(refund.amount),
+              0,
+            ),
+        )
+      : 0;
   const href = `/dashboard/bookings/${encodeURIComponent(pnr)}`;
   useEffect(() => {
     let active = true;
@@ -264,6 +279,7 @@ export function BookingRecordPage({
                 )}
                 {((booking.status === "CONFIRMED" && can("finance:payment")) ||
                   (booking.status === "CANCELLED" &&
+                    refundableRemaining > 0 &&
                     can("finance:refund"))) && (
                   <RecordSection
                     title={
@@ -325,7 +341,9 @@ export function BookingRecordPage({
                 )}
                 {booking.status !== "CONFIRMED" &&
                   !(
-                    booking.status === "CANCELLED" && can("finance:refund")
+                    booking.status === "CANCELLED" &&
+                    refundableRemaining > 0 &&
+                    can("finance:refund")
                   ) && (
                     <RecordSection title="Booking status">
                       <p>{t("This ticket has no available changes.")}</p>
