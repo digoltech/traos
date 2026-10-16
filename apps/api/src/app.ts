@@ -1,6 +1,8 @@
 import { userDocumentsRouter } from "./routes/user-documents.routes.js";
 import cors from "cors";
 import express from "express";
+import { billingRouter, razorpayWebhook } from "./routes/billing.routes.js";
+import { pushRouter } from "./routes/push.routes.js";
 import helmet from "helmet";
 import { environment } from "./config/env.js";
 import { authRouter } from "./routes/auth.routes.js";
@@ -20,6 +22,7 @@ import { requireSameOrigin } from "./middleware/csrf.js";
 import { generalLimit } from "./middleware/rate-limit.js";
 import { auditPlatformMutation } from "./middleware/security-audit.js";
 import { privacyRouter } from "./routes/privacy.routes.js";
+import { platformReportsRouter } from "./routes/platform-reports.routes.js";
 
 export const app = express();
 
@@ -27,6 +30,7 @@ app.disable("x-powered-by");
 app.set("trust proxy", "loopback");
 app.use(helmet());
 app.use(cors({ origin: environment.WEB_URL, credentials: true }));
+app.post("/api/webhooks/razorpay", express.raw({ type: "application/json", limit: "2mb" }), razorpayWebhook);
 app.use(express.json({ limit: "2mb" }));
 app.use((_request, response, next) => { response.setHeader("Cache-Control", "no-store"); next(); });
 app.use(requireSameOrigin);
@@ -43,12 +47,15 @@ app.use((request, response, next) => {
   next();
 });
 app.use("/api/health", healthRouter);
+app.use("/api", billingRouter);
+app.use("/api/notifications/push", pushRouter);
 app.use("/api", privacyRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/newsletter", newsletterRouter);
 app.use("/api/contact", contactRouter);
 app.use("/api/tenants", tenantRouter);
 app.use("/api", managementRouter);
+app.use("/api", platformReportsRouter);
 app.use("/api", userDocumentsRouter);
 app.use("/api", transportRouter);
 app.use("/api", bookingRouter);

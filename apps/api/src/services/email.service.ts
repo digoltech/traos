@@ -1,19 +1,20 @@
 import { environment } from "../config/env.js";
 import { emailLayout, emailButton, escapeHtml } from "./email-templates.js";
-type EmailInput = { to: string; subject: string; text: string; html: string };
+type EmailInput = { to: string; subject: string; text: string; html: string; idempotencyKey?: string };
 
 export async function sendEmail(input: EmailInput) {
   if (!environment.RESEND_API_KEY) {
     if (environment.NODE_ENV === "production")
       throw new Error("Email delivery is not configured");
     console.info(`[email:${input.subject}] ${input.to}\n${input.text}`);
-    return;
+    return { accepted: false };
   }
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${environment.RESEND_API_KEY}`,
       "Content-Type": "application/json",
+      ...(input.idempotencyKey ? { "Idempotency-Key": input.idempotencyKey } : {}),
     },
     body: JSON.stringify({
       from: environment.MAIL_FROM,
@@ -22,12 +23,14 @@ export async function sendEmail(input: EmailInput) {
       text: input.text,
       html: input.html,
     }),
+    signal: AbortSignal.timeout(15000),
   });
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
     console.error("Resend delivery failed", detail);
     throw new Error("Email delivery failed");
   }
+  return { accepted: true };
 }
 
 export function sendPasswordResetOtp(email: string, otp: string) {
@@ -51,9 +54,11 @@ export function sendRegistrationConfirmation(input: {
   email: string;
   firstName: string;
   verificationUrl: string;
+  idempotencyKey?: string;
 }) {
   return sendEmail({
     to: input.email,
+    idempotencyKey: input.idempotencyKey,
     subject: "Confirm your Digol TravelOS account",
     text: `Hi ${input.firstName}, welcome to Digol TravelOS. Confirm your email here: ${input.verificationUrl}. This link expires in 24 hours.`,
     html: emailLayout(

@@ -7,6 +7,7 @@ import {
 import { AUTH_COOKIE, readCookie } from "../utils/cookies.js";
 import { sendError } from "../utils/api-response.js";
 import { canAccessTenant } from "./tenant-policy.js";
+import { billingAllowsOperations } from "../services/billing-policy.js";
 
 export async function authenticate(
   request: Request,
@@ -15,8 +16,7 @@ export async function authenticate(
 ) {
   // Routers may overlap (for example booking payments). Authenticate once per request,
   // while retaining a fresh database session/permission check on every new request.
-  if (request.auth)
-    return enforcePlatformMutationBoundary(request, response, next);
+  if (request.auth) return enforceBillingBoundary(request, response, next);
   try {
     const token = readCookie(request, AUTH_COOKIE) ?? readBearerToken(request);
     if (!token)
@@ -45,7 +45,7 @@ export async function authenticate(
         "EMAIL_VERIFICATION_REQUIRED",
         "Verify your email address to continue",
       );
-    return enforcePlatformMutationBoundary(request, response, next);
+    return enforceBillingBoundary(request, response, next);
   } catch {
     return sendError(
       response,
@@ -56,7 +56,16 @@ export async function authenticate(
   }
 }
 
+function enforceBillingBoundary(request: Request, response: Response, next: NextFunction) {
+  if (request.auth?.role !== "SUPER_ADMIN" && request.auth?.billingAccess && !billingAllowsOperations(request.auth.billingAccess) && !billingRecoveryRoute(request.originalUrl))
+    return sendError(response, 402, "SUBSCRIPTION_REQUIRED", request.auth.role === "AGENCY_ADMIN" ? "Open billing to authorize or renew your subscription" : "Your agency subscription needs attention. Contact your agency owner.");
+  return enforcePlatformMutationBoundary(request, response, next);
+}
+
 const platformMutationAllowlist = [
+  ["POST", /^\/api\/notifications\/push\/(subscriptions|test)$/],
+  ["DELETE", /^\/api\/notifications\/push\/subscriptions$/],
+  ["POST", /^\/api\/admin\/billing\/(plans|prices)$/],
   ["POST", /^\/api\/auth\/(logout|verify-email\/resend)$/],
   ["PATCH", /^\/api\/auth\/profile$/],
   ["POST", /^\/api\/auth\/profile\/email-change$/],
@@ -70,6 +79,11 @@ const platformMutationAllowlist = [
   ["POST", /^\/api\/notifications\/[^/]+\/(read|unread)$/],
   ["DELETE", /^\/api\/notifications\/[^/]+$/],
 ] as const;
+
+export function billingRecoveryRoute(url: string) {
+  const path = url.split("?")[0];
+  return /^\/api\/(billing(?:\/|$)|notifications(?:\/|$)|auth\/(?:me|logout|profile(?:\/|$)|verify-email(?:\/|$)|forgot-password(?:\/|$)))/.test(path);
+}
 
 export function isPlatformMutationAllowed(method: string, path: string) {
   const normalizedMethod = method.toUpperCase();

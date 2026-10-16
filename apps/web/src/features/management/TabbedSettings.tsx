@@ -14,15 +14,16 @@ import { Card } from "../../ui/Card";
 
 type Tab = "profile" | "security" | "agency" | "ui" | "notifications" | "billing" | "access";
 
-export function SettingsWorkspace() {
+export function SettingsWorkspace({ initialTab = "profile" }: { initialTab?: "profile" | "notifications" }) {
   const { user } = useAuth();
   const t = useTranslations();
-  const [active, setActive] = useState<Tab>("profile");
+  const [active, setActive] = useState<Tab>(initialTab);
   const [density, setDensity] = useState("comfortable");
   const [pageSize, setPageSize] = useState("20");
   const [motion, setMotion] = useState("standard");
   const [focus, setFocus] = useState("standard");
   const [notice, setNotice] = useState("");
+  const restricted = ["SETUP_REQUIRED", "RESTRICTED"].includes(user?.billingAccess ?? "");
   useEffect(() => {
     try {
       const stored = localStorage.getItem("digol-density");
@@ -51,7 +52,7 @@ export function SettingsWorkspace() {
     { id: "notifications" as const, label: "Notifications", icon: Bell },
     ...(user?.role === "AGENCY_ADMIN" || user?.role === "SUPER_ADMIN" ? [{ id: "billing" as const, label: "Subscription & billing", icon: CreditCard }] : []),
     ...(user?.role === "AGENCY_ADMIN" || user?.role === "SUPER_ADMIN" ? [{ id: "access" as const, label: "Advanced access", icon: ShieldCheck }] : []),
-  ];
+  ].filter((tab) => !restricted || ["profile", "security", "notifications", "billing"].includes(tab.id));
   return <>
     <PageHeader title="Settings" description="Manage your profile, security, agency, and workspace preferences." />
     <div className="workspace-tabs" role="tablist" aria-label={t("Settings")}>

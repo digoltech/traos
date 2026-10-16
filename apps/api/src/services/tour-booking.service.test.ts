@@ -44,6 +44,7 @@ const trip = {
   },
 };
 const client = {
+  billingJob: { upsert: async (input: unknown) => input },
   $queryRaw: async () => [],
   trip: { findUnique: async () => trip },
   tourHold: {

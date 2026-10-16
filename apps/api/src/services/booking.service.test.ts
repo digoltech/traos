@@ -81,6 +81,7 @@ const matches = (
   });
 
 const tx = {
+  billingJob: { upsert: async (input: unknown) => input },
   $queryRaw: async () => [],
   agentCommission: { create: async () => ({}) },
   financeLedger: {

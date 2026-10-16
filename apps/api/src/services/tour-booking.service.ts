@@ -8,7 +8,7 @@ import {
   calculateTax,
   money,
 } from "./finance-calculations.js";
-import { sendBookingNotifications } from "./stage4.service.js";
+import { queueNotificationEvent } from "./notification-events.js";
 
 type ServiceError = Error & { statusCode?: number; code?: string };
 function fail(statusCode: number, code: string, message: string): never {
@@ -402,12 +402,10 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
             details: { pnr: created.pnr },
           },
         });
+        await queueNotificationEvent(tx, `booking-confirmed:${created.id}`, { type: "BOOKING_CONFIRMED", agencyId: trip.agencyId, bookingId: created.id });
         return created;
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
-    void sendBookingNotifications(booking.id, "BOOKING_CONFIRMED").catch(
-      (error) => console.error("Booking notification failed", error),
     );
     return booking;
   } catch (error) {

@@ -2,6 +2,7 @@ import { app } from "./app.js";
 import { environment } from "./config/env.js";
 import { prisma } from "./config/prisma.js";
 import { startSeatHoldCleanup } from "./services/seat-hold-cleanup.service.js";
+import { startBillingWorker } from "./services/billing-worker.service.js";
 
 async function startServer() {
   try {
@@ -19,10 +20,17 @@ async function startServer() {
         ('BookingPassenger'),
         ('BusSeatLayout'),
         ('Notification'),
+        ('NotificationDelivery'),
+        ('BrowserPushSubscription'),
         ('CancellationRequest'),
         ('AuditLog'),
         ('Subscription'),
         ('SubscriptionInvoice'),
+        ('BillingPlan'),
+        ('BillingPrice'),
+        ('BillingAttempt'),
+        ('BillingJob'),
+        ('BillingWebhookEvent'),
         ('Session'),
         ('PrivacyRequest'),
         ('SecurityEvent')
@@ -47,6 +55,7 @@ async function startServer() {
   }
 
   startSeatHoldCleanup();
+  startBillingWorker();
   app.listen(environment.PORT, "127.0.0.1", () => {
     console.info(`API listening on http://localhost:${environment.PORT}`);
   });

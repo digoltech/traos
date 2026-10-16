@@ -12,9 +12,11 @@ export type AuthContext = {
   permissions: string[];
   onboardingCompleted?: boolean;
   emailVerified?: boolean;
+  billingAccess?: import("../services/billing-policy.js").BillingAccess;
+  sessionId?: string;
 };
 
-export type SafeUser = Omit<AuthContext, "userId" | "permissions"> & {
+export type SafeUser = Omit<AuthContext, "userId" | "permissions" | "sessionId"> & {
   id: string;
   permissions: string[];
 };

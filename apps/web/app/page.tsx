@@ -46,7 +46,7 @@ export default async function HomePage() {
         <div className={cn("landing-nav")}>
           <Brand className="landing-brand" />
           <nav className={cn("landing-nav-links")} aria-label="Main navigation">
-            <Link href="/features">{t("Features")}</Link><Link href="#workflow">{t("How it works")}</Link><Link href="/guides">{t("Guides")}</Link>
+            <Link href="/pricing">{t("Pricing")}</Link><Link href="/features">{t("Features")}</Link><Link href="#workflow">{t("How it works")}</Link><Link href="/guides">{t("Guides")}</Link>
           </nav>
           <div className={cn("landing-nav-actions")}><Link className={cn("landing-nav-cta")} href="/auth/register">{t("Get started")}{" "}<ArrowUpRight size={15} /></Link></div>
         </div>

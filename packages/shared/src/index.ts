@@ -16,6 +16,18 @@ export type NotificationPreferences = {
   email: boolean;
   sms: boolean;
   whatsapp: boolean;
+  browser?: boolean;
+  categories?: Partial<Record<NotificationCategory, { email: boolean; browser: boolean }>>;
+};
+export const notificationCategories = ["bookings", "cancellationRequests", "cancellationResults", "trial", "subscriptionChanges", "payments"] as const;
+export type NotificationCategory = typeof notificationCategories[number];
+export const notificationCategoryLabels: Record<NotificationCategory, string> = {
+  bookings: "Booking confirmations",
+  cancellationRequests: "Cancellation requests requiring review",
+  cancellationResults: "Cancellation approvals and rejections",
+  trial: "Trial start and ending reminders",
+  subscriptionChanges: "Scheduled subscription changes",
+  payments: "Payments and billing status",
 };
 export type AgencyBranding = {
   id: string;
@@ -28,6 +40,7 @@ export type AgencyBranding = {
   defaultFare: number | string;
 };
 export type SubscriptionContract = {
+  billingProvider?: string;
   id: string;
   agencyId: string;
   planName: string;

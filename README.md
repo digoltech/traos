@@ -72,7 +72,7 @@ bun run dev:api       # http://localhost:4000
 bun run dev           # both applications
 ```
 
-The frontend is a native Next.js App Router application. Navigation uses Next links and each dashboard area is represented by a Next route segment. React remains as Next.js' rendering runtime; no separate client-side router is used.
+The frontend is a native Next.js App Router application. Navigation uses Next links and each dashboard area is represented by a Next route segment. React remains as Next.js' rendering runtime; no separate client-side router is used. The Super Admin `/platform/reports` area provides read-only, platform-wide booking, revenue, bus, route, branch, agent, and occupancy summaries with agency/branch/date/trip-type filters and CSV exports. Bookings use creation dates, collections use payment/refund dates, and occupancy uses travel dates.
 
 The frontend design system uses shadcn/ui conventions with `class-variance-authority`, `clsx`, and `tailwind-merge`. Its visual language uses red, deep green, white, and warm neutral tones. Typography uses Space Grotesk for headings, Manrope for interface copy, and IBM Plex Mono for route and operational metrics.
 
@@ -98,3 +98,7 @@ Keep route files thin and put business logic in services and repositories. Keep 
 See [docs/phase-1-audit.md](docs/phase-1-audit.md) for checklist status and evidence.
 
 Security review artifacts: [prioritized findings](docs/security-findings.md) and [threat model](Tours-SaaS-threat-model.md). Run `bun run security:supabase-audit` for a read-only table-grant and connection-TLS check. The privacy notice stays unpublished until its legal details and retention schedule are approved.
+
+Subscription billing: see [Razorpay setup and lifecycle](docs/razorpay-billing.md) for keys, webhooks, plan publication, and test-mode validation.
+
+Notifications: see [browser push, email preferences, and worker setup](docs/notifications.md).

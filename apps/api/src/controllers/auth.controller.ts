@@ -22,6 +22,7 @@ import {
   resendEmailVerification,
   accountIsActive,
 } from "../services/auth.service.js";
+import { enqueueBillingJob } from "../services/billing.service.js";
 import { sendRegistrationConfirmation } from "../services/email.service.js";
 import { environment } from "../config/env.js";
 
@@ -38,6 +39,8 @@ const registerSchema = z.object({
   email: z.string().email().transform((value) => value.toLowerCase()),
   password: z.string().min(8),
   confirmPassword: z.string(),
+  planSlug: z.string().regex(/^[a-z0-9-]+$/).max(80).default("plus"),
+  interval: z.enum(["monthly", "yearly"]).default("monthly"),
 }).refine((value) => value.password === value.confirmPassword, { message: "Passwords do not match", path: ["confirmPassword"] });
 const onboardingSchema = z.object({
   agencyName: z.string().trim().min(2),
@@ -82,11 +85,11 @@ export async function register(request: Request, response: Response) {
     const context = toAuthContext(user);
     const verificationToken = await createEmailVerificationToken(user.id);
     const verificationUrl = `${environment.WEB_URL}/auth/verify-email?token=${encodeURIComponent(verificationToken)}`;
-    void sendRegistrationConfirmation({
+    await enqueueBillingJob(`registration:${user.id}`, "REGISTRATION", {
       email: user.email,
       firstName: user.firstName,
       verificationUrl,
-    }).catch((error) => console.error("Registration confirmation email failed", error));
+    });
     setAuthCookie(response, await createSession(context), context.role);
     return response.status(201).json({ success: true, data: { user: toSafeUser(context) } });
   } catch (error) {

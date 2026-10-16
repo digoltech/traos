@@ -5,6 +5,8 @@ import { prisma } from "../config/prisma.js";
 import { environment } from "../config/env.js";
 import type { AuthContext, SafeUser } from "../types/auth.js";
 import { sendPasswordResetOtp } from "./email.service.js";
+import { billingAccess } from "./billing-policy.js";
+import type { Subscription } from "@prisma/client";
 import {
   standardRoleNames,
   standardRolePermissions,
@@ -18,13 +20,14 @@ import {
 const secret = new TextEncoder().encode(environment.JWT_SECRET);
 
 type UserWithAccess = User & {
+  sessionId?: string;
   role: {
     code: string;
     name: string;
     scope: "PLATFORM" | "AGENCY" | "BRANCH";
     permissions: { permission: { code: string } }[];
   };
-  agency?: { name: string; status: string } | null;
+  agency?: { name: string; status: string; subscription?: Subscription | null } | null;
   branch?: { status: string } | null;
 };
 
@@ -63,6 +66,8 @@ export function toAuthContext(user: UserWithAccess): AuthContext {
     ],
     onboardingCompleted: user.onboardingCompleted,
     emailVerified: user.emailVerifiedAt !== null,
+    sessionId: user.sessionId,
+    billingAccess: billingAccess(user.agency?.subscription),
   };
 }
 
@@ -81,6 +86,7 @@ export function toSafeUser(context: AuthContext): SafeUser {
     permissions: context.permissions,
     onboardingCompleted: context.onboardingCompleted !== false,
     emailVerified: context.emailVerified === true,
+    billingAccess: context.billingAccess,
   };
 }
 
@@ -89,7 +95,7 @@ export async function findUserByEmail(email: string) {
     where: { email: email.toLowerCase() },
     include: {
       role: { include: { permissions: { include: { permission: true } } } },
-      agency: { select: { name: true, status: true } },
+      agency: { select: { name: true, status: true, subscription: true } },
       branch: { select: { status: true } },
     },
   });
@@ -100,7 +106,7 @@ export async function findUserById(id: string) {
     where: { id },
     include: {
       role: { include: { permissions: { include: { permission: true } } } },
-      agency: { select: { name: true, status: true } },
+      agency: { select: { name: true, status: true, subscription: true } },
       branch: { select: { status: true } },
     },
   });
@@ -141,13 +147,14 @@ export async function verifySession(token: string) {
       expiresAt: { gt: new Date() },
     },
     select: {
+      id: true,
       userId: true,
       revokedAt: true,
       expiresAt: true,
       user: {
         include: {
           role: { select: { code: true, name: true, scope: true } },
-          agency: { select: { name: true, status: true } },
+          agency: { select: { name: true, status: true, subscription: true } },
           branch: { select: { status: true } },
         },
       },
@@ -163,7 +170,7 @@ export async function verifySession(token: string) {
         where: { roleId: user.roleId },
         select: { permission: { select: { code: true } } },
       });
-  return { ...user, role: { ...user.role, permissions } };
+  return { ...user, sessionId: session!.id, role: { ...user.role, permissions } };
 }
 
 export function sessionIsActive(
@@ -194,6 +201,7 @@ export async function revokeSession(token: string) {
       where: { tokenHash: hashToken(sessionId) },
       data: { revokedAt: new Date() },
     });
+  if (sessionId) await prisma.browserPushSubscription.deleteMany({ where: { session: { tokenHash: hashToken(sessionId) } } });
 }
 
 export async function revokeAllSessions(userId: string) {
@@ -201,6 +209,7 @@ export async function revokeAllSessions(userId: string) {
     where: { userId, revokedAt: null },
     data: { revokedAt: new Date() },
   });
+  await prisma.browserPushSubscription.deleteMany({ where: { userId } });
 }
 
 export async function verifyPassword(password: string, passwordHash: string) {
@@ -216,6 +225,8 @@ export async function registerUser(input: {
   lastName: string;
   email: string;
   password: string;
+  planSlug?: string;
+  interval?: "monthly" | "yearly";
 }) {
   const email = input.email.toLowerCase().trim();
   const role = await prisma.role.findUnique({
@@ -232,7 +243,10 @@ export async function registerUser(input: {
       await transaction.subscription.create({
         data: {
           agencyId: agency.id,
-          trialEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+          billingProvider: "RAZORPAY",
+          selectedPlanSlug: input.planSlug ?? "plus",
+          billingInterval: input.interval ?? "monthly",
+          planName: "Awaiting plan authorization",
         },
       });
       const branch = await transaction.branch.create({
@@ -254,6 +268,7 @@ export async function registerUser(input: {
           onboardingCompleted: false,
         },
         include: {
+          agency: { include: { subscription: true } },
           role: { include: { permissions: { include: { permission: true } } } },
         },
       });

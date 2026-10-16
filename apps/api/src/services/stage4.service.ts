@@ -15,6 +15,10 @@ import {
   escapeHtml,
 } from "./email-templates.js";
 import { sendEmail } from "./email.service.js";
+import { queueDelivery } from "./notifications.service.js";
+import { queueNotificationEvent } from "./notification-events.js";
+import { allowedCategories, normalizePreferences } from "./notification-policy.js";
+import type { NotificationPreferences } from "@a-one-tours/shared";
 import { cancelBooking } from "./finance.service.js";
 
 type Err = Error & { statusCode?: number; code?: string };
@@ -172,28 +176,12 @@ export async function sendBookingNotifications(
     whatsapp: false,
   };
   const tasks: Promise<unknown>[] = [];
-  if (user && preferences.inApp)
-    tasks.push(
-      prisma.notification.create({
-        data: {
-          agencyId: booking.agencyId,
-          userId: user.id,
-          bookingId,
-          channel: "IN_APP",
-          status: "SENT",
-          recipient: user.email,
-          subject: event,
-          message: text,
-          sentAt: new Date(),
-        },
-      }),
-    );
   const sentRecipients = new Set<string>();
   for (const passenger of booking.passengers) {
     const channels: Array<
       ["EMAIL" | "SMS" | "WHATSAPP", string | null, boolean]
     > = [
-      ["EMAIL", passenger.email, preferences.email],
+      ["EMAIL", passenger.email, true],
       ["SMS", passenger.phone, preferences.sms],
       ["WHATSAPP", passenger.phone, preferences.whatsapp],
     ];
@@ -203,6 +191,10 @@ export async function sendBookingNotifications(
       if (sentRecipients.has(recipientKey)) continue;
       sentRecipients.add(recipientKey);
       const channelText = channel === "SMS" ? smsText : text;
+      if (channel === "EMAIL") {
+        await prisma.$transaction((tx) => queueDelivery(tx, { key: `passenger:${event}:${bookingId}:${recipientKey}`, agencyId: booking.agencyId, bookingId, category: event === "BOOKING_CONFIRMED" ? "passengerBooking" : "passengerCancellation", channel: "EMAIL", essential: true, recipient: to.trim().toLowerCase(), subject: email.subject, message: text, html: email.html, targetPath: "/dashboard/notifications" }));
+        continue;
+      }
       tasks.push(
         (async () => {
           const record = await prisma.notification.create({
@@ -237,34 +229,36 @@ export async function sendBookingNotifications(
       );
     }
   }
-  await Promise.allSettled(tasks);
+  await Promise.all(tasks);
 }
 
 export async function getPreferences(context: AuthContext) {
-  return prisma.notificationPreference.upsert({
-    where: { userId: context.userId },
-    create: { userId: context.userId },
-    update: {},
-  });
+  const value = await prisma.notificationPreference.upsert({ where: { userId: context.userId }, create: { userId: context.userId }, update: {} });
+  return normalizePreferences(value as unknown as NotificationPreferences);
 }
-export async function updatePreferences(
-  context: AuthContext,
-  input: { inApp: boolean; email: boolean; sms: boolean; whatsapp: boolean },
-) {
-  return prisma.notificationPreference.upsert({
-    where: { userId: context.userId },
-    create: { userId: context.userId, ...input },
-    update: input,
-  });
+export async function updatePreferences(context: AuthContext, input: NotificationPreferences) {
+  const existing = await getPreferences(context);
+  const allowed = allowedCategories(context);
+  const categories = { ...existing.categories };
+  for (const [key, value] of Object.entries(input.categories ?? {})) {
+    if (!allowed.includes(key as typeof allowed[number])) fail(403, "FORBIDDEN", "This notification category is not available for your role");
+    categories[key as keyof typeof categories] = value;
+  }
+  const { categories: _unused, ...masters } = input; void _unused;
+  const value = await prisma.notificationPreference.upsert({ where: { userId: context.userId }, create: { userId: context.userId, ...masters, categories }, update: { ...masters, categories } });
+  return normalizePreferences(value as unknown as NotificationPreferences);
 }
-export async function listNotifications(context: AuthContext, cursor?: string) {
-  const where = {
-    agencyId: context.agencyId ?? "__missing__",
-    OR: [
-      { userId: context.userId },
-      { channel: "IN_APP" as const, userId: null },
+export function notificationScope(context: AuthContext): Prisma.NotificationWhereInput {
+  return { agencyId: context.agencyId ?? "__missing__", visibleInApp: true, deletedAt: null,
+    OR: [{ userId: context.userId }, ...(context.role === "AGENCY_ADMIN" ? [{ channel: "IN_APP" as const, userId: null }] : [])],
+    AND: [
+      { OR: [{ category: null }, { category: { in: allowedCategories(context) } }] },
+      ...(isBranchScoped(context) ? [{ OR: [{ branchId: context.branchId ?? "__missing__" }, { branchId: null, booking: { branchId: context.branchId ?? "__missing__" } }] }] : []),
     ],
   };
+}
+export async function listNotifications(context: AuthContext, cursor?: string) {
+  const where = notificationScope(context);
   const [rows, unreadCount] = await Promise.all([
     prisma.notification.findMany({
       where: {
@@ -277,10 +271,7 @@ export async function listNotifications(context: AuthContext, cursor?: string) {
     }),
     prisma.notification.count({
       where: {
-        agencyId: context.agencyId ?? "__missing__",
-        userId: context.userId,
-        channel: "IN_APP",
-        readAt: null,
+        ...where, userId: context.userId, channel: "IN_APP", readAt: null,
       },
     }),
   ]);
@@ -293,10 +284,7 @@ export async function listNotifications(context: AuthContext, cursor?: string) {
 export async function markNotificationRead(context: AuthContext, id: string) {
   const item = await prisma.notification.findFirst({
     where: {
-      id,
-      agencyId: context.agencyId ?? "__missing__",
-      userId: context.userId,
-      channel: "IN_APP",
+      ...notificationScope(context), id, userId: context.userId, channel: "IN_APP",
     },
   });
   if (!item) fail(404, "NOT_FOUND", "Notification not found");
@@ -312,14 +300,11 @@ export async function updateNotificationState(
 ) {
   const item = await prisma.notification.findFirst({
     where: {
-      id,
-      agencyId: context.agencyId ?? "__missing__",
-      userId: context.userId,
-      channel: "IN_APP",
+      ...notificationScope(context), id, userId: context.userId, channel: "IN_APP",
     },
   });
   if (!item) fail(404, "NOT_FOUND", "Notification not found");
-  if (action === "delete") return prisma.notification.delete({ where: { id } });
+  if (action === "delete") return prisma.notification.update({ where: { id }, data: { deletedAt: new Date(), readAt: new Date() } });
   return prisma.notification.update({ where: { id }, data: { readAt: null } });
 }
 
@@ -330,67 +315,20 @@ async function loadBooking(context: AuthContext, id: string) {
     fail(403, "FORBIDDEN", "You do not have access to this booking");
   return booking;
 }
-export async function requestCancellation(
-  context: AuthContext,
-  bookingId: string,
-  reason?: string,
-) {
+export async function requestCancellation(context: AuthContext, bookingId: string, reason?: string) {
   const booking = await loadBooking(context, bookingId);
-  if (booking.status !== "CONFIRMED")
-    fail(409, "BOOKING_CLOSED", "Only confirmed bookings can be cancelled");
-  const previous = await prisma.cancellationRequest.findUnique({
-    where: { bookingId },
+  if (booking.status !== "CONFIRMED") fail(409, "BOOKING_CLOSED", "Only confirmed bookings can be cancelled");
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Booking" WHERE id = ${bookingId} FOR UPDATE`;
+    const currentBooking = await tx.booking.findUniqueOrThrow({ where: { id: bookingId } });
+    if (currentBooking.status !== "CONFIRMED") fail(409, "BOOKING_CLOSED", "Only confirmed bookings can be cancelled");
+    const previous = await tx.cancellationRequest.findUnique({ where: { bookingId } });
+    if (previous?.status === "PENDING") fail(409, "REQUEST_PENDING", "A cancellation request is already pending");
+    const request = await tx.cancellationRequest.upsert({ where: { bookingId }, create: { agencyId: booking.agencyId, bookingId, requestedBy: context.userId, reason: reason?.trim() || null }, update: { requestedBy: context.userId, reason: reason?.trim() || null, status: "PENDING", reviewedBy: null, reviewNote: null, reviewedAt: null } });
+    await tx.auditLog.create({ data: { agencyId: booking.agencyId, branchId: booking.branchId, actorId: context.userId, action: "CANCELLATION_REQUESTED", entityType: "Booking", entityId: bookingId, details: { requestId: request.id } } });
+    await queueNotificationEvent(tx, `cancellation-request:${request.id}:${randomUUID()}`, { type: "CANCELLATION_REQUESTED", agencyId: booking.agencyId, bookingId, requestId: request.id, requesterId: context.userId });
+    return request;
   });
-  if (previous?.status === "PENDING")
-    fail(409, "REQUEST_PENDING", "A cancellation request is already pending");
-  const request = await prisma.cancellationRequest.upsert({
-    where: { bookingId },
-    create: {
-      agencyId: booking.agencyId,
-      bookingId,
-      requestedBy: context.userId,
-      reason: reason?.trim() || null,
-    },
-    update: {
-      requestedBy: context.userId,
-      reason: reason?.trim() || null,
-      status: "PENDING",
-      reviewedBy: null,
-      reviewNote: null,
-      reviewedAt: null,
-    },
-  });
-  await audit(
-    context,
-    booking.agencyId,
-    "CANCELLATION_REQUESTED",
-    "Booking",
-    bookingId,
-    { requestId: request.id },
-  );
-  const admins = await prisma.user.findMany({
-    where: {
-      agencyId: booking.agencyId,
-      role: { code: "AGENCY_ADMIN" },
-      status: "ACTIVE",
-    },
-    select: { id: true, email: true },
-  });
-  if (admins.length)
-    await prisma.notification.createMany({
-      data: admins.map((admin) => ({
-        agencyId: booking.agencyId,
-        userId: admin.id,
-        bookingId,
-        channel: "IN_APP" as const,
-        status: "SENT" as const,
-        recipient: admin.email,
-        subject: "CANCELLATION_REQUESTED",
-        message: `Cancellation requested for booking ${booking.pnr}.`,
-        sentAt: new Date(),
-      })),
-    });
-  return request;
 }
 export async function listCancellationRequests(context: AuthContext) {
   return prisma.cancellationRequest.findMany({
@@ -440,17 +378,11 @@ export async function reviewCancellation(
       { requestId: id, note: input.note },
     );
   else {
-    const reviewed = await prisma.cancellationRequest.updateMany({
-      where: { id, status: "PENDING" },
-      data: {
-        status: "REJECTED",
-        reviewedBy: context.userId,
-        reviewNote: input.note?.trim() || null,
-        reviewedAt: new Date(),
-      },
+    await prisma.$transaction(async (tx) => {
+      const reviewed = await tx.cancellationRequest.updateMany({ where: { id, status: "PENDING" }, data: { status: "REJECTED", reviewedBy: context.userId, reviewNote: input.note?.trim() || null, reviewedAt: new Date() } });
+      if (reviewed.count !== 1) fail(409, "REQUEST_CLOSED", "This request has already been reviewed");
+      await queueNotificationEvent(tx, `cancellation-rejected:${id}:${randomUUID()}`, { type: "CANCELLATION_REJECTED", agencyId: item.agencyId, bookingId: item.bookingId, requestId: id, requesterId: item.requestedBy });
     });
-    if (reviewed.count !== 1)
-      fail(409, "REQUEST_CLOSED", "This request has already been reviewed");
   }
   const updated = await prisma.cancellationRequest.findUniqueOrThrow({
     where: { id },
@@ -464,33 +396,10 @@ export async function reviewCancellation(
       item.bookingId,
       { requestId: id, note: input.note ?? null },
     );
-    await prisma.notification.create({
-      data: {
-        agencyId: item.agencyId,
-        userId: item.requestedBy,
-        bookingId: item.bookingId,
-        channel: "IN_APP",
-        status: "SENT",
-        recipient: item.requestedBy,
-        subject: input.approve
-          ? "CANCELLATION_APPROVED"
-          : "CANCELLATION_REJECTED",
-        message: input.approve
-          ? `Your cancellation request for ${item.booking.pnr} was approved. Refund records are available on the booking.`
-          : `Your cancellation request for ${item.booking.pnr} was rejected.${input.note ? ` ${input.note}` : ""}`,
-        sentAt: new Date(),
-      },
-    });
+
   } catch (error) {
     console.error("Cancellation review follow-up failed", error);
   }
-  if (input.approve)
-    await sendBookingNotifications(
-      item.bookingId,
-      "CANCELLATION_APPROVED",
-    ).catch((error) =>
-      console.error("Cancellation notification failed", error),
-    );
   return updated;
 }
 
@@ -694,36 +603,10 @@ export async function requestPlan(
   context: AuthContext,
   input: { planName: string; price: number },
 ) {
-  if (context.role !== "AGENCY_ADMIN")
-    fail(
-      403,
-      "FORBIDDEN",
-      "Only agency admins can request a subscription plan",
-    );
-  if (!context.agencyId) fail(400, "INVALID_REQUEST", "Select an agency first");
-  const result = await prisma.subscription.upsert({
-    where: { agencyId: context.agencyId },
-    create: {
-      agencyId: context.agencyId,
-      requestedPlanName: input.planName.trim(),
-      requestedPrice: input.price,
-      trialEndsAt: new Date(Date.now() + 14 * 86400000),
-    },
-    update: {
-      requestedPlanName: input.planName.trim(),
-      requestedPrice: input.price,
-    },
-  });
-  await audit(
-    context,
-    context.agencyId,
-    "PLAN_CHANGE_REQUESTED",
-    "Subscription",
-    result.id,
-    { planName: input.planName, price: input.price },
-  );
-  return result;
+  void context; void input;
+  fail(409, "USE_BILLING_CHECKOUT", "Choose a published plan from billing to change your subscription");
 }
+
 export async function getAdminSubscription(
   context: AuthContext,
   agencyId: string,
@@ -745,6 +628,8 @@ export async function adminSubscription(
 ) {
   if (context.role !== "SUPER_ADMIN")
     fail(403, "FORBIDDEN", "Only Super Admin can manage subscription status");
+  const managed = await prisma.subscription.findUnique({ where: { agencyId } });
+  if (managed?.billingProvider === "RAZORPAY") fail(409, "PROVIDER_MANAGED", "Razorpay manages this subscription. Manual status changes are disabled.");
   const result = await prisma.subscription.upsert({
     where: { agencyId },
     create: {
@@ -841,6 +726,7 @@ export async function markInvoicePaid(
       "FORBIDDEN",
       "Only your agency administrator or Super Admin can record invoice payment",
     );
+  if (invoice.providerInvoiceId) fail(409, "PROVIDER_MANAGED", "Razorpay confirms payment for this invoice.");
   if (invoice.status !== "OPEN")
     fail(409, "INVOICE_CLOSED", "Only open invoices can be marked paid");
   const updated = await prisma.subscriptionInvoice.update({

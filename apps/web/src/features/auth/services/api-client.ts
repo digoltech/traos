@@ -15,6 +15,38 @@ import type {
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
 
+export type PlatformReportSection = "bookings" | "revenue" | "buses" | "routes" | "branches" | "agents" | "occupancy";
+export type PlatformReportFilters = { section: PlatformReportSection; from: string; to: string; timezone: string; agencyId?: string; branchId?: string; tripType?: "TRANSPORT" | "TOUR"; page?: number; limit?: number };
+export type PlatformReportMoney = { currency: string; grossBooked: number; payments: number; refunds: number; netCollections: number };
+export type PlatformReport = {
+  section: PlatformReportSection;
+  summary: { bookings: number; confirmed: number; cancellations: number; trips: number; sold: number; capacity: number; occupancyPercent: number | null; active: number; inactive: number; currencies: PlatformReportMoney[] };
+  rows: { id: string; name: string; agencyName: string | null; branchName: string | null; status: string; bookings: number; confirmed: number; cancellations: number; trips: number; sold: number; capacity: number; occupancyPercent: number | null; currencies: PlatformReportMoney[] }[];
+  trend: { day: string; currency: string; bookings: number; payments: number; refunds: number; netCollections: number; sold: number; capacity: number; occupancyPercent: number | null }[];
+  meta: { page: number; limit: number; total: number };
+};
+function platformReportQuery(filters: PlatformReportFilters) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== "") query.set(key, String(value));
+  return query.toString();
+}
+export function getPlatformReport(filters: PlatformReportFilters, signal?: AbortSignal) {
+  return request<PlatformReport>(`/api/admin/reports?${platformReportQuery(filters)}`, { signal });
+}
+export function getPlatformReportOptions(agencyId?: string) {
+  return request<{ agencies: { id: string; name: string }[]; branches: { id: string; name: string }[] }>(`/api/admin/reports/options${agencyId ? `?agencyId=${encodeURIComponent(agencyId)}` : ""}`);
+}
+export async function downloadPlatformReport(filters: PlatformReportFilters) {
+  const response = await fetch(`${apiUrl}/api/admin/reports/export.csv?${platformReportQuery(filters)}`, { credentials: "include" });
+  if (!response.ok) throw new Error("Unable to export report");
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `platform-${filters.section}-${filters.from}-${filters.to}.csv`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export type PrivacyRequestRecord = {
   id: string; type: "ACCESS" | "ERASURE"; status: "PENDING" | "VERIFIED" | "COMPLETED" | "RETAINED" | "REJECTED";
   subjectName: string; contactEmail: string | null; contactPhone: string | null; bookingPnr: string | null;
@@ -50,6 +82,8 @@ export function register(data: {
   email: string;
   password: string;
   confirmPassword: string;
+  planSlug?: string;
+  interval?: "monthly" | "yearly";
 }) {
   return request<{ user: AuthUser }>("/api/auth/register", {
     method: "POST",
@@ -168,6 +202,7 @@ export function getNotifications(cursor?: string) {
     { items: {
       id: string;
       userId: string | null;
+      targetPath?: string | null;
       subject: string;
       message: string;
       status: string;

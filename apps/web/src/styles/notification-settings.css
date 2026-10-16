@@ -1,0 +1,235 @@
+.notice-settings {
+  max-width: 900px;
+  display: grid;
+  gap: 18px;
+}
+.notice-settings header h2 {
+  font-size: 28px;
+  margin: 8px 0;
+}
+.notice-settings header p:last-child {
+  max-width: 680px;
+  color: var(--muted, #5b6c75);
+  line-height: 1.6;
+}
+.notice-settings-card {
+  padding: 24px !important;
+}
+.notice-master {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  cursor: pointer;
+}
+.notice-master > span {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.notice-master svg {
+  color: var(--brand, #c62828);
+  flex-shrink: 0;
+}
+.notice-master strong {
+  display: block;
+  font-size: 17px;
+}
+.notice-master small {
+  display: block;
+  color: var(--muted, #5b6c75);
+  margin-top: 6px;
+  line-height: 1.5;
+}
+.notice-settings input[type="checkbox"] {
+  appearance: auto;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: var(--brand, #c62828);
+  cursor: pointer;
+}
+.notice-category-list {
+  border: 0;
+  margin: 22px 0 0;
+  padding: 0 0 0 36px;
+  display: grid;
+  gap: 0;
+}
+.notice-category-list label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 13px 0;
+  border-top: 1px solid var(--line, #e3e9ec);
+  font-size: 14px;
+  cursor: pointer;
+}
+.notice-category-list:disabled {
+  opacity: 0.5;
+}
+.notice-category-list:disabled label {
+  cursor: default;
+}
+.notice-device {
+  margin: 20px 0 0;
+  padding: 18px;
+  border-radius: 12px;
+  background: var(--surface-subtle, #f4f7f8);
+}
+.notice-device p,
+.notice-device small {
+  font-size: 13px;
+  color: var(--muted, #5b6c75);
+  line-height: 1.6;
+}
+.notice-device-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+.notice-essential {
+  display: flex;
+  gap: 14px;
+  padding: 24px !important;
+  background: #f3f8f6 !important;
+}
+.notice-essential svg {
+  color: #28785d;
+  flex-shrink: 0;
+}
+.notice-essential h3 {
+  font-size: 15px;
+  margin: 0 0 10px;
+}
+.notice-essential h3 span {
+  display: inline-block;
+  margin-left: 10px;
+  font-size: 11px;
+  color: #28785d;
+  border: 1px solid #bed9cd;
+  border-radius: 20px;
+  padding: 3px 8px;
+}
+.notice-essential p {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted, #5b6c75);
+  margin: 0;
+}
+.notice-save {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.notice-save span {
+  font-size: 13px;
+  color: var(--muted, #5b6c75);
+}
+.notice-settings-error,
+.notice-settings-success {
+  padding: 14px 18px;
+  border-radius: 10px;
+  line-height: 1.6;
+  font-size: 14px;
+}
+.notice-settings-error {
+  background: #fff0ef;
+  color: #a52c24;
+}
+.notice-settings-success {
+  background: #edf7f0;
+  color: #24683d;
+}
+.notice-settings input:focus-visible,
+.notice-settings button:focus-visible {
+  outline: 3px solid #27577f;
+  outline-offset: 4px;
+}
+.notice-settings button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.notice-inbox-layout {
+  display: grid;
+  gap: 24px;
+}
+.notice-inbox-list {
+  display: grid;
+  gap: 10px;
+}
+.notice-inbox-item {
+  padding: 18px !important;
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  align-items: flex-start;
+}
+.notice-inbox-item.is-unread {
+  border-left: 3px solid var(--brand, #c62828);
+}
+.notice-inbox-item a {
+  text-decoration: none;
+  color: inherit;
+}
+.notice-inbox-item p {
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 8px 0;
+}
+.notice-inbox-item small {
+  color: var(--muted, #5b6c75);
+}
+.notice-inbox-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.notice-inbox-toolbar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.notice-inbox-toolbar input {
+  padding: 11px;
+  border: 1px solid var(--line, #ddd);
+  border-radius: 8px;
+  font: inherit;
+}
+.notice-inbox-toolbar button[aria-pressed="true"] {
+  background: var(--brand, #c62828);
+  color: white;
+}
+.notice-settings .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+@media (max-width: 600px) {
+  .notice-settings-card,
+  .notice-essential {
+    padding: 18px !important;
+  }
+  .notice-category-list {
+    padding-left: 0;
+  }
+  .notice-master strong {
+    font-size: 15px;
+  }
+  .notice-inbox-item {
+    flex-direction: column;
+  }
+  .notice-device-actions > * {
+    width: 100%;
+  }
+}

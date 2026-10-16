@@ -1,5 +1,6 @@
 "use client";
 
+import { PlanAdministration } from "../billing/PlanAdministration";
 import { useEffect, useState } from "react";
 import type { SubscriptionContract } from "@a-one-tours/shared";
 import { CreditCard, FilePlus2 } from "lucide-react";
@@ -142,6 +143,7 @@ export function PlatformBilling({
           <span>Control agency plans and issue manual invoices.</span>
         </div>
       </div>
+      <PlanAdministration />
       {error ? (
         <p className="platform-alert" role="alert">
           {error}
@@ -220,6 +222,7 @@ export function PlatformBilling({
                 <div>
                   <p>PLAN CONTROL</p>
                   <h2>Subscription</h2>
+                  {subscription?.billingProvider === "RAZORPAY" && <p>Managed by Razorpay. Manual status and price changes are disabled.</p>}
                 </div>
               </div>
               <div className="platform-form-grid">
@@ -257,6 +260,7 @@ export function PlatformBilling({
                 </label>
                 <div className="platform-form-actions">
                   <Button
+                    disabled={subscription?.billingProvider === "RAZORPAY"}
                     loading={busy === "subscription"}
                     loadingLabel="Saving…"
                     onClick={() => void saveSubscription()}

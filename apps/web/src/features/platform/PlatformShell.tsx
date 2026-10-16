@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  ChartNoAxesCombined,
   Building2,
   CreditCard,
   FileClock,
@@ -20,6 +21,7 @@ import { useAuth } from "../auth/components/AuthProvider";
 
 const navigation = [
   { label: "Overview", href: "/platform", icon: BarChart3 },
+  { label: "Reports", href: "/platform/reports", icon: ChartNoAxesCombined },
   { label: "Agencies", href: "/platform/agencies", icon: Building2 },
   { label: "Billing", href: "/platform/billing", icon: CreditCard },
   { label: "Privacy requests", href: "/platform/privacy", icon: ShieldCheck },
