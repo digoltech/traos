@@ -188,8 +188,7 @@ export function TransportPage({ resource }: { resource: Resource }) {
               className="button button-primary"
             >
               <Plus size={16} />
-              <Translate text="Add" />{" "}
-              {resource === "buses" ? "bus" : resource.slice(0, -1)}
+              <Translate text={resource === "buses" ? "Add bus" : resource === "drivers" ? "Add driver" : "Add route"} />
             </Link>
           )
         }

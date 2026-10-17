@@ -2,6 +2,7 @@
 import { LocalizedValue } from "../../i18n/LocalizedValue";
 import { localizeText } from "../../i18n/errors";
 import { Translate } from "../../i18n/Translate";
+import { useTranslations } from "../../i18n/LocaleProvider";
 
 import "../../styles/transport.css";
 
@@ -52,6 +53,7 @@ const inputClass = "bus-form-input";
 const labelClass = "bus-form-label";
 
 export function BusFormWorkspace({ busId, initialStep = 0 }: { busId?: string; initialStep?: number }) {
+  const t = useTranslations();
   const router = useRouter();
   const confirm = useConfirmation();
   const [originalStatus, setOriginalStatus] = useState<string>();
@@ -252,7 +254,7 @@ export function BusFormWorkspace({ busId, initialStep = 0 }: { busId?: string; i
               <div className="bus-form-style-244">
                 <label className={labelClass}><Translate text={"Bus number"} />{" "}<span className="bus-form-style-245">*</span><input className={inputClass} value={form.busNumber} onChange={(event) => setField("busNumber", event.target.value)} placeholder="e.g. AT-204" autoComplete="off" /></label>
                 <label className={labelClass}><Translate text={"Registration number"} />{" "}<span className="bus-form-style-246">*</span><input className={inputClass} value={form.registrationNumber} onChange={(event) => setField("registrationNumber", event.target.value.toUpperCase())} placeholder="e.g. KA 01 AB 1234" autoComplete="off" /></label>
-                <label className={labelClass}><Translate text={"Operator name"} />{" "}<span className="bus-form-style-247"><Translate text={"Optional"} /></span><input className={inputClass} value={form.operatorName} onChange={(event) => setField("operatorName", event.target.value)} placeholder="Company or owner" /></label>
+                <label className={labelClass}><Translate text={"Operator name"} />{" "}<span className="bus-form-style-247"> (<Translate text={"Optional"} />)</span><input aria-label={`${t("Operator name")} (${t("Optional")})`} className={inputClass} value={form.operatorName} onChange={(event) => setField("operatorName", event.target.value)} placeholder="Company or owner" /></label>
                 <label className={labelClass}><Translate text={"Bus type"} />{" "}<span className="bus-form-style-248">*</span><select className={inputClass} value={form.busType} onChange={(event) => setField("busType", event.target.value as BusForm["busType"])}><option value="SEATER"><Translate text={"Seater"} /></option><option value="SLEEPER"><Translate text={"Sleeper"} /></option><option value="SEATER_SLEEPER"><Translate text={"Seater + sleeper"} /></option></select></label>
                 <label className={labelClass}><Translate text={"Total seats / berths"} />{" "}<span className="bus-form-style-249">*</span><input className={inputClass} type="number" min="1" max="1000" value={form.totalSeats} onChange={(event) => setField("totalSeats", event.target.value)} /></label>
                 <label className={labelClass}><Translate text={"Branch"} />{" "}<span className="bus-form-style-250">*</span><select className={inputClass} value={form.branchId} onChange={(event) => setField("branchId", event.target.value)}><option value=""><Translate text={"Select branch"} /></option>{availableBranches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
@@ -270,7 +272,7 @@ export function BusFormWorkspace({ busId, initialStep = 0 }: { busId?: string; i
                 <label className={labelClass}><Translate text={"Year"} /><input className={inputClass} type="number" min="1950" max="2100" value={form.year} onChange={(event) => setField("year", event.target.value)} placeholder="2025" /></label>
                 <label className={labelClass}><Translate text={"Color"} /><input className={inputClass} value={form.color} onChange={(event) => setField("color", event.target.value)} placeholder="White / blue" /></label>
               </div>
-              <label className={labelClass}><Translate text={"Description"} />{" "}<span className="bus-form-style-265"><Translate text={"Optional"} /></span><textarea className={cn(inputClass, "bus-form-style-265-2")} maxLength={2000} value={form.description} onChange={(event) => setField("description", event.target.value)} placeholder="Notes about the vehicle, configuration, or service class" /></label>
+              <label className={labelClass}><Translate text={"Description"} />{" "}<span className="bus-form-style-265"><Translate text={"Optional"} /></span><textarea aria-label={`${t("Description")} (${t("Optional")})`} className={cn(inputClass, "bus-form-style-265-2")} maxLength={2000} value={form.description} onChange={(event) => setField("description", event.target.value)} placeholder="Notes about the vehicle, configuration, or service class" /></label>
               <fieldset>
                 <legend className="bus-form-style-267"><Translate text={"Amenities"} />{" "}<span className="bus-form-style-267-2"><Translate text={"Optional"} /></span></legend>
                 <div className="bus-form-style-268">

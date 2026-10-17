@@ -29,6 +29,7 @@ for (const file of [...files(src), ...files(path.join(root, 'apps/web/app'))]) {
       let parent = node.parent;
       let inClass = false;
       while (parent && parent !== ast) {
+        if (ts.isBinaryExpression(parent) && [ts.SyntaxKind.EqualsEqualsToken, ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken].includes(parent.operatorToken.kind)) break;
         if (ts.isJsxAttribute(parent) && parent.name.text === 'className') { inClass = true; break; }
         if (ts.isVariableDeclaration(parent) && /Class$/.test(parent.name.getText(ast))) { inClass = true; break; }
         parent = parent.parent;

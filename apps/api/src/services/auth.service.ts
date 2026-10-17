@@ -228,6 +228,14 @@ export async function registerUser(input: {
   planSlug?: string;
   interval?: "monthly" | "yearly";
 }) {
+  const selectedPlanSlug = input.planSlug ?? "plus";
+  const billingInterval = input.interval ?? "monthly";
+  const { listBillingPlans } = await import("./billing.service.js");
+  const catalog = await listBillingPlans();
+  if (!catalog.configured) throw Object.assign(new Error("Registration is unavailable while billing is being configured"), { statusCode: 503, code: "BILLING_UNAVAILABLE" });
+  if (!catalog.plans.some((plan) => plan.slug === selectedPlanSlug && plan.prices.some((price) => price.interval === billingInterval))) {
+    throw Object.assign(new Error("The selected plan is unavailable"), { statusCode: 400, code: "PLAN_UNAVAILABLE" });
+  }
   const email = input.email.toLowerCase().trim();
   const role = await prisma.role.findUnique({
     where: { code: "AGENCY_ADMIN" },
@@ -244,8 +252,8 @@ export async function registerUser(input: {
         data: {
           agencyId: agency.id,
           billingProvider: "RAZORPAY",
-          selectedPlanSlug: input.planSlug ?? "plus",
-          billingInterval: input.interval ?? "monthly",
+          selectedPlanSlug,
+          billingInterval,
           planName: "Awaiting plan authorization",
         },
       });

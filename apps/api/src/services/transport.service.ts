@@ -66,6 +66,12 @@ function canAgency(context: AuthContext, agencyId: string, branchId?: string) {
     context.branchId === branchId
   );
 }
+export function scopedListBranch(context: AuthContext, requested?: string) {
+  if (!isBranchScoped(context)) return requested;
+  if (requested && requested !== context.branchId)
+    fail(403, "FORBIDDEN", "You do not have access to this branch");
+  return context.branchId ?? "__missing__";
+}
 async function branchInAgency(
   context: AuthContext,
   agencyId: string,
@@ -102,21 +108,19 @@ function handleUnique(error: unknown): never {
 
 export async function listBuses(context: AuthContext, query: ListQuery) {
   const { page, limit } = paging(query);
+  const branchId = scopedListBranch(context, query.branchId);
   const where: Prisma.BusWhereInput = {
     ...(context.role === "SUPER_ADMIN"
       ? {}
       : {
           agencyId: context.agencyId ?? "__missing__",
-          ...(isBranchScoped(context)
-            ? { branchId: context.branchId ?? "__missing__" }
-            : {}),
         }),
     ...(status(query.status) ? { status: status(query.status) } : {}),
     ...(query.busType &&
     Object.values(BusType).includes(query.busType as BusType)
       ? { busType: query.busType as BusType }
       : {}),
-    ...(query.branchId ? { branchId: query.branchId } : {}),
+    ...(branchId ? { branchId } : {}),
     ...(query.search
       ? {
           OR: [
@@ -239,17 +243,15 @@ export async function deactivateBus(context: AuthContext, id: string) {
 
 export async function listDrivers(context: AuthContext, query: ListQuery) {
   const { page, limit } = paging(query);
+  const branchId = scopedListBranch(context, query.branchId);
   const where: Prisma.DriverWhereInput = {
     ...(context.role === "SUPER_ADMIN"
       ? {}
       : {
           agencyId: context.agencyId ?? "__missing__",
-          ...(isBranchScoped(context)
-            ? { branchId: context.branchId ?? "__missing__" }
-            : {}),
         }),
     ...(status(query.status) ? { status: status(query.status) } : {}),
-    ...(query.branchId ? { branchId: query.branchId } : {}),
+    ...(branchId ? { branchId } : {}),
     ...(query.search
       ? {
           OR: [
@@ -691,20 +693,18 @@ async function validateTripResources(
 }
 export async function listTrips(context: AuthContext, query: ListQuery) {
   const { page, limit } = paging(query);
+  const branchId = scopedListBranch(context, query.branchId);
   const where: Prisma.TripWhereInput = {
     ...(context.role === "SUPER_ADMIN"
       ? {}
       : {
           agencyId: context.agencyId ?? "__missing__",
-          ...(isBranchScoped(context)
-            ? { branchId: context.branchId ?? "__missing__" }
-            : {}),
         }),
     ...(tripStatus(query.status) ? { status: tripStatus(query.status) } : {}),
     ...(query.routeId ? { routeId: query.routeId } : {}),
     ...(query.busId ? { busId: query.busId } : {}),
     ...(query.driverId ? { driverId: query.driverId } : {}),
-    ...(query.branchId ? { branchId: query.branchId } : {}),
+    ...(branchId ? { branchId } : {}),
     ...(query.travelDate ? { travelDate: new Date(query.travelDate) } : {}),
     ...(query.departureAfter
       ? { departureTime: { gte: new Date(query.departureAfter) } }

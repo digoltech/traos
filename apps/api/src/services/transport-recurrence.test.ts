@@ -1,5 +1,36 @@
 import { describe, expect, test } from "bun:test";
-import { createTrip, recurrenceDates, itineraryRows } from "./transport.service.js";
+import { createTrip, recurrenceDates, itineraryRows, listBuses, listDrivers, listTrips, scopedListBranch } from "./transport.service.js";
+
+describe("transport list branch scope", () => {
+  const branchUser = { role: "AGENT", agencyId: "agency-1", branchId: "branch-1", roleScope: "BRANCH" } as Parameters<typeof scopedListBranch>[0];
+  const branchAdmin = { ...branchUser, role: "BRANCH_ADMIN" } as Parameters<typeof scopedListBranch>[0];
+  const customBranchRole = { ...branchUser, role: "CUSTOM", roleScope: "BRANCH" } as Parameters<typeof scopedListBranch>[0];
+  const owner = { ...branchUser, role: "AGENCY_ADMIN", roleScope: "AGENCY" } as Parameters<typeof scopedListBranch>[0];
+
+  test("keeps branch-scoped lists in the caller's branch", () => {
+    expect(scopedListBranch(branchUser)).toBe("branch-1");
+    expect(scopedListBranch(branchUser, "branch-1")).toBe("branch-1");
+    expect(() => scopedListBranch(branchUser, "branch-2")).toThrow("access to this branch");
+    expect(() => scopedListBranch(branchAdmin, "branch-2")).toThrow("access to this branch");
+    expect(() => scopedListBranch(customBranchRole, "branch-2")).toThrow("access to this branch");
+  });
+
+  test("lets agency owners filter their agency's lists by branch", () => {
+    expect(scopedListBranch(owner)).toBeUndefined();
+    expect(scopedListBranch(owner, "branch-2")).toBe("branch-2");
+  });
+
+  for (const [name, list] of [["buses", listBuses], ["drivers", listDrivers], ["trips", listTrips]] as const) {
+    test(`${name} list rejects a foreign branch filter for every branch-scoped role`, async () => {
+      for (const actor of [branchUser, branchAdmin, customBranchRole]) {
+        await expect(list(actor, { branchId: "branch-2" })).rejects.toMatchObject({
+          statusCode: 403,
+          code: "FORBIDDEN",
+        });
+      }
+    });
+  }
+});
 
 describe("recurrenceDates", () => {
   test("returns selected weekdays inclusive of the date range", () => {

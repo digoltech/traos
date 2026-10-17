@@ -125,7 +125,7 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
   const allowed = access && !["SETUP_REQUIRED", "RESTRICTED"].includes(access);
   return (
     <div
-      className={embedded ? "billing-page billing-embedded" : "billing-page"}
+      className="billing-page"
     >
       {!embedded && (
         <nav className="billing-public-nav">
