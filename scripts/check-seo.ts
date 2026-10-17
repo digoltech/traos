@@ -3,9 +3,10 @@ import { featurePages, guidePages } from "../apps/web/src/features/marketing/con
 
 // Run from the repository root: bun scripts/check-seo.ts [http://localhost:3000]
 const base = process.argv[2] || "http://localhost:3000";
-const paths = ["/", "/features", "/guides", "/contact", "/privacy-policy", "/terms-and-conditions", ...featurePages.map(p => `/features/${p.slug}`), ...guidePages.map(p => `/guides/${p.slug}`)];
+const paths = ["/", "/pricing", "/features", "/guides", "/contact", "/privacy-policy", "/terms-and-conditions", ...featurePages.map(p => `/features/${p.slug}`), ...guidePages.map(p => `/guides/${p.slug}`)];
 const titles = new Set<string>();
 const descriptions = new Set<string>();
+const internalLinks = new Set<string>();
 let checks = 0;
 function check(condition: unknown, message: string) { assert.ok(condition, message); checks++; }
 function attributes(tag: string) {
@@ -16,6 +17,10 @@ for (const path of paths) {
   const response = await fetch(`${base}${path}`, options);
   check(response.status === 200, `${path}: HTTP 200`);
   const html = await response.text();
+  for (const [, href] of html.matchAll(/<a\b[^>]*\bhref=["']([^"']+)["']/g)) {
+    if (!href.startsWith("/") || href.startsWith("//")) continue;
+    internalLinks.add(new URL(href, base).pathname);
+  }
   const title = html.match(/<title>(.*?)<\/title>/s)?.[1];
   check(title && !titles.has(title), `${path}: unique title`);
   check(title?.includes("| Digol TravelOS"), `${path}: branded title`);
@@ -42,6 +47,10 @@ for (const path of paths) {
       }
     }
   }
+}
+for (const path of internalLinks) {
+  const response = await fetch(`${base}${path}`, { ...options, redirect: "follow" });
+  check(response.ok, `${path}: internal link resolves`);
 }
 for (const path of ["/auth/login", "/auth/register", "/privacy/request", "/dashboard/home", "/bookings", "/newsletter/confirm"]) {
   const response = await fetch(`${base}${path}`, { ...options, redirect: "manual" });

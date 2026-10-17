@@ -156,9 +156,8 @@ async function main() {
       firstName: "Agency",
       lastName: "Admin A",
       roleCode: "AGENCY_ADMIN",
-      branchId: "branch-a1",
       agencyId: agencyA.id,
-      branchId: null,
+      branchId: branchA1.id,
     },
     {
       email: "branch.admin.a1@aone.local",

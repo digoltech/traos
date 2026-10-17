@@ -196,14 +196,32 @@ function facts(filters: ReportFilters) {
 
 function tripFacts(filters: ReportFilters) {
   return Prisma.sql`
+    WITH filtered_trips AS (
+      SELECT t.*, bus."totalSeats" AS "busTotalSeats", layout."disabledSeats"
+      FROM "Trip" t LEFT JOIN "Bus" bus ON bus.id = t."busId"
+        LEFT JOIN "BusSeatLayout" layout ON layout."busId" = bus.id
+      WHERE ${factScope(filters, "t")} AND t.status <> 'CANCELLED'
+        AND t."travelDate" >= (${filters.from}::date) AND t."travelDate" <= (${filters.to}::date)
+    ), transport_sold AS (
+      SELECT s."tripId", COUNT(*)::int AS sold
+      FROM "TripSeat" s JOIN "Booking" b ON b.id = s."bookingId"
+        JOIN filtered_trips t ON t.id = s."tripId" AND t.type <> 'TOUR'
+      WHERE s.status = 'BOOKED' AND b.status = 'CONFIRMED'
+      GROUP BY s."tripId"
+    ), tour_sold AS (
+      SELECT b."tripId", COUNT(*)::int AS sold
+      FROM "BookingPassenger" bp JOIN "Booking" b ON b.id = bp."bookingId"
+        JOIN filtered_trips t ON t.id = b."tripId" AND t.type = 'TOUR'
+      WHERE b.status = 'CONFIRMED'
+      GROUP BY b."tripId"
+    )
     SELECT ${tripKey[filters.section]} AS "entityId", t."travelDate" AS "eventAt", 1::int AS trips,
-      (CASE WHEN t.type = 'TOUR' THEN (SELECT COUNT(*)::int FROM "BookingPassenger" bp JOIN "Booking" b ON b.id = bp."bookingId" WHERE b."tripId" = t.id AND b.status = 'CONFIRMED')
-        ELSE (SELECT COUNT(*)::int FROM "TripSeat" s JOIN "Booking" b ON b.id = s."bookingId" WHERE s."tripId" = t.id AND s.status = 'BOOKED' AND b.status = 'CONFIRMED') END)::int AS sold,
+      (CASE WHEN t.type = 'TOUR' THEN COALESCE(tour_sold.sold, 0)
+        ELSE COALESCE(transport_sold.sold, 0) END)::int AS sold,
       (CASE WHEN t.type = 'TOUR' THEN COALESCE(t.capacity, 0)
-        ELSE GREATEST(0, COALESCE(bus."totalSeats", 0) - COALESCE(cardinality(layout."disabledSeats"), 0)) END)::int AS capacity
-    FROM "Trip" t LEFT JOIN "Bus" bus ON bus.id = t."busId" LEFT JOIN "BusSeatLayout" layout ON layout."busId" = bus.id
-    WHERE ${factScope(filters, "t")} AND t.status <> 'CANCELLED'
-      AND t."travelDate" >= (${filters.from}::date) AND t."travelDate" <= (${filters.to}::date)`;
+        ELSE GREATEST(0, COALESCE(t."busTotalSeats", 0) - COALESCE(cardinality(t."disabledSeats"), 0)) END)::int AS capacity
+    FROM filtered_trips t LEFT JOIN transport_sold ON transport_sold."tripId" = t.id
+      LEFT JOIN tour_sold ON tour_sold."tripId" = t.id`;
 }
 
 export async function validateReportScope(filters: ReportFilters) {

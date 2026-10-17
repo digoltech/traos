@@ -31,6 +31,7 @@ export function Pricing() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [interval, setInterval] = useState<Interval>("monthly");
   const [error, setError] = useState("");
+  const plansAvailable = Boolean(catalog?.configured && catalog.plans.length);
   useEffect(() => {
     let active = true;
     getCatalog()
@@ -56,18 +57,13 @@ export function Pricing() {
       </header>
       <section className="billing-intro">
         <p className="eyebrow">ROOM FOR YOUR NEXT CHAPTER</p>
-        <h1>
-          One month to make
-          <br />
-          yourself at home.
-        </h1>
-        <p>
+        <h1>{plansAvailable ? <>One month to make<br />yourself at home.</> : "Plans for your travel team."}</h1>
+        <p>{plansAvailable ? <>
           Choose your plan and try your travel workspace free for one month.
           <br />
-          Authorize payment now. Your subscription starts billing after the
-          trial.
-        </p>
-        <IntervalToggle value={interval} onChange={setInterval} />
+          Authorize payment now. Your subscription starts billing after the trial.
+        </> : "Explore Digol TravelOS for your agency. Plan availability and prices are shown below when published."}</p>
+        {plansAvailable && <IntervalToggle value={interval} onChange={setInterval} />}
       </section>
       {error && (
         <p role="alert" className="billing-notice">
@@ -136,13 +132,13 @@ export function Pricing() {
           );
         })}
       </div>
-      <p className="billing-footnote">
+      {plansAvailable && <p className="billing-footnote">
         Prices are in INR and show the full amount charged. Yearly plans bill
         once a year after the free month.
         <br />
         Razorpay may require an authorization transaction to set up automatic
         payments.
-      </p>
+      </p>}
     </main>
   );
 }

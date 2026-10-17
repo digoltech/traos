@@ -8,7 +8,7 @@
 .landing .landing-nav-actions { justify-self: end; }
 @media (max-width: 760px) {
   .landing .landing-nav { grid-template-columns: 1fr auto; gap: 16px; }
-  .landing .landing-nav-links { display: flex; grid-column: 1 / -1; grid-row: 2; flex-wrap: wrap; gap: 20px; padding-bottom: 16px; }
+  .landing .landing-nav-links { display: flex; grid-column: 1 / -1; grid-row: 2; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 0; padding-bottom: 16px; }
   .landing .landing-nav-actions { grid-column: 2; grid-row: 1; }
   .landing .landing-nav-cta { font-size: 12px; padding-inline: 14px; }
 }

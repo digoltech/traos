@@ -3,6 +3,7 @@
 import { cn } from "../../../lib/utils";
 import "../../../styles/account.css";
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowUpRight, ShieldCheck } from "lucide-react";
 import { Brand } from "../../../ui/Brand";
 import { LanguageSelector } from "../../../i18n/LanguageSelector";
@@ -20,6 +21,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
 
       <main className={cn("auth-main")}>
         <aside className={cn("auth-visual")} aria-label="A scenic coach journey through green hills">
+          <Image className="auth-visual-image" src="/auth-travel-hero.jpg" alt="" fill priority unoptimized sizes="(max-width: 520px) 100vw, (max-width: 1000px) 46vw, 38vw" />
           <div className={cn("auth-visual-content")}>
             <span className={cn("auth-visual-kicker")}>{t("A smoother way to move")}</span>
             <h1>{t("Every journey starts with a better plan.")}</h1>

@@ -1,7 +1,7 @@
 import { publicMetadata, productGraph } from "../src/lib/seo";
 import { StructuredData } from "../src/ui/StructuredData";
 import { HomeSearchContent } from "../src/features/marketing/HomeSearchContent";
-export const metadata = { ...publicMetadata({ title: "Bus Booking & Agency Management Software", description: "Manage bus trips, seat reservations, passengers, fleet, branch teams and financial records with Digol TravelOS, built by Digol Tours for travel agencies.", path: "/" }), title: "Bus Booking & Agency Management Software | Digol TravelOS" };
+export const metadata = { ...publicMetadata({ title: "Bus Booking & Agency Management Software", description: "Manage bus trips, seat reservations, passengers, fleet, branch teams and financial records with Digol TravelOS for travel agencies in India.", path: "/" }), title: "Bus Booking & Agency Management Software | Digol TravelOS" };
 import { cn } from "../src/lib/utils";
 import "../src/styles/marketing.css";
 import Link from "next/link";

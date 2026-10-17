@@ -31,6 +31,21 @@
 .auth-visual {
   min-height: 560px;
 }
+.auth-visual-image {
+  object-fit: cover;
+  object-position: center;
+  z-index: 0;
+}
+.auth-visual::before {
+  z-index: 1;
+}
+.auth-visual-content {
+  position: relative;
+  z-index: 2;
+}
+.auth-image-caption {
+  z-index: 2;
+}
 .auth-visual-content h1 {
   font-size: clamp(29px, 3vw, 43px);
 }
