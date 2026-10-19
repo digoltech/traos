@@ -21,7 +21,9 @@ function num(row: CsvRow, key: string) {
 }
 function csvEscape(value: unknown) {
   const text = value === null || value === undefined ? "" : String(value);
-  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  const safe =
+    typeof value === "string" && /^\s*[=+@-]/.test(text) ? `'${text}` : text;
+  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 const columns: Record<BulkEntity, string[]> = {
   buses: [

@@ -1,3 +1,4 @@
+import { isTransactionConflict } from "../utils/database-conflict.js";
 import { Prisma, type DiscountType } from "@prisma/client";
 import { randomBytes, randomUUID } from "node:crypto";
 import { prisma } from "../config/prisma.js";
@@ -451,10 +452,7 @@ export async function holdSeats(
   } catch (error) {
     if ((error as Err).statusCode || (error as Err).code === "SEAT_UNAVAILABLE")
       throw error;
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2034"
-    )
+    if (isTransactionConflict(error))
       fail(
         409,
         "SEAT_UNAVAILABLE",
@@ -848,10 +846,7 @@ export async function confirmBooking(
       });
       if (retried) return retried;
     }
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2034"
-    )
+    if (isTransactionConflict(error))
       fail(
         409,
         "BOOKING_CONFLICT",

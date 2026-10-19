@@ -1,0 +1,2007 @@
+{
+  "candidateReference": null,
+  "stagingOrigin": null,
+  "gates": {
+    "independentPenetrationTestAndRetest": null,
+    "approvedLegalContent": null,
+    "billingAndEmailFlows": null,
+    "mobileAndDesktopBrowserFlows": null,
+    "availabilityAlerts": null,
+    "backupRestore": null,
+    "rollbackRehearsal": null,
+    "controlledLoadTest": null,
+    "strictSupabaseAudit": null,
+    "dependencyReview": null
+  },
+  "routes": [
+    {
+      "method": "DELETE",
+      "path": "/api/agencies/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/agency/roles/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/agents/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/agents/:id/documents/:documentId",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/bookings/holds/:token",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/bookings/tours/holds/:token",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/branches/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/buses/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/drivers/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/notifications/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/notifications/push/subscriptions",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/routes/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/stops/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/trips/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/agencies/:agencyId/subscription",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/billing/plans",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/reports",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/reports/export.csv",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/reports/options",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/agencies",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/agencies/:agencyId/agents",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/agencies/:agencyId/branches",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/agencies/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/agency/roles",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/agency/settings",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents/:id/documents",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents/:id/documents/:documentId",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/audit-logs",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/invitations/:token",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/profile",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/billing",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/billing/plans",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/bookings",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/bookings/:id/cancellation-quote",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/bookings/discount-cap",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/bookings/pnr/:pnr",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/bookings/search",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/bookings/summary",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/bookings/tours/:tripId/availability",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/bookings/trips/:tripId/seats",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/branches/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/bulk/:entity/export",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/bulk/:entity/template",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/buses",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/buses/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/buses/:id/seat-layout",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cancellation-requests",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/customers",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/dashboard/summary",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/drivers",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/drivers/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/finance/bookings/pnr/:pnr",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/finance/cancellations",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/finance/ledger",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/finance/people",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/finance/reports",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/finance/reports/export/:format",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/finance/settings",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/health/live",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/india-cities",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications/preferences",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications/push/config",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/privacy/requests",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/privacy/requests/:id/export",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/routes",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/routes/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/routes/:routeId/stops",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/stops/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/subscription",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/subscription/invoices",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/tenants/:agencyId/access",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/tenants/:agencyId/branches/:branchId/access",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/trips",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/trips/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/agencies/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/agency/roles/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/agency/roles/users/:userId",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/agents/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/agents/:id/personal-details",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/auth/profile",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/branches/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/buses/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/drivers/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/routes/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/stops/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/trips/:id",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/billing/plans",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/billing/prices",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/agencies",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/agencies/:agencyId/agents",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/agencies/:agencyId/branches",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/agency/roles",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/agency/roles/users/:userId/customize",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/agents/:id/documents",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/forgot-password",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/forgot-password/reset",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/forgot-password/verify",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/invitations/accept",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/onboarding",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/profile/email-change",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/register",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/verify-email",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/verify-email/resend",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/billing/cancel",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/billing/checkout",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/billing/reconcile",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/billing/verify",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/bookings",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/bookings/:id/cancel",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/bookings/:id/cancellation-request",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/bookings/:id/payments",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/bookings/:id/refunds",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/bookings/holds",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/bookings/tours",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/bookings/tours/holds",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/bulk/:entity/import",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/buses",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/cancellation-requests/:id/review",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/contact",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/drivers",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/finance/settlements",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/newsletter/confirm",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/newsletter/subscribe",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/newsletter/unsubscribe",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/notifications/:id/read",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/notifications/:id/unread",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/notifications/push/subscriptions",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/notifications/push/test",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/privacy/public-requests",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/privacy/requests",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/privacy/requests/:id/review",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/routes",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/routes/:routeId/stops",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/subscription/invoices",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/subscription/invoices/:id/paid",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/trips",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/trips/recurring",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/trips/recurring/preview",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/webhooks/razorpay",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/agencies/:agencyId/subscription",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/api/agency/settings",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/api/bookings/discount-cap",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/api/buses/:id/seat-layout",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/api/finance/settings",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/api/notifications/preferences",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/api/stops/:stopId/point",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/api/subscription",
+      "scenarios": {
+        "authorized": null,
+        "unauthenticated": null,
+        "forbiddenRole": null,
+        "foreignAgency": null,
+        "foreignBranch": null,
+        "malformedInput": null,
+        "rateLimit": null
+      }
+    }
+  ]
+}

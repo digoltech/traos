@@ -109,7 +109,7 @@ model User {
   updatedAt               DateTime                 @updatedAt
   role                    Role                     @relation(fields: [roleId], references: [id])
   agency                  Agency?                  @relation(fields: [agencyId], references: [id], onDelete: Restrict)
-  branch                  Branch?                  @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  branch                  Branch?                  @relation(fields: [branchId, agencyId], references: [id, agencyId], onDelete: Restrict, onUpdate: Restrict)
   passwordResetOtps       PasswordResetOtp[]
   emailVerificationTokens EmailVerificationToken[]
   sentInvitations         Invitation[]             @relation("SentInvitations")
@@ -303,6 +303,7 @@ model Branch {
   ledger      FinanceLedger[]
 
   @@unique([agencyId, code])
+  @@unique([id, agencyId])
   @@index([agencyId])
 }
 
@@ -358,12 +359,13 @@ model Bus {
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
   agency             Agency         @relation(fields: [agencyId], references: [id], onDelete: Cascade)
-  branch             Branch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  branch             Branch         @relation(fields: [branchId, agencyId], references: [id, agencyId], onDelete: Restrict, onUpdate: Restrict)
   trips              Trip[]
   seatLayout         BusSeatLayout?
 
   @@unique([agencyId, registrationNumber])
   @@unique([agencyId, busNumber])
+  @@unique([id, agencyId, branchId])
   @@index([agencyId, branchId])
   @@index([status])
 }
@@ -382,10 +384,11 @@ model Driver {
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
   agency            Agency       @relation(fields: [agencyId], references: [id], onDelete: Cascade)
-  branch            Branch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  branch            Branch       @relation(fields: [branchId, agencyId], references: [id, agencyId], onDelete: Restrict, onUpdate: Restrict)
   trips             Trip[]
 
   @@unique([agencyId, licenseNumber])
+  @@unique([id, agencyId, branchId])
   @@index([agencyId, branchId])
   @@index([status])
 }
@@ -406,6 +409,7 @@ model Route {
   trips       Trip[]
 
   @@unique([agencyId, code])
+  @@unique([id, agencyId])
   @@index([agencyId, status])
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Route_name_trgm_idx")
 
@@ -465,16 +469,17 @@ model Trip {
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
   agency        Agency     @relation(fields: [agencyId], references: [id], onDelete: Cascade)
-  branch        Branch     @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  route         Route      @relation(fields: [routeId], references: [id], onDelete: Restrict)
-  bus           Bus?       @relation(fields: [busId], references: [id], onDelete: Restrict)
-  driver        Driver?    @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  branch        Branch     @relation(fields: [branchId, agencyId], references: [id, agencyId], onDelete: Restrict, onUpdate: Restrict)
+  route         Route      @relation(fields: [routeId, agencyId], references: [id, agencyId], onDelete: Restrict, onUpdate: Restrict)
+  bus           Bus?       @relation(fields: [busId, agencyId, branchId], references: [id, agencyId, branchId], onDelete: Restrict, onUpdate: Restrict)
+  driver        Driver?    @relation(fields: [driverId, agencyId, branchId], references: [id, agencyId, branchId], onDelete: Restrict, onUpdate: Restrict)
   itinerary     TripItineraryStop[]
   tourHolds     TourHold[]
   seats         TripSeat[]
   bookings      Booking[]
 
   @@unique([agencyId, tripCode])
+  @@unique([id, agencyId, branchId])
   @@index([agencyId, travelDate])
   @@index([busId, departureTime, arrivalTime])
   @@index([driverId, departureTime, arrivalTime])
@@ -582,7 +587,7 @@ model Booking {
   cancellationFee     Decimal              @default(0) @db.Decimal(10, 2)
   createdAt           DateTime             @default(now())
   agency              Agency               @relation(fields: [agencyId], references: [id], onDelete: Restrict)
-  trip                Trip                 @relation(fields: [tripId], references: [id], onDelete: Restrict)
+  trip                Trip                 @relation(fields: [tripId, agencyId, branchId], references: [id, agencyId, branchId], onDelete: Restrict, onUpdate: Restrict)
   boardingStop        Stop?                @relation("BookingBoardingStop", fields: [boardingStopId], references: [id], onDelete: Restrict)
   dropOffStop         Stop?                @relation("BookingDropOffStop", fields: [dropOffStopId], references: [id], onDelete: Restrict)
   passengers          BookingPassenger[]

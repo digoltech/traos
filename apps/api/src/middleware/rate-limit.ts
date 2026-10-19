@@ -76,6 +76,9 @@ const emailOrIp = (request: Request) =>
     : request.ip || "unknown";
 
 export const generalLimit = rateLimit("general", 300, 300);
+// The webhook is mounted before the JSON parser and general API limiter so its
+// signature can be checked against the original bytes. Bound it separately.
+export const webhookLimit = rateLimit("razorpay-webhook", 120, 60);
 export const loginLimit = [
   rateLimit("login-ip", 20, 900),
   rateLimit("login-account", 10, 900, emailOrIp),

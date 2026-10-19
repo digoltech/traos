@@ -22,7 +22,7 @@ const protectedPaths = [
 
 const userHeader = "x-aone-auth-user";
 
-export async function proxy(request: NextRequest) {
+async function resolveProxy(request: NextRequest) {
   if (
     !protectedPaths.some(
       (path) =>
@@ -110,6 +110,19 @@ export async function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
+export async function proxy(request: NextRequest) {
+  const response = await resolveProxy(request);
+  if (
+    protectedPaths.some(
+      (path) =>
+        request.nextUrl.pathname === path ||
+        request.nextUrl.pathname.startsWith(`${path}/`),
+    )
+  )
+    response.headers.set("Cache-Control", "private, no-store, max-age=0");
+  return response;
+}
+
 export const config = {
   matcher: [
     "/billing/:path*",
@@ -123,7 +136,7 @@ export const config = {
     "/buses/:path*",
     "/drivers/:path*",
     "/finance/:path*",
-    "/profile",
+    "/profile/:path*",
     "/routes/:path*",
     "/seat-layout/:path*",
     "/settings/:path*",

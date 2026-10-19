@@ -15,6 +15,7 @@ import {
   logout as requestLogout,
 } from "../services/api-client";
 import type { AuthStatus, AuthUser } from "../types";
+import { clearPrivateBrowserData } from "../../../lib/private-browser-data";
 
 type AuthContextValue = {
   user: AuthUser | null;
@@ -51,6 +52,7 @@ export function AuthProvider({
       })
       .catch(() => {
         if (active) {
+          clearPrivateBrowserData();
           setStatus("unauthenticated");
           setError(null);
         }
@@ -62,6 +64,7 @@ export function AuthProvider({
 
   const logout = useCallback(async () => {
     await requestLogout();
+    clearPrivateBrowserData();
     setUser(null);
     setStatus("unauthenticated");
     router.push("/auth/login");

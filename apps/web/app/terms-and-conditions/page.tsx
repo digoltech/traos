@@ -49,7 +49,7 @@ export default function TermsPage() {
         <p>
           <Translate
             text={
-              "Any subscription plan, price, trial, and payment arrangement shown in the account or agreed with Digol Tours applies to that agency. The platform may record offline payments and settlements; it does not itself process card payments unless a separate payment integration is expressly enabled."
+              "An agency's selected subscription plan, displayed price, trial period, and renewal terms apply to its account. Razorpay handles subscription authorization and recurring charges when enabled. The billing page shows the agency's current access and cancellation state. Bookings, passenger payments, refunds, and settlements recorded by agency staff remain separate operational records; recording them does not collect or refund money through Razorpay."
             }
           />
         </p>

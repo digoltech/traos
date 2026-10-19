@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import type { NextFunction, Request, Response } from "express";
 import { requireSameOrigin } from "./csrf.js";
 import { consumeRate, rateLimit } from "./rate-limit.js";
@@ -110,5 +110,19 @@ describe("HTTP security controls", () => {
     const key = `test:${crypto.randomUUID()}`;
     expect(await consumeRate(key, 60)).toBe(1);
     expect(await consumeRate(key, 60)).toBe(2);
+  });
+
+  test("process-local rate windows expire without retaining a previous count", async () => {
+    const clock = spyOn(Date, "now");
+    const key = `expiry:${crypto.randomUUID()}`;
+    try {
+      clock.mockReturnValue(1_000_000);
+      expect(await consumeRate(key, 60)).toBe(1);
+      expect(await consumeRate(key, 60)).toBe(2);
+      clock.mockReturnValue(1_060_001);
+      expect(await consumeRate(key, 60)).toBe(1);
+    } finally {
+      clock.mockRestore();
+    }
   });
 });

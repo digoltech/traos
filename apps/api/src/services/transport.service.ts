@@ -103,6 +103,15 @@ function tripStatus(value?: string) {
 function handleUnique(error: unknown): never {
   if (
     error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2003"
+  )
+    fail(
+      409,
+      "RELATED_RECORD_CONFLICT",
+      "This change conflicts with linked records. Check their agency and branch assignments.",
+    );
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === "P2002"
   )
     fail(409, "CONFLICT", "A record with the same identifier already exists");

@@ -1,0 +1,118 @@
+name: Security and quality
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: postgresql://unused:unused@127.0.0.1:5432/unused
+      DIRECT_URL: postgresql://unused:unused@127.0.0.1:5432/unused
+      JWT_SECRET: ci-only-secret-with-at-least-thirty-two-characters
+      WEB_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.6"
+      - run: bun install --frozen-lockfile
+      - run: bun run prisma:generate
+      - run: bun run security:routes
+      - run: bun run test
+      - run: bun run test:security-web
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun run format:check
+      - run: bun run prisma:validate
+      - run: bun run build
+      - run: bun audit --audit-level=high
+
+  tenant-database-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: security_test
+          POSTGRES_PASSWORD: local-disposable-test-only
+          POSTGRES_DB: travelos_security
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U security_test -d travelos_security"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DIRECT_URL: postgresql://security_test:local-disposable-test-only@127.0.0.1:5432/travelos_security
+      SECURITY_TEST_DATABASE_URL: postgresql://travelos_runtime:local-disposable-runtime-only@127.0.0.1:5432/travelos_security
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.6"
+      - run: bun install --frozen-lockfile
+      - run: bun run prisma:generate
+      - run: bunx --bun prisma migrate deploy --config prisma.config.ts
+      - run: bunx --bun prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+      - name: Provision restricted runtime credentials in the disposable database
+        run: |
+          docker exec --interactive ${{ job.services.postgres.id }} psql -U security_test -d travelos_security -v ON_ERROR_STOP=1 < deploy/hostinger/runtime-role.sql.example
+          docker exec ${{ job.services.postgres.id }} psql -U security_test -d travelos_security -v ON_ERROR_STOP=1 -c "ALTER ROLE travelos_runtime LOGIN PASSWORD 'local-disposable-runtime-only'"
+      - run: bun run test:security-db
+
+  staging-database-audit:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: staging
+    env:
+      DIRECT_URL: postgresql://unused:unused@127.0.0.1:5432/unused
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.6"
+      - run: bun install --frozen-lockfile
+      - run: bun run prisma:generate
+      - name: Install staging CA certificate
+        env:
+          STAGING_DATABASE_CA: ${{ secrets.STAGING_DATABASE_CA }}
+        run: printf '%s' "$STAGING_DATABASE_CA" > "$RUNNER_TEMP/supabase-ca.crt"
+      - name: Audit staging Supabase privileges and TLS
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          DATABASE_CA_PATH: ${{ runner.temp }}/supabase-ca.crt
+        run: bun scripts/supabase-security-audit.ts --strict
+
+  release-evidence:
+    if: github.event_name == 'workflow_dispatch'
+    needs: [verify, tenant-database-tests, staging-database-audit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.6"
+      - run: bun install --frozen-lockfile
+      - run: bun run security:release-gate

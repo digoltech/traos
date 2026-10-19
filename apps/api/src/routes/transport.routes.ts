@@ -161,16 +161,6 @@ transportRouter.post(
   requirePermission("trip:create"),
   createRecurringTripsController,
 );
-transportRouter.post(
-  "/trips/recurring/preview",
-  requirePermission("trip:create"),
-  previewRecurringTripsController,
-);
-transportRouter.post(
-  "/trips/recurring",
-  requirePermission("trip:create"),
-  createRecurringTripsController,
-);
 transportRouter.get(
   "/trips/:id",
   requirePermission("trip:read"),

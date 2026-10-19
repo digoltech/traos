@@ -1,3 +1,4 @@
+import { isTransactionConflict } from "../utils/database-conflict.js";
 import { Prisma, type DiscountType } from "@prisma/client";
 import { randomBytes, randomUUID } from "node:crypto";
 import { prisma } from "../config/prisma.js";
@@ -133,10 +134,7 @@ export async function hold(
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2034"
-    )
+    if (isTransactionConflict(error))
       fail(
         409,
         "PLACES_UNAVAILABLE",
@@ -416,10 +414,7 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
     );
     return booking;
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2034"
-    )
+    if (isTransactionConflict(error))
       fail(
         409,
         "BOOKING_CONFLICT",

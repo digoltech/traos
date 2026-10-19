@@ -1,0 +1,139 @@
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { NextRequest } from "next/server";
+import { proxy } from "../proxy";
+import { approvedPrivacyNotice } from "../src/lib/legal";
+import { clearPrivateBrowserData } from "../src/lib/private-browser-data";
+import { GET as cities } from "../app/api/india-cities/route";
+
+const cleanups: Array<() => void> = [];
+afterEach(() => {
+  for (const cleanup of cleanups.splice(0)) cleanup();
+});
+const user = {
+  id: "synthetic",
+  role: "AGENCY_ADMIN",
+  emailVerified: true,
+  onboardingCompleted: true,
+  billingAccess: "ACTIVE",
+};
+function backend(data: unknown, status = 200) {
+  const mock = spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(JSON.stringify({ success: status === 200, data }), { status }),
+  );
+  cleanups.push(() => mock.mockRestore());
+  return mock;
+}
+function request(path: string, token?: string) {
+  return new NextRequest(`https://staging.invalid${path}`, {
+    headers: {
+      "x-aone-auth-user": JSON.stringify({ role: "SUPER_ADMIN", id: "forged" }),
+      ...(token ? { Cookie: `aone_session=${token}` } : {}),
+    },
+  });
+}
+
+describe("frontend security boundary", () => {
+  test("public city lookup exposes only bounded city results with a public cache policy", async () => {
+    const response = await cities(
+      new Request("https://staging.invalid/api/india-cities?q=Delhi"),
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { cities: string[] };
+    expect(body.cities.length).toBeLessThanOrEqual(80);
+    expect(body.cities.every((city) => typeof city === "string")).toBe(true);
+    expect(response.headers.get("cache-control")).toContain("public");
+  });
+  test("forged identity headers cannot open protected routes without a session", async () => {
+    const fetch = backend(user);
+    for (const path of [
+      "/dashboard/home",
+      "/platform/agencies",
+      "/bookings",
+      "/finance",
+      "/profile",
+    ]) {
+      const response = await proxy(request(path));
+      expect(response.headers.get("location")).toContain("/auth/login");
+      expect(response.headers.get("cache-control")).toContain("no-store");
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  test("a validated session replaces the client-supplied identity", async () => {
+    backend(user);
+    const response = await proxy(
+      request("/dashboard/home", "synthetic-session"),
+    );
+    const forwarded = response.headers.get(
+      "x-middleware-request-x-aone-auth-user",
+    );
+    expect(forwarded).toBe(JSON.stringify(user));
+    expect(forwarded).not.toContain("forged");
+  });
+
+  test("revoked sessions, unverified emails, platform pages, and billing restrictions fail closed", async () => {
+    for (const [data, status, path, destination] of [
+      [null, 401, "/dashboard/home", "/auth/login"],
+      [
+        { ...user, emailVerified: false },
+        200,
+        "/dashboard/home",
+        "/auth/verify-email",
+      ],
+      [user, 200, "/platform/agencies", "/dashboard/home"],
+      [{ ...user, billingAccess: "RESTRICTED" }, 200, "/bookings", "/billing"],
+    ] as const) {
+      const mock = backend(data, status);
+      const response = await proxy(request(path, "synthetic-session"));
+      expect(response.headers.get("location")).toContain(destination);
+      mock.mockRestore();
+    }
+  });
+
+  test("privacy notice requires both approval and complete reviewed details", () => {
+    expect(
+      approvedPrivacyNotice({ PRIVACY_POLICY_APPROVED: "true" }),
+    ).toBeNull();
+    const details = {
+      PRIVACY_LEGAL_NAME: "Synthetic Ltd",
+      PRIVACY_POSTAL_ADDRESS: "Synthetic address",
+      PRIVACY_EMAIL: "privacy@example.invalid",
+      PRIVACY_RETENTION_SUMMARY: "Reviewed retention terms",
+    };
+    expect(approvedPrivacyNotice(details)).toBeNull();
+    expect(
+      approvedPrivacyNotice({ ...details, PRIVACY_POLICY_APPROVED: "true" })
+        ?.legalName,
+    ).toBe("Synthetic Ltd");
+  });
+
+  test("logout cleanup removes private import drafts and retains display preferences", () => {
+    const values = new Map([
+      ["bulk-preview:user-one", "private staff data"],
+      ["bulk-preview:user-two", "private fleet data"],
+      ["display-choice", "compact"],
+    ]);
+    const original = Object.getOwnPropertyDescriptor(
+      globalThis,
+      "sessionStorage",
+    );
+    Object.defineProperty(globalThis, "sessionStorage", {
+      configurable: true,
+      value: {
+        get length() {
+          return values.size;
+        },
+        key: (index: number) => [...values.keys()][index],
+        removeItem: (key: string) => values.delete(key),
+      },
+    });
+    try {
+      clearPrivateBrowserData();
+      expect([...values.keys()]).toEqual(["display-choice"]);
+    } finally {
+      if (original)
+        Object.defineProperty(globalThis, "sessionStorage", original);
+      else Reflect.deleteProperty(globalThis, "sessionStorage");
+    }
+  });
+});

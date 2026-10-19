@@ -19,7 +19,7 @@ import { stage4Router } from "./routes/stage4.routes.js";
 import { rolesRouter } from "./routes/roles.routes.js";
 import { bulkRouter } from "./routes/bulk.routes.js";
 import { requireSameOrigin } from "./middleware/csrf.js";
-import { generalLimit } from "./middleware/rate-limit.js";
+import { generalLimit, webhookLimit } from "./middleware/rate-limit.js";
 import { auditPlatformMutation } from "./middleware/security-audit.js";
 import { privacyRouter } from "./routes/privacy.routes.js";
 import { platformReportsRouter } from "./routes/platform-reports.routes.js";
@@ -30,24 +30,30 @@ app.disable("x-powered-by");
 app.set("trust proxy", "loopback");
 app.use(helmet());
 app.use(cors({ origin: environment.WEB_URL, credentials: true }));
-app.post(
-  "/api/webhooks/razorpay",
-  express.raw({ type: "application/json", limit: "2mb" }),
-  razorpayWebhook,
-);
-app.use(express.json({ limit: "2mb" }));
 app.use((_request, response, next) => {
   response.setHeader("Cache-Control", "no-store");
   next();
 });
-app.use(requireSameOrigin);
+app.post(
+  "/api/webhooks/razorpay",
+  webhookLimit,
+  express.raw({ type: "application/json", limit: "2mb" }),
+  razorpayWebhook,
+);
 app.use("/api", generalLimit);
+app.use(requireSameOrigin);
+app.use(express.json({ limit: "2mb" }));
 app.use("/api", auditPlatformMutation);
 app.use((request, response, next) => {
   const startedAt = performance.now();
   response.on("finish", () => {
     const durationMs = Math.round(performance.now() - startedAt);
-    const message = `${request.method} ${request.path} ${response.statusCode} ${durationMs}ms`;
+    // Route patterns keep invitation tokens, record IDs and query data out of logs.
+    const routePattern =
+      typeof request.route?.path === "string"
+        ? request.route.path
+        : "unmatched-route";
+    const message = `${request.method} ${routePattern} ${response.statusCode} ${durationMs}ms`;
     if (durationMs >= 1000) console.warn(`[slow api] ${message}`);
     else console.info(`[api] ${message}`);
   });

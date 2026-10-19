@@ -1,0 +1,24 @@
+-- Run once as the migration administrator in isolated staging first.
+-- Set a LOGIN password separately through protected operator configuration.
+-- This application authorizes tenants in the API; this role accesses all agencies.
+CREATE ROLE travelos_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+GRANT USAGE ON SCHEMA public TO travelos_runtime;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+
+DO $$
+DECLARE item record;
+BEGIN
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO travelos_runtime', current_database());
+  FOR item IN SELECT tablename FROM pg_tables
+    WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'
+  LOOP
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.%I TO travelos_runtime', item.tablename);
+  END LOOP;
+  FOR item IN SELECT sequencename FROM pg_sequences WHERE schemaname = 'public'
+  LOOP
+    EXECUTE format('GRANT USAGE, SELECT ON SEQUENCE public.%I TO travelos_runtime', item.sequencename);
+  END LOOP;
+END $$;
+
+-- Reapply table/sequence grants after migrations create new application objects.
+-- Keep migration credentials outside the API service environment.

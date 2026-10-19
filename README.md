@@ -21,7 +21,7 @@ docs           Architecture and product engineering notes
 
 ## Prerequisites
 
-Install Bun 1.3+ and have access to a Supabase PostgreSQL project. Node.js is useful for editor tooling but is not required to run the application.
+Use Bun 1.3.6 and Node.js 24 for dependency installation and CI. Have access to a separate Supabase staging project before release validation; local database security tests can use disposable PostgreSQL 17.
 
 ## Environment setup
 
@@ -78,9 +78,9 @@ The frontend design system uses shadcn/ui conventions with `class-variance-autho
 
 The API health endpoint is `GET http://localhost:4000/api/health` and returns `{ "success": true, "message": "API is running" }`. The platform owner console summarizes agencies, branches, employees, buses, routes, and trips, with separate agency lifecycle, billing, privacy, and audit workspaces.
 
-Bus seat layouts, trip fares, agency discount caps, finance settings, payments, cancellations, refunds, commissions, settlements, and ledger entries are stored in PostgreSQL and shared across authorized users. Payments and refunds are recorded manually; no payment gateway is configured. Cancellation requires agency-configured tiers. Finance reports include tenant-scoped revenue, occupancy, cancellation, refund, commission, settlement, and ledger data, with CSV and PDF downloads.
+Bus seat layouts, trip fares, agency discount caps, finance settings, payments, cancellations, refunds, commissions, settlements, and ledger entries are stored in PostgreSQL and shared across authorized users. Passenger payments and refunds are recorded manually; agency subscriptions use the separately configured Razorpay integration. Cancellation requires agency-configured tiers. Finance reports include tenant-scoped revenue, occupancy, cancellation, refund, commission, settlement, and ledger data, with CSV and PDF downloads.
 
-Stage 4 adds persisted notification preferences/history, provider-neutral SMS and WhatsApp delivery, agency ticket branding, cancellation request review, trial and plan tracking, manual subscription invoices, and audit history. Booking and subscription payments remain offline. See [docs/stage-4-launch.md](docs/stage-4-launch.md) for production environment setup, migration, and release checks.
+Stage 4 adds persisted notification preferences/history, provider-neutral SMS and WhatsApp delivery, agency ticket branding, cancellation request review, trial and plan tracking, manual subscription invoices, and audit history. Booking payments remain offline; agency subscriptions support Razorpay authorization, recurring billing, and access restrictions. See [docs/stage-4-launch.md](docs/stage-4-launch.md) for production environment setup, migration, and release checks.
 
 ## Quality commands
 
@@ -97,7 +97,7 @@ Keep route files thin and put business logic in services and repositories. Keep 
 
 See [docs/phase-1-audit.md](docs/phase-1-audit.md) for checklist status and evidence.
 
-Security review artifacts: [prioritized findings](docs/security-findings.md) and [threat model](Tours-SaaS-threat-model.md). Run `bun run security:supabase-audit` for a read-only table-grant and connection-TLS check. The privacy notice stays unpublished until its legal details and retention schedule are approved.
+Security review: [current findings and verification](docs/security-verification-2026-10-19.md), [route inventory](docs/security-route-inventory.json), and [deployment runbook](docs/security-deployment.md). Run `bun run security:supabase-audit --strict` for a read-only privilege, TLS and tenant-constraint audit. Run `bun run security:release-gate` to check the required staging and independent-test evidence. The privacy notice stays unpublished until its legal details and retention schedule are approved.
 
 Subscription billing: see [Razorpay setup and lifecycle](docs/razorpay-billing.md) for keys, webhooks, plan publication, and test-mode validation.
 
