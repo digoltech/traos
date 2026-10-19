@@ -1,14 +1,50 @@
 import { describe, expect, test } from "bun:test";
 import type { Prisma } from "@prisma/client";
-import { standardRolePermissions, standardRoleNames } from "@a-one-tours/shared/team-access";
-import { canAccessTenant, isBranchScoped } from "../middleware/tenant-policy.js";
+import {
+  standardRolePermissions,
+  standardRoleNames,
+} from "@a-one-tours/shared/team-access";
+import {
+  canAccessTenant,
+  isBranchScoped,
+} from "../middleware/tenant-policy.js";
 import type { AuthContext } from "../types/auth.js";
-import { assertAssignableRole, assertManagedMember, assertTeamManager, protectLastOwner } from "./team-policy.js";
+import {
+  assertAssignableRole,
+  assertManagedMember,
+  assertTeamManager,
+  protectLastOwner,
+} from "./team-policy.js";
 
-const owner: AuthContext = { userId: "owner", role: "AGENCY_ADMIN", roleScope: "AGENCY", agencyId: "agency-a", branchId: "branch-a", email: "owner@example.invalid", firstName: "Owner", lastName: "User", permissions: [] };
-const branchAdmin = { ...owner, userId: "admin", role: "BRANCH_ADMIN", roleScope: "BRANCH" as const };
-const employee = { ...owner, userId: "employee", role: "AGENT", roleScope: "BRANCH" as const };
-const member = { id: "staff", agencyId: "agency-a", branchId: "branch-a", role: { code: "AGENT" } };
+const owner: AuthContext = {
+  userId: "owner",
+  role: "AGENCY_ADMIN",
+  roleScope: "AGENCY",
+  agencyId: "agency-a",
+  branchId: "branch-a",
+  email: "owner@example.invalid",
+  firstName: "Owner",
+  lastName: "User",
+  permissions: [],
+};
+const branchAdmin = {
+  ...owner,
+  userId: "admin",
+  role: "BRANCH_ADMIN",
+  roleScope: "BRANCH" as const,
+};
+const employee = {
+  ...owner,
+  userId: "employee",
+  role: "AGENT",
+  roleScope: "BRANCH" as const,
+};
+const member = {
+  id: "staff",
+  agencyId: "agency-a",
+  branchId: "branch-a",
+  role: { code: "AGENT" },
+};
 const role = (code: string) => ({ code, isSystem: true, agencyId: null });
 
 describe("simplified team hierarchy", () => {
@@ -27,21 +63,44 @@ describe("simplified team hierarchy", () => {
   test("branch admins manage only standard employees in their own branch", () => {
     expect(() => assertManagedMember(branchAdmin, member)).not.toThrow();
     for (const target of [
-      { ...member, branchId: "branch-b" }, { ...member, agencyId: "agency-b" },
-      { ...member, role: { code: "BRANCH_ADMIN" } }, { ...member, role: { code: "AGENCY_ADMIN" } },
+      { ...member, branchId: "branch-b" },
+      { ...member, agencyId: "agency-b" },
+      { ...member, role: { code: "BRANCH_ADMIN" } },
+      { ...member, role: { code: "AGENCY_ADMIN" } },
       { ...member, role: { code: "CUSTOM_ROLE" } },
-    ]) expect(() => assertManagedMember(branchAdmin, target)).toThrow();
+    ])
+      expect(() => assertManagedMember(branchAdmin, target)).toThrow();
   });
   test("employees cannot manage staff, and nobody can change their own access", () => {
     expect(() => assertTeamManager(employee)).toThrow();
-    expect(() => assertManagedMember(owner, { ...member, id: owner.userId, role: { code: "AGENCY_ADMIN" } })).toThrow();
+    expect(() =>
+      assertManagedMember(owner, {
+        ...member,
+        id: owner.userId,
+        role: { code: "AGENCY_ADMIN" },
+      }),
+    ).toThrow();
   });
   test("only owners appoint branch admins and assign custom roles", () => {
-    expect(() => assertAssignableRole(branchAdmin, role("AGENT"), "agency-a")).not.toThrow();
-    expect(() => assertAssignableRole(branchAdmin, role("BRANCH_ADMIN"), "agency-a")).toThrow();
-    expect(() => assertAssignableRole(owner, role("BRANCH_ADMIN"), "agency-a")).not.toThrow();
-    expect(() => assertAssignableRole(owner, role("SUPER_ADMIN"), "agency-a")).toThrow();
-    expect(() => assertAssignableRole(owner, { code: "CUSTOM", isSystem: false, agencyId: "agency-b" }, "agency-a")).toThrow();
+    expect(() =>
+      assertAssignableRole(branchAdmin, role("AGENT"), "agency-a"),
+    ).not.toThrow();
+    expect(() =>
+      assertAssignableRole(branchAdmin, role("BRANCH_ADMIN"), "agency-a"),
+    ).toThrow();
+    expect(() =>
+      assertAssignableRole(owner, role("BRANCH_ADMIN"), "agency-a"),
+    ).not.toThrow();
+    expect(() =>
+      assertAssignableRole(owner, role("SUPER_ADMIN"), "agency-a"),
+    ).toThrow();
+    expect(() =>
+      assertAssignableRole(
+        owner,
+        { code: "CUSTOM", isSystem: false, agencyId: "agency-b" },
+        "agency-a",
+      ),
+    ).toThrow();
   });
   test("employees have operational permissions without staff or agency controls", () => {
     expect(standardRoleNames.AGENT).toBe("Employee");
@@ -56,12 +115,26 @@ describe("simplified team hierarchy", () => {
   test("the last active owner cannot be demoted or deactivated", async () => {
     const calls: string[] = [];
     const tx = {
-      $queryRaw: async () => { calls.push("agency-lock"); },
-      user: { findUnique: async () => ({ role: { code: "AGENCY_ADMIN" }, status: "ACTIVE" }), count: async () => 1 },
+      $queryRaw: async () => {
+        calls.push("agency-lock");
+      },
+      user: {
+        findUnique: async () => ({
+          role: { code: "AGENCY_ADMIN" },
+          status: "ACTIVE",
+        }),
+        count: async () => 1,
+      },
     } as unknown as Prisma.TransactionClient;
-    await expect(protectLastOwner(tx, "agency-a", "owner", { roleCode: "AGENT" })).rejects.toMatchObject({ statusCode: 400 });
-    await expect(protectLastOwner(tx, "agency-a", "owner", { status: "INACTIVE" })).rejects.toMatchObject({ statusCode: 400 });
-    await expect(protectLastOwner(tx, "agency-a", "owner", { status: "ACTIVE" })).resolves.toBeUndefined();
+    await expect(
+      protectLastOwner(tx, "agency-a", "owner", { roleCode: "AGENT" }),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      protectLastOwner(tx, "agency-a", "owner", { status: "INACTIVE" }),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      protectLastOwner(tx, "agency-a", "owner", { status: "ACTIVE" }),
+    ).resolves.toBeUndefined();
     expect(calls).toHaveLength(3);
   });
 });

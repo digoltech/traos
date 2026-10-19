@@ -188,16 +188,31 @@ export function PlatformReports() {
     "INR";
   const monetaryTotals = summary?.currencies.length
     ? summary.currencies
-    : [{ currency: "INR", grossBooked: 0, payments: 0, refunds: 0, netCollections: 0 }];
+    : [
+        {
+          currency: "INR",
+          grossBooked: 0,
+          payments: 0,
+          refunds: 0,
+          netCollections: 0,
+        },
+      ];
   const trend = useMemo(() => {
     if (!report) return [];
-    if (section === "occupancy") return report.trend.filter((item) => item.currency === "");
-    if (section === "revenue") return report.trend.filter((item) => item.currency === selectedCurrency);
+    if (section === "occupancy")
+      return report.trend.filter((item) => item.currency === "");
+    if (section === "revenue")
+      return report.trend.filter((item) => item.currency === selectedCurrency);
     const days = new Map<string, PlatformReport["trend"][number]>();
     for (const item of report.trend) {
       if (!item.currency) continue;
       const current = days.get(item.day);
-      days.set(item.day, current ? { ...current, bookings: current.bookings + item.bookings } : item);
+      days.set(
+        item.day,
+        current
+          ? { ...current, bookings: current.bookings + item.bookings }
+          : item,
+      );
     }
     return [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
   }, [report, section, selectedCurrency]);

@@ -10,5 +10,9 @@ export function Card({
   className?: string;
   id?: string;
 }) {
-  return <section id={id} className={cn("card", className)}>{children}</section>;
+  return (
+    <section id={id} className={cn("card", className)}>
+      {children}
+    </section>
+  );
 }

@@ -1007,7 +1007,11 @@ export function FinanceWorkspace() {
           {(
             [
               ["Collected", Number(reports?.totals.revenue ?? 0), "collected"],
-              ["Refunds recorded", Number(reports?.totals.refunds ?? 0), "refunded"],
+              [
+                "Refunds recorded",
+                Number(reports?.totals.refunds ?? 0),
+                "refunded",
+              ],
               [
                 "Commission",
                 Number(reports?.totals.commission ?? 0),

@@ -47,17 +47,82 @@ export default function CustomersPage() {
         title="Customers"
         description="Passengers and contact details from your bookings."
       />
-      {error && <div className="state-message state-error" role="alert">{error}</div>}
-      <DataTable title="Customers" data={rows} rowKey={(customer) => customer.id} loading={loading}
-        searchValue={search} onSearchChange={setSearch} searchPlaceholder="Search name, phone or email"
-        pagination={{ page, pageSize, total, totalPages: pages, onPageChange: setPage }}
+      {error && (
+        <div className="state-message state-error" role="alert">
+          {error}
+        </div>
+      )}
+      <DataTable
+        title="Customers"
+        data={rows}
+        rowKey={(customer) => customer.id}
+        loading={loading}
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search name, phone or email"
+        pagination={{
+          page,
+          pageSize,
+          total,
+          totalPages: pages,
+          onPageChange: setPage,
+        }}
         columns={[
-          { id: "name", header: "Customer", render: (customer) => <Link className="text-link" href={`/dashboard/customers/${encodeURIComponent(customer.id)}`}>{customer.firstName} {customer.lastName}</Link> },
-          { id: "phone", header: "Phone", render: (customer) => customer.phone },
-          { id: "email", header: "Email", render: (customer) => customer.email ?? "—" },
-          { id: "bookings", header: "Bookings", render: (customer) => customer.bookings },
-          { id: "actions", header: "Actions", render: (customer) => <ViewRecordLink href={`/dashboard/customers/${encodeURIComponent(customer.id)}`} /> },
-          { id: "latest", header: "Latest booking", render: (customer) => customer.latestBooking ? <><Link className="text-link" href={`/dashboard/bookings/${encodeURIComponent(customer.latestBooking.pnr)}`}>{customer.latestBooking.pnr}</Link><br /><small>{customer.latestBooking.route}</small></> : "—" },
+          {
+            id: "name",
+            header: "Customer",
+            render: (customer) => (
+              <Link
+                className="text-link"
+                href={`/dashboard/customers/${encodeURIComponent(customer.id)}`}
+              >
+                {customer.firstName} {customer.lastName}
+              </Link>
+            ),
+          },
+          {
+            id: "phone",
+            header: "Phone",
+            render: (customer) => customer.phone,
+          },
+          {
+            id: "email",
+            header: "Email",
+            render: (customer) => customer.email ?? "—",
+          },
+          {
+            id: "bookings",
+            header: "Bookings",
+            render: (customer) => customer.bookings,
+          },
+          {
+            id: "actions",
+            header: "Actions",
+            render: (customer) => (
+              <ViewRecordLink
+                href={`/dashboard/customers/${encodeURIComponent(customer.id)}`}
+              />
+            ),
+          },
+          {
+            id: "latest",
+            header: "Latest booking",
+            render: (customer) =>
+              customer.latestBooking ? (
+                <>
+                  <Link
+                    className="text-link"
+                    href={`/dashboard/bookings/${encodeURIComponent(customer.latestBooking.pnr)}`}
+                  >
+                    {customer.latestBooking.pnr}
+                  </Link>
+                  <br />
+                  <small>{customer.latestBooking.route}</small>
+                </>
+              ) : (
+                "—"
+              ),
+          },
         ]}
       />
     </>

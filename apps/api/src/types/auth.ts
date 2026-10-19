@@ -16,7 +16,10 @@ export type AuthContext = {
   sessionId?: string;
 };
 
-export type SafeUser = Omit<AuthContext, "userId" | "permissions" | "sessionId"> & {
+export type SafeUser = Omit<
+  AuthContext,
+  "userId" | "permissions" | "sessionId"
+> & {
   id: string;
   permissions: string[];
 };

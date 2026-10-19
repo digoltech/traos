@@ -27,7 +27,11 @@ type UserWithAccess = User & {
     scope: "PLATFORM" | "AGENCY" | "BRANCH";
     permissions: { permission: { code: string } }[];
   };
-  agency?: { name: string; status: string; subscription?: Subscription | null } | null;
+  agency?: {
+    name: string;
+    status: string;
+    subscription?: Subscription | null;
+  } | null;
   branch?: { status: string } | null;
 };
 
@@ -170,7 +174,11 @@ export async function verifySession(token: string) {
         where: { roleId: user.roleId },
         select: { permission: { select: { code: true } } },
       });
-  return { ...user, sessionId: session!.id, role: { ...user.role, permissions } };
+  return {
+    ...user,
+    sessionId: session!.id,
+    role: { ...user.role, permissions },
+  };
 }
 
 export function sessionIsActive(
@@ -201,7 +209,10 @@ export async function revokeSession(token: string) {
       where: { tokenHash: hashToken(sessionId) },
       data: { revokedAt: new Date() },
     });
-  if (sessionId) await prisma.browserPushSubscription.deleteMany({ where: { session: { tokenHash: hashToken(sessionId) } } });
+  if (sessionId)
+    await prisma.browserPushSubscription.deleteMany({
+      where: { session: { tokenHash: hashToken(sessionId) } },
+    });
 }
 
 export async function revokeAllSessions(userId: string) {
@@ -232,9 +243,24 @@ export async function registerUser(input: {
   const billingInterval = input.interval ?? "monthly";
   const { listBillingPlans } = await import("./billing.service.js");
   const catalog = await listBillingPlans();
-  if (!catalog.configured) throw Object.assign(new Error("Registration is unavailable while billing is being configured"), { statusCode: 503, code: "BILLING_UNAVAILABLE" });
-  if (!catalog.plans.some((plan) => plan.slug === selectedPlanSlug && plan.prices.some((price) => price.interval === billingInterval))) {
-    throw Object.assign(new Error("The selected plan is unavailable"), { statusCode: 400, code: "PLAN_UNAVAILABLE" });
+  if (!catalog.configured)
+    throw Object.assign(
+      new Error(
+        "Registration is unavailable while billing is being configured",
+      ),
+      { statusCode: 503, code: "BILLING_UNAVAILABLE" },
+    );
+  if (
+    !catalog.plans.some(
+      (plan) =>
+        plan.slug === selectedPlanSlug &&
+        plan.prices.some((price) => price.interval === billingInterval),
+    )
+  ) {
+    throw Object.assign(new Error("The selected plan is unavailable"), {
+      statusCode: 400,
+      code: "PLAN_UNAVAILABLE",
+    });
   }
   const email = input.email.toLowerCase().trim();
   const role = await prisma.role.findUnique({

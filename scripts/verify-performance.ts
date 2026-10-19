@@ -33,7 +33,11 @@ try {
   const customers = await measured("Customers (page 1)", () =>
     listCustomers(context, { limit: 1 }),
   );
-  assert.equal(queryCount, 3, "Customer pages must use a constant number of queries");
+  assert.equal(
+    queryCount,
+    3,
+    "Customer pages must use a constant number of queries",
+  );
   assert.ok(customers.data.length <= 1);
   const second = await listCustomers(context, { limit: 1, page: 2 });
   assert.equal(second.meta.total, customers.meta.total);

@@ -17,18 +17,28 @@ export type NotificationPreferences = {
   sms: boolean;
   whatsapp: boolean;
   browser?: boolean;
-  categories?: Partial<Record<NotificationCategory, { email: boolean; browser: boolean }>>;
+  categories?: Partial<
+    Record<NotificationCategory, { email: boolean; browser: boolean }>
+  >;
 };
-export const notificationCategories = ["bookings", "cancellationRequests", "cancellationResults", "trial", "subscriptionChanges", "payments"] as const;
-export type NotificationCategory = typeof notificationCategories[number];
-export const notificationCategoryLabels: Record<NotificationCategory, string> = {
-  bookings: "Booking confirmations",
-  cancellationRequests: "Cancellation requests requiring review",
-  cancellationResults: "Cancellation approvals and rejections",
-  trial: "Trial start and ending reminders",
-  subscriptionChanges: "Scheduled subscription changes",
-  payments: "Payments and billing status",
-};
+export const notificationCategories = [
+  "bookings",
+  "cancellationRequests",
+  "cancellationResults",
+  "trial",
+  "subscriptionChanges",
+  "payments",
+] as const;
+export type NotificationCategory = (typeof notificationCategories)[number];
+export const notificationCategoryLabels: Record<NotificationCategory, string> =
+  {
+    bookings: "Booking confirmations",
+    cancellationRequests: "Cancellation requests requiring review",
+    cancellationResults: "Cancellation approvals and rejections",
+    trial: "Trial start and ending reminders",
+    subscriptionChanges: "Scheduled subscription changes",
+    payments: "Payments and billing status",
+  };
 export type AgencyBranding = {
   id: string;
   name: string;
@@ -73,7 +83,13 @@ export type FinanceReportFilters = {
 };
 export type FinanceReportResponse = {
   meta: { page: number; limit: number; total: number; totalPages: number };
-  branches: { branchId: string; count: number; cancellations: number; value: number; refunds: number }[];
+  branches: {
+    branchId: string;
+    count: number;
+    cancellations: number;
+    value: number;
+    refunds: number;
+  }[];
   dailySales: { day: string; count: number; value: number }[];
   totals: {
     bookings: number;

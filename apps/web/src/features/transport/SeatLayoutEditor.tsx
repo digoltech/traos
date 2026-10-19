@@ -20,7 +20,10 @@ export type SeatLayoutData = {
 
 type SeatType = "SINGLE" | "DOUBLE" | "SLEEPER_LOWER" | "SLEEPER_UPPER";
 type Restriction = "ALL" | "FEMALE" | "MALE" | "SENIOR";
-const defaultDetail = { type: "SINGLE" as SeatType, restriction: "ALL" as Restriction };
+const defaultDetail = {
+  type: "SINGLE" as SeatType,
+  restriction: "ALL" as Restriction,
+};
 const typeNames: Record<SeatType, string> = {
   SINGLE: "Single seat",
   DOUBLE: "Double seat",
@@ -53,13 +56,16 @@ export function SeatLayoutEditor({
 }) {
   const confirm = useConfirmation();
   const [selectedSeat, setSelectedSeat] = useState("");
-  const update = (changes: Partial<SeatLayoutData>) => onChange({ ...value, ...changes });
+  const update = (changes: Partial<SeatLayoutData>) =>
+    onChange({ ...value, ...changes });
   const seatCount = Math.max(1, totalSeats || value.rows * value.columns);
   const selectedDetail = selectedSeat
     ? { ...defaultDetail, ...value.seatDetails[selectedSeat] }
     : defaultDetail;
 
-  function setSeatDetail(changes: Partial<{ type: SeatType; restriction: Restriction }>) {
+  function setSeatDetail(
+    changes: Partial<{ type: SeatType; restriction: Restriction }>,
+  ) {
     if (!selectedSeat) return;
     update({
       seatDetails: {
@@ -70,8 +76,14 @@ export function SeatLayoutEditor({
   }
 
   async function confirmReset() {
-    if (!Object.keys(value.seatDetails).length && !value.disabledSeats.length) return true;
-    return confirm({ title: "Change the seat arrangement?", description: "Changing the layout will reset seat types, restrictions and unavailable seats. Save the bus to apply the new arrangement.", confirmLabel: "Change layout" });
+    if (!Object.keys(value.seatDetails).length && !value.disabledSeats.length)
+      return true;
+    return confirm({
+      title: "Change the seat arrangement?",
+      description:
+        "Changing the layout will reset seat types, restrictions and unavailable seats. Save the bus to apply the new arrangement.",
+      confirmLabel: "Change layout",
+    });
   }
   async function selectSleeperLayout(columns = value.columns) {
     if (!(await confirmReset())) return;
@@ -97,14 +109,21 @@ export function SeatLayoutEditor({
       <Card className="layout-setup-card">
         <div className={cn("layout-setup-heading")}>
           <div>
-            <p className={cn("eyebrow")}><Translate text={"LAYOUT SETUP"} /></p>
-            <h2><Translate text={"Plan the passenger seats"} /></h2>
+            <p className={cn("eyebrow")}>
+              <Translate text={"LAYOUT SETUP"} />
+            </p>
+            <h2>
+              <Translate text={"Plan the passenger seats"} />
+            </h2>
           </div>
-          <span className={cn("layout-seat-count")}>{seatCount} <Translate text={"seats"} /></span>
+          <span className={cn("layout-seat-count")}>
+            {seatCount} <Translate text={"seats"} />
+          </span>
         </div>
         <div className={cn("form-grid")}>
           <label>
-            <Translate text={"Rows"} /><input
+            <Translate text={"Rows"} />
+            <input
               type="number"
               min="1"
               max="26"
@@ -114,38 +133,108 @@ export function SeatLayoutEditor({
             />
           </label>
           <label>
-            <Translate text={"Seats per row"} /><input
+            <Translate text={"Seats per row"} />
+            <input
               type="number"
               min="1"
               max="8"
               value={value.columns}
-              onChange={(event) => { const columns = Math.max(1, Math.min(8, Number(event.target.value))); void confirmReset().then((approved) => { if (approved) { update({ columns, rows: Math.ceil(seatCount / columns), seatDetails: {}, disabledSeats: [] }); setSelectedSeat(""); } }); }}
+              onChange={(event) => {
+                const columns = Math.max(
+                  1,
+                  Math.min(8, Number(event.target.value)),
+                );
+                void confirmReset().then((approved) => {
+                  if (approved) {
+                    update({
+                      columns,
+                      rows: Math.ceil(seatCount / columns),
+                      seatDetails: {},
+                      disabledSeats: [],
+                    });
+                    setSelectedSeat("");
+                  }
+                });
+              }}
             />
           </label>
         </div>
         <div className={cn("seat-layout-controls")}>
-          <div className={cn("layout-mode-switch")} role="group" aria-label="Bus layout type">
-            <button type="button" className={cn(value.columns === 4 ? "active" : "")} onClick={() => { void confirmReset().then((approved) => { if (approved) { update({ columns: 4, rows: Math.ceil(seatCount / 4), seatDetails: {}, disabledSeats: [] }); setSelectedSeat(""); } }); }}><Armchair size={15} /> <Translate text={"Seater"} /></button>
-            <button type="button" className={cn(value.columns === 2 ? "active" : "")} onClick={() => void selectSleeperLayout(2)}><Bed size={15} /> <Translate text={"Sleeper coach"} /></button>
+          <div
+            className={cn("layout-mode-switch")}
+            role="group"
+            aria-label="Bus layout type"
+          >
+            <button
+              type="button"
+              className={cn(value.columns === 4 ? "active" : "")}
+              onClick={() => {
+                void confirmReset().then((approved) => {
+                  if (approved) {
+                    update({
+                      columns: 4,
+                      rows: Math.ceil(seatCount / 4),
+                      seatDetails: {},
+                      disabledSeats: [],
+                    });
+                    setSelectedSeat("");
+                  }
+                });
+              }}
+            >
+              <Armchair size={15} /> <Translate text={"Seater"} />
+            </button>
+            <button
+              type="button"
+              className={cn(value.columns === 2 ? "active" : "")}
+              onClick={() => void selectSleeperLayout(2)}
+            >
+              <Bed size={15} /> <Translate text={"Sleeper coach"} />
+            </button>
           </div>
-          <span className={cn("muted")}><Translate text={"Select seats to edit their type, passenger rules, or availability."} /></span>
+          <span className={cn("muted")}>
+            <Translate
+              text={
+                "Select seats to edit their type, passenger rules, or availability."
+              }
+            />
+          </span>
         </div>
       </Card>
 
       <Card className="seat-layout-card">
         <div className={cn("card-heading")}>
           <div>
-            <p className={cn("eyebrow")}><Translate text={"BUS SEAT MAP · FRONT"} /></p>
-            <h2><Translate text={"Seat plan"} /></h2>
+            <p className={cn("eyebrow")}>
+              <Translate text={"BUS SEAT MAP · FRONT"} />
+            </p>
+            <h2>
+              <Translate text={"Seat plan"} />
+            </h2>
           </div>
-          <Badge>{seatCount - value.disabledSeats.length} <Translate text={"available"} /></Badge>
+          <Badge>
+            {seatCount - value.disabledSeats.length}{" "}
+            <Translate text={"available"} />
+          </Badge>
         </div>
         <div className={cn("bus-editor")}>
-          <div className={cn("bus-outline")} role="region" aria-label="Seat map" tabIndex={0}>
-            <div className={cn("driver-cab")}><Armchair size={18} /> <Translate text={"Driver"} /></div>
+          <div
+            className={cn("bus-outline")}
+            role="region"
+            aria-label="Seat map"
+            tabIndex={0}
+          >
+            <div className={cn("driver-cab")}>
+              <Armchair size={18} /> <Translate text={"Driver"} />
+            </div>
             <div
               className={cn("seat-grid")}
-              style={{ gridTemplateColumns: value.columns === 4 ? "repeat(2, minmax(54px, 1fr)) 28px repeat(2, minmax(54px, 1fr))" : `repeat(${value.columns}, minmax(44px, 1fr))` }}
+              style={{
+                gridTemplateColumns:
+                  value.columns === 4
+                    ? "repeat(2, minmax(54px, 1fr)) 28px repeat(2, minmax(54px, 1fr))"
+                    : `repeat(${value.columns}, minmax(44px, 1fr))`,
+              }}
             >
               {Array.from({ length: seatCount }, (_, index) => {
                 const name = seatName(index, value.columns);
@@ -153,18 +242,45 @@ export function SeatLayoutEditor({
                 const detail = { ...defaultDetail, ...value.seatDetails[name] };
                 const type = detail.type as SeatType;
                 const selected = selectedSeat === name;
-                const gridColumn = value.columns === 4 && index % value.columns >= 2 ? (index % value.columns) + 2 : (index % value.columns) + 1;
+                const gridColumn =
+                  value.columns === 4 && index % value.columns >= 2
+                    ? (index % value.columns) + 2
+                    : (index % value.columns) + 1;
                 return (
-                  <div key={name} className={cn(`seat-unit ${unavailable ? "seat-unit-disabled" : ""} ${selected ? "seat-unit-selected" : ""}`)} style={value.columns === 4 ? { gridColumn } : undefined}>
+                  <div
+                    key={name}
+                    className={cn(
+                      `seat-unit ${unavailable ? "seat-unit-disabled" : ""} ${selected ? "seat-unit-selected" : ""}`,
+                    )}
+                    style={value.columns === 4 ? { gridColumn } : undefined}
+                  >
                     <button
                       type="button"
-                      className={cn(`seat-button seat-${type.toLowerCase().replaceAll("_", "-")} ${selected ? "is-selected" : ""}`)}
+                      className={cn(
+                        `seat-button seat-${type.toLowerCase().replaceAll("_", "-")} ${selected ? "is-selected" : ""}`,
+                      )}
                       aria-pressed={selected}
                       aria-label={`${name}, ${typeNames[type]}`}
                       onClick={() => setSelectedSeat(name)}
                     >
                       <b>{name}</b>
-                      <small><LocalizedValue value={detail.restriction !== "ALL" ? (detail.restriction === "SENIOR" ? "Senior" : `${detail.restriction.toLowerCase()} only`) : type.startsWith("SLEEPER") ? (type.includes("LOWER") ? "Lower berth" : "Upper berth") : type === "DOUBLE" ? "Double" : "Seat"} /></small>
+                      <small>
+                        <LocalizedValue
+                          value={
+                            detail.restriction !== "ALL"
+                              ? detail.restriction === "SENIOR"
+                                ? "Senior"
+                                : `${detail.restriction.toLowerCase()} only`
+                              : type.startsWith("SLEEPER")
+                                ? type.includes("LOWER")
+                                  ? "Lower berth"
+                                  : "Upper berth"
+                                : type === "DOUBLE"
+                                  ? "Double"
+                                  : "Seat"
+                          }
+                        />
+                      </small>
                     </button>
                   </div>
                 );
@@ -174,30 +290,131 @@ export function SeatLayoutEditor({
           <aside className={cn("seat-inspector")}>
             {selectedSeat ? (
               <>
-                <p className={cn("eyebrow")}><Translate text={"EDIT SEAT"} /></p>
+                <p className={cn("eyebrow")}>
+                  <Translate text={"EDIT SEAT"} />
+                </p>
                 <h3>{selectedSeat}</h3>
-                <label><Translate text={"Seat or berth type"} /><select value={selectedDetail.type} onChange={(event) => setSeatDetail({ type: event.target.value as SeatType })}>
-                    <option value="SINGLE"><Translate text={"Single seat"} /></option><option value="DOUBLE"><Translate text={"Double seat"} /></option><option value="SLEEPER_LOWER"><Translate text={"Lower berth"} /></option><option value="SLEEPER_UPPER"><Translate text={"Upper berth"} /></option>
+                <label>
+                  <Translate text={"Seat or berth type"} />
+                  <select
+                    value={selectedDetail.type}
+                    onChange={(event) =>
+                      setSeatDetail({ type: event.target.value as SeatType })
+                    }
+                  >
+                    <option value="SINGLE">
+                      <Translate text={"Single seat"} />
+                    </option>
+                    <option value="DOUBLE">
+                      <Translate text={"Double seat"} />
+                    </option>
+                    <option value="SLEEPER_LOWER">
+                      <Translate text={"Lower berth"} />
+                    </option>
+                    <option value="SLEEPER_UPPER">
+                      <Translate text={"Upper berth"} />
+                    </option>
                   </select>
                 </label>
-                <label><Translate text={"Passenger eligibility"} /><select value={selectedDetail.restriction} onChange={(event) => setSeatDetail({ restriction: event.target.value as Restriction })}>
-                    <option value="ALL"><Translate text={"Open to all"} /></option><option value="FEMALE"><Translate text={"Female only"} /></option><option value="MALE"><Translate text={"Male only"} /></option><option value="SENIOR"><Translate text={"Senior only"} /></option>
+                <label>
+                  <Translate text={"Passenger eligibility"} />
+                  <select
+                    value={selectedDetail.restriction}
+                    onChange={(event) =>
+                      setSeatDetail({
+                        restriction: event.target.value as Restriction,
+                      })
+                    }
+                  >
+                    <option value="ALL">
+                      <Translate text={"Open to all"} />
+                    </option>
+                    <option value="FEMALE">
+                      <Translate text={"Female only"} />
+                    </option>
+                    <option value="MALE">
+                      <Translate text={"Male only"} />
+                    </option>
+                    <option value="SENIOR">
+                      <Translate text={"Senior only"} />
+                    </option>
                   </select>
                 </label>
                 <button
                   type="button"
                   className={cn("seat-inspector-disable")}
-                  onClick={async () => { const restoring = value.disabledSeats.includes(selectedSeat); if (!(await confirm({ title: restoring ? "Restore seat?" : "Mark seat unavailable?", description: `${selectedSeat}: ${restoring ? "make this seat available" : "mark this seat unavailable"} in the layout. Save the layout to apply this change.`, confirmLabel: restoring ? "Restore this seat" : "Mark unavailable", destructive: !restoring }))) return; update({ disabledSeats: restoring ? value.disabledSeats.filter((name) => name !== selectedSeat) : [...value.disabledSeats, selectedSeat] }); }}
+                  onClick={async () => {
+                    const restoring =
+                      value.disabledSeats.includes(selectedSeat);
+                    if (
+                      !(await confirm({
+                        title: restoring
+                          ? "Restore seat?"
+                          : "Mark seat unavailable?",
+                        description: `${selectedSeat}: ${restoring ? "make this seat available" : "mark this seat unavailable"} in the layout. Save the layout to apply this change.`,
+                        confirmLabel: restoring
+                          ? "Restore this seat"
+                          : "Mark unavailable",
+                        destructive: !restoring,
+                      }))
+                    )
+                      return;
+                    update({
+                      disabledSeats: restoring
+                        ? value.disabledSeats.filter(
+                            (name) => name !== selectedSeat,
+                          )
+                        : [...value.disabledSeats, selectedSeat],
+                    });
+                  }}
                 >
-                  <LocalizedValue value={value.disabledSeats.includes(selectedSeat) ? "Restore this seat" : "Mark unavailable"} />
+                  <LocalizedValue
+                    value={
+                      value.disabledSeats.includes(selectedSeat)
+                        ? "Restore this seat"
+                        : "Mark unavailable"
+                    }
+                  />
                 </button>
               </>
             ) : (
-              <div className={cn("seat-inspector-empty")}><Armchair size={23} /><strong><Translate text={"Select a seat"} /></strong><span><Translate text={"Choose any position on the map to edit its settings."} /></span></div>
+              <div className={cn("seat-inspector-empty")}>
+                <Armchair size={23} />
+                <strong>
+                  <Translate text={"Select a seat"} />
+                </strong>
+                <span>
+                  <Translate
+                    text={
+                      "Choose any position on the map to edit its settings."
+                    }
+                  />
+                </span>
+              </div>
             )}
           </aside>
         </div>
-        <div className={cn("seat-legend")}><span><i /> <Translate text={"Available"} /></span><span><i className={cn("seat-legend-unavailable")} /> <Translate text={"Unavailable"} /></span><span><i className={cn("legend-seat-sleeper")} /> <Translate text={"Berths"} /></span><span><i className={cn("legend-seat-female")} /> <Translate text={"Female only"} /></span><span><i className={cn("legend-seat-senior")} /> <Translate text={"Senior only"} /></span></div>
+        <div className={cn("seat-legend")}>
+          <span>
+            <i /> <Translate text={"Available"} />
+          </span>
+          <span>
+            <i className={cn("seat-legend-unavailable")} />{" "}
+            <Translate text={"Unavailable"} />
+          </span>
+          <span>
+            <i className={cn("legend-seat-sleeper")} />{" "}
+            <Translate text={"Berths"} />
+          </span>
+          <span>
+            <i className={cn("legend-seat-female")} />{" "}
+            <Translate text={"Female only"} />
+          </span>
+          <span>
+            <i className={cn("legend-seat-senior")} />{" "}
+            <Translate text={"Senior only"} />
+          </span>
+        </div>
       </Card>
     </div>
   );

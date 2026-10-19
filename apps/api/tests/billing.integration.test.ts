@@ -951,7 +951,8 @@ const notice = (extra: Row = {}) => ({
 
 describe("notification delivery and preferences", () => {
   test("development email logging is not reported as provider acceptance", async () => {
-    staff("employee"); emailSimulated = true;
+    staff("employee");
+    emailSimulated = true;
     await notices.queueUserNotice(db, notice());
     await notices.deliverNotification(tables.notificationDelivery[0].id);
     expect(tables.notificationDelivery[0].status).toBe("SIMULATED");

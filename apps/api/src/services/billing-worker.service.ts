@@ -7,7 +7,11 @@ import {
   reconcileAgency,
 } from "./billing.service.js";
 import { razorpayConfigured } from "./razorpay.service.js";
-import { dispatchBillingNotice, dispatchNotificationEvent, deliverNotification } from "./notifications.service.js";
+import {
+  dispatchBillingNotice,
+  dispatchNotificationEvent,
+  deliverNotification,
+} from "./notifications.service.js";
 import { sendBookingNotifications } from "./stage4.service.js";
 import type { NotificationEvent } from "./notification-events.js";
 
@@ -59,7 +63,16 @@ export async function runBillingJobs() {
         } else if (job.kind === "NOTIFICATION_EVENT") {
           const event = job.payload as NotificationEvent;
           await dispatchNotificationEvent(job.key, event);
-          if (event.type === "BOOKING_CONFIRMED" || event.type === "BOOKING_CANCELLED") await sendBookingNotifications(event.bookingId, event.type === "BOOKING_CONFIRMED" ? "BOOKING_CONFIRMED" : "CANCELLATION_APPROVED");
+          if (
+            event.type === "BOOKING_CONFIRMED" ||
+            event.type === "BOOKING_CANCELLED"
+          )
+            await sendBookingNotifications(
+              event.bookingId,
+              event.type === "BOOKING_CONFIRMED"
+                ? "BOOKING_CONFIRMED"
+                : "CANCELLATION_APPROVED",
+            );
         } else if (job.kind === "REGISTRATION") {
           await sendRegistrationConfirmation({
             email: payload.email,

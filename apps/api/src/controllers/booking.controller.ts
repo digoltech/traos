@@ -63,7 +63,21 @@ export const availability = (r: Request, s: Response) =>
 export const tourAvailability = (r: Request, s: Response) =>
   run(s, () => tours.availability(r.auth!, id.parse(r.params.tripId)));
 export const tourHold = (r: Request, s: Response) =>
-  run(s, () => tours.hold(r.auth!, z.object({ tripId: id, quantity: z.number().int().positive(), holdToken: z.string().uuid().optional() }).parse(r.body)), 201);
+  run(
+    s,
+    () =>
+      tours.hold(
+        r.auth!,
+        z
+          .object({
+            tripId: id,
+            quantity: z.number().int().positive(),
+            holdToken: z.string().uuid().optional(),
+          })
+          .parse(r.body),
+      ),
+    201,
+  );
 export const releaseTourHold = (r: Request, s: Response) =>
   run(s, () => tours.release(r.auth!, id.parse(r.params.token)));
 export const hold = (r: Request, s: Response) =>
@@ -123,9 +137,14 @@ const bookingPayload = z.object({
     )
     .min(1),
 });
-const tourBookingPayload = bookingPayload.omit({ boardingStopId: true, dropOffStopId: true }).extend({
-  passengers: bookingPayload.shape.passengers.element.omit({ seatName: true }).array().min(1),
-});
+const tourBookingPayload = bookingPayload
+  .omit({ boardingStopId: true, dropOffStopId: true })
+  .extend({
+    passengers: bookingPayload.shape.passengers.element
+      .omit({ seatName: true })
+      .array()
+      .min(1),
+  });
 export const confirmTour = (r: Request, s: Response) =>
   run(s, () => tours.confirm(r.auth!, tourBookingPayload.parse(r.body)), 201);
 export const confirm = (r: Request, s: Response) =>
@@ -149,7 +168,9 @@ export const list = (r: Request, s: Response) =>
           tripCode: z.string().optional(),
           date: z.string().optional(),
           status: z.enum(["CONFIRMED", "CANCELLED"]).optional(),
-          sortBy: z.enum(["createdAt", "pnr", "totalAmount", "status", "travelDate"]).optional(),
+          sortBy: z
+            .enum(["createdAt", "pnr", "totalAmount", "status", "travelDate"])
+            .optional(),
           sortOrder: z.enum(["asc", "desc"]).optional(),
         })
         .parse(r.query),

@@ -13,7 +13,12 @@ export function Input({
   return (
     <label className={cn("field-label")} htmlFor={id}>
       {t(label)}
-      <input id={id} {...props} placeholder={props.placeholder ? t(props.placeholder) : undefined} aria-label={props["aria-label"] ? t(props["aria-label"]) : undefined} />
+      <input
+        id={id}
+        {...props}
+        placeholder={props.placeholder ? t(props.placeholder) : undefined}
+        aria-label={props["aria-label"] ? t(props["aria-label"]) : undefined}
+      />
     </label>
   );
 }

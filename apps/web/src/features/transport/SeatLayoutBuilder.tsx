@@ -11,13 +11,24 @@ import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { PageHeader } from "../../ui/PageHeader";
-import { getBuses, getSeatLayout, saveSeatLayout, type Bus } from "../auth/services/api-client";
-import { createDefaultSeatLayout, SeatLayoutEditor, type SeatLayoutData } from "./SeatLayoutEditor";
+import {
+  getBuses,
+  getSeatLayout,
+  saveSeatLayout,
+  type Bus,
+} from "../auth/services/api-client";
+import {
+  createDefaultSeatLayout,
+  SeatLayoutEditor,
+  type SeatLayoutData,
+} from "./SeatLayoutEditor";
 
 export function SeatLayoutBuilder() {
   const [buses, setBuses] = useState<Bus[]>([]);
   const [busId, setBusId] = useState("");
-  const [layout, setLayout] = useState<SeatLayoutData>(() => createDefaultSeatLayout(40));
+  const [layout, setLayout] = useState<SeatLayoutData>(() =>
+    createDefaultSeatLayout(40),
+  );
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -25,7 +36,13 @@ export function SeatLayoutBuilder() {
   useEffect(() => {
     getBuses({ limit: "100", status: "ACTIVE" })
       .then((data) => setBuses(data.data))
-      .catch((cause) => setError(cause instanceof Error ? cause.message : localizeText("Unable to load buses")));
+      .catch((cause) =>
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : localizeText("Unable to load buses"),
+        ),
+      );
   }, []);
 
   const activeBus = buses.find((bus) => bus.id === busId);
@@ -39,8 +56,16 @@ export function SeatLayoutBuilder() {
       const current = await getSeatLayout(id);
       setLayout({ ...current, seatDetails: current.seatDetails ?? {} });
     } catch (cause) {
-      setLayout(createDefaultSeatLayout(buses.find((bus) => bus.id === id)?.totalSeats ?? 40));
-      setError(cause instanceof Error ? cause.message : localizeText("Unable to load seat layout"));
+      setLayout(
+        createDefaultSeatLayout(
+          buses.find((bus) => bus.id === id)?.totalSeats ?? 40,
+        ),
+      );
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : localizeText("Unable to load seat layout"),
+      );
     } finally {
       setLoading(false);
     }
@@ -52,7 +77,11 @@ export function SeatLayoutBuilder() {
       await saveSeatLayout(busId, layout);
       setSaved(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : localizeText("Unable to save seat layout"));
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : localizeText("Unable to save seat layout"),
+      );
     }
   }
 
@@ -62,18 +91,82 @@ export function SeatLayoutBuilder() {
         title="Seat layout builder"
         description="Plan seats and berths, and set passenger rules for a bus."
       />
-      {error && <div className={cn("state-message state-error")} role="alert">{error}</div>}
+      {error && (
+        <div className={cn("state-message state-error")} role="alert">
+          {error}
+        </div>
+      )}
       <Card className="layout-setup-card">
-        <div className="layout-setup-heading"><div><p className="eyebrow"><Translate text={"LAYOUT SETUP"} /></p><h2><Translate text={"Choose a bus"} /></h2></div>{activeBus && <Badge>{activeBus.totalSeats} <Translate text={"seats"} /></Badge>}</div>
-        <label className="seat-layout-builder-style-64"><Translate text={"Bus"} /><select value={busId} onChange={(event) => void selectBus(event.target.value)}>
-            <option value=""><Translate text={"Select a bus"} /></option>
-            {buses.map((bus) => <option key={bus.id} value={bus.id}>{bus.busNumber} · {bus.registrationNumber} ({bus.totalSeats} <Translate text={"seats)"} /></option>)}
+        <div className="layout-setup-heading">
+          <div>
+            <p className="eyebrow">
+              <Translate text={"LAYOUT SETUP"} />
+            </p>
+            <h2>
+              <Translate text={"Choose a bus"} />
+            </h2>
+          </div>
+          {activeBus && (
+            <Badge>
+              {activeBus.totalSeats} <Translate text={"seats"} />
+            </Badge>
+          )}
+        </div>
+        <label className="seat-layout-builder-style-64">
+          <Translate text={"Bus"} />
+          <select
+            value={busId}
+            onChange={(event) => void selectBus(event.target.value)}
+          >
+            <option value="">
+              <Translate text={"Select a bus"} />
+            </option>
+            {buses.map((bus) => (
+              <option key={bus.id} value={bus.id}>
+                {bus.busNumber} · {bus.registrationNumber} ({bus.totalSeats}{" "}
+                <Translate text={"seats)"} />
+              </option>
+            ))}
           </select>
         </label>
       </Card>
-      {busId ? loading ? <Card><div className={cn("state-message")}><Translate text={"Loading seat layout…"} /></div></Card> : <SeatLayoutEditor totalSeats={activeBus?.totalSeats ?? 40} value={layout} onChange={(value) => { setLayout(value); setSaved(false); }} /> : <Card><div className={cn("state-message")}><Translate text={"Select a bus to build its seat layout."} /></div></Card>}
-      {busId && <div className="seat-layout-builder-style-72"><Button onClick={() => void save()} disabled={loading}><Save size={16} /> <Translate text={"Save layout"} /></Button></div>}
-      {saved && <p className={cn("save-confirmation")} role="status"><Check size={16} /> <Translate text={"Layout saved for"} />{" "}{activeBus?.busNumber}.</p>}
+      {busId ? (
+        loading ? (
+          <Card>
+            <div className={cn("state-message")}>
+              <Translate text={"Loading seat layout…"} />
+            </div>
+          </Card>
+        ) : (
+          <SeatLayoutEditor
+            totalSeats={activeBus?.totalSeats ?? 40}
+            value={layout}
+            onChange={(value) => {
+              setLayout(value);
+              setSaved(false);
+            }}
+          />
+        )
+      ) : (
+        <Card>
+          <div className={cn("state-message")}>
+            <Translate text={"Select a bus to build its seat layout."} />
+          </div>
+        </Card>
+      )}
+      {busId && (
+        <div className="seat-layout-builder-style-72">
+          <Button onClick={() => void save()} disabled={loading}>
+            <Save size={16} /> <Translate text={"Save layout"} />
+          </Button>
+        </div>
+      )}
+      {saved && (
+        <p className={cn("save-confirmation")} role="status">
+          <Check size={16} /> <Translate text={"Layout saved for"} />{" "}
+          {activeBus?.busNumber}.
+        </p>
+      )}
     </>
   );
 }

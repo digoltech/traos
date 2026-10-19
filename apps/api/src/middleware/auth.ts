@@ -56,9 +56,25 @@ export async function authenticate(
   }
 }
 
-function enforceBillingBoundary(request: Request, response: Response, next: NextFunction) {
-  if (request.auth?.role !== "SUPER_ADMIN" && request.auth?.billingAccess && !billingAllowsOperations(request.auth.billingAccess) && !billingRecoveryRoute(request.originalUrl))
-    return sendError(response, 402, "SUBSCRIPTION_REQUIRED", request.auth.role === "AGENCY_ADMIN" ? "Open billing to authorize or renew your subscription" : "Your agency subscription needs attention. Contact your agency owner.");
+function enforceBillingBoundary(
+  request: Request,
+  response: Response,
+  next: NextFunction,
+) {
+  if (
+    request.auth?.role !== "SUPER_ADMIN" &&
+    request.auth?.billingAccess &&
+    !billingAllowsOperations(request.auth.billingAccess) &&
+    !billingRecoveryRoute(request.originalUrl)
+  )
+    return sendError(
+      response,
+      402,
+      "SUBSCRIPTION_REQUIRED",
+      request.auth.role === "AGENCY_ADMIN"
+        ? "Open billing to authorize or renew your subscription"
+        : "Your agency subscription needs attention. Contact your agency owner.",
+    );
   return enforcePlatformMutationBoundary(request, response, next);
 }
 
@@ -82,7 +98,9 @@ const platformMutationAllowlist = [
 
 export function billingRecoveryRoute(url: string) {
   const path = url.split("?")[0];
-  return /^\/api\/(billing(?:\/|$)|notifications(?:\/|$)|auth\/(?:me|logout|profile(?:\/|$)|verify-email(?:\/|$)|forgot-password(?:\/|$)))/.test(path);
+  return /^\/api\/(billing(?:\/|$)|notifications(?:\/|$)|auth\/(?:me|logout|profile(?:\/|$)|verify-email(?:\/|$)|forgot-password(?:\/|$)))/.test(
+    path,
+  );
 }
 
 export function isPlatformMutationAllowed(method: string, path: string) {

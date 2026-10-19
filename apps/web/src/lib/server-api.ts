@@ -3,12 +3,12 @@ import "server-only";
 import { cookies } from "next/headers";
 
 type ApiResponse<T> =
-  | { success: true; data: T }
-  | { success: false; error: { message: string } };
+  { success: true; data: T } | { success: false; error: { message: string } };
 
 export async function serverApiRequest<T>(path: string): Promise<T> {
   const token = (await cookies()).get("aone_session")?.value;
-  if (!token) throw new Error("Your session has expired. Please sign in again.");
+  if (!token)
+    throw new Error("Your session has expired. Please sign in again.");
 
   const response = await fetch(
     `${process.env.API_INTERNAL_URL ?? "http://127.0.0.1:4000"}${path}`,

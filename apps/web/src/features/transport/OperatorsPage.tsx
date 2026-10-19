@@ -20,8 +20,15 @@ export function OperatorsPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    void getBuses({ limit: "100" }).then((page) => setBuses(page.data))
-      .catch((cause) => setError(cause instanceof Error ? cause.message : localizeText("Unable to load operators")))
+    void getBuses({ limit: "100" })
+      .then((page) => setBuses(page.data))
+      .catch((cause) =>
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : localizeText("Unable to load operators"),
+        ),
+      )
       .finally(() => setLoading(false));
   }, []);
 
@@ -32,22 +39,82 @@ export function OperatorsPage() {
       if (!name) continue;
       grouped.set(name, [...(grouped.get(name) ?? []), bus]);
     }
-    return [...grouped.entries()]
-      .sort(([left], [right]) => left.localeCompare(right));
+    return [...grouped.entries()].sort(([left], [right]) =>
+      left.localeCompare(right),
+    );
   }, [buses]);
 
-  return <>
-    <PageHeader title="Operators" description="Review transport operators linked to your fleet." />
-    <Card className={cn("operators-toolbar")}><div><span className={cn("eyebrow")}><Translate text={"FLEET PARTNERS"} /></span><h2><Translate text={"Operator directory"} /></h2><p><Translate text={"Operator details are maintained on each bus record."} /></p></div><div className="operators-style-38"><Link className={cn("button button-secondary")} href="/dashboard/buses"><Bus size={15} /> <Translate text={"Manage buses"} /></Link></div></Card>
-    {error && <div className={cn("state-message state-error")} role="alert">{error}</div>}
-    <DataTable title="Operators" data={operators} rowKey={([name]) => name} loading={loading}
-      searchValue={search} onSearchChange={setSearch} searchPlaceholder="Search operators" searchText={([name]) => name}
-      columns={[
-        { id: "name", header: "Operator", render: ([name]) => <Link className="text-link" href={`/dashboard/operators/${encodeURIComponent(name)}`}><strong>{name}</strong></Link> },
-        { id: "fleet", header: "Buses", render: ([, fleet]) => fleet.length },
-        { id: "active", header: "Active vehicles", render: ([, fleet]) => fleet.filter((bus) => bus.status === "ACTIVE").length },
-        { id: "seats", header: "Total seats", render: ([, fleet]) => fleet.reduce((seats, bus) => seats + bus.totalSeats, 0) },
-      ]}
-    />
-  </>;
+  return (
+    <>
+      <PageHeader
+        title="Operators"
+        description="Review transport operators linked to your fleet."
+      />
+      <Card className={cn("operators-toolbar")}>
+        <div>
+          <span className={cn("eyebrow")}>
+            <Translate text={"FLEET PARTNERS"} />
+          </span>
+          <h2>
+            <Translate text={"Operator directory"} />
+          </h2>
+          <p>
+            <Translate
+              text={"Operator details are maintained on each bus record."}
+            />
+          </p>
+        </div>
+        <div className="operators-style-38">
+          <Link
+            className={cn("button button-secondary")}
+            href="/dashboard/buses"
+          >
+            <Bus size={15} /> <Translate text={"Manage buses"} />
+          </Link>
+        </div>
+      </Card>
+      {error && (
+        <div className={cn("state-message state-error")} role="alert">
+          {error}
+        </div>
+      )}
+      <DataTable
+        title="Operators"
+        data={operators}
+        rowKey={([name]) => name}
+        loading={loading}
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search operators"
+        searchText={([name]) => name}
+        columns={[
+          {
+            id: "name",
+            header: "Operator",
+            render: ([name]) => (
+              <Link
+                className="text-link"
+                href={`/dashboard/operators/${encodeURIComponent(name)}`}
+              >
+                <strong>{name}</strong>
+              </Link>
+            ),
+          },
+          { id: "fleet", header: "Buses", render: ([, fleet]) => fleet.length },
+          {
+            id: "active",
+            header: "Active vehicles",
+            render: ([, fleet]) =>
+              fleet.filter((bus) => bus.status === "ACTIVE").length,
+          },
+          {
+            id: "seats",
+            header: "Total seats",
+            render: ([, fleet]) =>
+              fleet.reduce((seats, bus) => seats + bus.totalSeats, 0),
+          },
+        ]}
+      />
+    </>
+  );
 }

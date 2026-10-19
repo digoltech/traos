@@ -1,2 +1,4 @@
 import { ManagementPage } from "../../../../src/features/management/ManagementPage";
-export default function Page(){ return <ManagementPage resource="branches" />; }
+export default function Page() {
+  return <ManagementPage resource="branches" />;
+}

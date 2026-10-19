@@ -776,9 +776,7 @@
   }
   .home-highlights h2,
   .home-foundation h2 {
-    font-family:
-      var(--font-display),
-      sans-serif;
+    font-family: var(--font-display), sans-serif;
   }
   .landing-final-cta h2 {
     font-size: clamp(39px, 4.2vw, 54px);
@@ -968,9 +966,7 @@
     display: block;
   }
   .home-brand strong {
-    font-family:
-      var(--font-display),
-      sans-serif;
+    font-family: var(--font-display), sans-serif;
   }
   .landing-brand-copy strong {
     letter-spacing: -0.03em;

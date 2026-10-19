@@ -222,7 +222,12 @@ export function PlatformBilling({
                 <div>
                   <p>PLAN CONTROL</p>
                   <h2>Subscription</h2>
-                  {subscription?.billingProvider === "RAZORPAY" && <p>Managed by Razorpay. Manual status and price changes are disabled.</p>}
+                  {subscription?.billingProvider === "RAZORPAY" && (
+                    <p>
+                      Managed by Razorpay. Manual status and price changes are
+                      disabled.
+                    </p>
+                  )}
                 </div>
               </div>
               <div className="platform-form-grid">

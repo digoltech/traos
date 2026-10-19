@@ -14,7 +14,8 @@ export type AuthUser = {
   permissions: string[];
   onboardingCompleted: boolean;
   emailVerified?: boolean;
-  billingAccess?: "LEGACY" | "SETUP_REQUIRED" | "TRIAL" | "ACTIVE" | "GRACE" | "RESTRICTED";
+  billingAccess?:
+    "LEGACY" | "SETUP_REQUIRED" | "TRIAL" | "ACTIVE" | "GRACE" | "RESTRICTED";
 };
 
 export type AuthStatus = "loading" | "authenticated" | "unauthenticated";

@@ -12,7 +12,10 @@ const errorKeys: Record<string, string> = {
 
 export function getBrowserLocale(): Locale {
   if (typeof document === "undefined") return "en";
-  const value = document.cookie.split("; ").find((part) => part.startsWith("digol_locale="))?.split("=")[1];
+  const value = document.cookie
+    .split("; ")
+    .find((part) => part.startsWith("digol_locale="))
+    ?.split("=")[1];
   return isLocale(value) ? value : "en";
 }
 
@@ -21,7 +24,10 @@ export function localizeApiError(code: string, message: string): string {
   if (locale === "en") return message;
   const direct = translate(locale, message);
   if (direct !== message) return direct;
-  return translate(locale, errorKeys[code] ?? "Something went wrong. Please try again.");
+  return translate(
+    locale,
+    errorKeys[code] ?? "Something went wrong. Please try again.",
+  );
 }
 
 export function localizeText(message: string): string {

@@ -106,7 +106,9 @@ export function UpcomingTrips({
                 ) : (
                   <BusFront size={54} strokeWidth={1.3} aria-hidden="true" />
                 )}
-                <span className="journey-tile-bus">{trip.bus?.busNumber ?? "Whole tour"}</span>
+                <span className="journey-tile-bus">
+                  {trip.bus?.busNumber ?? "Whole tour"}
+                </span>
               </div>
               <div className="journey-tile-body">
                 <div className="journey-tile-top">

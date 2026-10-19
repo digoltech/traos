@@ -10,15 +10,22 @@ export function readCookie(request: Request, name: string) {
     .split(";")
     .find((part) => part.trim().startsWith(`${name}=`));
   if (!value) return undefined;
-  try { return decodeURIComponent(value.trim().slice(name.length + 1)); }
-  catch { return undefined; }
+  try {
+    return decodeURIComponent(value.trim().slice(name.length + 1));
+  } catch {
+    return undefined;
+  }
 }
 
 function cookieAttributes(production: boolean) {
   return `Path=/; HttpOnly; SameSite=Lax${production ? "; Secure" : ""}`;
 }
 
-export function authCookieValue(token: string, role: string, production: boolean) {
+export function authCookieValue(
+  token: string,
+  role: string,
+  production: boolean,
+) {
   return `${AUTH_COOKIE}=${encodeURIComponent(token)}; ${cookieAttributes(production)}; Max-Age=${role === "SUPER_ADMIN" ? 28800 : 86400}`;
 }
 

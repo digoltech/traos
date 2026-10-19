@@ -110,8 +110,7 @@ export async function searchTrips(
   context: AuthContext,
   query: { source?: string; destination?: string; date?: string },
 ) {
-  if (!query.date)
-    fail(400, "INVALID_REQUEST", "Travel date is required");
+  if (!query.date) fail(400, "INVALID_REQUEST", "Travel date is required");
   const date = new Date(`${query.date}T00:00:00.000Z`);
   if (!Number.isFinite(date.getTime()))
     fail(400, "INVALID_REQUEST", "Travel date is invalid");
@@ -136,7 +135,15 @@ export async function searchTrips(
       route: { status: "ACTIVE" },
     },
     include: {
-      route: { include: { stops: { where: { status: "ACTIVE" }, orderBy: { sequence: "asc" }, include: { points: { where: { status: "ACTIVE" } } } } } },
+      route: {
+        include: {
+          stops: {
+            where: { status: "ACTIVE" },
+            orderBy: { sequence: "asc" },
+            include: { points: { where: { status: "ACTIVE" } } },
+          },
+        },
+      },
       itinerary: { orderBy: { sequence: "asc" } },
       bus: { include: { seatLayout: true } },
       branch: true,
@@ -144,27 +151,65 @@ export async function searchTrips(
     orderBy: { departureTime: "asc" },
   });
   const matches = (value: string | null | undefined, needle?: string) =>
-    Boolean(value && needle && value.trim().toLocaleLowerCase().includes(needle.trim().toLocaleLowerCase()));
+    Boolean(
+      value &&
+      needle &&
+      value
+        .trim()
+        .toLocaleLowerCase()
+        .includes(needle.trim().toLocaleLowerCase()),
+    );
   const availableTrips = trips.filter((trip) => {
-    if (trip.type === "TOUR") return (!query.source || matches(trip.route.source, query.source)) && (!query.destination || matches(trip.route.destination, query.destination));
+    if (trip.type === "TOUR")
+      return (
+        (!query.source || matches(trip.route.source, query.source)) &&
+        (!query.destination ||
+          matches(trip.route.destination, query.destination))
+      );
     const stops = trip.route.stops;
     const sourcePositions = [
       ...(matches(trip.route.source, query.source) ? [-1] : []),
-      ...stops.filter((stop) => (matches(stop.city, query.source) || matches(stop.name, query.source)) && stop.points.some((point) => point.pointType === "BOARDING" || point.pointType === "BOTH")).map((stop) => stop.sequence),
+      ...stops
+        .filter(
+          (stop) =>
+            (matches(stop.city, query.source) ||
+              matches(stop.name, query.source)) &&
+            stop.points.some(
+              (point) =>
+                point.pointType === "BOARDING" || point.pointType === "BOTH",
+            ),
+        )
+        .map((stop) => stop.sequence),
     ];
     const destinationPositions = [
-      ...stops.filter((stop) => (matches(stop.city, query.destination) || matches(stop.name, query.destination)) && stop.points.some((point) => point.pointType === "DROP_OFF" || point.pointType === "BOTH")).map((stop) => stop.sequence),
-      ...(matches(trip.route.destination, query.destination) ? [Number.MAX_SAFE_INTEGER] : []),
+      ...stops
+        .filter(
+          (stop) =>
+            (matches(stop.city, query.destination) ||
+              matches(stop.name, query.destination)) &&
+            stop.points.some(
+              (point) =>
+                point.pointType === "DROP_OFF" || point.pointType === "BOTH",
+            ),
+        )
+        .map((stop) => stop.sequence),
+      ...(matches(trip.route.destination, query.destination)
+        ? [Number.MAX_SAFE_INTEGER]
+        : []),
     ];
     if (!query.source && !query.destination) return true;
     if (!query.source) return destinationPositions.length > 0;
     if (!query.destination) return sourcePositions.length > 0;
-    return sourcePositions.some((source) => destinationPositions.some((destination) => source < destination));
+    return sourcePositions.some((source) =>
+      destinationPositions.some((destination) => source < destination),
+    );
   });
   if (!availableTrips.length) return [];
   // Two aggregate queries for the result set, rather than two queries per trip.
   const tripIds = availableTrips.map((trip) => trip.id);
-  const tourTripIds = availableTrips.filter((trip) => trip.type === "TOUR").map((trip) => trip.id);
+  const tourTripIds = availableTrips
+    .filter((trip) => trip.type === "TOUR")
+    .map((trip) => trip.id);
   const [booked, held, tourBookings, tourHeld] = await Promise.all([
     prisma.tripSeat.groupBy({
       by: ["tripId"],
@@ -180,13 +225,31 @@ export async function searchTrips(
       },
       _count: { _all: true },
     }),
-    tourTripIds.length ? prisma.booking.findMany({ where: { tripId: { in: tourTripIds }, status: "CONFIRMED" }, select: { tripId: true, _count: { select: { passengers: true } } } }) : Promise.resolve([]),
-    tourTripIds.length ? prisma.tourHold.findMany({ where: { tripId: { in: tourTripIds }, expiresAt: { gt: new Date() } }, select: { tripId: true, quantity: true } }) : Promise.resolve([]),
+    tourTripIds.length
+      ? prisma.booking.findMany({
+          where: { tripId: { in: tourTripIds }, status: "CONFIRMED" },
+          select: { tripId: true, _count: { select: { passengers: true } } },
+        })
+      : Promise.resolve([]),
+    tourTripIds.length
+      ? prisma.tourHold.findMany({
+          where: { tripId: { in: tourTripIds }, expiresAt: { gt: new Date() } },
+          select: { tripId: true, quantity: true },
+        })
+      : Promise.resolve([]),
   ]);
   const tourCounts = new Map<string, number>();
-  for (const booking of tourBookings) tourCounts.set(booking.tripId, (tourCounts.get(booking.tripId) ?? 0) + booking._count.passengers);
+  for (const booking of tourBookings)
+    tourCounts.set(
+      booking.tripId,
+      (tourCounts.get(booking.tripId) ?? 0) + booking._count.passengers,
+    );
   const tourHoldCounts = new Map<string, number>();
-  for (const hold of tourHeld) tourHoldCounts.set(hold.tripId, (tourHoldCounts.get(hold.tripId) ?? 0) + hold.quantity);
+  for (const hold of tourHeld)
+    tourHoldCounts.set(
+      hold.tripId,
+      (tourHoldCounts.get(hold.tripId) ?? 0) + hold.quantity,
+    );
   const bookedCounts = new Map(
     booked.map((row) => [row.tripId, row._count._all]),
   );
@@ -195,9 +258,13 @@ export async function searchTrips(
     ...trip,
     availableSeats: Math.max(
       0,
-      (trip.type === "TOUR" ? (trip.capacity ?? 0) - (tourCounts.get(trip.id) ?? 0) - (tourHoldCounts.get(trip.id) ?? 0) : seatsFor(trip.bus!).names.length -
-        (bookedCounts.get(trip.id) ?? 0) -
-        (heldCounts.get(trip.id) ?? 0)),
+      trip.type === "TOUR"
+        ? (trip.capacity ?? 0) -
+            (tourCounts.get(trip.id) ?? 0) -
+            (tourHoldCounts.get(trip.id) ?? 0)
+        : seatsFor(trip.bus!).names.length -
+            (bookedCounts.get(trip.id) ?? 0) -
+            (heldCounts.get(trip.id) ?? 0),
     ),
   }));
   return available;
@@ -205,7 +272,8 @@ export async function searchTrips(
 
 export async function tripAvailability(context: AuthContext, tripId: string) {
   const trip = await loadTrip(context, tripId);
-  if (trip.type === "TOUR" || !trip.bus) fail(400, "INVALID_REQUEST", "Tour trips do not have bus seats");
+  if (trip.type === "TOUR" || !trip.bus)
+    fail(400, "INVALID_REQUEST", "Tour trips do not have bus seats");
   const { names, rows, columns, seatDetails } = seatsFor(trip.bus);
   const now = new Date();
   await prisma.tripSeat.updateMany({
@@ -338,7 +406,8 @@ export async function holdSeats(
   if (!input.seats.length || new Set(input.seats).size !== input.seats.length)
     fail(400, "INVALID_REQUEST", "Select one or more unique seats");
   const trip = await loadTrip(context, input.tripId);
-  if (trip.type === "TOUR" || !trip.bus) fail(400, "INVALID_REQUEST", "Tour trips use place holds");
+  if (trip.type === "TOUR" || !trip.bus)
+    fail(400, "INVALID_REQUEST", "Tour trips use place holds");
   const { names } = seatsFor(trip.bus);
   if (input.seats.some((name) => !names.includes(name)))
     fail(400, "INVALID_REQUEST", "One or more seats are not part of this trip");
@@ -452,7 +521,8 @@ export async function confirmBooking(
     return existing;
   }
   const trip = await loadTrip(context, input.tripId);
-  if (trip.type === "TOUR" || !trip.bus) fail(400, "INVALID_REQUEST", "Use whole-tour booking for this trip");
+  if (trip.type === "TOUR" || !trip.bus)
+    fail(400, "INVALID_REQUEST", "Use whole-tour booking for this trip");
   if (
     !input.passengers.length ||
     new Set(input.passengers.map((p) => p.seatName)).size !==
@@ -751,7 +821,11 @@ export async function confirmBooking(
             holdExpiresAt: null,
           },
         });
-        await queueNotificationEvent(tx, `booking-confirmed:${booking.id}`, { type: "BOOKING_CONFIRMED", agencyId: trip.agencyId, bookingId: booking.id });
+        await queueNotificationEvent(tx, `booking-confirmed:${booking.id}`, {
+          type: "BOOKING_CONFIRMED",
+          agencyId: trip.agencyId,
+          bookingId: booking.id,
+        });
         return booking;
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
@@ -806,7 +880,14 @@ export async function getBookingByPnr(context: AuthContext, pnr: string) {
       payments: { select: { amount: true } },
       refunds: { select: { amount: true } },
       passengers: true,
-      trip: { include: { route: true, bus: true, branch: true, itinerary: { orderBy: { sequence: "asc" } } } },
+      trip: {
+        include: {
+          route: true,
+          bus: true,
+          branch: true,
+          itinerary: { orderBy: { sequence: "asc" } },
+        },
+      },
       boardingStop: true,
       dropOffStop: true,
       cancellationRequest: true,
@@ -907,16 +988,24 @@ export async function listBookings(
       : {}),
   };
   const order = query.sortOrder ?? "desc";
-  const orderBy: Prisma.BookingOrderByWithRelationInput = query.sortBy === "travelDate"
-    ? { trip: { travelDate: order } }
-    : { [query.sortBy ?? "createdAt"]: order };
+  const orderBy: Prisma.BookingOrderByWithRelationInput =
+    query.sortBy === "travelDate"
+      ? { trip: { travelDate: order } }
+      : { [query.sortBy ?? "createdAt"]: order };
   const [total, data] = await Promise.all([
     prisma.booking.count({ where }),
     prisma.booking.findMany({
       where,
       include: {
         passengers: true,
-        trip: { include: { route: true, bus: true, branch: true, itinerary: { orderBy: { sequence: "asc" } } } },
+        trip: {
+          include: {
+            route: true,
+            bus: true,
+            branch: true,
+            itinerary: { orderBy: { sequence: "asc" } },
+          },
+        },
         boardingStop: true,
         dropOffStop: true,
         cancellationRequest: true,

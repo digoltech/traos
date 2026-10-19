@@ -1,6 +1,12 @@
 import { environment } from "../config/env.js";
 import { emailLayout, emailButton, escapeHtml } from "./email-templates.js";
-type EmailInput = { to: string; subject: string; text: string; html: string; idempotencyKey?: string };
+type EmailInput = {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  idempotencyKey?: string;
+};
 
 export async function sendEmail(input: EmailInput) {
   if (!environment.RESEND_API_KEY) {
@@ -14,7 +20,9 @@ export async function sendEmail(input: EmailInput) {
     headers: {
       Authorization: `Bearer ${environment.RESEND_API_KEY}`,
       "Content-Type": "application/json",
-      ...(input.idempotencyKey ? { "Idempotency-Key": input.idempotencyKey } : {}),
+      ...(input.idempotencyKey
+        ? { "Idempotency-Key": input.idempotencyKey }
+        : {}),
     },
     body: JSON.stringify({
       from: environment.MAIL_FROM,

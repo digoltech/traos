@@ -460,8 +460,17 @@ export async function cancelBooking(
         },
       });
     }
-    const noticeRequest = await tx.cancellationRequest.findUnique({ where: { bookingId } });
-    await queueNotificationEvent(tx, `booking-cancelled:${bookingId}`, { type: "BOOKING_CANCELLED", agencyId: booking.agencyId, bookingId, ...(noticeRequest?.requestedBy ? { requesterId: noticeRequest.requestedBy } : {}) });
+    const noticeRequest = await tx.cancellationRequest.findUnique({
+      where: { bookingId },
+    });
+    await queueNotificationEvent(tx, `booking-cancelled:${bookingId}`, {
+      type: "BOOKING_CANCELLED",
+      agencyId: booking.agencyId,
+      bookingId,
+      ...(noticeRequest?.requestedBy
+        ? { requesterId: noticeRequest.requestedBy }
+        : {}),
+    });
     return {
       ...quote,
       refundRecorded: eligibleRefund,

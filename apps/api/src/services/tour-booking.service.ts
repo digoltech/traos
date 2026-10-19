@@ -185,7 +185,10 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
     },
   });
   if (existing) {
-    if (existing.tripId !== input.tripId || !canAccessTenant(context, existing.agencyId, existing.branchId))
+    if (
+      existing.tripId !== input.tripId ||
+      !canAccessTenant(context, existing.agencyId, existing.branchId)
+    )
       fail(403, "FORBIDDEN", "You cannot access this booking");
     return existing;
   }
@@ -402,7 +405,11 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
             details: { pnr: created.pnr },
           },
         });
-        await queueNotificationEvent(tx, `booking-confirmed:${created.id}`, { type: "BOOKING_CONFIRMED", agencyId: trip.agencyId, bookingId: created.id });
+        await queueNotificationEvent(tx, `booking-confirmed:${created.id}`, {
+          type: "BOOKING_CONFIRMED",
+          agencyId: trip.agencyId,
+          bookingId: created.id,
+        });
         return created;
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
@@ -432,7 +439,10 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
         },
       });
       if (retried) {
-        if (retried.tripId !== input.tripId || !canAccessTenant(context, retried.agencyId, retried.branchId))
+        if (
+          retried.tripId !== input.tripId ||
+          !canAccessTenant(context, retried.agencyId, retried.branchId)
+        )
           fail(403, "FORBIDDEN", "You cannot access this booking");
         return retried;
       }

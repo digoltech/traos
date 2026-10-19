@@ -87,31 +87,79 @@ export function DataTable<T>({
   const [pageSize, setPageSize] = useState(initialPageSize);
   useEffect(() => {
     const saved = Number(localStorage.getItem("digol-table-size"));
-    const timer = window.setTimeout(() => { if ([10, 20, 50].includes(saved)) setPageSize(saved); }, 0);
-    const onChange = (event: Event) => setPageSize((event as CustomEvent<number>).detail);
+    const timer = window.setTimeout(() => {
+      if ([10, 20, 50].includes(saved)) setPageSize(saved);
+    }, 0);
+    const onChange = (event: Event) =>
+      setPageSize((event as CustomEvent<number>).detail);
     window.addEventListener("digol-table-size", onChange);
-    return () => { window.clearTimeout(timer); window.removeEventListener("digol-table-size", onChange); };
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("digol-table-size", onChange);
+    };
   }, []);
   const [sortId, setSortId] = useState("");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const search = searchValue ?? localSearch;
   const columnValue = (row: T, column: TableColumn<T>) => {
-    const value = column.sortValue?.(row) ?? column.filterValue?.(row) ??
-      (row as Record<string, unknown>)[column.id] ?? column.render?.(row);
-    return typeof value === "string" || typeof value === "number" || value instanceof Date
-      ? value : "";
+    const value =
+      column.sortValue?.(row) ??
+      column.filterValue?.(row) ??
+      (row as Record<string, unknown>)[column.id] ??
+      column.render?.(row);
+    return typeof value === "string" ||
+      typeof value === "number" ||
+      value instanceof Date
+      ? value
+      : "";
   };
-  const sortableColumns = hideSorting ? [] : columns.filter((column) => column.sortable !== false && column.id !== "actions" && data.some((row) => columnValue(row, column) !== ""));
-  const autoFilters: TableFilter<T>[] = columns.filter((column) => {
-    if (pagination || manualFiltering || column.id === "actions" || filters.some((filter) => filter.id === column.id)) return false;
-    const values = new Set(data.map((row) => String(column.filterValue?.(row) ?? columnValue(row, column))).filter(Boolean));
-    return values.size > 1 && values.size <= 10;
-  }).map((column) => ({
-    id: `column-${column.id}`, label: column.header,
-    options: [...new Set(data.map((row) => String(column.filterValue?.(row) ?? columnValue(row, column))).filter(Boolean))]
-      .sort().map((value) => ({ value, label: value })),
-    matches: (row: T, value: string) => String(column.filterValue?.(row) ?? columnValue(row, column)) === value,
-  } satisfies TableFilter<T>));
+  const sortableColumns = hideSorting
+    ? []
+    : columns.filter(
+        (column) =>
+          column.sortable !== false &&
+          column.id !== "actions" &&
+          data.some((row) => columnValue(row, column) !== ""),
+      );
+  const autoFilters: TableFilter<T>[] = columns
+    .filter((column) => {
+      if (
+        pagination ||
+        manualFiltering ||
+        column.id === "actions" ||
+        filters.some((filter) => filter.id === column.id)
+      )
+        return false;
+      const values = new Set(
+        data
+          .map((row) =>
+            String(column.filterValue?.(row) ?? columnValue(row, column)),
+          )
+          .filter(Boolean),
+      );
+      return values.size > 1 && values.size <= 10;
+    })
+    .map(
+      (column) =>
+        ({
+          id: `column-${column.id}`,
+          label: column.header,
+          options: [
+            ...new Set(
+              data
+                .map((row) =>
+                  String(column.filterValue?.(row) ?? columnValue(row, column)),
+                )
+                .filter(Boolean),
+            ),
+          ]
+            .sort()
+            .map((value) => ({ value, label: value })),
+          matches: (row: T, value: string) =>
+            String(column.filterValue?.(row) ?? columnValue(row, column)) ===
+            value,
+        }) satisfies TableFilter<T>,
+    );
   const allFilters = [...filters, ...autoFilters];
   const activeFilters = allFilters.map((filter) => ({
     ...filter,
@@ -119,7 +167,9 @@ export function DataTable<T>({
   }));
   const scope = JSON.stringify([
     search,
-    activeFilters.map((filter) => [filter.id, filter.current]), sortId, sortDirection,
+    activeFilters.map((filter) => [filter.id, filter.current]),
+    sortId,
+    sortDirection,
     pageSize,
   ]);
   const [position, setPosition] = useState({ scope, page: 1 });
@@ -145,16 +195,25 @@ export function DataTable<T>({
   const page =
     pagination?.page ??
     Math.min(position.scope === scope ? position.page : 1, pages);
-  const sorted = sortId ? [...filtered].sort((a, b) => {
-    const column = columns.find((item) => item.id === sortId);
-    if (!column) return 0;
-    const left = columnValue(a, column);
-    const right = columnValue(b, column);
-    const comparison = typeof left === "number" && typeof right === "number"
-      ? left - right : String(left).localeCompare(String(right), undefined, { numeric: true, sensitivity: "base" });
-    return sortDirection === "asc" ? comparison : -comparison;
-  }) : filtered;
-  const visible = pagination ? sorted : sorted.slice((page - 1) * size, page * size);
+  const sorted = sortId
+    ? [...filtered].sort((a, b) => {
+        const column = columns.find((item) => item.id === sortId);
+        if (!column) return 0;
+        const left = columnValue(a, column);
+        const right = columnValue(b, column);
+        const comparison =
+          typeof left === "number" && typeof right === "number"
+            ? left - right
+            : String(left).localeCompare(String(right), undefined, {
+                numeric: true,
+                sensitivity: "base",
+              });
+        return sortDirection === "asc" ? comparison : -comparison;
+      })
+    : filtered;
+  const visible = pagination
+    ? sorted
+    : sorted.slice((page - 1) * size, page * size);
   const start = total && visible.length ? (page - 1) * size + 1 : 0;
   const end = start ? Math.min(start + visible.length - 1, total) : 0;
   const hasFilters = Boolean(
@@ -187,25 +246,27 @@ export function DataTable<T>({
     <div className="data-table" aria-busy={loading}>
       <div className="data-table-top">
         <div className="data-table-toolbar">
-          {!hideSearch && <label className="data-table-search">
-            <Search size={19} aria-hidden="true" />
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => changeSearch(event.target.value)}
-              placeholder={t(searchPlaceholder)}
-              aria-label={`${t("Search")} ${t(title)}`}
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => changeSearch("")}
-                aria-label={t("Clear search")}
-              >
-                <X size={16} />
-              </button>
-            )}
-          </label>}
+          {!hideSearch && (
+            <label className="data-table-search">
+              <Search size={19} aria-hidden="true" />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => changeSearch(event.target.value)}
+                placeholder={t(searchPlaceholder)}
+                aria-label={`${t("Search")} ${t(title)}`}
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => changeSearch("")}
+                  aria-label={t("Clear search")}
+                >
+                  <X size={16} />
+                </button>
+              )}
+            </label>
+          )}
           {toolbarActions && (
             <div className="data-table-toolbar-actions">{toolbarActions}</div>
           )}
@@ -216,8 +277,36 @@ export function DataTable<T>({
               <SlidersHorizontal size={15} />
               {t("Filters")}
             </span>
-            {sortableColumns.length > 0 && <label><span>{t(pagination ? "Sort current page" : "Sort by")}</span><select value={sortId} onChange={(event) => setSortId(event.target.value)}><option value="">{t("Default order")}</option>{sortableColumns.map((column) => <option key={column.id} value={column.id}>{t(column.header)}</option>)}</select></label>}
-            {sortId && <label><span>{t("Order")}</span><select value={sortDirection} onChange={(event) => setSortDirection(event.target.value as "asc" | "desc")}><option value="asc">{t("Ascending")}</option><option value="desc">{t("Descending")}</option></select></label>}
+            {sortableColumns.length > 0 && (
+              <label>
+                <span>{t(pagination ? "Sort current page" : "Sort by")}</span>
+                <select
+                  value={sortId}
+                  onChange={(event) => setSortId(event.target.value)}
+                >
+                  <option value="">{t("Default order")}</option>
+                  {sortableColumns.map((column) => (
+                    <option key={column.id} value={column.id}>
+                      {t(column.header)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {sortId && (
+              <label>
+                <span>{t("Order")}</span>
+                <select
+                  value={sortDirection}
+                  onChange={(event) =>
+                    setSortDirection(event.target.value as "asc" | "desc")
+                  }
+                >
+                  <option value="asc">{t("Ascending")}</option>
+                  <option value="desc">{t("Descending")}</option>
+                </select>
+              </label>
+            )}
             {activeFilters.map((filter) => (
               <label key={filter.id}>
                 <span>{t(filter.label)}</span>

@@ -323,16 +323,35 @@ describe("booking service", () => {
         ...trip.route,
         stops: [
           { ...stops[0], city: "Delhi" },
-          { ...stops[1], city: "Jaipur", points: [{ pointType: "BOTH", status: "ACTIVE" }] },
-          { id: "stop-third", name: "Udaipur", city: "Udaipur", sequence: 3, status: "ACTIVE", points: [{ pointType: "DROP_OFF", status: "ACTIVE" }] },
+          {
+            ...stops[1],
+            city: "Jaipur",
+            points: [{ pointType: "BOTH", status: "ACTIVE" }],
+          },
+          {
+            id: "stop-third",
+            name: "Udaipur",
+            city: "Udaipur",
+            sequence: 3,
+            status: "ACTIVE",
+            points: [{ pointType: "DROP_OFF", status: "ACTIVE" }],
+          },
         ],
       },
     };
     prisma.trip.findMany.mockImplementationOnce(async () => [via]);
-    const forward = await searchTrips(agent, { source: "Delhi", destination: "Udaipur", date: "2099-06-01" });
+    const forward = await searchTrips(agent, {
+      source: "Delhi",
+      destination: "Udaipur",
+      date: "2099-06-01",
+    });
     expect(forward).toHaveLength(1);
     prisma.trip.findMany.mockImplementationOnce(async () => [via]);
-    const reverse = await searchTrips(agent, { source: "Udaipur", destination: "Delhi", date: "2099-06-01" });
+    const reverse = await searchTrips(agent, {
+      source: "Udaipur",
+      destination: "Delhi",
+      date: "2099-06-01",
+    });
     expect(reverse).toHaveLength(0);
   });
   test("only one concurrent agent can hold the same seat", async () => {
@@ -536,8 +555,20 @@ describe("booking service", () => {
   });
   test("ticket lookup applies status and travel-date sorting before pagination", async () => {
     prisma.booking.findMany.mockClear();
-    await listBookings(agent, { page: 2, limit: 50, search: "rider@example.com", status: "CONFIRMED", sortBy: "travelDate", sortOrder: "asc" });
-    const query = prisma.booking.findMany.mock.calls[0][0] as { where: { status: string }; orderBy: unknown; skip: number; take: number };
+    await listBookings(agent, {
+      page: 2,
+      limit: 50,
+      search: "rider@example.com",
+      status: "CONFIRMED",
+      sortBy: "travelDate",
+      sortOrder: "asc",
+    });
+    const query = prisma.booking.findMany.mock.calls[0][0] as {
+      where: { status: string };
+      orderBy: unknown;
+      skip: number;
+      take: number;
+    };
     expect(query.where.status).toBe("CONFIRMED");
     expect(query.orderBy).toEqual({ trip: { travelDate: "asc" } });
     expect(query.skip).toBe(50);

@@ -289,9 +289,12 @@ export async function exportReport(req: Request, res: Response) {
     const kind = req.params.format;
     if (kind === "excel") {
       const workbook = new ExcelJS.Workbook();
-      const sheet = workbook.addWorksheet(activity ? "Cancellations" : "Bookings", {
-        views: [{ state: "frozen", ySplit: 1 }],
-      });
+      const sheet = workbook.addWorksheet(
+        activity ? "Cancellations" : "Bookings",
+        {
+          views: [{ state: "frozen", ySplit: 1 }],
+        },
+      );
       sheet.addRows(rows);
       sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
       sheet.getRow(1).fill = {
@@ -301,11 +304,20 @@ export async function exportReport(req: Request, res: Response) {
       };
       sheet.getRow(1).height = 24;
       sheet.columns.forEach((column, index) => {
-        column.width = Math.min(32, Math.max(14, ...rows.map((row) => String(row[index] ?? "").length + 2)));
+        column.width = Math.min(
+          32,
+          Math.max(
+            14,
+            ...rows.map((row) => String(row[index] ?? "").length + 2),
+          ),
+        );
       });
       sheet.autoFilter = `A1:${String.fromCharCode(64 + rows[0]!.length)}1`;
       const body = await workbook.xlsx.writeBuffer();
-      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      res.setHeader(
+        "Content-Type",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      );
       res.setHeader(
         "Content-Disposition",
         `attachment; filename=${activity ? "cancellation-refund" : "finance"}-report.xlsx`,
@@ -320,7 +332,11 @@ export async function exportReport(req: Request, res: Response) {
         "Export format must be excel or pdf",
       );
     const lines = rows.flatMap(
-      (row) => row.join("  |  ").replace(/\s+/g, " ").match(/.{1,100}/g) ?? [""],
+      (row) =>
+        row
+          .join("  |  ")
+          .replace(/\s+/g, " ")
+          .match(/.{1,100}/g) ?? [""],
     );
     const pages = Array.from(
       { length: Math.max(1, Math.ceil(lines.length / 48)) },

@@ -10,7 +10,10 @@ export function sendError(
     console.error(`[api] ${code}: ${message}`);
     return response.status(status).json({
       success: false,
-      error: { code: "INTERNAL_SERVER_ERROR", message: "Internal server error" },
+      error: {
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Internal server error",
+      },
     });
   }
   return response.status(status).json({

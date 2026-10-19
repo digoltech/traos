@@ -386,7 +386,13 @@ export async function deliverNotification(deliveryId: string) {
         idempotencyKey: delivery.key,
       });
       if (result?.accepted === false) {
-        await prisma.notificationDelivery.update({ where: { id: deliveryId }, data: { status: "SIMULATED", lastError: "Development email logged; no email provider configured" } });
+        await prisma.notificationDelivery.update({
+          where: { id: deliveryId },
+          data: {
+            status: "SIMULATED",
+            lastError: "Development email logged; no email provider configured",
+          },
+        });
         return;
       }
     } else {

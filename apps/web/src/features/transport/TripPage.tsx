@@ -769,7 +769,12 @@ export function TripPage({
                 </>
               ),
             },
-            { id: "type", header: "Type", render: (trip) => trip.type === "TOUR" ? "Whole tour" : "Transport" },
+            {
+              id: "type",
+              header: "Type",
+              render: (trip) =>
+                trip.type === "TOUR" ? "Whole tour" : "Transport",
+            },
             {
               id: "date",
               header: "Travel date",
@@ -787,12 +792,18 @@ export function TripPage({
               render: (trip) =>
                 `${new Date(trip.departureTime).toLocaleTimeString(formattingLocale, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })} – ${new Date(trip.arrivalTime).toLocaleTimeString(formattingLocale, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}`,
             },
-            { id: "bus", header: "Bus", render: (trip) => trip.bus?.busNumber ?? "—" },
+            {
+              id: "bus",
+              header: "Bus",
+              render: (trip) => trip.bus?.busNumber ?? "—",
+            },
             {
               id: "driver",
               header: "Driver",
               render: (trip) =>
-                trip.driver ? `${trip.driver.firstName} ${trip.driver.lastName}` : "—",
+                trip.driver
+                  ? `${trip.driver.firstName} ${trip.driver.lastName}`
+                  : "—",
             },
             {
               id: "branch",
@@ -837,7 +848,5 @@ export function TripPage({
       )}
     </>
   );
-  return mode === "list" ? (
-    content
-  ) : <TripWizard tripId={tripId} />;
+  return mode === "list" ? content : <TripWizard tripId={tripId} />;
 }

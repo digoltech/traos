@@ -16,8 +16,14 @@ const environmentSchema = z
     CONTACT_EMAIL: z.email().optional(),
     WEB_PUSH_PUBLIC_KEY: z.string().min(1).optional(),
     WEB_PUSH_PRIVATE_KEY: z.string().min(1).optional(),
-    WEB_PUSH_CONTACT: z.string().regex(/^(mailto:|https:\/\/)/).optional(),
-    RAZORPAY_KEY_ID: z.string().regex(/^rzp_(test|live)_/).optional(),
+    WEB_PUSH_CONTACT: z
+      .string()
+      .regex(/^(mailto:|https:\/\/)/)
+      .optional(),
+    RAZORPAY_KEY_ID: z
+      .string()
+      .regex(/^rzp_(test|live)_/)
+      .optional(),
     RAZORPAY_KEY_SECRET: z.string().min(1).optional(),
     RAZORPAY_WEBHOOK_SECRET: z.string().min(1).optional(),
     SMS_PROVIDER_URL: z.string().url().optional(),
@@ -49,8 +55,15 @@ const environmentSchema = z
     ] as const) {
       if (!connection) continue;
       const url = new URL(connection);
-      if (url.searchParams.get("sslmode") !== "verify-full" || !url.searchParams.get("sslrootcert"))
-        context.addIssue({ code: "custom", path: [key], message: `${key} must use sslmode=verify-full and sslrootcert in production` });
+      if (
+        url.searchParams.get("sslmode") !== "verify-full" ||
+        !url.searchParams.get("sslrootcert")
+      )
+        context.addIssue({
+          code: "custom",
+          path: [key],
+          message: `${key} must use sslmode=verify-full and sslrootcert in production`,
+        });
     }
     if (
       value.MAIL_FROM.includes("resend.dev") ||

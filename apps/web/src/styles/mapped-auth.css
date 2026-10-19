@@ -723,9 +723,7 @@
   }
   .onboarding-intro h1,
   .login-card h1 {
-    font-family:
-      var(--font-display),
-      sans-serif;
+    font-family: var(--font-display), sans-serif;
   }
   .auth-visual-content h1 {
     letter-spacing: -0.045em;
@@ -770,9 +768,7 @@
     max-width: 520px;
   }
   .onboarding-card h2 {
-    font-family:
-      var(--font-display),
-      sans-serif;
+    font-family: var(--font-display), sans-serif;
   }
   .onboarding-card h2 {
     font-size: 20px;
@@ -936,9 +932,7 @@
     overflow: hidden;
   }
   .login-brand strong {
-    font-family:
-      var(--font-display),
-      sans-serif;
+    font-family: var(--font-display), sans-serif;
   }
   .onboarding-step strong,
   .auth-visual-proof strong {

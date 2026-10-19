@@ -316,8 +316,10 @@ export function BusProfile({ id }: { id: string }) {
                         </strong>
                         <small>
                           {trip.tripCode} ·{" "}
-                          {new Date(trip.departureTime).toLocaleString(locale, { timeZone: "Asia/Kolkata" })} · ₹
-                          {Number(trip.fare).toLocaleString(locale)}
+                          {new Date(trip.departureTime).toLocaleString(locale, {
+                            timeZone: "Asia/Kolkata",
+                          })}{" "}
+                          · ₹{Number(trip.fare).toLocaleString(locale)}
                         </small>
                       </span>
                       <Badge>{t(trip.status)}</Badge>

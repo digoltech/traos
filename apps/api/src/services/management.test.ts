@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { canManageAgency, canManageBranch, normalizeStatus } from "./management.service.js";
+import {
+  canManageAgency,
+  canManageBranch,
+  normalizeStatus,
+} from "./management.service.js";
 
 describe("management access helpers", () => {
   test("status normalization accepts only supported values", () => {

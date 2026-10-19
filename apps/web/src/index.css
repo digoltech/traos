@@ -6,19 +6,65 @@
 @import "./styles/workspace-navigation.css";
 @import "./styles/theme-interactions.css";
 
-html[lang="hi"] body { font-family: var(--font-hindi), sans-serif; }
-html[lang="gu"] body { font-family: var(--font-gujarati), sans-serif; }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-.language-selector { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.25rem; color: inherit; white-space: nowrap; }
-.language-selector select { max-width: 8.5rem; padding: .35rem .2rem; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.language-selector select option { color: #142b31; background: #fff; }
-.language-selector:focus-within { outline: 2px solid currentColor; outline-offset: 2px; border-radius: .35rem; }
-@media (max-width: 640px) { .language-selector select { max-width: 6.7rem; } }
+html[lang="hi"] body {
+  font-family: var(--font-hindi), sans-serif;
+}
+html[lang="gu"] body {
+  font-family: var(--font-gujarati), sans-serif;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.language-selector {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.25rem;
+  color: inherit;
+  white-space: nowrap;
+}
+.language-selector select {
+  max-width: 8.5rem;
+  padding: 0.35rem 0.2rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.language-selector select option {
+  color: #142b31;
+  background: #fff;
+}
+.language-selector:focus-within {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 0.35rem;
+}
+@media (max-width: 640px) {
+  .language-selector select {
+    max-width: 6.7rem;
+  }
+}
 @media (max-width: 520px) {
   .public-header .digol-brand > span,
   .auth-header .digol-brand > span,
   .landing-header .digol-brand > span,
-  .onboarding-header .digol-brand > span { display: none; }
-  .public-header nav a:nth-child(2) { display: none; }
-  .language-selector { gap: .15rem; }
+  .onboarding-header .digol-brand > span {
+    display: none;
+  }
+  .public-header nav a:nth-child(2) {
+    display: none;
+  }
+  .language-selector {
+    gap: 0.15rem;
+  }
 }

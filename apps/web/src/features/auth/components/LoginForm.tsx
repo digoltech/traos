@@ -31,14 +31,30 @@ export function LoginForm() {
     event.preventDefault();
     const result = loginSchema.safeParse({ email, password });
     if (!result.success) {
-      setError(t(result.error.issues[0]?.message ?? localizeText("Check your details")));
+      setError(
+        t(
+          result.error.issues[0]?.message ?? localizeText("Check your details"),
+        ),
+      );
       return;
     }
     setError("");
     setLoading(true);
     try {
       const result = await login(email, password);
-      router.push(result.user.emailVerified === false ? "/auth/verify-email" : ["SETUP_REQUIRED", "RESTRICTED"].includes(result.user.billingAccess ?? "") ? "/billing" : result.user.onboardingCompleted ? (result.user.role === "SUPER_ADMIN" ? "/platform" : "/dashboard/home") : "/onboaridng/");
+      router.push(
+        result.user.emailVerified === false
+          ? "/auth/verify-email"
+          : ["SETUP_REQUIRED", "RESTRICTED"].includes(
+                result.user.billingAccess ?? "",
+              )
+            ? "/billing"
+            : result.user.onboardingCompleted
+              ? result.user.role === "SUPER_ADMIN"
+                ? "/platform"
+                : "/dashboard/home"
+              : "/onboaridng/",
+      );
       router.refresh();
     } catch (requestError) {
       setError(
@@ -80,7 +96,8 @@ export function LoginForm() {
         )}
         <Button type="submit" loading={loading} loadingLabel="Signing in…">
           <LogIn size={15} />
-          <Translate text={"Sign in"} /></Button>
+          <Translate text={"Sign in"} />
+        </Button>
       </form>
     </Card>
   );

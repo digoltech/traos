@@ -1,2 +1,4 @@
 import { ManagementPage } from "../../../../src/features/management/ManagementPage";
-export default function Page(){ return <ManagementPage resource="agencies" />; }
+export default function Page() {
+  return <ManagementPage resource="agencies" />;
+}

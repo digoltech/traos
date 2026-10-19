@@ -1,2 +1,4 @@
-import { redirect } from 'next/navigation';
-export default function DashboardIndex(){ redirect('/dashboard/home'); }
+import { redirect } from "next/navigation";
+export default function DashboardIndex() {
+  redirect("/dashboard/home");
+}

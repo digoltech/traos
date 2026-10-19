@@ -124,9 +124,7 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
   const access = summary?.access;
   const allowed = access && !["SETUP_REQUIRED", "RESTRICTED"].includes(access);
   return (
-    <div
-      className="billing-page"
-    >
+    <div className="billing-page">
       {!embedded && (
         <nav className="billing-public-nav">
           <Link className="billing-wordmark" href="/">
@@ -147,7 +145,8 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
             ? "Your first month is on us."
             : "Subscription & billing"}
         </h1>
-        <p>Manage your plan, automatic renewal, and payments in one place.</p><Link href="/settings?tab=notifications">Notification preferences</Link>
+        <p>Manage your plan, automatic renewal, and payments in one place.</p>
+        <Link href="/settings?tab=notifications">Notification preferences</Link>
       </header>
       {error && (
         <p role="alert" className="billing-notice">
@@ -167,7 +166,10 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
             Contact your agency owner to authorize or renew the subscription.
             Your account and agency data are retained.
           </p>
-          <Link href="/profile">Manage your profile</Link> <Link href="/settings?tab=notifications">Notification preferences</Link>
+          <Link href="/profile">Manage your profile</Link>{" "}
+          <Link href="/settings?tab=notifications">
+            Notification preferences
+          </Link>
         </section>
       )}
       {summary && (

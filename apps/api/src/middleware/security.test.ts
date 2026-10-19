@@ -10,9 +10,17 @@ function response() {
   const headers: Record<string, string> = {};
   const state = { code: 200, body: null as unknown, headers };
   const res = {
-    setHeader: (key: string, value: string) => { headers[key] = value; },
-    status: (code: number) => { state.code = code; return res; },
-    json: (body: unknown) => { state.body = body; return res; },
+    setHeader: (key: string, value: string) => {
+      headers[key] = value;
+    },
+    status: (code: number) => {
+      state.code = code;
+      return res;
+    },
+    json: (body: unknown) => {
+      state.body = body;
+      return res;
+    },
   };
   return { state, res: res as unknown as Response };
 }
@@ -20,13 +28,25 @@ function response() {
 describe("HTTP security controls", () => {
   test("production cookies are secure and platform sessions expire sooner", () => {
     expect(authCookieValue("token", "SUPER_ADMIN", true)).toContain("Secure");
-    expect(authCookieValue("token", "SUPER_ADMIN", true)).toContain("Max-Age=28800");
-    expect(authCookieValue("token", "SUPER_ADMIN", true)).toContain("HttpOnly; SameSite=Lax; Secure");
+    expect(authCookieValue("token", "SUPER_ADMIN", true)).toContain(
+      "Max-Age=28800",
+    );
+    expect(authCookieValue("token", "SUPER_ADMIN", true)).toContain(
+      "HttpOnly; SameSite=Lax; Secure",
+    );
     expect(authCookieValue("token", "AGENT", false)).not.toContain("Secure");
   });
 
   test("malformed public privacy requests are rejected before database access", () => {
-    for (const body of [{}, { type: "ACCESS", subjectName: "Asha Shah", bookingPnr: "ABCD", contactEmail: "bad" }]) {
+    for (const body of [
+      {},
+      {
+        type: "ACCESS",
+        subjectName: "Asha Shah",
+        bookingPnr: "ABCD",
+        contactEmail: "bad",
+      },
+    ]) {
       const { state, res } = response();
       publicSubmit({ body } as Request, res);
       expect(state.code).toBe(400);
@@ -37,26 +57,46 @@ describe("HTTP security controls", () => {
     for (const origin of [undefined, "https://attacker.example"]) {
       const { state, res } = response();
       let passed = false;
-      const req = { method: "POST", headers: { cookie: "aone_session=token" }, get: () => origin } as unknown as Request;
-      requireSameOrigin(req, res, (() => { passed = true; }) as NextFunction);
+      const req = {
+        method: "POST",
+        headers: { cookie: "aone_session=token" },
+        get: () => origin,
+      } as unknown as Request;
+      requireSameOrigin(req, res, (() => {
+        passed = true;
+      }) as NextFunction);
       expect(state.code).toBe(403);
       expect(passed).toBe(false);
     }
     const { res } = response();
     let passed = false;
-    const req = { method: "POST", headers: { cookie: "aone_session=token" }, get: () => new URL(environment.WEB_URL).origin } as unknown as Request;
-    requireSameOrigin(req, res, (() => { passed = true; }) as NextFunction);
+    const req = {
+      method: "POST",
+      headers: { cookie: "aone_session=token" },
+      get: () => new URL(environment.WEB_URL).origin,
+    } as unknown as Request;
+    requireSameOrigin(req, res, (() => {
+      passed = true;
+    }) as NextFunction);
     expect(passed).toBe(true);
   });
 
   test("rate limit returns 429 after threshold and accepts a new window", async () => {
     let count = 0;
-    const limiter = rateLimit("test", 2, 60, () => "client", async () => ++count);
+    const limiter = rateLimit(
+      "test",
+      2,
+      60,
+      () => "client",
+      async () => ++count,
+    );
     const req = { ip: "127.0.0.1" } as Request;
     for (const expected of [200, 200, 429]) {
       const { state, res } = response();
       let passed = false;
-      await limiter(req, res, (() => { passed = true; }) as NextFunction);
+      await limiter(req, res, (() => {
+        passed = true;
+      }) as NextFunction);
       expect(state.code).toBe(expected);
       expect(passed).toBe(expected === 200);
     }

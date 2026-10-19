@@ -52,9 +52,21 @@ export async function proxy(request: NextRequest) {
           return NextResponse.redirect(
             new URL("/auth/verify-email", request.url),
           );
-        const recoveryPage = ["/billing", "/profile", "/settings", "/dashboard/settings", "/dashboard/notifications"].includes(request.nextUrl.pathname.replace(/\/$/, ""));
-        const billingRestricted = ["SETUP_REQUIRED", "RESTRICTED"].includes(String(payload.data?.billingAccess));
-        if (payload.data?.role !== "SUPER_ADMIN" && billingRestricted && !recoveryPage)
+        const recoveryPage = [
+          "/billing",
+          "/profile",
+          "/settings",
+          "/dashboard/settings",
+          "/dashboard/notifications",
+        ].includes(request.nextUrl.pathname.replace(/\/$/, ""));
+        const billingRestricted = ["SETUP_REQUIRED", "RESTRICTED"].includes(
+          String(payload.data?.billingAccess),
+        );
+        if (
+          payload.data?.role !== "SUPER_ADMIN" &&
+          billingRestricted &&
+          !recoveryPage
+        )
           return NextResponse.redirect(new URL("/billing", request.url));
         const onboardingDone = payload.data?.onboardingCompleted === true;
         const isPlatformPath =
@@ -76,7 +88,8 @@ export async function proxy(request: NextRequest) {
           return NextResponse.redirect(new URL("/dashboard/home", request.url));
         if (
           request.nextUrl.pathname.replace(/\/$/, "") !== "/onboaridng" &&
-          !onboardingDone && !recoveryPage
+          !onboardingDone &&
+          !recoveryPage
         )
           return NextResponse.redirect(new URL("/onboaridng/", request.url));
         if (payload.data) {

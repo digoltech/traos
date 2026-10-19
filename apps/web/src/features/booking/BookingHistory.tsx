@@ -136,13 +136,42 @@ export function BookingHistory({
           onPageChange: setPage,
         }}
         columns={[
-          { id: "0", header: "PNR", sortValue: (row: BookingRecord) => row.pnr },
-          { id: "1", header: "Trip", sortValue: (row: BookingRecord) => row.trip.tripCode },
-          { id: "2", header: "Route", sortValue: (row: BookingRecord) => `${row.trip.route.source} ${row.trip.route.destination}` },
-          { id: "3", header: "Travel date", sortValue: (row: BookingRecord) => row.trip.travelDate },
-          { id: "4", header: "Passengers", sortValue: (row: BookingRecord) => row.passengers.length },
-          { id: "5", header: "Total", sortValue: (row: BookingRecord) => Number(row.totalAmount) },
-          { id: "6", header: "Status", sortValue: (row: BookingRecord) => row.status },
+          {
+            id: "0",
+            header: "PNR",
+            sortValue: (row: BookingRecord) => row.pnr,
+          },
+          {
+            id: "1",
+            header: "Trip",
+            sortValue: (row: BookingRecord) => row.trip.tripCode,
+          },
+          {
+            id: "2",
+            header: "Route",
+            sortValue: (row: BookingRecord) =>
+              `${row.trip.route.source} ${row.trip.route.destination}`,
+          },
+          {
+            id: "3",
+            header: "Travel date",
+            sortValue: (row: BookingRecord) => row.trip.travelDate,
+          },
+          {
+            id: "4",
+            header: "Passengers",
+            sortValue: (row: BookingRecord) => row.passengers.length,
+          },
+          {
+            id: "5",
+            header: "Total",
+            sortValue: (row: BookingRecord) => Number(row.totalAmount),
+          },
+          {
+            id: "6",
+            header: "Status",
+            sortValue: (row: BookingRecord) => row.status,
+          },
           { id: "7", header: "Actions", sortable: false },
         ]}
         renderRow={(row) => (

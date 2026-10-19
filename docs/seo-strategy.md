@@ -14,14 +14,14 @@ Public navigation and the footer link to Features and Guides. The homepage categ
 
 These are category/intention targets grounded in the software, not claims about measured search volume or keyword difficulty.
 
-| Page | Main intent | Supporting topics |
-| --- | --- | --- |
-| `/` | Bus booking and travel agency management software | Agency operations, seats, branches, financial records |
-| `/features/bus-booking-software` | Bus booking software for agencies | Seat reservation, PNR search, passenger details, manual payments |
-| `/features/travel-agency-management-software` | Travel agency management software | Multiple branches, agency owner, branch admin, employees |
-| `/features/bus-fleet-management-software` | Bus fleet management software | Operators, buses, routes, seat layouts, trips |
-| `/guides/bus-booking-workflow` | How to manage a bus ticket booking workflow | Trip selection, seats, passenger validation, payment entry |
-| `/guides/branch-team-permissions` | How to assign agency and branch team permissions | Owner access, branch employees, advanced custom roles |
+| Page                                          | Main intent                                       | Supporting topics                                                |
+| --------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
+| `/`                                           | Bus booking and travel agency management software | Agency operations, seats, branches, financial records            |
+| `/features/bus-booking-software`              | Bus booking software for agencies                 | Seat reservation, PNR search, passenger details, manual payments |
+| `/features/travel-agency-management-software` | Travel agency management software                 | Multiple branches, agency owner, branch admin, employees         |
+| `/features/bus-fleet-management-software`     | Bus fleet management software                     | Operators, buses, routes, seat layouts, trips                    |
+| `/guides/bus-booking-workflow`                | How to manage a bus ticket booking workflow       | Trip selection, seats, passenger validation, payment entry       |
+| `/guides/branch-team-permissions`             | How to assign agency and branch team permissions  | Owner access, branch employees, advanced custom roles            |
 
 The feature pages answer commercial evaluation questions. The guides answer practical operational questions, and link back to the relevant product pages. Fleet content states its limits and does not advertise GPS/telematics. Booking content states that current payment entry records manually collected payments.
 

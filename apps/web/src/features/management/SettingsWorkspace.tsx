@@ -44,7 +44,9 @@ function AgencySettingsContent({ section }: { section: "agency" | "billing" }) {
   useEffect(() => {
     let active = true;
     const agencyRequest =
-      section === "agency" && user?.roleScope === "AGENCY" && user?.permissions.includes("agency:update")
+      section === "agency" &&
+      user?.roleScope === "AGENCY" &&
+      user?.permissions.includes("agency:update")
         ? getAgencySettings()
         : Promise.resolve(null);
     agencyRequest
@@ -65,7 +67,9 @@ function AgencySettingsContent({ section }: { section: "agency" | "billing" }) {
       .catch((cause) => {
         if (active)
           setError(
-            cause instanceof Error ? cause.message : localizeText("Unable to load settings"),
+            cause instanceof Error
+              ? cause.message
+              : localizeText("Unable to load settings"),
           );
       });
     return () => {
@@ -89,7 +93,9 @@ function AgencySettingsContent({ section }: { section: "agency" | "billing" }) {
       setSaved(true);
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : localizeText("Unable to save settings"),
+        cause instanceof Error
+          ? cause.message
+          : localizeText("Unable to save settings"),
       );
     } finally {
       setSaving(false);
@@ -112,48 +118,78 @@ function AgencySettingsContent({ section }: { section: "agency" | "billing" }) {
           {error}
         </div>
       )}
-      {section === "agency" && user?.roleScope === "AGENCY" && user?.permissions.includes("agency:update") && (
-        <Card className={cn("settings-card")}>
-          <p className={cn("eyebrow")}><Translate text={"AGENCY BRANDING"} /></p>
-          <h2><Translate text={"Agency and ticket details"} /></h2>
-          {field("name", "Agency name")}
-          {field("email", "Contact email", "email")}
-          {field("phone", "Contact phone", "tel")}
-          {field("logoUrl", "Logo image URL", "url")}
-          <div className="settings-style-169">
-            {field("brandColor", "Brand color", "color")}
-            <label>
-              <Translate text={"Currency"} /><select
-                value={values.currency}
-                onChange={(e) =>
-                  setValues((v) => ({ ...v, currency: e.target.value }))
-                }
+      {section === "agency" &&
+        user?.roleScope === "AGENCY" &&
+        user?.permissions.includes("agency:update") && (
+          <Card className={cn("settings-card")}>
+            <p className={cn("eyebrow")}>
+              <Translate text={"AGENCY BRANDING"} />
+            </p>
+            <h2>
+              <Translate text={"Agency and ticket details"} />
+            </h2>
+            {field("name", "Agency name")}
+            {field("email", "Contact email", "email")}
+            {field("phone", "Contact phone", "tel")}
+            {field("logoUrl", "Logo image URL", "url")}
+            <div className="settings-style-169">
+              {field("brandColor", "Brand color", "color")}
+              <label>
+                <Translate text={"Currency"} />
+                <select
+                  value={values.currency}
+                  onChange={(e) =>
+                    setValues((v) => ({ ...v, currency: e.target.value }))
+                  }
+                >
+                  <option>
+                    <Translate text={"INR"} />
+                  </option>
+                  <option>
+                    <Translate text={"USD"} />
+                  </option>
+                  <option>
+                    <Translate text={"EUR"} />
+                  </option>
+                  <option>
+                    <Translate text={"GBP"} />
+                  </option>
+                </select>
+              </label>
+            </div>
+            {field("defaultFare", "Default one-way fare", "number")}
+            <div className="settings-style-187">
+              <Button
+                disabled={!loaded || saving}
+                loading={saving}
+                loadingLabel="Saving…"
+                onClick={() => void save()}
               >
-                <option><Translate text={"INR"} /></option>
-                <option><Translate text={"USD"} /></option>
-                <option><Translate text={"EUR"} /></option>
-                <option><Translate text={"GBP"} /></option>
-              </select>
-            </label>
-          </div>
-          {field("defaultFare", "Default one-way fare", "number")}
-          <div className="settings-style-187">
-            <Button disabled={!loaded || saving} loading={saving} loadingLabel="Saving…" onClick={() => void save()}>
-              <Save size={15} /> <Translate text={"Save settings"} /></Button>
-          </div>
-          {saved && (
-            <p role="status">
-              <Check size={15} /> <Translate text={"Settings saved."} /></p>
-          )}
-        </Card>
-      )}
-
+                <Save size={15} /> <Translate text={"Save settings"} />
+              </Button>
+            </div>
+            {saved && (
+              <p role="status">
+                <Check size={15} /> <Translate text={"Settings saved."} />
+              </p>
+            )}
+          </Card>
+        )}
     </>
   );
 }
 
-export function AgencySettingsWorkspace({ section }: { section: "agency" | "billing" }) {
+export function AgencySettingsWorkspace({
+  section,
+}: {
+  section: "agency" | "billing";
+}) {
   const { user } = useAuth();
-  if (section === "billing") return user?.role === "SUPER_ADMIN" ? <SubscriptionAdmin /> : <BillingWorkspace embedded />;
+  if (section === "billing")
+    return user?.role === "SUPER_ADMIN" ? (
+      <SubscriptionAdmin />
+    ) : (
+      <BillingWorkspace embedded />
+    );
   return <AgencySettingsContent section="agency" />;
 }

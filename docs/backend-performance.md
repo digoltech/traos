@@ -17,15 +17,15 @@ Verified 9 October 2026 against the configured Postgres database and local API. 
 
 Three serial browser requests per endpoint, using the same owner test session and seeded database. Times include HTTP and database round trips.
 
-| Endpoint | Initial median | Final median |
-| --- | ---: | ---: |
-| Authentication /me | 290 ms | 62 ms |
-| Booking dashboard summary | 382 ms | 112 ms |
-| Trips list | 228 ms | 107 ms |
-| Buses list | 143 ms | 92 ms |
-| Customers list | 378 ms | 101 ms |
-| Finance reports | 527 ms | 100 ms |
-| Notifications | 527 ms | 78 ms |
+| Endpoint                  | Initial median | Final median |
+| ------------------------- | -------------: | -----------: |
+| Authentication /me        |         290 ms |        62 ms |
+| Booking dashboard summary |         382 ms |       112 ms |
+| Trips list                |         228 ms |       107 ms |
+| Buses list                |         143 ms |        92 ms |
+| Customers list            |         378 ms |       101 ms |
+| Finance reports           |         527 ms |       100 ms |
+| Notifications             |         527 ms |        78 ms |
 
 Finance response size fell from approximately 9.4 KB to 5.1 KB on the seed data. Six concurrent report requests completed successfully, with a maximum of 676 ms.
 

@@ -4,7 +4,11 @@ import { prisma } from "../config/prisma.js";
 import type { AuthContext } from "../types/auth.js";
 import { isBranchScoped } from "../middleware/tenant-policy.js";
 import { standardRoleNames } from "@a-one-tours/shared/team-access";
-import { assertTeamManager, assertActiveBranch, protectLastOwner } from "./team-policy.js";
+import {
+  assertTeamManager,
+  assertActiveBranch,
+  protectLastOwner,
+} from "./team-policy.js";
 
 type Err = Error & { statusCode?: number; code?: string };
 function fail(statusCode: number, code: string, message: string): never {
@@ -29,32 +33,65 @@ async function ensureAgencyAdmin(context: AuthContext, agencyId?: string) {
   return resolved;
 }
 const roleInclude = {
-  permissions: { include: { permission: { select: { code: true, description: true } } } },
+  permissions: {
+    include: { permission: { select: { code: true, description: true } } },
+  },
 } satisfies Prisma.RoleInclude;
 
 export async function listRoles(context: AuthContext, requested?: string) {
   assertTeamManager(context);
   const agencyId = agencyFor(context, requested);
-  if (context.role !== "SUPER_ADMIN" && !context.permissions.includes("agent:create") && !context.permissions.includes("agent:update"))
-    fail(403, "FORBIDDEN", "You do not have permission to view assignable roles");
+  if (
+    context.role !== "SUPER_ADMIN" &&
+    !context.permissions.includes("agent:create") &&
+    !context.permissions.includes("agent:update")
+  )
+    fail(
+      403,
+      "FORBIDDEN",
+      "You do not have permission to view assignable roles",
+    );
   const [roles, permissions, users] = await Promise.all([
     prisma.role.findMany({
-      where: context.role === "BRANCH_ADMIN" ? { code: "AGENT" } : { OR: [{ isSystem: true, code: { not: "SUPER_ADMIN" } }, { agencyId }] },
+      where:
+        context.role === "BRANCH_ADMIN"
+          ? { code: "AGENT" }
+          : {
+              OR: [
+                { isSystem: true, code: { not: "SUPER_ADMIN" } },
+                { agencyId },
+              ],
+            },
       include: roleInclude,
       orderBy: [{ isSystem: "desc" }, { name: "asc" }],
     }),
     prisma.permission.findMany({ orderBy: { code: "asc" } }),
     prisma.user.findMany({
-      where: { agencyId, ...(isBranchScoped(context) ? { branchId: context.branchId ?? "__missing__", role: { code: "AGENT" } } : {}) },
+      where: {
+        agencyId,
+        ...(isBranchScoped(context)
+          ? {
+              branchId: context.branchId ?? "__missing__",
+              role: { code: "AGENT" },
+            }
+          : {}),
+      },
       select: {
-        id: true, firstName: true, lastName: true, email: true, status: true,
-        roleId: true, branchId: true, branch: { select: { name: true } },
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        status: true,
+        roleId: true,
+        branchId: true,
+        branch: { select: { name: true } },
       },
       orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
     }),
   ]);
   const counts = new Map<string, number>();
-  for (const user of users) counts.set(user.roleId, (counts.get(user.roleId) ?? 0) + 1);
+  for (const user of users)
+    counts.set(user.roleId, (counts.get(user.roleId) ?? 0) + 1);
   return {
     roles: roles.map((role) => ({
       id: role.id,
@@ -66,35 +103,81 @@ export async function listRoles(context: AuthContext, requested?: string) {
       permissions: role.permissions.map((item) => item.permission.code),
     })),
     permissions,
-    users: users.map(({ branch, ...user }) => ({ ...user, branchName: branch?.name ?? null })),
+    users: users.map(({ branch, ...user }) => ({
+      ...user,
+      branchName: branch?.name ?? null,
+    })),
   };
 }
 
-export async function assignUserRole(context: AuthContext, userId: string, roleId: string, requested?: string) {
+export async function assignUserRole(
+  context: AuthContext,
+  userId: string,
+  roleId: string,
+  requested?: string,
+) {
   const agencyId = await ensureAgencyAdmin(context, requested);
-  if (userId === context.userId) fail(400, "INVALID_REQUEST", "You cannot change your own role");
+  if (userId === context.userId)
+    fail(400, "INVALID_REQUEST", "You cannot change your own role");
   const [user, role] = await Promise.all([
-    prisma.user.findFirst({ where: { id: userId, agencyId }, select: { id: true, roleId: true, branchId: true, role: { select: { code: true } } } }),
-    prisma.role.findFirst({ where: { id: roleId, OR: [{ isSystem: true, code: { not: "SUPER_ADMIN" } }, { agencyId, isSystem: false }] } }),
+    prisma.user.findFirst({
+      where: { id: userId, agencyId },
+      select: {
+        id: true,
+        roleId: true,
+        branchId: true,
+        role: { select: { code: true } },
+      },
+    }),
+    prisma.role.findFirst({
+      where: {
+        id: roleId,
+        OR: [
+          { isSystem: true, code: { not: "SUPER_ADMIN" } },
+          { agencyId, isSystem: false },
+        ],
+      },
+    }),
   ]);
   if (!user) fail(404, "NOT_FOUND", "Team member not found");
-  if (user.role.code === "SUPER_ADMIN") fail(403, "FORBIDDEN", "The platform admin role cannot be changed here");
-  if (!role) fail(400, "INVALID_REQUEST", "Role is not available for this agency");
+  if (user.role.code === "SUPER_ADMIN")
+    fail(403, "FORBIDDEN", "The platform admin role cannot be changed here");
+  if (!role)
+    fail(400, "INVALID_REQUEST", "Role is not available for this agency");
   if (role.scope === "BRANCH" && !user.branchId)
-    fail(400, "INVALID_REQUEST", "Assign this user to a branch before selecting a branch role");
+    fail(
+      400,
+      "INVALID_REQUEST",
+      "Assign this user to a branch before selecting a branch role",
+    );
   if (user.roleId === role.id) return { id: user.id, roleId: role.id };
-  if (["AGENCY_ADMIN", "BRANCH_ADMIN", "AGENT"].includes(role.code) || role.scope === "BRANCH")
+  if (
+    ["AGENCY_ADMIN", "BRANCH_ADMIN", "AGENT"].includes(role.code) ||
+    role.scope === "BRANCH"
+  )
     await assertActiveBranch(agencyId, user.branchId);
   await prisma.$transaction(async (tx) => {
     await protectLastOwner(tx, agencyId, userId, { roleCode: role.code });
     await tx.user.update({ where: { id: userId }, data: { roleId: role.id } });
-    await tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
-    await tx.invitation.updateMany({ where: { userId, acceptedAt: null }, data: { roleId: role.id } });
-    await tx.auditLog.create({ data: {
-      agencyId, actorId: context.userId, action: "USER_ROLE_ASSIGNED",
-      entityType: "User", entityId: userId, branchId: user.branchId,
-      details: { fromRoleId: user.roleId, toRoleId: role.id },
-    } });
+    await tx.session.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    await tx.invitation.updateMany({
+      where: { userId, acceptedAt: null },
+      data: { roleId: role.id },
+    });
+    await tx.auditLog.create({
+      data: {
+        agencyId,
+        actorId: context.userId,
+        action: "USER_ROLE_ASSIGNED",
+        entityType: "User",
+        entityId: userId,
+        branchId: user.branchId,
+        details: { fromRoleId: user.roleId, toRoleId: role.id },
+      },
+    });
   });
   return { id: user.id, roleId: role.id };
 }
@@ -102,51 +185,120 @@ export async function assignUserRole(context: AuthContext, userId: string, roleI
 export async function customizeUserRole(
   context: AuthContext,
   userId: string,
-  input: { agencyId?: string; name: string; scope: "AGENCY" | "BRANCH"; permissions: string[] },
+  input: {
+    agencyId?: string;
+    name: string;
+    scope: "AGENCY" | "BRANCH";
+    permissions: string[];
+  },
 ) {
   const agencyId = await ensureAgencyAdmin(context, input.agencyId);
-  if (userId === context.userId) fail(400, "INVALID_REQUEST", "You cannot change your own role");
+  if (userId === context.userId)
+    fail(400, "INVALID_REQUEST", "You cannot change your own role");
   const user = await prisma.user.findFirst({
     where: { id: userId, agencyId },
-    select: { id: true, roleId: true, branchId: true, role: { select: { code: true } } },
+    select: {
+      id: true,
+      roleId: true,
+      branchId: true,
+      role: { select: { code: true } },
+    },
   });
   if (!user) fail(404, "NOT_FOUND", "Team member not found");
-  if (user.role.code === "SUPER_ADMIN") fail(403, "FORBIDDEN", "The platform admin role cannot be changed here");
+  if (user.role.code === "SUPER_ADMIN")
+    fail(403, "FORBIDDEN", "The platform admin role cannot be changed here");
   if (input.scope === "BRANCH" && !user.branchId)
-    fail(400, "INVALID_REQUEST", "Assign this user to a branch before selecting a branch role");
-  if (input.scope === "BRANCH") await assertActiveBranch(agencyId, user.branchId);
-  if (input.scope === "BRANCH" && input.permissions.some((code) => ["agency:create", "agency:update", "agency:delete"].includes(code)))
-    fail(400, "INVALID_REQUEST", "Branch-scoped roles cannot manage agency-wide settings");
-  const allowed = await prisma.permission.findMany({ where: { code: { in: input.permissions } }, select: { id: true } });
+    fail(
+      400,
+      "INVALID_REQUEST",
+      "Assign this user to a branch before selecting a branch role",
+    );
+  if (input.scope === "BRANCH")
+    await assertActiveBranch(agencyId, user.branchId);
+  if (
+    input.scope === "BRANCH" &&
+    input.permissions.some((code) =>
+      ["agency:create", "agency:update", "agency:delete"].includes(code),
+    )
+  )
+    fail(
+      400,
+      "INVALID_REQUEST",
+      "Branch-scoped roles cannot manage agency-wide settings",
+    );
+  const allowed = await prisma.permission.findMany({
+    where: { code: { in: input.permissions } },
+    select: { id: true },
+  });
   if (allowed.length !== new Set(input.permissions).size)
     fail(400, "INVALID_REQUEST", "One or more permissions are not available");
   return prisma.$transaction(async (tx) => {
     await protectLastOwner(tx, agencyId, userId, { roleCode: "CUSTOM" });
-    const role = await tx.role.create({ data: {
-      code: `CUSTOM_${randomUUID()}`, name: input.name.trim(), scope: input.scope,
-      isSystem: false, agencyId,
-      permissions: { create: allowed.map(({ id }) => ({ permissionId: id })) },
-    } });
+    const role = await tx.role.create({
+      data: {
+        code: `CUSTOM_${randomUUID()}`,
+        name: input.name.trim(),
+        scope: input.scope,
+        isSystem: false,
+        agencyId,
+        permissions: {
+          create: allowed.map(({ id }) => ({ permissionId: id })),
+        },
+      },
+    });
     await tx.user.update({ where: { id: userId }, data: { roleId: role.id } });
-    await tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
-    await tx.invitation.updateMany({ where: { userId, acceptedAt: null }, data: { roleId: role.id } });
-    await tx.auditLog.create({ data: {
-      agencyId, actorId: context.userId, action: "USER_PERMISSIONS_CUSTOMIZED",
-      entityType: "User", entityId: userId, branchId: user.branchId,
-      details: { fromRoleId: user.roleId, toRoleId: role.id, permissionCount: allowed.length },
-    } });
+    await tx.session.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    await tx.invitation.updateMany({
+      where: { userId, acceptedAt: null },
+      data: { roleId: role.id },
+    });
+    await tx.auditLog.create({
+      data: {
+        agencyId,
+        actorId: context.userId,
+        action: "USER_PERMISSIONS_CUSTOMIZED",
+        entityType: "User",
+        entityId: userId,
+        branchId: user.branchId,
+        details: {
+          fromRoleId: user.roleId,
+          toRoleId: role.id,
+          permissionCount: allowed.length,
+        },
+      },
+    });
     return { id: user.id, roleId: role.id };
   });
 }
 
 export async function createRole(
   context: AuthContext,
-  input: { agencyId?: string; name: string; scope: "AGENCY" | "BRANCH"; permissions: string[] },
+  input: {
+    agencyId?: string;
+    name: string;
+    scope: "AGENCY" | "BRANCH";
+    permissions: string[];
+  },
 ) {
   const agencyId = await ensureAgencyAdmin(context, input.agencyId);
-  if (input.scope === "BRANCH" && input.permissions.some((code) => ["agency:create", "agency:update", "agency:delete"].includes(code)))
-    fail(400, "INVALID_REQUEST", "Branch-scoped roles cannot manage agency-wide settings");
-  const allowed = await prisma.permission.findMany({ where: { code: { in: input.permissions } }, select: { id: true, code: true } });
+  if (
+    input.scope === "BRANCH" &&
+    input.permissions.some((code) =>
+      ["agency:create", "agency:update", "agency:delete"].includes(code),
+    )
+  )
+    fail(
+      400,
+      "INVALID_REQUEST",
+      "Branch-scoped roles cannot manage agency-wide settings",
+    );
+  const allowed = await prisma.permission.findMany({
+    where: { code: { in: input.permissions } },
+    select: { id: true, code: true },
+  });
   if (allowed.length !== new Set(input.permissions).size)
     fail(400, "INVALID_REQUEST", "One or more permissions are not available");
   const role = await prisma.role.create({
@@ -160,46 +312,129 @@ export async function createRole(
     },
     include: roleInclude,
   });
-  await prisma.auditLog.create({ data: { agencyId, actorId: context.userId, action: "ROLE_CREATED", entityType: "Role", entityId: role.id, details: { name: role.name, scope: role.scope, permissionCount: allowed.length } } });
+  await prisma.auditLog.create({
+    data: {
+      agencyId,
+      actorId: context.userId,
+      action: "ROLE_CREATED",
+      entityType: "Role",
+      entityId: role.id,
+      details: {
+        name: role.name,
+        scope: role.scope,
+        permissionCount: allowed.length,
+      },
+    },
+  });
   return role;
 }
 
 export async function updateRole(
   context: AuthContext,
   id: string,
-  input: { agencyId?: string; name: string; scope: "AGENCY" | "BRANCH"; permissions: string[] },
+  input: {
+    agencyId?: string;
+    name: string;
+    scope: "AGENCY" | "BRANCH";
+    permissions: string[];
+  },
 ) {
   const agencyId = await ensureAgencyAdmin(context, input.agencyId);
-  const role = await prisma.role.findUnique({ where: { id }, include: roleInclude });
+  const role = await prisma.role.findUnique({
+    where: { id },
+    include: roleInclude,
+  });
   if (!role || role.isSystem || role.agencyId !== agencyId)
     fail(404, "NOT_FOUND", "Custom role not found");
-  if (input.scope === "BRANCH" && input.permissions.some((code) => ["agency:create", "agency:update", "agency:delete"].includes(code)))
-    fail(400, "INVALID_REQUEST", "Branch-scoped roles cannot manage agency-wide settings");
-  if (input.scope === "BRANCH" && await prisma.user.count({ where: { roleId: id, branchId: null } }))
-    fail(400, "INVALID_REQUEST", "Assign every member of this role to a branch before changing its scope");
-  const allowed = await prisma.permission.findMany({ where: { code: { in: input.permissions } }, select: { id: true, code: true } });
+  if (
+    input.scope === "BRANCH" &&
+    input.permissions.some((code) =>
+      ["agency:create", "agency:update", "agency:delete"].includes(code),
+    )
+  )
+    fail(
+      400,
+      "INVALID_REQUEST",
+      "Branch-scoped roles cannot manage agency-wide settings",
+    );
+  if (
+    input.scope === "BRANCH" &&
+    (await prisma.user.count({ where: { roleId: id, branchId: null } }))
+  )
+    fail(
+      400,
+      "INVALID_REQUEST",
+      "Assign every member of this role to a branch before changing its scope",
+    );
+  const allowed = await prisma.permission.findMany({
+    where: { code: { in: input.permissions } },
+    select: { id: true, code: true },
+  });
   if (allowed.length !== new Set(input.permissions).size)
     fail(400, "INVALID_REQUEST", "One or more permissions are not available");
   const updated = await prisma.$transaction(async (tx) => {
     await tx.rolePermission.deleteMany({ where: { roleId: id } });
-    await tx.session.updateMany({ where: { user: { roleId: id }, revokedAt: null }, data: { revokedAt: new Date() } });
-    return tx.role.update({ where: { id }, data: {
-      name: input.name.trim(), scope: input.scope,
-      permissions: { create: allowed.map(({ id: permissionId }) => ({ permissionId })) },
-    }, include: roleInclude });
+    await tx.session.updateMany({
+      where: { user: { roleId: id }, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    return tx.role.update({
+      where: { id },
+      data: {
+        name: input.name.trim(),
+        scope: input.scope,
+        permissions: {
+          create: allowed.map(({ id: permissionId }) => ({ permissionId })),
+        },
+      },
+      include: roleInclude,
+    });
   });
-  await prisma.auditLog.create({ data: { agencyId, actorId: context.userId, action: "ROLE_UPDATED", entityType: "Role", entityId: id, details: { name: updated.name, scope: updated.scope, permissionCount: allowed.length } } });
+  await prisma.auditLog.create({
+    data: {
+      agencyId,
+      actorId: context.userId,
+      action: "ROLE_UPDATED",
+      entityType: "Role",
+      entityId: id,
+      details: {
+        name: updated.name,
+        scope: updated.scope,
+        permissionCount: allowed.length,
+      },
+    },
+  });
   return updated;
 }
 
-export async function deleteRole(context: AuthContext, id: string, requested?: string) {
+export async function deleteRole(
+  context: AuthContext,
+  id: string,
+  requested?: string,
+) {
   const agencyId = await ensureAgencyAdmin(context, requested);
-  const role = await prisma.role.findUnique({ where: { id }, include: { _count: { select: { users: true, invitations: true } } } });
+  const role = await prisma.role.findUnique({
+    where: { id },
+    include: { _count: { select: { users: true, invitations: true } } },
+  });
   if (!role || role.isSystem || role.agencyId !== agencyId)
     fail(404, "NOT_FOUND", "Custom role not found");
   if (role._count.users || role._count.invitations)
-    fail(409, "CONFLICT", "Reassign users and invitations before deleting this role");
+    fail(
+      409,
+      "CONFLICT",
+      "Reassign users and invitations before deleting this role",
+    );
   await prisma.role.delete({ where: { id } });
-  await prisma.auditLog.create({ data: { agencyId, actorId: context.userId, action: "ROLE_DELETED", entityType: "Role", entityId: id, details: { name: role.name } } });
+  await prisma.auditLog.create({
+    data: {
+      agencyId,
+      actorId: context.userId,
+      action: "ROLE_DELETED",
+      entityType: "Role",
+      entityId: id,
+      details: { name: role.name },
+    },
+  });
   return { deleted: true };
 }

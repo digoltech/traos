@@ -26,14 +26,20 @@ const prisma = {
           capacity: empty ? 0 : 4,
           active: empty ? 0 : 1,
           inactive: 0,
-          currencies: empty ? [] : [
-            { currency: "INR", grossBooked: 150, payments: 100, refunds: 30 },
-            { currency: "USD", grossBooked: 10, payments: 10, refunds: 0 },
-          ],
+          currencies: empty
+            ? []
+            : [
+                {
+                  currency: "INR",
+                  grossBooked: 150,
+                  payments: 100,
+                  refunds: 30,
+                },
+                { currency: "USD", grossBooked: 10, payments: 10, refunds: 0 },
+              ],
         },
       ];
-    if (query.sql.includes("event_days"))
-      if (empty) return [];
+    if (query.sql.includes("event_days")) if (empty) return [];
     if (query.sql.includes("event_days"))
       return [
         {
@@ -46,7 +52,8 @@ const prisma = {
           capacity: 0,
         },
       ];
-    if (query.sql.includes("COUNT(*)::bigint AS total")) return [{ total: empty ? 0n : 1n }];
+    if (query.sql.includes("COUNT(*)::bigint AS total"))
+      return [{ total: empty ? 0n : 1n }];
     if (empty) return [];
     return [
       {

@@ -34,7 +34,10 @@ export async function loadUpcomingTrips(): Promise<{
   } catch (error) {
     return {
       trips: [],
-      error: error instanceof Error ? error.message : "Unable to load upcoming trips",
+      error:
+        error instanceof Error
+          ? error.message
+          : "Unable to load upcoming trips",
     };
   }
 }
@@ -70,7 +73,8 @@ export async function loadBookingDashboardSummary(): Promise<{
   } catch (error) {
     return {
       summary: null,
-      error: error instanceof Error ? error.message : "Unable to load dashboard",
+      error:
+        error instanceof Error ? error.message : "Unable to load dashboard",
     };
   }
 }
@@ -88,7 +92,8 @@ export async function loadSuperAdminDashboardSummary(): Promise<{
   } catch (error) {
     return {
       summary: null,
-      error: error instanceof Error ? error.message : "Unable to load dashboard",
+      error:
+        error instanceof Error ? error.message : "Unable to load dashboard",
     };
   }
 }

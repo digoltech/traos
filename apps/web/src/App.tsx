@@ -71,7 +71,12 @@ const navGroups = [
         icon: ClipboardList,
         permission: "booking:read",
       },
-      { label: "Customers", path: "/dashboard/customers", icon: UserRound, permission: "booking:read" },
+      {
+        label: "Customers",
+        path: "/dashboard/customers",
+        icon: UserRound,
+        permission: "booking:read",
+      },
       {
         label: "Trips",
         path: "/dashboard/trips",
@@ -108,7 +113,12 @@ const navGroups = [
         icon: Users,
         permission: "agent:read",
       },
-      { label: "Agency activity", path: "/dashboard/activity", icon: Activity, permission: "agency:read" },
+      {
+        label: "Agency activity",
+        path: "/dashboard/activity",
+        icon: Activity,
+        permission: "agency:read",
+      },
       { label: "Extra", path: "/dashboard/extra", icon: PanelsTopLeft },
       {
         label: "Finance",
@@ -338,7 +348,9 @@ function HeaderSearch({ user }: { user: AuthUser | null }) {
           <X size={15} />
         </button>
       ) : (
-        <kbd><Translate text={"Ctrl K"} /></kbd>
+        <kbd>
+          <Translate text={"Ctrl K"} />
+        </kbd>
       )}
       {open && normalized.length >= 2 && (
         <div
@@ -347,11 +359,15 @@ function HeaderSearch({ user }: { user: AuthUser | null }) {
           aria-label="Search results"
         >
           <div className={cn("header-search-caption")}>
-            <LocalizedValue value={loading
-              ? "Searching records…"
-              : results.length
-                ? `${results.length} matching records`
-                : "No matching records"} />
+            <LocalizedValue
+              value={
+                loading
+                  ? "Searching records…"
+                  : results.length
+                    ? `${results.length} matching records`
+                    : "No matching records"
+              }
+            />
           </div>
           {results.map((item) => (
             <Link
@@ -396,7 +412,18 @@ export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
   useEffect(() => {
-    try { document.documentElement.dataset.density = localStorage.getItem("digol-density") === "compact" ? "compact" : "comfortable"; document.documentElement.dataset.motion = localStorage.getItem("digol-motion") ?? "standard"; document.documentElement.dataset.focus = localStorage.getItem("digol-focus") ?? "standard"; } catch { /* Use the default when storage is unavailable. */ }
+    try {
+      document.documentElement.dataset.density =
+        localStorage.getItem("digol-density") === "compact"
+          ? "compact"
+          : "comfortable";
+      document.documentElement.dataset.motion =
+        localStorage.getItem("digol-motion") ?? "standard";
+      document.documentElement.dataset.focus =
+        localStorage.getItem("digol-focus") ?? "standard";
+    } catch {
+      /* Use the default when storage is unavailable. */
+    }
   }, []);
   useEffect(() => {
     if (!user?.agencyId) {
@@ -450,8 +477,7 @@ export function Shell({ children }: { children: ReactNode }) {
     label:
       index === pathParts.length - 1 && workspaceHeading
         ? workspaceHeading.title
-        : t(pageLabels[part] ??
-          (index >= 2 ? "Details" : part)),
+        : t(pageLabels[part] ?? (index >= 2 ? "Details" : part)),
     current: index === pathParts.length - 1,
   }));
   const dashboardPath =
@@ -485,7 +511,9 @@ export function Shell({ children }: { children: ReactNode }) {
             <button
               className={cn("sidebar-collapse-toggle")}
               type="button"
-              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-label={
+                sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
+              }
               title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
               onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
             >
@@ -505,10 +533,19 @@ export function Shell({ children }: { children: ReactNode }) {
                 {group.items
                   .filter(
                     (item) =>
-                      (item.label !== "Agency activity" || user?.role === "BRANCH_ADMIN" || user?.role === "SUPER_ADMIN" || (user?.role !== "AGENT" && user?.permissions.includes("agency:read"))) && (item.label !== "Branches" || user?.role === "AGENCY_ADMIN" || user?.role === "SUPER_ADMIN") && (
-                      (item.label === "Agency activity" && user?.role === "BRANCH_ADMIN") || !item.permission ||
-                      user?.role === "SUPER_ADMIN" ||
-                      user?.permissions.includes(item.permission)),
+                      (item.label !== "Agency activity" ||
+                        user?.role === "BRANCH_ADMIN" ||
+                        user?.role === "SUPER_ADMIN" ||
+                        (user?.role !== "AGENT" &&
+                          user?.permissions.includes("agency:read"))) &&
+                      (item.label !== "Branches" ||
+                        user?.role === "AGENCY_ADMIN" ||
+                        user?.role === "SUPER_ADMIN") &&
+                      ((item.label === "Agency activity" &&
+                        user?.role === "BRANCH_ADMIN") ||
+                        !item.permission ||
+                        user?.role === "SUPER_ADMIN" ||
+                        user?.permissions.includes(item.permission)),
                   )
                   .map((item) =>
                     (() => {
@@ -518,13 +555,25 @@ export function Shell({ children }: { children: ReactNode }) {
                         item.label === "Dashboard"
                           ? pathname === dashboardPath
                           : item.label === "Team"
-                            ? ["/dashboard/team", "/dashboard/agents"].some((path) => pathname === path || pathname.startsWith(`${path}/`))
+                            ? ["/dashboard/team", "/dashboard/agents"].some(
+                                (path) =>
+                                  pathname === path ||
+                                  pathname.startsWith(`${path}/`),
+                              )
                             : item.label === "Extra"
-                            ? ["/dashboard/extra", "/dashboard/data", "/dashboard/privacy"].some((path) => pathname === path || pathname.startsWith(`${path}/`))
-                            : item.label === "Finance"
-                            ? pathname === "/dashboard/finance"
-                            : pathname === item.path ||
-                              pathname.startsWith(`${item.path}/`);
+                              ? [
+                                  "/dashboard/extra",
+                                  "/dashboard/data",
+                                  "/dashboard/privacy",
+                                ].some(
+                                  (path) =>
+                                    pathname === path ||
+                                    pathname.startsWith(`${path}/`),
+                                )
+                              : item.label === "Finance"
+                                ? pathname === "/dashboard/finance"
+                                : pathname === item.path ||
+                                  pathname.startsWith(`${item.path}/`);
                       return (
                         <Link
                           prefetch={false}
@@ -534,10 +583,26 @@ export function Shell({ children }: { children: ReactNode }) {
                           className={cn(
                             `nav-item ${active ? "nav-item-active" : ""}`,
                           )}
-                          title={sidebarCollapsed ? t(item.label === "Agency activity" && user?.role === "BRANCH_ADMIN" ? "Branch activity" : item.label) : undefined}
+                          title={
+                            sidebarCollapsed
+                              ? t(
+                                  item.label === "Agency activity" &&
+                                    user?.role === "BRANCH_ADMIN"
+                                    ? "Branch activity"
+                                    : item.label,
+                                )
+                              : undefined
+                          }
                         >
                           <item.icon size={18} />
-                          <span>{t(item.label === "Agency activity" && user?.role === "BRANCH_ADMIN" ? "Branch activity" : item.label)}</span>
+                          <span>
+                            {t(
+                              item.label === "Agency activity" &&
+                                user?.role === "BRANCH_ADMIN"
+                                ? "Branch activity"
+                                : item.label,
+                            )}
+                          </span>
                         </Link>
                       );
                     })(),
@@ -590,24 +655,62 @@ export function Shell({ children }: { children: ReactNode }) {
             <div className={cn("topbar-actions")}>
               <HeaderSearch user={user} />
               <NotificationQuickView />
-              <details className={cn("profile-menu")} onKeyDown={(event) => { if (event.key === "Escape") event.currentTarget.open = false; }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }} onClick={(event) => { if (event.target instanceof Element && event.target.closest("a")) event.currentTarget.open = false; }}>
-                <summary className={cn("profile profile-compact")} role="button" aria-label={t("User menu")} title={t("User menu")}>
-                  <span className={cn("profile-symbol")}><UserRound size={20} /></span>
+              <details
+                className={cn("profile-menu")}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") event.currentTarget.open = false;
+                }}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget))
+                    event.currentTarget.open = false;
+                }}
+                onClick={(event) => {
+                  if (
+                    event.target instanceof Element &&
+                    event.target.closest("a")
+                  )
+                    event.currentTarget.open = false;
+                }}
+              >
+                <summary
+                  className={cn("profile profile-compact")}
+                  role="button"
+                  aria-label={t("User menu")}
+                  title={t("User menu")}
+                >
+                  <span className={cn("profile-symbol")}>
+                    <UserRound size={20} />
+                  </span>
                 </summary>
                 {user && (
                   <div className={cn("profile-dropdown")}>
                     <div className={cn("profile-dropdown-identity")}>
-                      <span className="profile-dropdown-avatar" aria-hidden="true">{user.firstName?.[0]}{user.lastName?.[0]}</span>
-                      <span className="profile-dropdown-eyebrow"><Translate text={"Signed in as"} /></span>
-                      <strong>
-                        {user.firstName}
-                      </strong>
+                      <span
+                        className="profile-dropdown-avatar"
+                        aria-hidden="true"
+                      >
+                        {user.firstName?.[0]}
+                        {user.lastName?.[0]}
+                      </span>
+                      <span className="profile-dropdown-eyebrow">
+                        <Translate text={"Signed in as"} />
+                      </span>
+                      <strong>{user.firstName}</strong>
                       <span>{user.email}</span>
-                      <span>{user.roleName ?? user.role.replaceAll("_", " ")}</span>
+                      <span>
+                        {user.roleName ?? user.role.replaceAll("_", " ")}
+                      </span>
                     </div>
-                    <div className="profile-dropdown-language"><span>{t("Language")}</span><LanguageSelector /></div>
-                    <Link href="/dashboard/profile"><UserRound size={16} /> {t("My profile")}</Link>
-                    <Link href="/dashboard/settings"><Settings size={16} /> {t("Settings")}</Link>
+                    <div className="profile-dropdown-language">
+                      <span>{t("Language")}</span>
+                      <LanguageSelector />
+                    </div>
+                    <Link href="/dashboard/profile">
+                      <UserRound size={16} /> {t("My profile")}
+                    </Link>
+                    <Link href="/dashboard/settings">
+                      <Settings size={16} /> {t("Settings")}
+                    </Link>
                     <button
                       type="button"
                       onClick={() => {
@@ -622,29 +725,120 @@ export function Shell({ children }: { children: ReactNode }) {
               </details>
             </div>
           </header>
-          {logoutOpen && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !loggingOut) setLogoutOpen(false); }}>
-            <div className="logout-dialog" role="dialog" aria-modal="true" aria-labelledby="logout-title" aria-describedby="logout-description" onKeyDown={(event) => {
-              if (event.key === "Escape" && !loggingOut) setLogoutOpen(false);
-              if (event.key === "Tab") {
-                const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
-                const first = buttons[0];
-                const last = buttons[buttons.length - 1];
-                if (event.shiftKey && document.activeElement === first && last) { event.preventDefault(); last.focus(); }
-                else if (!event.shiftKey && document.activeElement === last && first) { event.preventDefault(); first.focus(); }
-              }
-            }}>
-              <div className="logout-dialog-icon"><LogOut size={23} /></div>
-              <h2 id="logout-title"><Translate text={"Log out of your account?"} /></h2>
-              <p id="logout-description"><Translate text={"You’ll need to sign in again to access your workspace."} /></p>
-              {logoutError && <p className="form-error" role="alert">{logoutError}</p>}
-              <div className="logout-dialog-actions">
-                <Button variant="secondary" onClick={() => setLogoutOpen(false)} disabled={loggingOut} autoFocus><Translate text={"Stay signed in"} /></Button>
-                <Button variant="destructive" loading={loggingOut} loadingLabel="Logging out…" onClick={async () => { setLoggingOut(true); setLogoutError(""); try { await logout(); } catch (error) { setLogoutError(error instanceof Error ? error.message : localizeText("Unable to log out. Please try again.")); setLoggingOut(false); } }}><LogOut size={16} /> <Translate text={"Log out"} /></Button>
+          {logoutOpen && (
+            <div
+              className="modal-backdrop"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget && !loggingOut)
+                  setLogoutOpen(false);
+              }}
+            >
+              <div
+                className="logout-dialog"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="logout-title"
+                aria-describedby="logout-description"
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && !loggingOut)
+                    setLogoutOpen(false);
+                  if (event.key === "Tab") {
+                    const buttons = Array.from(
+                      event.currentTarget.querySelectorAll<HTMLButtonElement>(
+                        "button:not(:disabled)",
+                      ),
+                    );
+                    const first = buttons[0];
+                    const last = buttons[buttons.length - 1];
+                    if (
+                      event.shiftKey &&
+                      document.activeElement === first &&
+                      last
+                    ) {
+                      event.preventDefault();
+                      last.focus();
+                    } else if (
+                      !event.shiftKey &&
+                      document.activeElement === last &&
+                      first
+                    ) {
+                      event.preventDefault();
+                      first.focus();
+                    }
+                  }
+                }}
+              >
+                <div className="logout-dialog-icon">
+                  <LogOut size={23} />
+                </div>
+                <h2 id="logout-title">
+                  <Translate text={"Log out of your account?"} />
+                </h2>
+                <p id="logout-description">
+                  <Translate
+                    text={
+                      "You’ll need to sign in again to access your workspace."
+                    }
+                  />
+                </p>
+                {logoutError && (
+                  <p className="form-error" role="alert">
+                    {logoutError}
+                  </p>
+                )}
+                <div className="logout-dialog-actions">
+                  <Button
+                    variant="secondary"
+                    onClick={() => setLogoutOpen(false)}
+                    disabled={loggingOut}
+                    autoFocus
+                  >
+                    <Translate text={"Stay signed in"} />
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    loading={loggingOut}
+                    loadingLabel="Logging out…"
+                    onClick={async () => {
+                      setLoggingOut(true);
+                      setLogoutError("");
+                      try {
+                        await logout();
+                      } catch (error) {
+                        setLogoutError(
+                          error instanceof Error
+                            ? error.message
+                            : localizeText(
+                                "Unable to log out. Please try again.",
+                              ),
+                        );
+                        setLoggingOut(false);
+                      }
+                    }}
+                  >
+                    <LogOut size={16} /> <Translate text={"Log out"} />
+                  </Button>
+                </div>
               </div>
             </div>
-          </div>}
+          )}
           <div className={cn("content")}>{children}</div>
-          <footer className="dashboard-footer"><span>© {new Date().getFullYear()} Digol Tours · Digol TravelOS</span><nav aria-label="Support and legal"><Link href="/contact"><Translate text={"Contact"} /></Link><Link href="/privacy-policy"><Translate text={"Privacy Policy"} /></Link><Link href="/terms-and-conditions"><Translate text={"Terms"} /></Link></nav></footer>
+          <footer className="dashboard-footer">
+            <span>
+              © {new Date().getFullYear()} Digol Tours · Digol TravelOS
+            </span>
+            <nav aria-label="Support and legal">
+              <Link href="/contact">
+                <Translate text={"Contact"} />
+              </Link>
+              <Link href="/privacy-policy">
+                <Translate text={"Privacy Policy"} />
+              </Link>
+              <Link href="/terms-and-conditions">
+                <Translate text={"Terms"} />
+              </Link>
+            </nav>
+          </footer>
         </main>
       </div>
     </WorkspaceHeadingContext.Provider>

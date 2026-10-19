@@ -30,9 +30,16 @@ app.disable("x-powered-by");
 app.set("trust proxy", "loopback");
 app.use(helmet());
 app.use(cors({ origin: environment.WEB_URL, credentials: true }));
-app.post("/api/webhooks/razorpay", express.raw({ type: "application/json", limit: "2mb" }), razorpayWebhook);
+app.post(
+  "/api/webhooks/razorpay",
+  express.raw({ type: "application/json", limit: "2mb" }),
+  razorpayWebhook,
+);
 app.use(express.json({ limit: "2mb" }));
-app.use((_request, response, next) => { response.setHeader("Cache-Control", "no-store"); next(); });
+app.use((_request, response, next) => {
+  response.setHeader("Cache-Control", "no-store");
+  next();
+});
 app.use(requireSameOrigin);
 app.use("/api", generalLimit);
 app.use("/api", auditPlatformMutation);

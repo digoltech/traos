@@ -7,7 +7,14 @@ import { environment } from "../config/env.js";
 import { isBranchScoped } from "../middleware/tenant-policy.js";
 import { sendTeamInvitation, sendTeamWelcome } from "./email.service.js";
 import { standardRoleNames } from "@a-one-tours/shared/team-access";
-import { assertTeamManager, assertManagedMember, assertAssignableRole, assertActiveBranch, protectLastOwner, teamError } from "./team-policy.js";
+import {
+  assertTeamManager,
+  assertManagedMember,
+  assertAssignableRole,
+  assertActiveBranch,
+  protectLastOwner,
+  teamError,
+} from "./team-policy.js";
 
 export type AgencyQuery = {
   page?: number;
@@ -75,8 +82,26 @@ function ensureBranchAccess(
   }
 }
 
-function recordManagementAudit(context: AuthContext, agencyId: string, action: string, entityType: string, entityId: string, details: Prisma.InputJsonValue = {}, branchId?: string | null) {
-  return prisma.auditLog.create({ data: { agencyId, actorId: context.userId, branchId: branchId ?? undefined, action, entityType, entityId, details } });
+function recordManagementAudit(
+  context: AuthContext,
+  agencyId: string,
+  action: string,
+  entityType: string,
+  entityId: string,
+  details: Prisma.InputJsonValue = {},
+  branchId?: string | null,
+) {
+  return prisma.auditLog.create({
+    data: {
+      agencyId,
+      actorId: context.userId,
+      branchId: branchId ?? undefined,
+      action,
+      entityType,
+      entityId,
+      details,
+    },
+  });
 }
 
 function parseListResponse<T>(
@@ -287,7 +312,16 @@ export async function createAgency(
           trialEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
         },
       });
-      await tx.auditLog.create({ data: { agencyId: agency.id, actorId: context.userId, action: "AGENCY_CREATED", entityType: "Agency", entityId: agency.id, details: { name: agency.name } } });
+      await tx.auditLog.create({
+        data: {
+          agencyId: agency.id,
+          actorId: context.userId,
+          action: "AGENCY_CREATED",
+          entityType: "Agency",
+          entityId: agency.id,
+          details: { name: agency.name },
+        },
+      });
       return agency;
     });
   } catch (error) {
@@ -334,7 +368,9 @@ export async function updateAgency(
   }
   ensureAgencyAccess(context, agency.id);
   if (isBranchScoped(context)) {
-    const error = new Error("Branch-scoped users cannot update agency-wide settings") as Error & { statusCode?: number; code?: string };
+    const error = new Error(
+      "Branch-scoped users cannot update agency-wide settings",
+    ) as Error & { statusCode?: number; code?: string };
     error.statusCode = 403;
     error.code = "FORBIDDEN";
     throw error;
@@ -351,15 +387,24 @@ export async function updateAgency(
   if (data.country !== undefined) nextData.country = data.country ?? null;
   if (data.status !== undefined) nextData.status = data.status;
 
-
   try {
     const updated = await prisma.agency.update({
       where: { id: agencyId },
       data: nextData,
     });
     if (data.status === RecordStatus.INACTIVE)
-      await prisma.session.updateMany({ where: { user: { agencyId }, revokedAt: null }, data: { revokedAt: new Date() } });
-    await recordManagementAudit(context, agencyId, "AGENCY_UPDATED", "Agency", agencyId, { changedFields: Object.keys(data) });
+      await prisma.session.updateMany({
+        where: { user: { agencyId }, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    await recordManagementAudit(
+      context,
+      agencyId,
+      "AGENCY_UPDATED",
+      "Agency",
+      agencyId,
+      { changedFields: Object.keys(data) },
+    );
     return updated;
   } catch (error) {
     if (
@@ -391,7 +436,9 @@ export async function deactivateAgency(context: AuthContext, agencyId: string) {
   }
   ensureAgencyAccess(context, agency.id);
   if (isBranchScoped(context)) {
-    const error = new Error("Branch-scoped users cannot deactivate an agency") as Error & { statusCode?: number; code?: string };
+    const error = new Error(
+      "Branch-scoped users cannot deactivate an agency",
+    ) as Error & { statusCode?: number; code?: string };
     error.statusCode = 403;
     error.code = "FORBIDDEN";
     throw error;
@@ -400,8 +447,17 @@ export async function deactivateAgency(context: AuthContext, agencyId: string) {
     where: { id: agencyId },
     data: { status: RecordStatus.INACTIVE },
   });
-  await prisma.session.updateMany({ where: { user: { agencyId }, revokedAt: null }, data: { revokedAt: new Date() } });
-  await recordManagementAudit(context, agencyId, "AGENCY_DEACTIVATED", "Agency", agencyId);
+  await prisma.session.updateMany({
+    where: { user: { agencyId }, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+  await recordManagementAudit(
+    context,
+    agencyId,
+    "AGENCY_DEACTIVATED",
+    "Agency",
+    agencyId,
+  );
   return updated;
 }
 
@@ -430,7 +486,9 @@ export async function listBranches(
 
   const where: Prisma.BranchWhereInput = {
     agencyId,
-    ...(isBranchScoped(context) ? { id: context.branchId ?? "__missing__" } : {}),
+    ...(isBranchScoped(context)
+      ? { id: context.branchId ?? "__missing__" }
+      : {}),
     ...(status && status !== "ALL" ? { status } : {}),
     ...searchClause,
   };
@@ -442,7 +500,13 @@ export async function listBranches(
       skip: (page - 1) * limit,
       take: limit,
       orderBy: { updatedAt: "desc" },
-      include: { _count: { select: { users: true } }, users: { where: { status: "ACTIVE", role: { code: "BRANCH_ADMIN" } }, select: { id: true, firstName: true, lastName: true } } },
+      include: {
+        _count: { select: { users: true } },
+        users: {
+          where: { status: "ACTIVE", role: { code: "BRANCH_ADMIN" } },
+          select: { id: true, firstName: true, lastName: true },
+        },
+      },
     }),
   ]);
 
@@ -461,7 +525,14 @@ export async function listBranches(
 export async function getBranch(context: AuthContext, branchId: string) {
   const branch = await prisma.branch.findUnique({
     where: { id: branchId },
-    include: { agency: true, _count: { select: { users: true } }, users: { where: { status: "ACTIVE", role: { code: "BRANCH_ADMIN" } }, select: { id: true, firstName: true, lastName: true } } },
+    include: {
+      agency: true,
+      _count: { select: { users: true } },
+      users: {
+        where: { status: "ACTIVE", role: { code: "BRANCH_ADMIN" } },
+        select: { id: true, firstName: true, lastName: true },
+      },
+    },
   });
   if (!branch) {
     const error = new Error("Branch not found") as Error & {
@@ -491,11 +562,13 @@ export async function createBranch(
     status?: RecordStatus;
   },
 ) {
-
-  if (!["SUPER_ADMIN", "AGENCY_ADMIN"].includes(context.role)) teamError("Only agency owners can manage branches");
+  if (!["SUPER_ADMIN", "AGENCY_ADMIN"].includes(context.role))
+    teamError("Only agency owners can manage branches");
   ensureAgencyAccess(context, agencyId);
   if (isBranchScoped(context)) {
-    const error = new Error("Branch-scoped users cannot create branches") as Error & { statusCode?: number; code?: string };
+    const error = new Error(
+      "Branch-scoped users cannot create branches",
+    ) as Error & { statusCode?: number; code?: string };
     error.statusCode = 403;
     error.code = "FORBIDDEN";
     throw error;
@@ -538,7 +611,14 @@ export async function createBranch(
         status: data.status ?? RecordStatus.ACTIVE,
       },
     });
-    await recordManagementAudit(context, agencyId, "BRANCH_CREATED", "Branch", created.id, { code: created.code, name: created.name });
+    await recordManagementAudit(
+      context,
+      agencyId,
+      "BRANCH_CREATED",
+      "Branch",
+      created.id,
+      { code: created.code, name: created.name },
+    );
     return created;
   } catch (error) {
     if (
@@ -571,8 +651,8 @@ export async function updateBranch(
     status: RecordStatus;
   }>,
 ) {
-
-  if (!["SUPER_ADMIN", "AGENCY_ADMIN"].includes(context.role)) teamError("Only agency owners can manage branches");
+  if (!["SUPER_ADMIN", "AGENCY_ADMIN"].includes(context.role))
+    teamError("Only agency owners can manage branches");
   const branch = await prisma.branch.findUnique({ where: { id: branchId } });
   if (!branch) {
     const error = new Error("Branch not found") as Error & {
@@ -596,17 +676,31 @@ export async function updateBranch(
   if (data.country !== undefined) nextData.country = data.country ?? null;
   if (data.status !== undefined) nextData.status = data.status;
 
-
   try {
     const updated = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Agency" WHERE id = ${branch.agencyId} FOR UPDATE`;
-      if (data.status === RecordStatus.INACTIVE) await assertBranchHasNoActiveOwner(tx, branchId);
-      const result = await tx.branch.update({ where: { id: branchId }, data: nextData });
       if (data.status === RecordStatus.INACTIVE)
-        await tx.session.updateMany({ where: { user: { branchId }, revokedAt: null }, data: { revokedAt: new Date() } });
+        await assertBranchHasNoActiveOwner(tx, branchId);
+      const result = await tx.branch.update({
+        where: { id: branchId },
+        data: nextData,
+      });
+      if (data.status === RecordStatus.INACTIVE)
+        await tx.session.updateMany({
+          where: { user: { branchId }, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
       return result;
     });
-    await recordManagementAudit(context, branch.agencyId, "BRANCH_UPDATED", "Branch", branchId, { changedFields: Object.keys(data) }, branchId);
+    await recordManagementAudit(
+      context,
+      branch.agencyId,
+      "BRANCH_UPDATED",
+      "Branch",
+      branchId,
+      { changedFields: Object.keys(data) },
+      branchId,
+    );
     return updated;
   } catch (error) {
     if (
@@ -625,7 +719,8 @@ export async function updateBranch(
 }
 
 export async function deactivateBranch(context: AuthContext, branchId: string) {
-  if (!["SUPER_ADMIN", "AGENCY_ADMIN"].includes(context.role)) teamError("Only agency owners can manage branches");
+  if (!["SUPER_ADMIN", "AGENCY_ADMIN"].includes(context.role))
+    teamError("Only agency owners can manage branches");
   const branch = await prisma.branch.findUnique({ where: { id: branchId } });
   if (!branch) {
     const error = new Error("Branch not found") as Error & {
@@ -640,11 +735,25 @@ export async function deactivateBranch(context: AuthContext, branchId: string) {
   const updated = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "Agency" WHERE id = ${branch.agencyId} FOR UPDATE`;
     await assertBranchHasNoActiveOwner(tx, branchId);
-    const result = await tx.branch.update({ where: { id: branchId }, data: { status: RecordStatus.INACTIVE } });
-    await tx.session.updateMany({ where: { user: { branchId }, revokedAt: null }, data: { revokedAt: new Date() } });
+    const result = await tx.branch.update({
+      where: { id: branchId },
+      data: { status: RecordStatus.INACTIVE },
+    });
+    await tx.session.updateMany({
+      where: { user: { branchId }, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
     return result;
   });
-  await recordManagementAudit(context, branch.agencyId, "BRANCH_DEACTIVATED", "Branch", branchId, { code: branch.code }, branchId);
+  await recordManagementAudit(
+    context,
+    branch.agencyId,
+    "BRANCH_DEACTIVATED",
+    "Branch",
+    branchId,
+    { code: branch.code },
+    branchId,
+  );
   return updated;
 }
 
@@ -657,7 +766,6 @@ export async function listAgents(
     branchStatus?: RecordStatus | "ALL";
   },
 ) {
-
   assertTeamManager(context);
   const page = Number(query.page ?? 1);
   const limit = Number(query.limit ?? 20);
@@ -665,9 +773,17 @@ export async function listAgents(
   const status = normalizeStatus(
     (query.status ?? query.branchStatus) as string | undefined,
   );
-  const branchId = isBranchScoped(context) ? context.branchId ?? "__missing__" : query.branchId;
-  if (isBranchScoped(context) && query.branchId && query.branchId !== context.branchId) {
-    const error = new Error("You can only view agents in your assigned branch") as Error & { statusCode?: number; code?: string };
+  const branchId = isBranchScoped(context)
+    ? (context.branchId ?? "__missing__")
+    : query.branchId;
+  if (
+    isBranchScoped(context) &&
+    query.branchId &&
+    query.branchId !== context.branchId
+  ) {
+    const error = new Error(
+      "You can only view agents in your assigned branch",
+    ) as Error & { statusCode?: number; code?: string };
     error.statusCode = 403;
     error.code = "FORBIDDEN";
     throw error;
@@ -676,7 +792,15 @@ export async function listAgents(
   ensureAgencyAccess(context, agencyId);
   const where: Prisma.UserWhereInput = {
     agencyId,
-    role: context.role === "BRANCH_ADMIN" ? { code: "AGENT" } : { OR: [{ code: { in: ["AGENT", "BRANCH_ADMIN", "AGENCY_ADMIN"] } }, { agencyId, isSystem: false }] },
+    role:
+      context.role === "BRANCH_ADMIN"
+        ? { code: "AGENT" }
+        : {
+            OR: [
+              { code: { in: ["AGENT", "BRANCH_ADMIN", "AGENCY_ADMIN"] } },
+              { agencyId, isSystem: false },
+            ],
+          },
     ...(status && status !== "ALL" ? { status } : {}),
     ...(branchId ? { branchId } : {}),
     ...(search
@@ -733,7 +857,12 @@ export async function listAgents(
 export async function getAgent(context: AuthContext, agentId: string) {
   const agent = await prisma.user.findUnique({
     where: { id: agentId },
-    include: { agency: true, branch: true, personalDetails: true, role: { include: { permissions: { include: { permission: true } } } } },
+    include: {
+      agency: true,
+      branch: true,
+      personalDetails: true,
+      role: { include: { permissions: { include: { permission: true } } } },
+    },
   });
   if (!agent) {
     const error = new Error("Agent not found") as Error & {
@@ -755,7 +884,14 @@ export async function getAgent(context: AuthContext, agentId: string) {
   }
   ensureBranchAccess(context, agent.agencyId, agent.branchId);
   assertManagedMember(context, agent, false);
-  return { ...agent, passwordHash: undefined, role: { ...agent.role, name: standardRoleNames[agent.role.code] ?? agent.role.name } };
+  return {
+    ...agent,
+    passwordHash: undefined,
+    role: {
+      ...agent.role,
+      name: standardRoleNames[agent.role.code] ?? agent.role.name,
+    },
+  };
 }
 
 export async function createAgent(
@@ -786,13 +922,17 @@ export async function createAgent(
 
   if (isBranchScoped(context)) {
     if (!context.branchId) {
-      const error = new Error("Your account is not assigned to a branch") as Error & { statusCode?: number; code?: string };
+      const error = new Error(
+        "Your account is not assigned to a branch",
+      ) as Error & { statusCode?: number; code?: string };
       error.statusCode = 403;
       error.code = "FORBIDDEN";
       throw error;
     }
     if (data.branchId && data.branchId !== context.branchId) {
-      const error = new Error("You can only assign agents to your branch") as Error & { statusCode?: number; code?: string };
+      const error = new Error(
+        "You can only assign agents to your branch",
+      ) as Error & { statusCode?: number; code?: string };
       error.statusCode = 403;
       error.code = "FORBIDDEN";
       throw error;
@@ -814,7 +954,15 @@ export async function createAgent(
   }
 
   const role = data.roleId
-    ? await prisma.role.findFirst({ where: { id: data.roleId, OR: [{ code: { in: ["AGENT", "BRANCH_ADMIN", "AGENCY_ADMIN"] } }, { agencyId, isSystem: false }] } })
+    ? await prisma.role.findFirst({
+        where: {
+          id: data.roleId,
+          OR: [
+            { code: { in: ["AGENT", "BRANCH_ADMIN", "AGENCY_ADMIN"] } },
+            { agencyId, isSystem: false },
+          ],
+        },
+      })
     : await prisma.role.findUnique({ where: { code: "AGENT" } });
   if (!role) {
     const error = new Error("Employee role is not configured") as Error & {
@@ -849,7 +997,15 @@ export async function createAgent(
       },
       include: { role: true, agency: true, branch: true },
     });
-    await recordManagementAudit(context, agencyId, "USER_CREATED", "User", user.id, { roleId: role.id }, user.branchId);
+    await recordManagementAudit(
+      context,
+      agencyId,
+      "USER_CREATED",
+      "User",
+      user.id,
+      { roleId: role.id },
+      user.branchId,
+    );
     if (!hasExplicitPassword) {
       const token = randomBytes(32).toString("hex");
       await prisma.invitation.create({
@@ -882,7 +1038,11 @@ export async function createAgent(
         loginUrl: `${environment.WEB_URL}/auth/login`,
       }).catch((error) => console.error("Team welcome email failed", error));
     }
-    return { ...user, passwordHash: undefined, invitationSent: !hasExplicitPassword };
+    return {
+      ...user,
+      passwordHash: undefined,
+      invitationSent: !hasExplicitPassword,
+    };
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -939,17 +1099,28 @@ export async function updateAgent(
   assertManagedMember(context, agent);
 
   if (data.email && data.email.trim().toLowerCase() !== agent.email) {
-    const existing = await prisma.user.findUnique({ where: { email: data.email.trim().toLowerCase() }, select: { id: true } });
+    const existing = await prisma.user.findUnique({
+      where: { email: data.email.trim().toLowerCase() },
+      select: { id: true },
+    });
     if (existing && existing.id !== agentId) {
-      const error = new Error("This email address is already in use") as Error & { statusCode?: number; code?: string };
+      const error = new Error(
+        "This email address is already in use",
+      ) as Error & { statusCode?: number; code?: string };
       error.statusCode = 409;
       error.code = "CONFLICT";
       throw error;
     }
   }
 
-  if (isBranchScoped(context) && data.branchId !== undefined && data.branchId !== context.branchId) {
-    const error = new Error("You can only assign agents to your branch") as Error & { statusCode?: number; code?: string };
+  if (
+    isBranchScoped(context) &&
+    data.branchId !== undefined &&
+    data.branchId !== context.branchId
+  ) {
+    const error = new Error(
+      "You can only assign agents to your branch",
+    ) as Error & { statusCode?: number; code?: string };
     error.statusCode = 403;
     error.code = "FORBIDDEN";
     throw error;
@@ -958,10 +1129,18 @@ export async function updateAgent(
   let roleId: string | undefined;
   if (data.roleId) {
     const role = await prisma.role.findFirst({
-      where: { id: data.roleId, OR: [{ code: { in: ["AGENT", "BRANCH_ADMIN", "AGENCY_ADMIN"] } }, { agencyId: agent.agencyId, isSystem: false }] },
+      where: {
+        id: data.roleId,
+        OR: [
+          { code: { in: ["AGENT", "BRANCH_ADMIN", "AGENCY_ADMIN"] } },
+          { agencyId: agent.agencyId, isSystem: false },
+        ],
+      },
     });
     if (!role) {
-      const error = new Error("Role does not belong to this agency") as Error & { statusCode?: number; code?: string };
+      const error = new Error(
+        "Role does not belong to this agency",
+      ) as Error & { statusCode?: number; code?: string };
       error.statusCode = 400;
       error.code = "INVALID_REQUEST";
       throw error;
@@ -970,53 +1149,101 @@ export async function updateAgent(
     roleId = role.id;
   }
 
-  const nextRole = roleId ? await prisma.role.findUniqueOrThrow({ where: { id: roleId } }) : agent.role;
-  if (nextRole.isSystem || nextRole.scope === "BRANCH" || data.branchId !== undefined)
-    await assertActiveBranch(agent.agencyId, data.branchId !== undefined ? data.branchId : agent.branchId);
+  const nextRole = roleId
+    ? await prisma.role.findUniqueOrThrow({ where: { id: roleId } })
+    : agent.role;
+  if (
+    nextRole.isSystem ||
+    nextRole.scope === "BRANCH" ||
+    data.branchId !== undefined
+  )
+    await assertActiveBranch(
+      agent.agencyId,
+      data.branchId !== undefined ? data.branchId : agent.branchId,
+    );
 
   const updated = await prisma.$transaction(async (tx) => {
-    const liveMember = await tx.user.findUniqueOrThrow({ where: { id: agentId }, include: { role: true } });
-    assertManagedMember(context, liveMember);
-    await protectLastOwner(tx, agent.agencyId!, agentId, { roleCode: nextRole.code, status: data.status });
-    const result = await tx.user.update({
-    where: { id: agentId },
-    data: {
-      ...(data.firstName !== undefined
-        ? { firstName: data.firstName.trim() }
-        : {}),
-      ...(data.lastName !== undefined
-        ? { lastName: data.lastName.trim() }
-        : {}),
-      ...(data.email !== undefined && data.email.trim().toLowerCase() !== agent.email
-        ? { email: data.email.trim().toLowerCase(), emailVerifiedAt: null }
-        : {}),
-      ...(data.phone !== undefined
-        ? { phone: data.phone?.trim() || null }
-        : {}),
-      ...(data.branchId !== undefined
-        ? { branchId: data.branchId ?? null }
-        : {}),
-      ...(data.status !== undefined ? { status: data.status } : {}),
-      ...(roleId ? { roleId } : {}),
-    },
-    include: { agency: true, branch: true, role: true },
+    const liveMember = await tx.user.findUniqueOrThrow({
+      where: { id: agentId },
+      include: { role: true },
     });
-    if (roleId || data.branchId !== undefined || data.status !== undefined || (data.email !== undefined && data.email.trim().toLowerCase() !== agent.email)) {
-      await tx.session.updateMany({ where: { userId: agentId, revokedAt: null }, data: { revokedAt: new Date() } });
-      await tx.invitation.updateMany({ where: { userId: agentId, acceptedAt: null }, data: { roleId: result.roleId, branchId: result.branchId } });
+    assertManagedMember(context, liveMember);
+    await protectLastOwner(tx, agent.agencyId!, agentId, {
+      roleCode: nextRole.code,
+      status: data.status,
+    });
+    const result = await tx.user.update({
+      where: { id: agentId },
+      data: {
+        ...(data.firstName !== undefined
+          ? { firstName: data.firstName.trim() }
+          : {}),
+        ...(data.lastName !== undefined
+          ? { lastName: data.lastName.trim() }
+          : {}),
+        ...(data.email !== undefined &&
+        data.email.trim().toLowerCase() !== agent.email
+          ? { email: data.email.trim().toLowerCase(), emailVerifiedAt: null }
+          : {}),
+        ...(data.phone !== undefined
+          ? { phone: data.phone?.trim() || null }
+          : {}),
+        ...(data.branchId !== undefined
+          ? { branchId: data.branchId ?? null }
+          : {}),
+        ...(data.status !== undefined ? { status: data.status } : {}),
+        ...(roleId ? { roleId } : {}),
+      },
+      include: { agency: true, branch: true, role: true },
+    });
+    if (
+      roleId ||
+      data.branchId !== undefined ||
+      data.status !== undefined ||
+      (data.email !== undefined &&
+        data.email.trim().toLowerCase() !== agent.email)
+    ) {
+      await tx.session.updateMany({
+        where: { userId: agentId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      await tx.invitation.updateMany({
+        where: { userId: agentId, acceptedAt: null },
+        data: { roleId: result.roleId, branchId: result.branchId },
+      });
     }
     return result;
   });
   if (roleId) {
-    await recordManagementAudit(context, agent.agencyId, "USER_ROLE_ASSIGNED", "User", updated.id, { roleId }, updated.branchId);
+    await recordManagementAudit(
+      context,
+      agent.agencyId,
+      "USER_ROLE_ASSIGNED",
+      "User",
+      updated.id,
+      { roleId },
+      updated.branchId,
+    );
   }
   const changedFields = Object.keys(data).filter((key) => key !== "roleId");
-  if (changedFields.length) await recordManagementAudit(context, agent.agencyId, "USER_UPDATED", "User", updated.id, { changedFields }, updated.branchId);
+  if (changedFields.length)
+    await recordManagementAudit(
+      context,
+      agent.agencyId,
+      "USER_UPDATED",
+      "User",
+      updated.id,
+      { changedFields },
+      updated.branchId,
+    );
   return { ...updated, passwordHash: undefined };
 }
 
 export async function deactivateAgent(context: AuthContext, agentId: string) {
-  const agent = await prisma.user.findUnique({ where: { id: agentId }, include: { role: true } });
+  const agent = await prisma.user.findUnique({
+    where: { id: agentId },
+    include: { role: true },
+  });
   if (!agent) {
     const error = new Error("Agent not found") as Error & {
       statusCode?: number;
@@ -1038,20 +1265,52 @@ export async function deactivateAgent(context: AuthContext, agentId: string) {
   ensureBranchAccess(context, agent.agencyId, agent.branchId);
   assertManagedMember(context, agent);
   const updated = await prisma.$transaction(async (tx) => {
-    const liveMember = await tx.user.findUniqueOrThrow({ where: { id: agentId }, include: { role: true } });
+    const liveMember = await tx.user.findUniqueOrThrow({
+      where: { id: agentId },
+      include: { role: true },
+    });
     assertManagedMember(context, liveMember);
-    await protectLastOwner(tx, agent.agencyId!, agentId, { status: "INACTIVE" });
-    const result = await tx.user.update({ where: { id: agentId }, data: { status: RecordStatus.INACTIVE } });
-    await tx.session.updateMany({ where: { userId: agentId, revokedAt: null }, data: { revokedAt: new Date() } });
+    await protectLastOwner(tx, agent.agencyId!, agentId, {
+      status: "INACTIVE",
+    });
+    const result = await tx.user.update({
+      where: { id: agentId },
+      data: { status: RecordStatus.INACTIVE },
+    });
+    await tx.session.updateMany({
+      where: { userId: agentId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
     return result;
   });
-  await recordManagementAudit(context, agent.agencyId, "USER_DEACTIVATED", "User", agentId, {}, agent.branchId);
+  await recordManagementAudit(
+    context,
+    agent.agencyId,
+    "USER_DEACTIVATED",
+    "User",
+    agentId,
+    {},
+    agent.branchId,
+  );
   return { ...updated, passwordHash: undefined };
 }
 
 export const agencyListSchema = { page: 1, limit: 20 } as const;
 
-async function assertBranchHasNoActiveOwner(tx: Prisma.TransactionClient, branchId: string) {
-  const owners = await tx.user.count({ where: { branchId, status: RecordStatus.ACTIVE, role: { code: "AGENCY_ADMIN" } } });
-  if (owners) teamError("Move the agency owner to an active branch before deactivating this branch", 400);
+async function assertBranchHasNoActiveOwner(
+  tx: Prisma.TransactionClient,
+  branchId: string,
+) {
+  const owners = await tx.user.count({
+    where: {
+      branchId,
+      status: RecordStatus.ACTIVE,
+      role: { code: "AGENCY_ADMIN" },
+    },
+  });
+  if (owners)
+    teamError(
+      "Move the agency owner to an active branch before deactivating this branch",
+      400,
+    );
 }

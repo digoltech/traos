@@ -40,7 +40,14 @@ export function Button({
       disabled={loading || props.disabled}
       aria-busy={loading || undefined}
     >
-      {loading ? <><span className="button-spinner" aria-hidden="true" />{loadingLabel ? t(loadingLabel) : children}</> : children}
+      {loading ? (
+        <>
+          <span className="button-spinner" aria-hidden="true" />
+          {loadingLabel ? t(loadingLabel) : children}
+        </>
+      ) : (
+        children
+      )}
     </button>
   );
 }

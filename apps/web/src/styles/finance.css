@@ -86,11 +86,20 @@
   background: #dc2626 !important;
 }
 
-.finance-tier-row > label { min-width: 0; }
-.finance-tier-row input { width: 100%; min-width: 0; }
+.finance-tier-row > label {
+  min-width: 0;
+}
+.finance-tier-row input {
+  width: 100%;
+  min-width: 0;
+}
 @media (max-width: 560px) {
-  .finance-tier-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .finance-tier-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @media (max-width: 380px) {
-  .finance-tier-row { grid-template-columns: minmax(0, 1fr); }
+  .finance-tier-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

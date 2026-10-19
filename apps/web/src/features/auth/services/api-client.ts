@@ -15,29 +15,102 @@ import type {
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
 
-export type PlatformReportSection = "bookings" | "revenue" | "buses" | "routes" | "branches" | "agents" | "occupancy";
-export type PlatformReportFilters = { section: PlatformReportSection; from: string; to: string; timezone: string; agencyId?: string; branchId?: string; tripType?: "TRANSPORT" | "TOUR"; page?: number; limit?: number };
-export type PlatformReportMoney = { currency: string; grossBooked: number; payments: number; refunds: number; netCollections: number };
+export type PlatformReportSection =
+  | "bookings"
+  | "revenue"
+  | "buses"
+  | "routes"
+  | "branches"
+  | "agents"
+  | "occupancy";
+export type PlatformReportFilters = {
+  section: PlatformReportSection;
+  from: string;
+  to: string;
+  timezone: string;
+  agencyId?: string;
+  branchId?: string;
+  tripType?: "TRANSPORT" | "TOUR";
+  page?: number;
+  limit?: number;
+};
+export type PlatformReportMoney = {
+  currency: string;
+  grossBooked: number;
+  payments: number;
+  refunds: number;
+  netCollections: number;
+};
 export type PlatformReport = {
   section: PlatformReportSection;
-  summary: { bookings: number; confirmed: number; cancellations: number; trips: number; sold: number; capacity: number; occupancyPercent: number | null; active: number; inactive: number; currencies: PlatformReportMoney[] };
-  rows: { id: string; name: string; agencyName: string | null; branchName: string | null; status: string; bookings: number; confirmed: number; cancellations: number; trips: number; sold: number; capacity: number; occupancyPercent: number | null; currencies: PlatformReportMoney[] }[];
-  trend: { day: string; currency: string; bookings: number; payments: number; refunds: number; netCollections: number; sold: number; capacity: number; occupancyPercent: number | null }[];
+  summary: {
+    bookings: number;
+    confirmed: number;
+    cancellations: number;
+    trips: number;
+    sold: number;
+    capacity: number;
+    occupancyPercent: number | null;
+    active: number;
+    inactive: number;
+    currencies: PlatformReportMoney[];
+  };
+  rows: {
+    id: string;
+    name: string;
+    agencyName: string | null;
+    branchName: string | null;
+    status: string;
+    bookings: number;
+    confirmed: number;
+    cancellations: number;
+    trips: number;
+    sold: number;
+    capacity: number;
+    occupancyPercent: number | null;
+    currencies: PlatformReportMoney[];
+  }[];
+  trend: {
+    day: string;
+    currency: string;
+    bookings: number;
+    payments: number;
+    refunds: number;
+    netCollections: number;
+    sold: number;
+    capacity: number;
+    occupancyPercent: number | null;
+  }[];
   meta: { page: number; limit: number; total: number };
 };
 function platformReportQuery(filters: PlatformReportFilters) {
   const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== "") query.set(key, String(value));
+  for (const [key, value] of Object.entries(filters))
+    if (value !== undefined && value !== "") query.set(key, String(value));
   return query.toString();
 }
-export function getPlatformReport(filters: PlatformReportFilters, signal?: AbortSignal) {
-  return request<PlatformReport>(`/api/admin/reports?${platformReportQuery(filters)}`, { signal });
+export function getPlatformReport(
+  filters: PlatformReportFilters,
+  signal?: AbortSignal,
+) {
+  return request<PlatformReport>(
+    `/api/admin/reports?${platformReportQuery(filters)}`,
+    { signal },
+  );
 }
 export function getPlatformReportOptions(agencyId?: string) {
-  return request<{ agencies: { id: string; name: string }[]; branches: { id: string; name: string }[] }>(`/api/admin/reports/options${agencyId ? `?agencyId=${encodeURIComponent(agencyId)}` : ""}`);
+  return request<{
+    agencies: { id: string; name: string }[];
+    branches: { id: string; name: string }[];
+  }>(
+    `/api/admin/reports/options${agencyId ? `?agencyId=${encodeURIComponent(agencyId)}` : ""}`,
+  );
 }
 export async function downloadPlatformReport(filters: PlatformReportFilters) {
-  const response = await fetch(`${apiUrl}/api/admin/reports/export.csv?${platformReportQuery(filters)}`, { credentials: "include" });
+  const response = await fetch(
+    `${apiUrl}/api/admin/reports/export.csv?${platformReportQuery(filters)}`,
+    { credentials: "include" },
+  );
   if (!response.ok) throw new Error("Unable to export report");
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement("a");
@@ -48,10 +121,20 @@ export async function downloadPlatformReport(filters: PlatformReportFilters) {
 }
 
 export type PrivacyRequestRecord = {
-  id: string; type: "ACCESS" | "ERASURE"; status: "PENDING" | "VERIFIED" | "COMPLETED" | "RETAINED" | "REJECTED";
-  subjectName: string; contactEmail: string | null; contactPhone: string | null; bookingPnr: string | null;
-  reason: string | null; reviewNote: string | null; agencyId: string | null; userId: string | null;
-  createdAt: string; verifiedAt: string | null; completedAt: string | null;
+  id: string;
+  type: "ACCESS" | "ERASURE";
+  status: "PENDING" | "VERIFIED" | "COMPLETED" | "RETAINED" | "REJECTED";
+  subjectName: string;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  bookingPnr: string | null;
+  reason: string | null;
+  reviewNote: string | null;
+  agencyId: string | null;
+  userId: string | null;
+  createdAt: string;
+  verifiedAt: string | null;
+  completedAt: string | null;
 };
 
 type ApiResponse<T> =
@@ -62,11 +145,18 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(`${apiUrl}${path}`, {
     ...options,
     credentials: "include",
-    headers: { ...(options?.body ? { "Content-Type": "application/json" } : {}), ...options?.headers },
+    headers: {
+      ...(options?.body ? { "Content-Type": "application/json" } : {}),
+      ...options?.headers,
+    },
   });
   const payload = (await response.json()) as ApiResponse<T>;
   if (!response.ok || !payload.success)
-    throw new Error(payload.success ? localizeApiError("UNKNOWN", "Request failed") : localizeApiError(payload.error.code, payload.error.message));
+    throw new Error(
+      payload.success
+        ? localizeApiError("UNKNOWN", "Request failed")
+        : localizeApiError(payload.error.code, payload.error.message),
+    );
   return payload.data;
 }
 
@@ -116,35 +206,80 @@ export function verifyEmail(token: string) {
 }
 
 export function resendEmailVerification() {
-  return request<{ sent: boolean }>("/api/auth/verify-email/resend", { method: "POST" });
+  return request<{ sent: boolean }>("/api/auth/verify-email/resend", {
+    method: "POST",
+  });
 }
 export function subscribeNewsletter(email: string) {
-  return request<{ sent: boolean }>("/api/newsletter/subscribe", { method: "POST", body: JSON.stringify({ email }) });
+  return request<{ sent: boolean }>("/api/newsletter/subscribe", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
 }
 export function confirmNewsletter(token: string) {
-  return request<{ confirmed: boolean }>("/api/newsletter/confirm", { method: "POST", body: JSON.stringify({ token }) });
+  return request<{ confirmed: boolean }>("/api/newsletter/confirm", {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
 }
 export function unsubscribeNewsletter(token: string) {
-  return request<{ unsubscribed: boolean }>("/api/newsletter/unsubscribe", { method: "POST", body: JSON.stringify({ token }) });
+  return request<{ unsubscribed: boolean }>("/api/newsletter/unsubscribe", {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
 }
-export function sendContactInquiry(input: { name: string; email: string; subject: string; message: string }) {
-  return request<{ received: boolean }>("/api/contact", { method: "POST", body: JSON.stringify(input) });
+export function sendContactInquiry(input: {
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+}) {
+  return request<{ received: boolean }>("/api/contact", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
 }
 
-export function submitPublicPrivacyRequest(input: { type: "ACCESS" | "ERASURE"; subjectName: string; contactEmail?: string; contactPhone?: string; bookingPnr: string; reason?: string }) {
-  return request<{ id: string }>("/api/privacy/public-requests", { method: "POST", body: JSON.stringify(input) });
+export function submitPublicPrivacyRequest(input: {
+  type: "ACCESS" | "ERASURE";
+  subjectName: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  bookingPnr: string;
+  reason?: string;
+}) {
+  return request<{ id: string }>("/api/privacy/public-requests", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
 }
-export function submitStaffPrivacyRequest(input: { type: "ACCESS" | "ERASURE"; reason?: string }) {
-  return request<{ id: string; status: string }>("/api/privacy/requests", { method: "POST", body: JSON.stringify(input) });
+export function submitStaffPrivacyRequest(input: {
+  type: "ACCESS" | "ERASURE";
+  reason?: string;
+}) {
+  return request<{ id: string; status: string }>("/api/privacy/requests", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
 }
 export function getPrivacyRequests() {
   return request<PrivacyRequestRecord[]>("/api/privacy/requests");
 }
-export function reviewPrivacyRequest(id: string, action: "VERIFY" | "REJECT" | "RETAIN" | "COMPLETE", note: string) {
-  return request<PrivacyRequestRecord>(`/api/privacy/requests/${encodeURIComponent(id)}/review`, { method: "POST", body: JSON.stringify({ action, note }) });
+export function reviewPrivacyRequest(
+  id: string,
+  action: "VERIFY" | "REJECT" | "RETAIN" | "COMPLETE",
+  note: string,
+) {
+  return request<PrivacyRequestRecord>(
+    `/api/privacy/requests/${encodeURIComponent(id)}/review`,
+    { method: "POST", body: JSON.stringify({ action, note }) },
+  );
 }
 export async function downloadPrivacyExport(id: string) {
-  const response = await fetch(`${apiUrl}/api/privacy/requests/${encodeURIComponent(id)}/export`, { credentials: "include" });
+  const response = await fetch(
+    `${apiUrl}/api/privacy/requests/${encodeURIComponent(id)}/export`,
+    { credentials: "include" },
+  );
   if (!response.ok) throw new Error("Unable to export this request");
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);
@@ -185,21 +320,49 @@ export function getCurrentUser() {
   return request<AuthUser>("/api/auth/me");
 }
 export type ProfileDetails = {
-  id: string; firstName: string; lastName: string; email: string; phone: string | null;
-  emailVerifiedAt: string | null; createdAt: string; pendingEmail: string | null;
-  role: { name: string }; branch: { name: string } | null;
-  agency: { name: string; email: string | null; phone: string | null; address: string | null; city: string | null; state: string | null; country: string | null } | null;
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string | null;
+  emailVerifiedAt: string | null;
+  createdAt: string;
+  pendingEmail: string | null;
+  role: { name: string };
+  branch: { name: string } | null;
+  agency: {
+    name: string;
+    email: string | null;
+    phone: string | null;
+    address: string | null;
+    city: string | null;
+    state: string | null;
+    country: string | null;
+  } | null;
 };
-export function getProfile() { return request<ProfileDetails>("/api/auth/profile"); }
-export function saveProfile(input: { firstName?: string; lastName?: string; phone?: string | null; agency?: ProfileDetails["agency"] }) {
-  return request<ProfileDetails>("/api/auth/profile", { method: "PATCH", body: JSON.stringify(input) });
+export function getProfile() {
+  return request<ProfileDetails>("/api/auth/profile");
+}
+export function saveProfile(input: {
+  firstName?: string;
+  lastName?: string;
+  phone?: string | null;
+  agency?: ProfileDetails["agency"];
+}) {
+  return request<ProfileDetails>("/api/auth/profile", {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
 }
 export function requestEmailChange(email: string, password: string) {
-  return request<{ pendingEmail: string }>("/api/auth/profile/email-change", { method: "POST", body: JSON.stringify({ email, password }) });
+  return request<{ pendingEmail: string }>("/api/auth/profile/email-change", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
 }
 export function getNotifications(cursor?: string) {
-  return request<
-    { items: {
+  return request<{
+    items: {
       id: string;
       userId: string | null;
       targetPath?: string | null;
@@ -211,8 +374,12 @@ export function getNotifications(cursor?: string) {
       readAt: string | null;
       bookingId: string | null;
       booking?: { pnr: string } | null;
-    }[]; nextCursor: string | null; unreadCount: number }
-  >(`/api/notifications${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`);
+    }[];
+    nextCursor: string | null;
+    unreadCount: number;
+  }>(
+    `/api/notifications${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+  );
 }
 export function getNotificationPreferences() {
   return request<NotificationPreferences>("/api/notifications/preferences");
@@ -229,10 +396,15 @@ export function markNotificationRead(id: string) {
   });
 }
 export function markNotificationUnread(id: string) {
-  return request<unknown>(`/api/notifications/${encodeURIComponent(id)}/unread`, { method: "POST" });
+  return request<unknown>(
+    `/api/notifications/${encodeURIComponent(id)}/unread`,
+    { method: "POST" },
+  );
 }
 export function deleteNotification(id: string) {
-  return request<unknown>(`/api/notifications/${encodeURIComponent(id)}`, { method: "DELETE" });
+  return request<unknown>(`/api/notifications/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
 }
 export function getAgencySettings() {
   return request<AgencyBranding>("/api/agency/settings");
@@ -365,42 +537,130 @@ export function getAuditLogs(filters: Record<string, string> = {}) {
     }[]
   >(`/api/audit-logs${query ? `?${query}` : ""}`);
 }
-export type WorkspaceRole = { id: string; code: string; name: string; scope: "PLATFORM" | "AGENCY" | "BRANCH"; isSystem: boolean; userCount: number; permissions: string[] };
-export type WorkspaceMember = { id: string; firstName: string; lastName: string; email: string; status: "ACTIVE" | "INACTIVE"; roleId: string; branchId: string | null; branchName: string | null };
-export type PermissionOption = { id: string; code: string; description: string };
+export type WorkspaceRole = {
+  id: string;
+  code: string;
+  name: string;
+  scope: "PLATFORM" | "AGENCY" | "BRANCH";
+  isSystem: boolean;
+  userCount: number;
+  permissions: string[];
+};
+export type WorkspaceMember = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  status: "ACTIVE" | "INACTIVE";
+  roleId: string;
+  branchId: string | null;
+  branchName: string | null;
+};
+export type PermissionOption = {
+  id: string;
+  code: string;
+  description: string;
+};
 export function getWorkspaceRoles(agencyId?: string) {
   const query = agencyId ? `?agencyId=${encodeURIComponent(agencyId)}` : "";
-  return request<{ roles: WorkspaceRole[]; permissions: PermissionOption[]; users: WorkspaceMember[] }>(`/api/agency/roles${query}`);
+  return request<{
+    roles: WorkspaceRole[];
+    permissions: PermissionOption[];
+    users: WorkspaceMember[];
+  }>(`/api/agency/roles${query}`);
 }
-export function assignWorkspaceRole(userId: string, roleId: string, agencyId?: string) {
-  return request<{ id: string; roleId: string }>(`/api/agency/roles/users/${encodeURIComponent(userId)}`, {
-    method: "PATCH", body: JSON.stringify({ roleId, agencyId }),
-  });
+export function assignWorkspaceRole(
+  userId: string,
+  roleId: string,
+  agencyId?: string,
+) {
+  return request<{ id: string; roleId: string }>(
+    `/api/agency/roles/users/${encodeURIComponent(userId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ roleId, agencyId }),
+    },
+  );
 }
-export function customizeWorkspaceMember(userId: string, input: { agencyId?: string; name: string; scope: "AGENCY" | "BRANCH"; permissions: string[] }) {
-  return request<{ id: string; roleId: string }>(`/api/agency/roles/users/${encodeURIComponent(userId)}/customize`, {
-    method: "POST", body: JSON.stringify(input),
-  });
+export function customizeWorkspaceMember(
+  userId: string,
+  input: {
+    agencyId?: string;
+    name: string;
+    scope: "AGENCY" | "BRANCH";
+    permissions: string[];
+  },
+) {
+  return request<{ id: string; roleId: string }>(
+    `/api/agency/roles/users/${encodeURIComponent(userId)}/customize`,
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    },
+  );
 }
-export function saveWorkspaceRole(input: { id?: string; agencyId?: string; name: string; scope: "AGENCY" | "BRANCH"; permissions: string[] }) {
-  return request<WorkspaceRole>(input.id ? `/api/agency/roles/${encodeURIComponent(input.id)}` : "/api/agency/roles", {
-    method: input.id ? "PATCH" : "POST", body: JSON.stringify(input),
-  });
+export function saveWorkspaceRole(input: {
+  id?: string;
+  agencyId?: string;
+  name: string;
+  scope: "AGENCY" | "BRANCH";
+  permissions: string[];
+}) {
+  return request<WorkspaceRole>(
+    input.id
+      ? `/api/agency/roles/${encodeURIComponent(input.id)}`
+      : "/api/agency/roles",
+    {
+      method: input.id ? "PATCH" : "POST",
+      body: JSON.stringify(input),
+    },
+  );
 }
 export function deleteWorkspaceRole(id: string, agencyId?: string) {
   const query = agencyId ? `?agencyId=${encodeURIComponent(agencyId)}` : "";
-  return request<{ deleted: boolean }>(`/api/agency/roles/${encodeURIComponent(id)}${query}`, { method: "DELETE" });
+  return request<{ deleted: boolean }>(
+    `/api/agency/roles/${encodeURIComponent(id)}${query}`,
+    { method: "DELETE" },
+  );
 }
 export type BulkEntity = "buses" | "drivers" | "routes" | "stops";
-export function previewBulkImport(entity: BulkEntity, rows: Record<string, string>[], agencyId?: string) {
-  return request<{ results: { row: number; ok: boolean; message: string }[]; valid: number; invalid: number }>(`/api/bulk/${entity}/import`, { method: "POST", body: JSON.stringify({ rows, agencyId, commit: false }) });
+export function previewBulkImport(
+  entity: BulkEntity,
+  rows: Record<string, string>[],
+  agencyId?: string,
+) {
+  return request<{
+    results: { row: number; ok: boolean; message: string }[];
+    valid: number;
+    invalid: number;
+  }>(`/api/bulk/${entity}/import`, {
+    method: "POST",
+    body: JSON.stringify({ rows, agencyId, commit: false }),
+  });
 }
-export function commitBulkImport(entity: BulkEntity, rows: Record<string, string>[], agencyId?: string) {
-  return request<{ results: { row: number; ok: boolean; message: string }[]; valid: number; invalid: number }>(`/api/bulk/${entity}/import`, { method: "POST", body: JSON.stringify({ rows, agencyId, commit: true }) });
+export function commitBulkImport(
+  entity: BulkEntity,
+  rows: Record<string, string>[],
+  agencyId?: string,
+) {
+  return request<{
+    results: { row: number; ok: boolean; message: string }[];
+    valid: number;
+    invalid: number;
+  }>(`/api/bulk/${entity}/import`, {
+    method: "POST",
+    body: JSON.stringify({ rows, agencyId, commit: true }),
+  });
 }
-export async function fetchBulkCsv(entity: BulkEntity, kind: "template" | "export", agencyId?: string) {
+export async function fetchBulkCsv(
+  entity: BulkEntity,
+  kind: "template" | "export",
+  agencyId?: string,
+) {
   const query = agencyId ? `?agencyId=${encodeURIComponent(agencyId)}` : "";
-  const response = await fetch(`${apiUrl}/api/bulk/${entity}/${kind}${query}`, { credentials: "include" });
+  const response = await fetch(`${apiUrl}/api/bulk/${entity}/${kind}${query}`, {
+    credentials: "include",
+  });
   if (!response.ok) throw new Error("Unable to download CSV");
   return response.text();
 }
@@ -415,10 +675,22 @@ export function getAgencies(search = "", status = "") {
     `/api/agencies?limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}`,
   );
 }
-export type ManagementRecord = Record<string, unknown> & { id: string; agencyId?: string; status: string; name?: string; firstName?: string; lastName?: string; branch?: Branch | null; role?: WorkspaceRole | null };
-export function getAgency(id: string) { return request<ManagementRecord>(`/api/agencies/${encodeURIComponent(id)}`); }
-export function getAgent(id: string) { return request<ManagementRecord>(`/api/agents/${encodeURIComponent(id)}`); }
-
+export type ManagementRecord = Record<string, unknown> & {
+  id: string;
+  agencyId?: string;
+  status: string;
+  name?: string;
+  firstName?: string;
+  lastName?: string;
+  branch?: Branch | null;
+  role?: WorkspaceRole | null;
+};
+export function getAgency(id: string) {
+  return request<ManagementRecord>(`/api/agencies/${encodeURIComponent(id)}`);
+}
+export function getAgent(id: string) {
+  return request<ManagementRecord>(`/api/agents/${encodeURIComponent(id)}`);
+}
 
 export function createAgency(data: {
   name: string;
@@ -447,7 +719,19 @@ export function getBranches(agencyId: string, search = "", status = "") {
   );
 }
 export function getBranch(id: string) {
-  return request<Branch & { email?: string | null; phone?: string | null; address?: string | null; city?: string | null; state?: string | null; country?: string | null; status: string; agency: { name: string }; _count: { users: number } }>(`/api/branches/${id}`);
+  return request<
+    Branch & {
+      email?: string | null;
+      phone?: string | null;
+      address?: string | null;
+      city?: string | null;
+      state?: string | null;
+      country?: string | null;
+      status: string;
+      agency: { name: string };
+      _count: { users: number };
+    }
+  >(`/api/branches/${id}`);
 }
 
 export function createBranch(
@@ -470,13 +754,25 @@ export function deactivateBranch(id: string) {
   return request<unknown>(`/api/branches/${id}`, { method: "DELETE" });
 }
 
-export function getAgents(agencyId: string, search = "", status = "", branchId = "") {
+export function getAgents(
+  agencyId: string,
+  search = "",
+  status = "",
+  branchId = "",
+) {
   return request<unknown[]>(
     `/api/agencies/${agencyId}/agents?limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}&branchId=${encodeURIComponent(branchId)}`,
   );
 }
 export function getFinancePeople(agencyId: string) {
-  return request<{ id: string; firstName: string; lastName: string; branchId: string | null }[]>(`/api/finance/people?agencyId=${encodeURIComponent(agencyId)}`);
+  return request<
+    {
+      id: string;
+      firstName: string;
+      lastName: string;
+      branchId: string | null;
+    }[]
+  >(`/api/finance/people?agencyId=${encodeURIComponent(agencyId)}`);
 }
 
 export function createAgent(
@@ -569,7 +865,14 @@ export type Trip = {
   id: string;
   type: "TRANSPORT" | "TOUR";
   capacity?: number | null;
-  itinerary?: { id?: string; sequence: number; place: string; arrivalTime: string; departureTime: string; notes?: string | null }[];
+  itinerary?: {
+    id?: string;
+    sequence: number;
+    place: string;
+    arrivalTime: string;
+    departureTime: string;
+    notes?: string | null;
+  }[];
   _count?: { bookings: number };
   tripCode: string;
   travelDate: string;
@@ -622,16 +925,46 @@ export function getSeatAvailability(tripId: string) {
   return request<SeatAvailability>(`/api/bookings/trips/${tripId}/seats`);
 }
 export function getTourAvailability(tripId: string) {
-  return request<{ trip: Trip; availablePlaces: number; pricing: { taxRate: number; gstAfterDiscount: boolean }; discountCap: { type: "FIXED" | "PERCENTAGE"; value: number } }>(`/api/bookings/tours/${tripId}/availability`);
+  return request<{
+    trip: Trip;
+    availablePlaces: number;
+    pricing: { taxRate: number; gstAfterDiscount: boolean };
+    discountCap: { type: "FIXED" | "PERCENTAGE"; value: number };
+  }>(`/api/bookings/tours/${tripId}/availability`);
 }
-export function createTourHold(tripId: string, quantity: number, holdToken?: string) {
-  return request<{ holdToken: string; expiresAt: string }>("/api/bookings/tours/holds", { method: "POST", body: JSON.stringify({ tripId, quantity, holdToken }) });
+export function createTourHold(
+  tripId: string,
+  quantity: number,
+  holdToken?: string,
+) {
+  return request<{ holdToken: string; expiresAt: string }>(
+    "/api/bookings/tours/holds",
+    { method: "POST", body: JSON.stringify({ tripId, quantity, holdToken }) },
+  );
 }
 export function releaseTourHold(token: string) {
-  return request<{ released: boolean }>(`/api/bookings/tours/holds/${token}`, { method: "DELETE" });
+  return request<{ released: boolean }>(`/api/bookings/tours/holds/${token}`, {
+    method: "DELETE",
+  });
 }
-export function confirmTourBooking(data: { tripId: string; holdToken: string; idempotencyKey: string; passengers: BookingPassengerInput[]; discountType?: "FIXED" | "PERCENTAGE"; discountValue?: number; initialPayment?: { mode: "FULL" | "PARTIAL"; amount?: number; method: FinanceMethod; reference?: string } }) {
-  return request<BookingRecord>("/api/bookings/tours", { method: "POST", body: JSON.stringify(data) });
+export function confirmTourBooking(data: {
+  tripId: string;
+  holdToken: string;
+  idempotencyKey: string;
+  passengers: BookingPassengerInput[];
+  discountType?: "FIXED" | "PERCENTAGE";
+  discountValue?: number;
+  initialPayment?: {
+    mode: "FULL" | "PARTIAL";
+    amount?: number;
+    method: FinanceMethod;
+    reference?: string;
+  };
+}) {
+  return request<BookingRecord>("/api/bookings/tours", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
 }
 export function createSeatHold(
   tripId: string,
@@ -656,7 +989,12 @@ export function confirmBooking(data: {
   dropOffStopId: string;
   discountType?: "FIXED" | "PERCENTAGE";
   discountValue?: number;
-  initialPayment?: { mode: "FULL" | "PARTIAL"; amount?: number; method: FinanceMethod; reference?: string };
+  initialPayment?: {
+    mode: "FULL" | "PARTIAL";
+    amount?: number;
+    method: FinanceMethod;
+    reference?: string;
+  };
   passengers: BookingPassengerInput[];
 }) {
   return request<BookingRecord>("/api/bookings", {
@@ -707,7 +1045,13 @@ export function getFinanceReports(
   from?: string,
   to?: string,
   scope: Omit<FinanceFilters, "from" | "to"> = {},
-  pagination: { page?: number; limit?: number; search?: string; status?: string; timezone?: string } = {},
+  pagination: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    status?: string;
+    timezone?: string;
+  } = {},
   signal?: AbortSignal,
 ) {
   const query = financeQuery({ ...scope, from, to });
@@ -863,7 +1207,16 @@ export type BookingRecord = {
   cancellationRequest?: { status: "PENDING" | "APPROVED" | "REJECTED" } | null;
   currency: string;
   createdAt?: string;
-  agency?: { name: string; email?: string | null; phone?: string | null; address?: string | null; city?: string | null; state?: string | null; logoUrl?: string | null; brandColor?: string | null };
+  agency?: {
+    name: string;
+    email?: string | null;
+    phone?: string | null;
+    address?: string | null;
+    city?: string | null;
+    state?: string | null;
+    logoUrl?: string | null;
+    brandColor?: string | null;
+  };
   taxAmount?: number | string;
   cancellationFee?: number | string;
   payments?: { amount: number | string }[];
@@ -873,11 +1226,38 @@ export type BookingRecord = {
   totalAmount: number | string;
   passengers: BookingPassengerInput[];
   trip: Trip & { route: Route };
-  boardingStop: { id: string; name: string; city?: string | null; address?: string | null; estimatedMinutesFromOrigin?: number | null } | null;
-  dropOffStop: { id: string; name: string; city?: string | null; address?: string | null; estimatedMinutesFromOrigin?: number | null } | null;
+  boardingStop: {
+    id: string;
+    name: string;
+    city?: string | null;
+    address?: string | null;
+    estimatedMinutesFromOrigin?: number | null;
+  } | null;
+  dropOffStop: {
+    id: string;
+    name: string;
+    city?: string | null;
+    address?: string | null;
+    estimatedMinutesFromOrigin?: number | null;
+  } | null;
 };
-export type CustomerRecord = { id: string; firstName: string; lastName: string; phone: string; email: string | null; bookings: number; latestBooking: { pnr: string; status: string; createdAt: string; route: string } | null };
-export function getCustomers(params: { search?: string; page?: number; limit?: number } = {}) {
+export type CustomerRecord = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email: string | null;
+  bookings: number;
+  latestBooking: {
+    pnr: string;
+    status: string;
+    createdAt: string;
+    route: string;
+  } | null;
+};
+export function getCustomers(
+  params: { search?: string; page?: number; limit?: number } = {},
+) {
   const query = new URLSearchParams();
   if (params.search) query.set("search", params.search);
   if (params.page) query.set("page", String(params.page));
@@ -944,8 +1324,23 @@ export function getDrivers(params: Record<string, string | undefined> = {}) {
     `/api/drivers?${transportQuery({ limit: "20", ...params })}`,
   );
 }
-export function getDriver(id: string) { return request<Driver & { agencyId: string }>(`/api/drivers/${encodeURIComponent(id)}`); }
-export async function getStop(id: string) { const stop = await request<Stop & { routeId: string }>(`/api/stops/${encodeURIComponent(id)}`); const stops = await request<Stop[]>(`/api/routes/${encodeURIComponent(stop.routeId)}/stops`); return { ...stop, points: stops.find((item) => item.id === id)?.points ?? [] }; }
+export function getDriver(id: string) {
+  return request<Driver & { agencyId: string }>(
+    `/api/drivers/${encodeURIComponent(id)}`,
+  );
+}
+export async function getStop(id: string) {
+  const stop = await request<Stop & { routeId: string }>(
+    `/api/stops/${encodeURIComponent(id)}`,
+  );
+  const stops = await request<Stop[]>(
+    `/api/routes/${encodeURIComponent(stop.routeId)}/stops`,
+  );
+  return {
+    ...stop,
+    points: stops.find((item) => item.id === id)?.points ?? [],
+  };
+}
 export function createDriver(data: Record<string, unknown>) {
   return request<Driver>("/api/drivers", {
     method: "POST",
@@ -1021,12 +1416,40 @@ export function createTrip(data: Record<string, unknown>) {
     body: JSON.stringify(data),
   });
 }
-export type RecurringTripInput = { agencyId?: string; branchId: string; routeId: string; busId: string; driverId: string; tripCode: string; startDate: string; endDate: string; weekdays: number[]; departureTime: string; arrivalTime: string; fare?: number };
+export type RecurringTripInput = {
+  agencyId?: string;
+  branchId: string;
+  routeId: string;
+  busId: string;
+  driverId: string;
+  tripCode: string;
+  startDate: string;
+  endDate: string;
+  weekdays: number[];
+  departureTime: string;
+  arrivalTime: string;
+  fare?: number;
+};
 export function previewRecurringTrips(data: RecurringTripInput) {
-  return request<{ date: string; tripCode: string; departureTime: string; arrivalTime: string; create: boolean; reason?: string }[]>("/api/trips/recurring/preview", { method: "POST", body: JSON.stringify(data) });
+  return request<
+    {
+      date: string;
+      tripCode: string;
+      departureTime: string;
+      arrivalTime: string;
+      create: boolean;
+      reason?: string;
+    }[]
+  >("/api/trips/recurring/preview", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
 }
 export function createRecurringTrips(data: RecurringTripInput) {
-  return request<{ created: Trip[]; skipped: { date: string; tripCode: string; reason: string }[] }>("/api/trips/recurring", { method: "POST", body: JSON.stringify(data) });
+  return request<{
+    created: Trip[];
+    skipped: { date: string; tripCode: string; reason: string }[];
+  }>("/api/trips/recurring", { method: "POST", body: JSON.stringify(data) });
 }
 export function updateTrip(id: string, data: Record<string, unknown>) {
   return request<Trip>(`/api/trips/${id}`, {
@@ -1038,12 +1461,108 @@ export function cancelTrip(id: string) {
   return request<Trip>(`/api/trips/${id}`, { method: "DELETE" });
 }
 
-export type UserPersonalDetails = { dateOfBirth: string | null; gender: string | null; jobTitle: string | null; address: string | null; city: string | null; state: string | null; country: string | null; emergencyContactName: string | null; emergencyContactPhone: string | null };
-export type TeamMemberProfile = { id: string; firstName: string; lastName: string; email: string; phone: string | null; status: string; agencyId: string; branchId: string | null; createdAt: string; updatedAt: string; emailVerifiedAt: string | null; onboardingCompleted: boolean; personalDetails: UserPersonalDetails | null; agency: { id: string; name: string; email?:string|null; phone?:string|null; address?:string|null; city?:string|null; state?:string|null; country?:string|null }; branch: { id:string; name:string; code:string; email?:string|null; phone?:string|null; address?:string|null; city?:string|null; state?:string|null; country?:string|null } | null; role: { id:string; code:string; name:string; scope:string; isSystem:boolean; permissions: {permission:{code:string;description:string}}[] } };
-export type UserDocument = {id:string;userId:string;label:string;documentType:string;fileName:string;mimeType:string;size:number;createdAt:string};
-export function getTeamMemberProfile(id:string) {return request<TeamMemberProfile>(`/api/agents/${encodeURIComponent(id)}`);}
-export function getUserDocuments(id:string) {return request<UserDocument[]>(`/api/agents/${encodeURIComponent(id)}/documents`);}
-export function readUserDocument(id:string, documentId:string) {return request<UserDocument & {dataUrl:string}>(`/api/agents/${encodeURIComponent(id)}/documents/${encodeURIComponent(documentId)}`);}
-export function uploadUserDocument(id:string,data:{label:string;documentType:string;fileName:string;mimeType:string;base64:string}) {return request<UserDocument>(`/api/agents/${encodeURIComponent(id)}/documents`,{method:"POST",body:JSON.stringify(data)});}
-export function deleteUserDocument(id:string,documentId:string) {return request<{deleted:boolean}>(`/api/agents/${encodeURIComponent(id)}/documents/${encodeURIComponent(documentId)}`,{method:"DELETE"});}
-export function saveUserPersonalDetails(id:string,data:UserPersonalDetails) {return request<UserPersonalDetails>(`/api/agents/${encodeURIComponent(id)}/personal-details`,{method:"PATCH",body:JSON.stringify(data)});}
+export type UserPersonalDetails = {
+  dateOfBirth: string | null;
+  gender: string | null;
+  jobTitle: string | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+};
+export type TeamMemberProfile = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string | null;
+  status: string;
+  agencyId: string;
+  branchId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  emailVerifiedAt: string | null;
+  onboardingCompleted: boolean;
+  personalDetails: UserPersonalDetails | null;
+  agency: {
+    id: string;
+    name: string;
+    email?: string | null;
+    phone?: string | null;
+    address?: string | null;
+    city?: string | null;
+    state?: string | null;
+    country?: string | null;
+  };
+  branch: {
+    id: string;
+    name: string;
+    code: string;
+    email?: string | null;
+    phone?: string | null;
+    address?: string | null;
+    city?: string | null;
+    state?: string | null;
+    country?: string | null;
+  } | null;
+  role: {
+    id: string;
+    code: string;
+    name: string;
+    scope: string;
+    isSystem: boolean;
+    permissions: { permission: { code: string; description: string } }[];
+  };
+};
+export type UserDocument = {
+  id: string;
+  userId: string;
+  label: string;
+  documentType: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  createdAt: string;
+};
+export function getTeamMemberProfile(id: string) {
+  return request<TeamMemberProfile>(`/api/agents/${encodeURIComponent(id)}`);
+}
+export function getUserDocuments(id: string) {
+  return request<UserDocument[]>(
+    `/api/agents/${encodeURIComponent(id)}/documents`,
+  );
+}
+export function readUserDocument(id: string, documentId: string) {
+  return request<UserDocument & { dataUrl: string }>(
+    `/api/agents/${encodeURIComponent(id)}/documents/${encodeURIComponent(documentId)}`,
+  );
+}
+export function uploadUserDocument(
+  id: string,
+  data: {
+    label: string;
+    documentType: string;
+    fileName: string;
+    mimeType: string;
+    base64: string;
+  },
+) {
+  return request<UserDocument>(
+    `/api/agents/${encodeURIComponent(id)}/documents`,
+    { method: "POST", body: JSON.stringify(data) },
+  );
+}
+export function deleteUserDocument(id: string, documentId: string) {
+  return request<{ deleted: boolean }>(
+    `/api/agents/${encodeURIComponent(id)}/documents/${encodeURIComponent(documentId)}`,
+    { method: "DELETE" },
+  );
+}
+export function saveUserPersonalDetails(id: string, data: UserPersonalDetails) {
+  return request<UserPersonalDetails>(
+    `/api/agents/${encodeURIComponent(id)}/personal-details`,
+    { method: "PATCH", body: JSON.stringify(data) },
+  );
+}

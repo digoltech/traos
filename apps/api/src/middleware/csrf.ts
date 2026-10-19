@@ -11,6 +11,11 @@ export const requireSameOrigin: RequestHandler = (request, response, next) => {
   if (!readCookie(request, AUTH_COOKIE)) return next();
   const origin = request.get("origin");
   if (origin !== new URL(environment.WEB_URL).origin)
-    return sendError(response, 403, "INVALID_ORIGIN", "Request origin is not allowed");
+    return sendError(
+      response,
+      403,
+      "INVALID_ORIGIN",
+      "Request origin is not allowed",
+    );
   return next();
 };

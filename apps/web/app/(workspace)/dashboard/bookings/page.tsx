@@ -15,7 +15,14 @@ export default async function Page({
       <PageHeader
         title="Bookings"
         description="Browse passenger bookings and open a ticket to manage its details."
-        action={<Link className="button button-secondary" href="/dashboard/bookings/find"><Search size={16} /> Find ticket</Link>}
+        action={
+          <Link
+            className="button button-secondary"
+            href="/dashboard/bookings/find"
+          >
+            <Search size={16} /> Find ticket
+          </Link>
+        }
       />
       <BookingHistory initialSearch={search} />
     </>

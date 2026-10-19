@@ -324,9 +324,7 @@
     display: block;
   }
   .metric-card strong {
-    font-family:
-      var(--font-mono),
-      monospace;
+    font-family: var(--font-mono), monospace;
   }
   .metric-card strong {
     font-size: 30px;

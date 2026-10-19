@@ -38,7 +38,9 @@ export function SubscriptionAdmin() {
       .then((rows) => setAgencies(rows as AgencyOption[]))
       .catch((cause) =>
         setError(
-          cause instanceof Error ? cause.message : localizeText("Unable to load agencies"),
+          cause instanceof Error
+            ? cause.message
+            : localizeText("Unable to load agencies"),
         ),
       );
   }, []);
@@ -67,7 +69,15 @@ export function SubscriptionAdmin() {
   }, [agencyId]);
   async function save() {
     if (!agencyId) return;
-    if (!(await confirm({ title: "Update subscription?", description: `${planName} · ${Number(price).toLocaleString()} · ${status}. This changes the agency subscription and access status.`, confirmLabel: "Save changes", destructive: status === "CANCELED" || status === "PAST_DUE" }))) return;
+    if (
+      !(await confirm({
+        title: "Update subscription?",
+        description: `${planName} · ${Number(price).toLocaleString()} · ${status}. This changes the agency subscription and access status.`,
+        confirmLabel: "Save changes",
+        destructive: status === "CANCELED" || status === "PAST_DUE",
+      }))
+    )
+      return;
     try {
       setSubscription(
         await updateAdminSubscription(agencyId, {
@@ -86,7 +96,15 @@ export function SubscriptionAdmin() {
   }
   async function createInvoice() {
     if (!agencyId) return;
-    if (!(await confirm({ title: "Create invoice?", description: `${description} · ${Number(invoiceAmount).toLocaleString()}. Confirm to issue this invoice to the selected agency.`, confirmLabel: "Create invoice", destructive: false }))) return;
+    if (
+      !(await confirm({
+        title: "Create invoice?",
+        description: `${description} · ${Number(invoiceAmount).toLocaleString()}. Confirm to issue this invoice to the selected agency.`,
+        confirmLabel: "Create invoice",
+        destructive: false,
+      }))
+    )
+      return;
     try {
       await createSubscriptionInvoice({
         agencyId,
@@ -96,18 +114,25 @@ export function SubscriptionAdmin() {
       setInvoices(await getSubscriptionInvoices(agencyId));
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : localizeText("Unable to create invoice"),
+        cause instanceof Error
+          ? cause.message
+          : localizeText("Unable to create invoice"),
       );
     }
   }
   return (
     <>
       <Card className="settings-card">
-        <p className="eyebrow"><Translate text={"SUPER ADMIN"} /></p>
-        <h2><Translate text={"Agency subscription management"} /></h2>
+        <p className="eyebrow">
+          <Translate text={"SUPER ADMIN"} />
+        </p>
+        <h2>
+          <Translate text={"Agency subscription management"} />
+        </h2>
         {error && <p role="alert">{error}</p>}
         <label>
-          <Translate text={"Agency"} /><select
+          <Translate text={"Agency"} />
+          <select
             value={agencyId}
             onChange={(e) => {
               const selected = e.target.value;
@@ -118,7 +143,9 @@ export function SubscriptionAdmin() {
               }
             }}
           >
-            <option value=""><Translate text={"Select agency"} /></option>
+            <option value="">
+              <Translate text={"Select agency"} />
+            </option>
             {agencies.map((agency) => (
               <option key={agency.id} value={agency.id}>
                 {agency.name}
@@ -129,25 +156,53 @@ export function SubscriptionAdmin() {
         {agencyId && (
           <>
             <div className="billing-overview">
-              <Card><span><small>Current plan</small><strong>{subscription?.planName ?? "No subscription"}</strong><em>{subscription?.status ?? ""}</em></span></Card>
-              <Card><span><small>Monthly price</small><strong>INR {formatDecimal(Number(subscription?.price ?? 0))}</strong><em>per billing month</em></span></Card>
-              <Card><span><small>Open invoices</small><strong>{invoices.filter((invoice) => invoice.status === "OPEN").length}</strong><em>{invoices.length} total invoices</em></span></Card>
+              <Card>
+                <span>
+                  <small>Current plan</small>
+                  <strong>{subscription?.planName ?? "No subscription"}</strong>
+                  <em>{subscription?.status ?? ""}</em>
+                </span>
+              </Card>
+              <Card>
+                <span>
+                  <small>Monthly price</small>
+                  <strong>
+                    INR {formatDecimal(Number(subscription?.price ?? 0))}
+                  </strong>
+                  <em>per billing month</em>
+                </span>
+              </Card>
+              <Card>
+                <span>
+                  <small>Open invoices</small>
+                  <strong>
+                    {
+                      invoices.filter((invoice) => invoice.status === "OPEN")
+                        .length
+                    }
+                  </strong>
+                  <em>{invoices.length} total invoices</em>
+                </span>
+              </Card>
             </div>
             {subscription?.requestedPlanName && (
               <p>
-                <Translate text={"Requested:"} />{" "}{subscription.requestedPlanName} <Translate text={"· INR"} />{" "}
+                <Translate text={"Requested:"} />{" "}
+                {subscription.requestedPlanName} <Translate text={"· INR"} />{" "}
                 {formatDecimal(Number(subscription.requestedPrice))}
               </p>
             )}
             <div className="subscription-admin-style-132">
               <label>
-                <Translate text={"Plan"} /><input
+                <Translate text={"Plan"} />
+                <input
                   value={planName}
                   onChange={(e) => setPlanName(e.target.value)}
                 />
               </label>
               <label>
-                <Translate text={"Price (INR)"} /><input
+                <Translate text={"Price (INR)"} />
+                <input
                   type="number"
                   min="0"
                   value={price}
@@ -155,33 +210,48 @@ export function SubscriptionAdmin() {
                 />
               </label>
               <label>
-                <Translate text={"Status"} /><select
+                <Translate text={"Status"} />
+                <select
                   value={status}
                   onChange={(e) =>
                     setStatus(e.target.value as SubscriptionContract["status"])
                   }
                 >
-                  <option value="TRIAL"><Translate text={"Trial"} /></option>
-                  <option value="ACTIVE"><Translate text={"Active"} /></option>
-                  <option value="PAST_DUE"><Translate text={"Past due"} /></option>
-                  <option value="CANCELED"><Translate text={"Canceled"} /></option>
+                  <option value="TRIAL">
+                    <Translate text={"Trial"} />
+                  </option>
+                  <option value="ACTIVE">
+                    <Translate text={"Active"} />
+                  </option>
+                  <option value="PAST_DUE">
+                    <Translate text={"Past due"} />
+                  </option>
+                  <option value="CANCELED">
+                    <Translate text={"Canceled"} />
+                  </option>
                 </select>
               </label>
             </div>
             <div className="subscription-admin-style-164">
-              <Button onClick={() => void save()}><Translate text={"Save subscription"} /></Button>
+              <Button onClick={() => void save()}>
+                <Translate text={"Save subscription"} />
+              </Button>
             </div>
             <hr className="subscription-admin-style-167" />
-            <h3><Translate text={"Create manual invoice"} /></h3>
+            <h3>
+              <Translate text={"Create manual invoice"} />
+            </h3>
             <div className="subscription-admin-style-169">
               <label>
-                <Translate text={"Description"} /><input
+                <Translate text={"Description"} />
+                <input
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                 />
               </label>
               <label>
-                <Translate text={"Amount (INR)"} /><input
+                <Translate text={"Amount (INR)"} />
+                <input
                   type="number"
                   min="0.01"
                   step="0.01"
@@ -192,11 +262,18 @@ export function SubscriptionAdmin() {
             </div>
             <div className="subscription-admin-style-188">
               <Button variant="secondary" onClick={() => void createInvoice()}>
-                <Translate text={"Create invoice"} /></Button>
+                <Translate text={"Create invoice"} />
+              </Button>
             </div>
-            <div className="billing-invoice-list">{invoices.map((invoice) => (
-              <div key={invoice.id}><strong>{invoice.number}</strong><span>{invoice.status}</span><b>INR {formatDecimal(Number(invoice.amount))}</b></div>
-            ))}</div>
+            <div className="billing-invoice-list">
+              {invoices.map((invoice) => (
+                <div key={invoice.id}>
+                  <strong>{invoice.number}</strong>
+                  <span>{invoice.status}</span>
+                  <b>INR {formatDecimal(Number(invoice.amount))}</b>
+                </div>
+              ))}
+            </div>
           </>
         )}
       </Card>

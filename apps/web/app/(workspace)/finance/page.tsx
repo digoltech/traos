@@ -1,2 +1,4 @@
-import { redirect } from 'next/navigation';
-export default function LegacyPage(){ redirect('/dashboard/finance'); }
+import { redirect } from "next/navigation";
+export default function LegacyPage() {
+  redirect("/dashboard/finance");
+}

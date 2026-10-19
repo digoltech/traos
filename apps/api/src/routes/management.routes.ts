@@ -17,7 +17,11 @@ import {
   updateAgentController,
   updateBranchController,
 } from "../controllers/management.controller.js";
-import { authenticate, requirePermission, requireTenantAccess } from "../middleware/auth.js";
+import {
+  authenticate,
+  requirePermission,
+  requireTenantAccess,
+} from "../middleware/auth.js";
 
 export const managementRouter = Router();
 
@@ -69,7 +73,9 @@ managementRouter.get(
   "/agencies/:agencyId/branches",
   authenticate,
   requirePermission("branch:read"),
-  requireTenantAccess((request) => ({ agencyId: passId(request.params.agencyId) })),
+  requireTenantAccess((request) => ({
+    agencyId: passId(request.params.agencyId),
+  })),
   listBranchesController,
 );
 managementRouter.get(
@@ -82,7 +88,9 @@ managementRouter.post(
   "/agencies/:agencyId/branches",
   authenticate,
   requirePermission("branch:create"),
-  requireTenantAccess((request) => ({ agencyId: passId(request.params.agencyId) })),
+  requireTenantAccess((request) => ({
+    agencyId: passId(request.params.agencyId),
+  })),
   createBranchController,
 );
 managementRouter.patch(
@@ -102,7 +110,9 @@ managementRouter.get(
   "/agencies/:agencyId/agents",
   authenticate,
   requirePermission("agent:read"),
-  requireTenantAccess((request) => ({ agencyId: passId(request.params.agencyId) })),
+  requireTenantAccess((request) => ({
+    agencyId: passId(request.params.agencyId),
+  })),
   listAgentsController,
 );
 managementRouter.get(
@@ -115,7 +125,9 @@ managementRouter.post(
   "/agencies/:agencyId/agents",
   authenticate,
   requirePermission("agent:create"),
-  requireTenantAccess((request) => ({ agencyId: passId(request.params.agencyId) })),
+  requireTenantAccess((request) => ({
+    agencyId: passId(request.params.agencyId),
+  })),
   createAgentController,
 );
 managementRouter.patch(

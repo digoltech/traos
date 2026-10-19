@@ -1,16 +1,32 @@
 "use client";
 
 import { cn } from "../lib/utils";
-import { createContext, useContext, useEffect, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
 import { useTranslations } from "../i18n/LocaleProvider";
 
-export type WorkspaceHeading = { title: string; description: string; action?: ReactNode };
-export const WorkspaceHeadingContext = createContext<Dispatch<SetStateAction<WorkspaceHeading | null>> | null>(null);
+export type WorkspaceHeading = {
+  title: string;
+  description: string;
+  action?: ReactNode;
+};
+export const WorkspaceHeadingContext = createContext<Dispatch<
+  SetStateAction<WorkspaceHeading | null>
+> | null>(null);
 
 function sameAction(left: ReactNode, right: ReactNode) {
   if (left === right) return true;
-  try { return JSON.stringify(left) === JSON.stringify(right); }
-  catch { return false; }
+  try {
+    return JSON.stringify(left) === JSON.stringify(right);
+  } catch {
+    return false;
+  }
 }
 
 export function PageHeader({
@@ -29,8 +45,16 @@ export function PageHeader({
   useEffect(() => {
     if (!setWorkspaceHeading) return;
     setWorkspaceHeading((current: WorkspaceHeading | null) => {
-      const next = { title: localizedTitle, description: localizedDescription, action };
-      return current?.title === localizedTitle && current.description === localizedDescription && sameAction(current.action, action) ? current : next;
+      const next = {
+        title: localizedTitle,
+        description: localizedDescription,
+        action,
+      };
+      return current?.title === localizedTitle &&
+        current.description === localizedDescription &&
+        sameAction(current.action, action)
+        ? current
+        : next;
     });
     return () => setWorkspaceHeading(null);
   }, [setWorkspaceHeading, localizedTitle, localizedDescription, action]);

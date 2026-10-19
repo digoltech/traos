@@ -1,7 +1,10 @@
 import { PrismaClient, RecordStatus } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { config as loadEnv } from "dotenv";
-import { standardRoleNames, standardRolePermissions } from "../packages/shared/src/team-access.js";
+import {
+  standardRoleNames,
+  standardRolePermissions,
+} from "../packages/shared/src/team-access.js";
 
 loadEnv({ path: [".env", "apps/api/.env"] });
 
@@ -60,11 +63,22 @@ const permissions = [
   "finance:settings",
 ];
 
-const builtinRoleCodes = ["SUPER_ADMIN", "AGENCY_ADMIN", "BRANCH_ADMIN", "AGENT"] as const;
+const builtinRoleCodes = [
+  "SUPER_ADMIN",
+  "AGENCY_ADMIN",
+  "BRANCH_ADMIN",
+  "AGENT",
+] as const;
 type BuiltinRoleCode = (typeof builtinRoleCodes)[number];
-const roleDefinitions = Object.fromEntries(builtinRoleCodes.map((code) => [code, {
-  name: standardRoleNames[code], permissions: standardRolePermissions[code] ?? permissions,
-}])) as Record<BuiltinRoleCode, { name: string; permissions: readonly string[] }>;
+const roleDefinitions = Object.fromEntries(
+  builtinRoleCodes.map((code) => [
+    code,
+    {
+      name: standardRoleNames[code],
+      permissions: standardRolePermissions[code] ?? permissions,
+    },
+  ]),
+) as Record<BuiltinRoleCode, { name: string; permissions: readonly string[] }>;
 
 async function main() {
   if (process.env.NODE_ENV === "production")
@@ -95,14 +109,24 @@ async function main() {
       where: { code },
       update: {
         name: definition.name,
-        scope: code === "SUPER_ADMIN" ? "PLATFORM" : code === "AGENT" || code === "BRANCH_ADMIN" ? "BRANCH" : "AGENCY",
+        scope:
+          code === "SUPER_ADMIN"
+            ? "PLATFORM"
+            : code === "AGENT" || code === "BRANCH_ADMIN"
+              ? "BRANCH"
+              : "AGENCY",
         isSystem: true,
         agencyId: null,
       },
       create: {
         code,
         name: definition.name,
-        scope: code === "SUPER_ADMIN" ? "PLATFORM" : code === "AGENT" || code === "BRANCH_ADMIN" ? "BRANCH" : "AGENCY",
+        scope:
+          code === "SUPER_ADMIN"
+            ? "PLATFORM"
+            : code === "AGENT" || code === "BRANCH_ADMIN"
+              ? "BRANCH"
+              : "AGENCY",
         isSystem: true,
       },
     });

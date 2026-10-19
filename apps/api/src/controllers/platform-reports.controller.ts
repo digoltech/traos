@@ -131,7 +131,11 @@ export async function platformReportCsv(request: Request, response: Response) {
     response.write(`\uFEFF${headers.map(csvCell).join(",")}\r\n`);
     let page = 1;
     while (true) {
-      const report = await getPlatformReportRows({ ...filters, page, limit: 100 });
+      const report = await getPlatformReportRows({
+        ...filters,
+        page,
+        limit: 100,
+      });
       for (const row of report.rows) {
         for (const money of row.currencies.length ? row.currencies : [null]) {
           const values = [

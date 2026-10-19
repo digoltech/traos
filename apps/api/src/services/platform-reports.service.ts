@@ -267,7 +267,12 @@ function entityRows(rows: RawRow[]) {
   }));
 }
 
-function loadReportRows(filters: ReportFilters, entities: Prisma.Sql, eventRows: Prisma.Sql, trips: Prisma.Sql) {
+function loadReportRows(
+  filters: ReportFilters,
+  entities: Prisma.Sql,
+  eventRows: Prisma.Sql,
+  trips: Prisma.Sql,
+) {
   const offset = (filters.page - 1) * filters.limit;
   const pageSql = Prisma.sql`LIMIT ${filters.limit} OFFSET ${offset}`;
   return prisma.$queryRaw<RawRow[]>(Prisma.sql`
@@ -295,7 +300,10 @@ export async function getPlatformReportRows(filters: ReportFilters) {
     loadReportRows(filters, entities, facts(filters), tripFacts(filters)),
     getReportEntityCount(filters),
   ]);
-  return { rows: entityRows(rows), meta: { page: filters.page, limit: filters.limit, total } };
+  return {
+    rows: entityRows(rows),
+    meta: { page: filters.page, limit: filters.limit, total },
+  };
 }
 
 export async function getPlatformReport(filters: ReportFilters) {

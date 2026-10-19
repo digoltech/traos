@@ -45,7 +45,19 @@ export const notifications = (req: Request, res: Response) =>
               sms: z.boolean(),
               whatsapp: z.boolean(),
               browser: z.boolean().optional(),
-              categories: z.partialRecord(z.enum(["bookings", "cancellationRequests", "cancellationResults", "trial", "subscriptionChanges", "payments"]), z.object({ email: z.boolean(), browser: z.boolean() })).optional(),
+              categories: z
+                .partialRecord(
+                  z.enum([
+                    "bookings",
+                    "cancellationRequests",
+                    "cancellationResults",
+                    "trial",
+                    "subscriptionChanges",
+                    "payments",
+                  ]),
+                  z.object({ email: z.boolean(), browser: z.boolean() }),
+                )
+                .optional(),
             })
             .parse(req.body),
         ),

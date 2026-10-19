@@ -94,7 +94,10 @@ function dayNumber(start: string, visit: string) {
 }
 function stayDays(start: string, end: string) {
   if (!start || !end) return 0;
-  return Math.max(1, Math.ceil((istTime(end).getTime() - istTime(start).getTime()) / 86400000));
+  return Math.max(
+    1,
+    Math.ceil((istTime(end).getTime() - istTime(start).getTime()) / 86400000),
+  );
 }
 
 export function TripWizard({ tripId }: { tripId?: string }) {
@@ -786,7 +789,9 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                         {stop.arrivalTime && draft.departureTime
                           ? ` · Day ${dayNumber(draft.departureTime, stop.arrivalTime)}`
                           : ""}
-                        {stop.arrivalTime && stop.departureTime ? ` · ${stayDays(stop.arrivalTime, stop.departureTime)} day(s)` : ""}
+                        {stop.arrivalTime && stop.departureTime
+                          ? ` · ${stayDays(stop.arrivalTime, stop.departureTime)} day(s)`
+                          : ""}
                       </strong>
                       <button
                         type="button"
@@ -928,7 +933,8 @@ export function TripWizard({ tripId }: { tripId?: string }) {
               stops.map((s, i) => (
                 <p key={i}>
                   Day {dayNumber(draft.departureTime, s.arrivalTime)} ·{" "}
-                  {s.place} · {s.arrivalTime} → {s.departureTime} · {stayDays(s.arrivalTime, s.departureTime)} day(s)
+                  {s.place} · {s.arrivalTime} → {s.departureTime} ·{" "}
+                  {stayDays(s.arrivalTime, s.departureTime)} day(s)
                 </p>
               ))}
             {Boolean(tripId && bookingCount && draft.type === "TOUR") && (

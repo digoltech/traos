@@ -22,13 +22,13 @@ Additional interaction checks covered the mobile navigation drawer, search resul
 
 An isolated mobile Lighthouse run on the production homepage scored **93/100**:
 
-| Metric | Result |
-| --- | --- |
-| First Contentful Paint | 1.4 seconds |
-| Largest Contentful Paint | 3.1 seconds |
-| Total Blocking Time | 40 milliseconds |
-| Cumulative Layout Shift | 0 |
-| Speed Index | 1.4 seconds |
+| Metric                   | Result          |
+| ------------------------ | --------------- |
+| First Contentful Paint   | 1.4 seconds     |
+| Largest Contentful Paint | 3.1 seconds     |
+| Total Blocking Time      | 40 milliseconds |
+| Cumulative Layout Shift  | 0               |
+| Speed Index              | 1.4 seconds     |
 
 These are local lab measurements, not a site-wide field score. LCP remains above the 2.5-second good threshold; production hosting, devices and actual data can change results. React Doctor reported five fewer performance warnings; broader component complexity warnings remain.
 

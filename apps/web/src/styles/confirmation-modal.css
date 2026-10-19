@@ -84,5 +84,15 @@
   }
 }
 
-.confirmation-modal .button-primary, .confirmation-modal .button-destructive { background: var(--teal); border-color: var(--teal); color: white; }
-.confirmation-modal .button-primary:hover, .confirmation-modal .button-destructive:hover { background: color-mix(in srgb, var(--teal) 85%, black); border-color: var(--teal); color: white; }
+.confirmation-modal .button-primary,
+.confirmation-modal .button-destructive {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: white;
+}
+.confirmation-modal .button-primary:hover,
+.confirmation-modal .button-destructive:hover {
+  background: color-mix(in srgb, var(--teal) 85%, black);
+  border-color: var(--teal);
+  color: white;
+}

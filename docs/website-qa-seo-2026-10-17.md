@@ -17,15 +17,15 @@ Local production browser baselines before these changes (synthetic, not field da
 
 These are editorial targets, not measured volume, keyword difficulty or current rankings. Each intent has one primary URL; related wording should read naturally in visible copy and metadata.
 
-| Primary page | Search intent and query examples | Product boundary |
-| --- | --- | --- |
-| `/` | Bus booking and travel agency management software in India | Agency-operated workspace, not a public ticket marketplace |
-| `/features/bus-booking-software` | Bus reservation software for travel agents; seat booking management; PNR lookup | Staff-booked trips and manually recorded payments; no OTA inventory claim |
-| `/features/travel-agency-management-software` | Multi-branch travel agency management software; branch team roles | Agency owner, branch admin and employee access |
-| `/features/bus-fleet-management-software` | Bus fleet and trip management software; bus seat layout software | Vehicle, operator, driver, route and seat-layout records; no GPS claim |
-| `/guides/bus-booking-workflow` | How an agency handles trip, seat, passenger and payment steps | Informational process guide that links to the booking feature |
-| `/guides/branch-team-permissions` | How travel agencies assign branch responsibilities | Informational access guide that links to agency management |
-| `/pricing` | Digol TravelOS plan availability | Avoid a published-price claim while the catalog is empty |
+| Primary page                                  | Search intent and query examples                                                | Product boundary                                                          |
+| --------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `/`                                           | Bus booking and travel agency management software in India                      | Agency-operated workspace, not a public ticket marketplace                |
+| `/features/bus-booking-software`              | Bus reservation software for travel agents; seat booking management; PNR lookup | Staff-booked trips and manually recorded payments; no OTA inventory claim |
+| `/features/travel-agency-management-software` | Multi-branch travel agency management software; branch team roles               | Agency owner, branch admin and employee access                            |
+| `/features/bus-fleet-management-software`     | Bus fleet and trip management software; bus seat layout software                | Vehicle, operator, driver, route and seat-layout records; no GPS claim    |
+| `/guides/bus-booking-workflow`                | How an agency handles trip, seat, passenger and payment steps                   | Informational process guide that links to the booking feature             |
+| `/guides/branch-team-permissions`             | How travel agencies assign branch responsibilities                              | Informational access guide that links to agency management                |
+| `/pricing`                                    | Digol TravelOS plan availability                                                | Avoid a published-price claim while the catalog is empty                  |
 
 Search-result review showed strong competition for broad India software terms. [BOS](https://bos.center/bus-booking-api-india) and [QwikBus](https://qwikbus.in/) emphasize OTA/operator distribution, while [TraviDesk](https://www.travidesk.com/) and [MoonTrip](https://moontrip.app/) address broader agency management. Digol's current, supportable distinction is its own branch-operated booking, fleet and finance workflow. These observations guided the India-specific wording added to the existing feature pages; they do not establish any keyword position.
 

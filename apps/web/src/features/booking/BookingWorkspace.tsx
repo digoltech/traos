@@ -102,7 +102,9 @@ export function BookingWorkspace({
   const [trips, setTrips] = useState<BookingTrip[]>([]);
   const [tourTrip, setTourTrip] = useState<BookingTrip | null>(null);
   const [citySuggestions, setCitySuggestions] = useState<string[]>([]);
-  const [activeCity, setActiveCity] = useState<"source" | "destination">("source");
+  const [activeCity, setActiveCity] = useState<"source" | "destination">(
+    "source",
+  );
   const [availability, setAvailability] = useState<SeatAvailability | null>(
     null,
   );
@@ -128,7 +130,9 @@ export function BookingWorkspace({
     const timer = window.setTimeout(() => {
       void fetch(`/api/india-cities?q=${encodeURIComponent(query.trim())}`)
         .then((response) => response.json())
-        .then((result: { cities: string[] }) => setCitySuggestions(result.cities))
+        .then((result: { cities: string[] }) =>
+          setCitySuggestions(result.cities),
+        )
         .catch(() => setCitySuggestions([]));
     }, 180);
     return () => window.clearTimeout(timer);
@@ -137,11 +141,22 @@ export function BookingWorkspace({
     if (step !== 0 || !date) return;
     let active = true;
     const timer = window.setTimeout(() => {
-      void searchBookingTrips({ source: source.trim(), destination: destination.trim(), date })
-        .then((results) => { if (active) setTrips(results); })
-        .catch(() => { if (active) setTrips([]); });
+      void searchBookingTrips({
+        source: source.trim(),
+        destination: destination.trim(),
+        date,
+      })
+        .then((results) => {
+          if (active) setTrips(results);
+        })
+        .catch(() => {
+          if (active) setTrips([]);
+        });
     }, 250);
-    return () => { active = false; window.clearTimeout(timer); };
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
   }, [source, destination, date, step]);
 
   useEffect(() => {
@@ -229,7 +244,10 @@ export function BookingWorkspace({
   }
   async function chooseTrip(trip: BookingTrip) {
     setError("");
-    if (trip.type === "TOUR") { setTourTrip(trip); return; }
+    if (trip.type === "TOUR") {
+      setTourTrip(trip);
+      return;
+    }
     if (!source.trim()) setSource(trip.route.source);
     if (!destination.trim()) setDestination(trip.route.destination);
     setSelectedSeats([]);
@@ -272,22 +290,42 @@ export function BookingWorkspace({
       setIdempotencyKey(crypto.randomUUID());
       const stops = availability.trip.route.stops;
       const matchesCity = (stop: (typeof stops)[number], city: string) =>
-        [stop.city, stop.name].some((value) => value?.toLocaleLowerCase().includes(city.trim().toLocaleLowerCase()));
+        [stop.city, stop.name].some((value) =>
+          value?.toLocaleLowerCase().includes(city.trim().toLocaleLowerCase()),
+        );
       setBoardingStopId(
-        (stops.find((stop) => matchesCity(stop, source) && stop.points.some((p) => p.pointType === "BOARDING" || p.pointType === "BOTH")) ?? stops.find((stop) =>
-          stop.points.some(
-            (p) => p.pointType === "BOARDING" || p.pointType === "BOTH",
-          ),
-        ))?.id ?? "",
+        (
+          stops.find(
+            (stop) =>
+              matchesCity(stop, source) &&
+              stop.points.some(
+                (p) => p.pointType === "BOARDING" || p.pointType === "BOTH",
+              ),
+          ) ??
+          stops.find((stop) =>
+            stop.points.some(
+              (p) => p.pointType === "BOARDING" || p.pointType === "BOTH",
+            ),
+          )
+        )?.id ?? "",
       );
       setDropOffStopId(
-        (stops.find((stop) => matchesCity(stop, destination) && stop.points.some((p) => p.pointType === "DROP_OFF" || p.pointType === "BOTH")) ?? [...stops]
-          .reverse()
-          .find((stop) =>
-            stop.points.some(
-              (p) => p.pointType === "DROP_OFF" || p.pointType === "BOTH",
-            ),
-          ))?.id ?? "",
+        (
+          stops.find(
+            (stop) =>
+              matchesCity(stop, destination) &&
+              stop.points.some(
+                (p) => p.pointType === "DROP_OFF" || p.pointType === "BOTH",
+              ),
+          ) ??
+          [...stops]
+            .reverse()
+            .find((stop) =>
+              stop.points.some(
+                (p) => p.pointType === "DROP_OFF" || p.pointType === "BOTH",
+              ),
+            )
+        )?.id ?? "",
       );
     } catch (cause) {
       setError(
@@ -403,7 +441,10 @@ export function BookingWorkspace({
     ) / 100;
   const totalFare =
     Math.round((Math.max(0, baseFare - discount) + tax) * 100) / 100;
-  if (tourTrip) return <TourBookingFlow selected={tourTrip} onBack={() => setTourTrip(null)} />;
+  if (tourTrip)
+    return (
+      <TourBookingFlow selected={tourTrip} onBack={() => setTourTrip(null)} />
+    );
   if (booking)
     return (
       <>
@@ -543,7 +584,11 @@ export function BookingWorkspace({
                   />
                 </label>
               </div>
-              <datalist id="booking-india-cities">{citySuggestions.map((city) => <option key={city} value={city} />)}</datalist>
+              <datalist id="booking-india-cities">
+                {citySuggestions.map((city) => (
+                  <option key={city} value={city} />
+                ))}
+              </datalist>
               <Button
                 type="submit"
                 disabled={loading || !source.trim() || !destination.trim()}
@@ -556,53 +601,77 @@ export function BookingWorkspace({
             </form>
           </Card>
         )}
-        {(step === 0 || step === 1) && trips.some((trip) => trip.availableSeats > 0) && (
-          <Card className={cn("management-card")}>
-            <h2>
-              <Translate text="Available trips" />
-            </h2>
-            {trips.filter((trip) => trip.availableSeats > 0).map((trip) => (
-              <div className="booking-bus-result" key={trip.id}>
-                <Bus size={19} />
-                <div>
-                  <p className="eyebrow">
-                    {trip.type === "TOUR" ? "Whole tour" : trip.bus?.operatorName || trip.bus?.busNumber}
-                  </p>
-                  <strong>
-                    {trip.route.source} → {trip.route.destination} ·{" "}
-                    {trip.type === "TOUR" ? trip.route.name : trip.bus?.busNumber}
-                  </strong>
-                  <span>
-                    {new Date(trip.departureTime).toLocaleTimeString(
-                      getFormattingLocale(),
-                      {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        timeZone: "Asia/Kolkata",
-                      },
-                    )}{" "}
-                    →{" "}
-                    {new Date(trip.arrivalTime).toLocaleTimeString(
-                      getFormattingLocale(),
-                      { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" },
-                    )}
-                    · {trip.type === "TOUR" ? "Complete tour" : trip.bus?.busType.replaceAll("_", " ")} ·{" "}
-                    {trip.availableSeats} <Translate text={trip.type === "TOUR" ? "places · ₹" : "seats · ₹"} />
-                    {formatDecimal(Number(trip.fare))}{" "}
-                    <Translate text={trip.type === "TOUR" ? "/ person" : "/ seat"} />
-                  </span>
-                </div>
-                <Button
-                  variant="secondary"
-                  disabled={saving || trip.availableSeats === 0}
-                  onClick={() => void chooseTrip(trip)}
-                >
-                  <Translate text={trip.type === "TOUR" ? "Book tour" : "Select bus"} /> <ArrowRight size={15} />
-                </Button>
-              </div>
-            ))}
-          </Card>
-        )}
+        {(step === 0 || step === 1) &&
+          trips.some((trip) => trip.availableSeats > 0) && (
+            <Card className={cn("management-card")}>
+              <h2>
+                <Translate text="Available trips" />
+              </h2>
+              {trips
+                .filter((trip) => trip.availableSeats > 0)
+                .map((trip) => (
+                  <div className="booking-bus-result" key={trip.id}>
+                    <Bus size={19} />
+                    <div>
+                      <p className="eyebrow">
+                        {trip.type === "TOUR"
+                          ? "Whole tour"
+                          : trip.bus?.operatorName || trip.bus?.busNumber}
+                      </p>
+                      <strong>
+                        {trip.route.source} → {trip.route.destination} ·{" "}
+                        {trip.type === "TOUR"
+                          ? trip.route.name
+                          : trip.bus?.busNumber}
+                      </strong>
+                      <span>
+                        {new Date(trip.departureTime).toLocaleTimeString(
+                          getFormattingLocale(),
+                          {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                            timeZone: "Asia/Kolkata",
+                          },
+                        )}{" "}
+                        →{" "}
+                        {new Date(trip.arrivalTime).toLocaleTimeString(
+                          getFormattingLocale(),
+                          {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                            timeZone: "Asia/Kolkata",
+                          },
+                        )}
+                        ·{" "}
+                        {trip.type === "TOUR"
+                          ? "Complete tour"
+                          : trip.bus?.busType.replaceAll("_", " ")}{" "}
+                        · {trip.availableSeats}{" "}
+                        <Translate
+                          text={
+                            trip.type === "TOUR" ? "places · ₹" : "seats · ₹"
+                          }
+                        />
+                        {formatDecimal(Number(trip.fare))}{" "}
+                        <Translate
+                          text={trip.type === "TOUR" ? "/ person" : "/ seat"}
+                        />
+                      </span>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      disabled={saving || trip.availableSeats === 0}
+                      onClick={() => void chooseTrip(trip)}
+                    >
+                      <Translate
+                        text={trip.type === "TOUR" ? "Book tour" : "Select bus"}
+                      />{" "}
+                      <ArrowRight size={15} />
+                    </Button>
+                  </div>
+                ))}
+            </Card>
+          )}
         {step === 2 && availability && (
           <Card className={cn("seat-layout-card")}>
             <div className={cn("card-heading")}>
@@ -621,13 +690,19 @@ export function BookingWorkspace({
                 }
               />
             </p>
-            <div className="booking-driver-cab"><Bus size={19} /><span>Front of bus · driver</span></div>
+            <div className="booking-driver-cab">
+              <Bus size={19} />
+              <span>Front of bus · driver</span>
+            </div>
             <div
               className={cn("seat-grid")}
               role="group"
               aria-label={"Seat selection for " + availability.trip.tripCode}
               style={{
-                gridTemplateColumns: availability.columns === 4 ? "repeat(2, minmax(50px, 1fr)) 28px repeat(2, minmax(50px, 1fr))" : `repeat(${availability.columns}, minmax(44px, 1fr))`,
+                gridTemplateColumns:
+                  availability.columns === 4
+                    ? "repeat(2, minmax(50px, 1fr)) 28px repeat(2, minmax(50px, 1fr))"
+                    : `repeat(${availability.columns}, minmax(44px, 1fr))`,
               }}
             >
               {availability.seats.map((seat, index) => {
@@ -654,7 +729,16 @@ export function BookingWorkspace({
                     className={cn(
                       `seat-button seat-${seat.type.toLowerCase().replaceAll("_", "-")} ${unavailable ? "seat-unavailable" : ""} ${selected ? "seat-selected" : ""}`,
                     )}
-                    style={availability.columns === 4 ? { gridColumn: index % 4 >= 2 ? index % 4 + 2 : index % 4 + 1 } : undefined}
+                    style={
+                      availability.columns === 4
+                        ? {
+                            gridColumn:
+                              index % 4 >= 2
+                                ? (index % 4) + 2
+                                : (index % 4) + 1,
+                          }
+                        : undefined
+                    }
                     onClick={() => toggleSeat(seat.name)}
                   >
                     <b>{unavailable ? "×" : selected ? "✓" : seat.name}</b>
@@ -1192,13 +1276,16 @@ export function BookingWorkspace({
             </form>
           </Card>
         )}
-        {step === 1 && searched && !trips.some((trip) => trip.availableSeats > 0) && !loading && (
-          <p className={cn("muted")}>
-            <Translate
-              text={"No buses found. Try another journey or travel date."}
-            />
-          </p>
-        )}
+        {step === 1 &&
+          searched &&
+          !trips.some((trip) => trip.availableSeats > 0) &&
+          !loading && (
+            <p className={cn("muted")}>
+              <Translate
+                text={"No buses found. Try another journey or travel date."}
+              />
+            </p>
+          )}
       </div>
       {!hideHistory && <BookingHistory />}
     </>

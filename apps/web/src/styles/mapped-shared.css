@@ -853,9 +853,7 @@
     text-align: right;
   }
   .step-number {
-    font-family:
-      var(--font-mono),
-      monospace;
+    font-family: var(--font-mono), monospace;
   }
   .hero-description,
   .text-link,
@@ -1543,9 +1541,7 @@
     display: none;
   }
   .preview-title b {
-    font-family:
-      var(--font-mono),
-      monospace;
+    font-family: var(--font-mono), monospace;
   }
   .preview-title b {
     font-size: 12px;
@@ -1648,9 +1644,7 @@
   }
   .hero-copy h1,
   .page-header h1 {
-    font-family:
-      var(--font-display),
-      sans-serif;
+    font-family: var(--font-display), sans-serif;
   }
   .page-header h1 {
     font-size: 32px;
@@ -1688,9 +1682,7 @@
     margin: 7px 0 3px;
   }
   .card h2 {
-    font-family:
-      var(--font-display),
-      sans-serif;
+    font-family: var(--font-display), sans-serif;
   }
   .layout-setup-heading h2 {
     font-size: 18px;
@@ -2321,14 +2313,10 @@
   }
   .preview-metrics strong,
   .preview-footer strong {
-    font-family:
-      var(--font-mono),
-      monospace;
+    font-family: var(--font-mono), monospace;
   }
   .brand strong {
-    font-family:
-      var(--font-display),
-      sans-serif;
+    font-family: var(--font-display), sans-serif;
   }
   .preview-trip-seats strong {
     font-size: 8px;

@@ -27,8 +27,14 @@ const dateTime = (value: string) =>
   }).format(new Date(value));
 function tourDay(start: string, visit: string) {
   const day = (value: string) => {
-    const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(value));
-    const number = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0);
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date(value));
+    const number = (type: string) =>
+      Number(parts.find((part) => part.type === type)?.value ?? 0);
     return Date.UTC(number("year"), number("month") - 1, number("day"));
   };
   return Math.max(1, Math.round((day(visit) - day(start)) / 86400000) + 1);
@@ -241,7 +247,8 @@ export function TourBookingFlow({
               <ol>
                 {selected.itinerary?.map((stop) => (
                   <li key={stop.id ?? stop.sequence}>
-                    Day {tourDay(selected.departureTime, stop.arrivalTime)} · <strong>{stop.place}</strong> · {dateTime(stop.arrivalTime)}{" "}
+                    Day {tourDay(selected.departureTime, stop.arrivalTime)} ·{" "}
+                    <strong>{stop.place}</strong> · {dateTime(stop.arrivalTime)}{" "}
                     to {dateTime(stop.departureTime)}
                     {stop.notes && <p>{stop.notes}</p>}
                   </li>

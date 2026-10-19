@@ -42,12 +42,17 @@ import { indexingEnabled, siteDescription, siteOrigin } from "../src/lib/seo";
 
 export const metadata: Metadata = {
   metadataBase: siteOrigin,
-  title: { default: "Bus Booking & Agency Management Software | Digol TravelOS", template: "%s | Digol TravelOS" },
+  title: {
+    default: "Bus Booking & Agency Management Software | Digol TravelOS",
+    template: "%s | Digol TravelOS",
+  },
   description: siteDescription,
   robots: { index: indexingEnabled, follow: true },
   verification: {
     google: process.env.GOOGLE_SITE_VERIFICATION,
-    other: process.env.BING_SITE_VERIFICATION ? { "msvalidate.01": process.env.BING_SITE_VERIFICATION } : undefined,
+    other: process.env.BING_SITE_VERIFICATION
+      ? { "msvalidate.01": process.env.BING_SITE_VERIFICATION }
+      : undefined,
   },
 };
 

@@ -17,10 +17,25 @@ bookingRouter.get("/customers", controller.customers);
 bookingRouter.get("/bookings", controller.list);
 bookingRouter.get("/bookings/summary", controller.summary);
 bookingRouter.get("/bookings/trips/:tripId/seats", controller.availability);
-bookingRouter.get("/bookings/tours/:tripId/availability", controller.tourAvailability);
-bookingRouter.post("/bookings/tours/holds", requirePermission("booking:create"), controller.tourHold);
-bookingRouter.delete("/bookings/tours/holds/:token", requirePermission("booking:create"), controller.releaseTourHold);
-bookingRouter.post("/bookings/tours", requirePermission("booking:create"), controller.confirmTour);
+bookingRouter.get(
+  "/bookings/tours/:tripId/availability",
+  controller.tourAvailability,
+);
+bookingRouter.post(
+  "/bookings/tours/holds",
+  requirePermission("booking:create"),
+  controller.tourHold,
+);
+bookingRouter.delete(
+  "/bookings/tours/holds/:token",
+  requirePermission("booking:create"),
+  controller.releaseTourHold,
+);
+bookingRouter.post(
+  "/bookings/tours",
+  requirePermission("booking:create"),
+  controller.confirmTour,
+);
 bookingRouter.post(
   "/bookings/holds",
   requirePermission("booking:create"),

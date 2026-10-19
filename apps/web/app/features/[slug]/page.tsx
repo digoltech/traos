@@ -5,12 +5,18 @@ import { MarketingContentPage } from "../../../src/features/marketing/MarketingC
 import { publicMetadata } from "../../../src/lib/seo";
 
 type Props = { params: Promise<{ slug: string }> };
-export function generateStaticParams() { return featurePages.map(({ slug }) => ({ slug })); }
+export function generateStaticParams() {
+  return featurePages.map(({ slug }) => ({ slug }));
+}
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const page = featurePages.find((entry) => entry.slug === slug);
   if (!page) notFound();
-  return publicMetadata({ title: page.title, description: page.description, path: `/features/${page.slug}` });
+  return publicMetadata({
+    title: page.title,
+    description: page.description,
+    path: `/features/${page.slug}`,
+  });
 }
 export default async function FeaturePage({ params }: Props) {
   const { slug } = await params;
