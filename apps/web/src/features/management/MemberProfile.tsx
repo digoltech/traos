@@ -37,6 +37,7 @@ import {
 } from "../../ui/RecordPage";
 import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
+import { RecordSkeleton } from "../../ui/Skeleton";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import "../../styles/member-profile.css";
 const personalFields = [
@@ -354,9 +355,7 @@ export function MemberProfile({
         </div>
       )}
       {loading ? (
-        <div className="state-message" role="status">
-          {t("Loading records...")}
-        </div>
+        <RecordSkeleton />
       ) : (
         member &&
         (editPersonal ? (

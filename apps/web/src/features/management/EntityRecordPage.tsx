@@ -21,6 +21,7 @@ import {
 import { useFormattingLocale } from "../../i18n/format-client";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { DataTable } from "../../ui/DataTable";
+import { RecordSkeleton } from "../../ui/Skeleton";
 import {
   isAgencyOwner,
   canManageTeam,
@@ -570,9 +571,7 @@ export function EntityRecordPage({
         </div>
       )}
       {loading ? (
-        <div className="state-message" role="status">
-          {t("Loading records...")}
-        </div>
+        <RecordSkeleton />
       ) : mode === "detail" ? (
         record && (
           <>

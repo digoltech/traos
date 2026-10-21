@@ -409,11 +409,48 @@ export function deleteNotification(id: string) {
 export function getAgencySettings() {
   return request<AgencyBranding>("/api/agency/settings");
 }
-export function saveAgencySettings(input: Omit<AgencyBranding, "id">) {
+export function saveAgencySettings(
+  input: Pick<
+    AgencyBranding,
+    | "name"
+    | "email"
+    | "phone"
+    | "address"
+    | "city"
+    | "state"
+    | "country"
+    | "gstNumber"
+    | "websiteUrl"
+    | "facebookUrl"
+    | "instagramUrl"
+    | "xUrl"
+    | "linkedinUrl"
+    | "logoUrl"
+    | "signatureUrl"
+  >,
+) {
   return request<AgencyBranding>("/api/agency/settings", {
     method: "PUT",
     body: JSON.stringify(input),
   });
+}
+export function uploadAgencyAsset(input: {
+  kind: "logo" | "signature";
+  mimeType: "image/png" | "image/jpeg" | "image/webp";
+  base64: string;
+}) {
+  return request<{ url: string }>("/api/agency/settings/assets", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+export function sendTestEmailNotification() {
+  return request<{ retryAfterSeconds: number }>(
+    "/api/notifications/test-email",
+    {
+      method: "POST",
+    },
+  );
 }
 export function requestBookingCancellation(id: string, reason: string) {
   return request<{ id: string; status: string }>(

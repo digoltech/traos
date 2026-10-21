@@ -19,6 +19,7 @@ import {
 } from "../auth/services/api-client";
 import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
+import { RecordSkeleton } from "../../ui/Skeleton";
 import { TicketView } from "./TicketView";
 import { TicketExportMenu } from "./TicketExportMenu";
 import {
@@ -181,9 +182,7 @@ export function BookingRecordPage({
         </div>
       )}
       {loading ? (
-        <div className="state-message" role="status">
-          {t("Loading bookings…")}
-        </div>
+        <RecordSkeleton />
       ) : (
         booking && (
           <>

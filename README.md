@@ -1,4 +1,4 @@
-# Digol TravelOS by Digol Tours
+# Digol TravelOS by Digol Tech
 
 A multi-tenant bus, tour, and travel management platform. The repository contains the Phase 1 foundation, Stage 2 booking flow, and Stage 3 finance features, including organization, fleet, route, stop, boarding/drop-off, trip, authentication, RBAC, tenant management, seat inventory, payments, cancellations, refunds, settlements, ledgers, reports, and exports.
 

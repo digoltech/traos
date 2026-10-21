@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getCustomers, type CustomerRecord } from "../auth/services/api-client";
 import { RecordFields, RecordPage, RecordSection } from "../../ui/RecordPage";
 import { useTranslations } from "../../i18n/LocaleProvider";
+import { RecordSkeleton } from "../../ui/Skeleton";
 
 export function CustomerRecordPage({ id }: { id: string }) {
   const customerId = decodeURIComponent(id);
@@ -81,9 +82,7 @@ export function CustomerRecordPage({ id }: { id: string }) {
         </div>
       )}
       {loading ? (
-        <div className="state-message" role="status">
-          {t("Loading records...")}
-        </div>
+        <RecordSkeleton />
       ) : (
         customer && (
           <>

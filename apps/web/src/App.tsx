@@ -10,6 +10,7 @@ import Link from "next/link";
 import { Brand } from "./ui/Brand";
 import { NotificationQuickView } from "./features/management/NotificationQuickView";
 import { LanguageSelector } from "./i18n/LanguageSelector";
+import { ThemeMenu } from "./ui/ThemeMenu";
 import { useTranslations } from "./i18n/LocaleProvider";
 import { Button } from "./ui/Button";
 import {
@@ -705,6 +706,7 @@ export function Shell({ children }: { children: ReactNode }) {
                       <span>{t("Language")}</span>
                       <LanguageSelector />
                     </div>
+                    <ThemeMenu />
                     <Link href="/dashboard/profile">
                       <UserRound size={16} /> {t("My profile")}
                     </Link>

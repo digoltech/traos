@@ -15,6 +15,7 @@ import {
   escapeHtml,
 } from "./email-templates.js";
 import { sendEmail } from "./email.service.js";
+import { decodeDocumentImage } from "./user-documents.service.js";
 import { queueDelivery } from "./notifications.service.js";
 import { queueNotificationEvent } from "./notification-events.js";
 import {
@@ -561,6 +562,13 @@ export async function getAgencySettings(context: AuthContext) {
       country: true,
       brandColor: true,
       logoUrl: true,
+      signatureUrl: true,
+      gstNumber: true,
+      websiteUrl: true,
+      facebookUrl: true,
+      instagramUrl: true,
+      xUrl: true,
+      linkedinUrl: true,
       currency: true,
       defaultFare: true,
     },
@@ -574,10 +582,18 @@ export async function updateAgencySettings(
     name: string;
     email?: string | null;
     phone?: string | null;
-    brandColor: string;
+    address?: string | null;
+    city?: string | null;
+    state?: string | null;
+    country?: string | null;
+    gstNumber?: string | null;
+    websiteUrl?: string | null;
+    facebookUrl?: string | null;
+    instagramUrl?: string | null;
+    xUrl?: string | null;
+    linkedinUrl?: string | null;
     logoUrl?: string | null;
-    currency: string;
-    defaultFare: number;
+    signatureUrl?: string | null;
   },
 ) {
   if (
@@ -585,25 +601,44 @@ export async function updateAgencySettings(
     !context.agencyId ||
     !context.permissions.includes("agency:update")
   )
-    fail(403, "FORBIDDEN", "Only agency owners can update agency branding");
+    fail(403, "FORBIDDEN", "Only agency owners can update agency settings");
   const updated = await prisma.agency.update({
     where: { id: context.agencyId },
     data: {
       name: input.name.trim(),
       email: input.email?.trim() || null,
       phone: input.phone?.trim() || null,
-      brandColor: input.brandColor,
+      address: input.address?.trim() || null,
+      city: input.city?.trim() || null,
+      state: input.state?.trim() || null,
+      country: input.country?.trim() || null,
+      gstNumber: input.gstNumber?.trim() || null,
+      websiteUrl: input.websiteUrl?.trim() || null,
+      facebookUrl: input.facebookUrl?.trim() || null,
+      instagramUrl: input.instagramUrl?.trim() || null,
+      xUrl: input.xUrl?.trim() || null,
+      linkedinUrl: input.linkedinUrl?.trim() || null,
       logoUrl: input.logoUrl?.trim() || null,
-      currency: input.currency,
-      defaultFare: input.defaultFare,
+      signatureUrl: input.signatureUrl?.trim() || null,
     },
     select: {
       id: true,
       name: true,
       email: true,
       phone: true,
-      brandColor: true,
+      address: true,
+      city: true,
+      state: true,
+      country: true,
+      gstNumber: true,
+      websiteUrl: true,
+      facebookUrl: true,
+      instagramUrl: true,
+      xUrl: true,
+      linkedinUrl: true,
       logoUrl: true,
+      signatureUrl: true,
+      brandColor: true,
       currency: true,
       defaultFare: true,
     },
@@ -616,6 +651,110 @@ export async function updateAgencySettings(
     context.agencyId,
   );
   return updated;
+}
+export async function uploadAgencyAsset(
+  context: AuthContext,
+  input: { kind: "logo" | "signature"; mimeType: string; base64: string },
+) {
+  if (
+    context.role !== "AGENCY_ADMIN" ||
+    !context.agencyId ||
+    !context.permissions.includes("agency:update")
+  )
+    fail(403, "FORBIDDEN", "Only agency owners can upload agency images");
+  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_STORAGE_BUCKET } =
+    environment;
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !SUPABASE_STORAGE_BUCKET)
+    fail(503, "NOT_CONFIGURED", "Agency image storage is not configured yet");
+  const content = decodeDocumentImage(input.mimeType, input.base64);
+  const objectPath = `${context.agencyId}/${input.kind}/${randomUUID()}`;
+  const objectUrl = `${SUPABASE_URL.replace(/\/$/, "")}/storage/v1/object/${encodeURIComponent(SUPABASE_STORAGE_BUCKET)}/${objectPath}`;
+  const response = await fetch(objectUrl, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+      apikey: SUPABASE_SERVICE_ROLE_KEY,
+      "Content-Type": input.mimeType,
+      "cache-control": "3600",
+    },
+    body: new Uint8Array(content),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok)
+    fail(
+      502,
+      "UPLOAD_FAILED",
+      "Image upload failed. Check the storage bucket configuration",
+    );
+  const url = `${SUPABASE_URL.replace(/\/$/, "")}/storage/v1/object/public/${encodeURIComponent(SUPABASE_STORAGE_BUCKET)}/${objectPath}`;
+  const publicResponse = await fetch(url, {
+    method: "GET",
+    signal: AbortSignal.timeout(10000),
+  });
+  await publicResponse.body?.cancel();
+  if (!publicResponse.ok)
+    fail(
+      502,
+      "BUCKET_NOT_PUBLIC",
+      "The storage bucket must allow public image reads",
+    );
+  await audit(
+    context,
+    context.agencyId,
+    "AGENCY_ASSET_UPLOADED",
+    "Agency",
+    context.agencyId,
+    { kind: input.kind },
+  );
+  return { url };
+}
+
+export async function sendTestEmailNotification(context: AuthContext) {
+  if (!environment.RESEND_API_KEY)
+    fail(503, "NOT_CONFIGURED", "Email delivery is not configured yet");
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - 120_000);
+  let reserved: boolean;
+  try {
+    await prisma.notificationTestCooldown.create({
+      data: { userId: context.userId, sentAt: now },
+    });
+    reserved = true;
+  } catch (cause) {
+    if (
+      !(cause instanceof Prisma.PrismaClientKnownRequestError) ||
+      cause.code !== "P2002"
+    )
+      throw cause;
+    const result = await prisma.notificationTestCooldown.updateMany({
+      where: { userId: context.userId, sentAt: { lte: cutoff } },
+      data: { sentAt: now },
+    });
+    reserved = result.count === 1;
+  }
+  if (!reserved)
+    fail(
+      429,
+      "RATE_LIMITED",
+      "Wait two minutes before sending another test email",
+    );
+  try {
+    await sendEmail({
+      to: context.email,
+      subject: "Your Digol TravelOS test notification",
+      text: "Email notifications are working for your account.",
+      html: emailLayout(
+        "Test notification",
+        "<p>Email notifications are working for your account.</p>",
+      ),
+    });
+  } catch (error) {
+    await prisma.notificationTestCooldown.deleteMany({
+      where: { userId: context.userId, sentAt: now },
+    });
+    throw error;
+  }
+  return { retryAfterSeconds: 120 };
 }
 export async function listAuditLogs(
   context: AuthContext,

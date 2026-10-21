@@ -216,44 +216,46 @@ export function ProfileWorkspace({
       )}
       <div className="profile-workspace">
         {feedback("page")}
-        <section className="profile-hero">
-          <div className="profile-hero-main">
-            <span className="profile-avatar-large">
-              {initials || <CircleUserRound size={34} />}
-            </span>
-            <div>
-              <span className="profile-kicker">
-                <Translate text={"YOUR ACCOUNT"} />
+        {!section && (
+          <section className="profile-hero">
+            <div className="profile-hero-main">
+              <span className="profile-avatar-large">
+                {initials || <CircleUserRound size={34} />}
               </span>
-              <h1>
-                <LocalizedValue
-                  value={
-                    profile
-                      ? `${profile.firstName} ${profile.lastName}`
-                      : "Loading profile…"
-                  }
-                />
-              </h1>
-              <p>{profile?.email ?? "Your platform account"}</p>
+              <div>
+                <span className="profile-kicker">
+                  <Translate text={"YOUR ACCOUNT"} />
+                </span>
+                <h1>
+                  <LocalizedValue
+                    value={
+                      profile
+                        ? `${profile.firstName} ${profile.lastName}`
+                        : "Loading profile…"
+                    }
+                  />
+                </h1>
+                <p>{profile?.email ?? "Your platform account"}</p>
+              </div>
+              {profile?.emailVerifiedAt && (
+                <span className="profile-verified">
+                  <ShieldCheck size={16} />{" "}
+                  <Translate text={"Verified account"} />
+                </span>
+              )}
             </div>
-            {profile?.emailVerifiedAt && (
-              <span className="profile-verified">
-                <ShieldCheck size={16} />{" "}
-                <Translate text={"Verified account"} />
+            <div className="profile-hero-foot">
+              <span>
+                <Building2 size={15} />{" "}
+                {profile?.agency?.name ?? "Digol TravelOS"}
               </span>
-            )}
-          </div>
-          <div className="profile-hero-foot">
-            <span>
-              <Building2 size={15} />{" "}
-              {profile?.agency?.name ?? "Digol TravelOS"}
-            </span>
-            <span>
-              <LockKeyhole size={15} />{" "}
-              {profile?.role.name ?? user?.roleName ?? "Member"}
-            </span>
-          </div>
-        </section>
+              <span>
+                <LockKeyhole size={15} />{" "}
+                {profile?.role.name ?? user?.roleName ?? "Member"}
+              </span>
+            </div>
+          </section>
+        )}
         <div
           className={`profile-layout ${section ? "profile-tab-layout" : ""}`}
         >

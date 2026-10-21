@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Bell, Check, MailOpen, Trash2 } from "lucide-react";
 import { Card } from "../../ui/Card";
 import { PageHeader } from "../../ui/PageHeader";
+import { SkeletonList } from "../../ui/Skeleton";
 import {
   getNotifications,
   markNotificationRead,
@@ -36,6 +37,7 @@ export function NotificationsPage({
     setLoading(false);
   }, [preferencesOnly]);
   useEffect(() => {
+    if (preferencesOnly) return;
     const refresh = () => {
       void load().catch(() => {
         setError("Unable to load notifications. Please retry.");
@@ -43,8 +45,12 @@ export function NotificationsPage({
       });
     };
     refresh();
-    const timer = window.setInterval(refresh, 30000);
+    const refreshWhenVisible = () => {
+      if (!document.hidden) refresh();
+    };
+    const timer = window.setInterval(refreshWhenVisible, 30000);
     window.addEventListener("notifications-changed", refresh);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
     const worker = (event: MessageEvent) => {
       if (event.data?.type === "notifications-changed") refresh();
     };
@@ -57,10 +63,11 @@ export function NotificationsPage({
     return () => {
       window.clearInterval(timer);
       window.removeEventListener("notifications-changed", refresh);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
       navigator.serviceWorker?.removeEventListener("message", worker);
       channel?.close();
     };
-  }, [load]);
+  }, [load, preferencesOnly]);
   async function update(item: Notice, action: "read" | "unread" | "delete") {
     setBusy(item.id);
     setError("");
@@ -130,11 +137,13 @@ export function NotificationsPage({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <Link href="/settings?tab=notifications">Notification settings</Link>
+        <Link href="/dashboard/settings?tab=notifications">
+          Notification settings
+        </Link>
       </div>
       {error && <p role="alert">{error}</p>}
       {loading ? (
-        <p role="status">Loading notifications…</p>
+        <SkeletonList rows={5} />
       ) : (
         <div className="notice-inbox-list">
           {visible.length ? (

@@ -22,6 +22,10 @@ stage4Router.use(
 stage4Router.get("/notifications", controller.notifications);
 stage4Router.get("/notifications/preferences", controller.preferences);
 stage4Router.put("/notifications/preferences", controller.notifications);
+stage4Router.post(
+  "/notifications/test-email",
+  controller.testEmailNotification,
+);
 stage4Router.post("/notifications/:id/read", controller.markRead);
 stage4Router.post("/notifications/:id/unread", controller.markUnread);
 stage4Router.delete("/notifications/:id", controller.deleteNotification);
@@ -45,6 +49,11 @@ stage4Router.put(
   "/agency/settings",
   requirePermission("agency:update"),
   controller.agencySettings,
+);
+stage4Router.post(
+  "/agency/settings/assets",
+  requirePermission("agency:update"),
+  controller.agencyAsset,
 );
 stage4Router.get("/audit-logs", controller.auditLogs);
 stage4Router.get("/subscription", controller.subscription);

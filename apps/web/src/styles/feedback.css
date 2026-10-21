@@ -79,8 +79,30 @@
 }
 .skeleton-metrics {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
+}
+.skeleton-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.skeleton-heading {
+  display: grid;
+  gap: 8px;
+}
+.skeleton-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+.skeleton-fields > div {
+  display: grid;
+  gap: 10px;
+}
+.record-skeleton {
+  display: grid;
+  gap: 18px;
 }
 .skeleton-panel {
   display: grid;
@@ -90,8 +112,16 @@
   border-radius: 16px;
   background: white;
 }
-@media (max-width: 700px) {
+@media (max-width: 900px) {
+  .skeleton-cards,
   .skeleton-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .skeleton-cards,
+  .skeleton-metrics,
+  .skeleton-fields {
     grid-template-columns: 1fr;
   }
 }

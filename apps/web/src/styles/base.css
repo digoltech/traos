@@ -26,6 +26,10 @@
   --teal: #c62828;
   --pale: #fbeaea;
   --canvas: #f5f7f6;
+  --surface: #fff;
+  --surface-subtle: #f4f7f8;
+  --text-primary: #15212b;
+  --text-secondary: #64727c;
   --shadow-soft: 0 18px 45px rgba(16, 42, 54, 0.07);
   --landing-ink: #202322;
   --landing-muted: #656b68;

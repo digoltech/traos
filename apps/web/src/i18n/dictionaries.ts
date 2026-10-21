@@ -233,7 +233,7 @@ export const translations = {
   "One clear view.": { hi: "एक स्पष्ट नज़रिया।", gu: "એક સ્પષ્ટ દૃશ્ય." },
   "Less chasing.": { hi: "कम भागदौड़।", gu: "ઓછી દોડધામ." },
   "More moving.": { hi: "ज़्यादा प्रगति।", gu: "વધુ પ્રગતિ." },
-  "More clarity for every route, booking, and decision. Built by Digol Tours for travel teams on the move.":
+  "More clarity for every route, booking, and decision. Built by Digol Tech for travel teams on the move.":
     {
       hi: "हर मार्ग, बुकिंग और निर्णय में अधिक स्पष्टता। Digol Tours ने यात्रा टीमों के लिए बनाया है।",
       gu: "દરેક રૂટ, બુકિંગ અને નિર્ણયમાં વધુ સ્પષ્ટતા. Digol Tours દ્વારા ટ્રાવેલ ટીમો માટે બનાવેલું.",

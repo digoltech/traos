@@ -31,8 +31,12 @@ export function NotificationQuickView() {
   }, []);
   useEffect(() => {
     load();
-    const timer = window.setInterval(load, 30000);
+    const loadWhenVisible = () => {
+      if (!document.hidden) load();
+    };
+    const timer = window.setInterval(loadWhenVisible, 30000);
     window.addEventListener("notifications-changed", load);
+    document.addEventListener("visibilitychange", loadWhenVisible);
     const channel =
       typeof BroadcastChannel !== "undefined"
         ? new BroadcastChannel("travelos-notifications")
@@ -45,6 +49,7 @@ export function NotificationQuickView() {
     return () => {
       window.clearInterval(timer);
       window.removeEventListener("notifications-changed", load);
+      document.removeEventListener("visibilitychange", loadWhenVisible);
       channel?.close();
       navigator.serviceWorker?.removeEventListener("message", worker);
     };

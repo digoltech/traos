@@ -69,6 +69,62 @@
 .app-shell .profile-dropdown-language .language-selector {
   gap: 8px;
 }
+.app-shell .profile-dropdown-theme {
+  padding: 12px 9px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.app-shell .profile-dropdown-theme-label {
+  display: block;
+  margin: 0 5px 9px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.app-shell .profile-dropdown-theme-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-subtle);
+}
+.app-shell .profile-dropdown-theme-options button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 54px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  transition:
+    background 0.16s,
+    color 0.16s,
+    box-shadow 0.16s;
+}
+.app-shell .profile-dropdown-theme-options button:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+.app-shell .profile-dropdown-theme-options button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--teal);
+  box-shadow: 0 1px 5px #102a361c;
+}
+.app-shell .profile-dropdown-theme-options button:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 1px;
+}
 .workspace-tabs {
   display: flex;
   align-items: center;
@@ -268,12 +324,22 @@ html[data-focus="enhanced"] .app-shell :focus-visible {
   border-radius: 10px;
   background: #fafcfb;
   font-size: 13px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .billing-invoice-list span {
   color: var(--muted);
 }
 .billing-invoice-list b {
   margin-left: auto;
+}
+@media (max-width: 480px) {
+  .billing-invoice-list > div {
+    flex-wrap: wrap;
+  }
+  .billing-invoice-list b {
+    margin-left: 0;
+  }
 }
 @media (max-width: 1100px) {
   .app-shell .topbar {

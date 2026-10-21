@@ -36,6 +36,7 @@ import {
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { PageHeader } from "../../ui/PageHeader";
+import { Skeleton } from "../../ui/Skeleton";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
   cancelBookingFinance,
@@ -831,7 +832,7 @@ export function FinanceWorkspace() {
             </div>
             <div className={cn("finance-stat-copy")}>
               <span>{label}</span>
-              <strong>{loading ? "…" : value}</strong>
+              <strong>{loading ? <Skeleton className="skeleton-value" /> : value}</strong>
               <small>{detail}</small>
             </div>
           </Card>
@@ -955,13 +956,7 @@ export function FinanceWorkspace() {
             </div>
           ) : (
             <div className={cn("finance-chart-empty")}>
-              <LocalizedValue
-                value={
-                  loading
-                    ? "Loading report data…"
-                    : "No bookings match these filters yet."
-                }
-              />
+              {loading ? <Skeleton className="skeleton-title" /> : <LocalizedValue value="No bookings match these filters yet." />}
             </div>
           )}
           <div className={cn("finance-chart-footnote")}>

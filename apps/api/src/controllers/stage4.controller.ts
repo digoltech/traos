@@ -124,7 +124,41 @@ export const agencySettings = (req: Request, res: Response) =>
               name: z.string().min(1).max(120),
               email: z.email().nullable().optional(),
               phone: z.string().max(40).nullable().optional(),
-              brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+              address: z.string().max(500).nullable().optional(),
+              city: z.string().max(120).nullable().optional(),
+              state: z.string().max(120).nullable().optional(),
+              country: z.string().max(120).nullable().optional(),
+              gstNumber: z.string().max(30).nullable().optional(),
+              websiteUrl: z
+                .url()
+                .startsWith("https://")
+                .max(1000)
+                .nullable()
+                .optional(),
+              facebookUrl: z
+                .url()
+                .startsWith("https://")
+                .max(1000)
+                .nullable()
+                .optional(),
+              instagramUrl: z
+                .url()
+                .startsWith("https://")
+                .max(1000)
+                .nullable()
+                .optional(),
+              xUrl: z
+                .url()
+                .startsWith("https://")
+                .max(1000)
+                .nullable()
+                .optional(),
+              linkedinUrl: z
+                .url()
+                .startsWith("https://")
+                .max(1000)
+                .nullable()
+                .optional(),
               logoUrl: z
                 .string()
                 .url()
@@ -135,12 +169,32 @@ export const agencySettings = (req: Request, res: Response) =>
                 .max(1000)
                 .nullable()
                 .optional(),
-              currency: z.enum(["INR", "USD", "EUR", "GBP"]),
-              defaultFare: z.number().min(0).max(1_000_000),
+              signatureUrl: z
+                .string()
+                .url()
+                .startsWith("https://")
+                .max(1000)
+                .nullable()
+                .optional(),
             })
             .parse(req.body),
         ),
   );
+export const agencyAsset = (req: Request, res: Response) =>
+  run(res, () =>
+    service.uploadAgencyAsset(
+      req.auth!,
+      z
+        .object({
+          kind: z.enum(["logo", "signature"]),
+          mimeType: z.enum(["image/png", "image/jpeg", "image/webp"]),
+          base64: z.string().max(2_800_000),
+        })
+        .parse(req.body),
+    ),
+  );
+export const testEmailNotification = (req: Request, res: Response) =>
+  run(res, () => service.sendTestEmailNotification(req.auth!));
 export const auditLogs = (req: Request, res: Response) =>
   run(res, () =>
     service.listAuditLogs(

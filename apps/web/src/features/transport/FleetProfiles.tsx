@@ -22,6 +22,7 @@ import {
 } from "../../ui/RecordPage";
 import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
+import { RecordSkeleton, SkeletonCards } from "../../ui/Skeleton";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import "../../styles/fleet-profiles.css";
 
@@ -125,9 +126,7 @@ export function OperatorProfile({ name }: { name: string }) {
         </div>
       )}
       {loading ? (
-        <div className="state-message" role="status">
-          {t("Loading records...")}
-        </div>
+        <SkeletonCards count={3} />
       ) : (
         <RecordSection
           title="Related buses"
@@ -242,9 +241,7 @@ export function BusProfile({ id }: { id: string }) {
         </div>
       )}
       {loading ? (
-        <div className="state-message" role="status">
-          {t("Loading records...")}
-        </div>
+        <RecordSkeleton />
       ) : (
         bus && (
           <>

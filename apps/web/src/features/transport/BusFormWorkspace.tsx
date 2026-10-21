@@ -31,6 +31,7 @@ import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { RecordPage } from "../../ui/RecordPage";
+import { RecordSkeleton } from "../../ui/Skeleton";
 import { cn } from "../../lib/utils";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
@@ -367,10 +368,7 @@ export function BusFormWorkspace({
   if (loading)
     return (
       <Card>
-        <div className="bus-form-style-203">
-          <LoaderCircle className="bus-form-style-203-2" size={18} />{" "}
-          <Translate text={"Loading bus details…"} />
-        </div>
+        <RecordSkeleton />
       </Card>
     );
 

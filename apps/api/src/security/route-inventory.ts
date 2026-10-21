@@ -82,7 +82,10 @@ function classify(
       ? "none"
       : path.startsWith("/api/admin/") || path.startsWith("/api/platform/")
         ? "platform"
-        : path.startsWith("/api/billing/") || path === "/api/billing"
+        : path.startsWith("/api/billing/") ||
+            path === "/api/billing" ||
+            ((method === "PUT" || method === "POST") &&
+              path.startsWith("/api/agency/settings"))
           ? "agency-owner"
           : "service-policy";
   const tenantScope =
@@ -130,6 +133,8 @@ function classify(
   )
     rateLimit = "general + email-verification-ip:10/15m";
   else if (path === "/api/india-cities") rateLimit = "nginx-api + public-cache";
+  else if (path === "/api/notifications/test-email")
+    rateLimit = "general + persistent-user:1/2m";
   return {
     method,
     path,

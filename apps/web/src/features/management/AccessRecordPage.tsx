@@ -19,6 +19,7 @@ import {
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
+import { RecordSkeleton } from "../../ui/Skeleton";
 import {
   EditRecordLink,
   RecordFields,
@@ -265,9 +266,7 @@ export function AccessRecordPage({
         </div>
       )}
       {agencyId && loading ? (
-        <div className="state-message" role="status">
-          {t("Loading records...")}
-        </div>
+        <RecordSkeleton />
       ) : (
         agencyId &&
         !error &&

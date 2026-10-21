@@ -58,7 +58,7 @@ export default function OpenGraphImage() {
         </div>
       </div>
       <div style={{ display: "flex", color: "#b4212b", fontSize: 22 }}>
-        Built by Digol Tours for travel operations.
+        Built by Digol Tech for travel operations.
       </div>
     </div>,
     size,

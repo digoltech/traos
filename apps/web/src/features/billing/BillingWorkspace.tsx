@@ -124,7 +124,7 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
   const access = summary?.access;
   const allowed = access && !["SETUP_REQUIRED", "RESTRICTED"].includes(access);
   return (
-    <div className="billing-page">
+    <div className={`billing-page${embedded ? " billing-embedded" : ""}`}>
       {!embedded && (
         <nav className="billing-public-nav">
           <Link className="billing-wordmark" href="/">
@@ -138,16 +138,20 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
           </button>
         </nav>
       )}
-      <header>
-        <p className="eyebrow">YOUR SUBSCRIPTION</p>
-        <h1>
-          {access === "SETUP_REQUIRED"
-            ? "Your first month is on us."
-            : "Subscription & billing"}
-        </h1>
-        <p>Manage your plan, automatic renewal, and payments in one place.</p>
-        <Link href="/settings?tab=notifications">Notification preferences</Link>
-      </header>
+      {!embedded && (
+        <header>
+          <p className="eyebrow">YOUR SUBSCRIPTION</p>
+          <h1>
+            {access === "SETUP_REQUIRED"
+              ? "Your first month is on us."
+              : "Subscription & billing"}
+          </h1>
+          <p>Manage your plan, automatic renewal, and payments in one place.</p>
+          <Link href="/settings?tab=notifications">
+            Notification preferences
+          </Link>
+        </header>
+      )}
       {error && (
         <p role="alert" className="billing-notice">
           {error}

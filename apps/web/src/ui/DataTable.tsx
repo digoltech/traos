@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react";
 import { useTranslations } from "../i18n/LocaleProvider";
+import { SkeletonTableRows } from "./Skeleton";
 import "../styles/data-table.css";
 
 export type TableColumn<T> = {
@@ -404,13 +405,7 @@ export function DataTable<T>({
           </thead>
           <tbody>
             {loading ? (
-              <tr>
-                <td colSpan={columns.length}>
-                  <div className="data-table-state" role="status">
-                    {t("Loading records...")}
-                  </div>
-                </td>
-              </tr>
+              <SkeletonTableRows columns={columns.length} />
             ) : visible.length ? (
               visible.map((row) =>
                 renderRow ? (

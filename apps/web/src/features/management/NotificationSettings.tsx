@@ -11,6 +11,7 @@ import { useAuth } from "../auth/components/AuthProvider";
 import {
   getNotificationPreferences,
   saveNotificationPreferences,
+  sendTestEmailNotification,
 } from "../auth/services/api-client";
 import {
   applicationServerKey,
@@ -20,6 +21,8 @@ import {
   type PushConfig,
 } from "./notification-client";
 import { Card } from "../../ui/Card";
+import { RecordSkeleton } from "../../ui/Skeleton";
+import { SettingsHero } from "../../ui/SettingsHero";
 import "../../styles/notification-settings.css";
 
 function normalize(value: NotificationPreferences) {
@@ -39,11 +42,14 @@ export function NotificationSettings() {
   const [preferences, setPreferences] = useState<ReturnType<
     typeof normalize
   > | null>(null);
+  const [preferencesFailed, setPreferencesFailed] = useState(false);
   const [config, setConfig] = useState<PushConfig | null>(null);
   const [device, setDevice] = useState<
     "loading" | "unsupported" | "blocked" | "enabled" | "disabled"
   >("loading");
   const [busy, setBusy] = useState("");
+  const [emailWait, setEmailWait] = useState(0);
+  const [emailUntil, setEmailUntil] = useState(0);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [dirty, setDirty] = useState(false);
@@ -73,13 +79,31 @@ export function NotificationSettings() {
     );
   }, []);
   useEffect(() => {
+    const update = () => {
+      try {
+        const until = Number(
+          localStorage.getItem(`digol-test-email-until-${user?.id}`) ?? 0,
+        );
+        setEmailWait(Math.max(0, Math.ceil((until - Date.now()) / 1000)));
+      } catch {
+        setEmailWait(Math.max(0, Math.ceil((emailUntil - Date.now()) / 1000)));
+      }
+    };
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [user?.id, emailUntil]);
+  useEffect(() => {
     let active = true;
     getNotificationPreferences()
       .then((value) => {
         if (active) setPreferences(normalize(value));
       })
       .catch((cause) => {
-        if (active) setError(cause.message);
+        if (active) {
+          setError(cause.message);
+          setPreferencesFailed(true);
+        }
       });
     const refresh = () => {
       void refreshDevice().catch((cause) => {
@@ -221,24 +245,60 @@ export function NotificationSettings() {
         "Test notification queued. Browser and system settings may affect its arrival.",
       );
     });
+  const testEmail = () =>
+    action("test-email", async () => {
+      const result = await sendTestEmailNotification();
+      const until = Date.now() + result.retryAfterSeconds * 1000;
+      setEmailWait(result.retryAfterSeconds);
+      setEmailUntil(until);
+      try {
+        localStorage.setItem(
+          `digol-test-email-until-${user?.id}`,
+          String(until),
+        );
+      } catch {
+        /* The server still enforces the cooldown. */
+      }
+      setMessage("Test email sent. Check your inbox.");
+    });
   return (
     <section className="notice-settings" aria-label="Notification preferences">
-      <header>
-        <p className="eyebrow">MAKE IT YOURS</p>
-        <h2>Notifications</h2>
-        <p>
-          Choose what reaches you and where. Your settings follow your account;
-          browser permission belongs to this device.
-        </p>
-      </header>
+      <SettingsHero
+        icon={Bell}
+        eyebrow="NOTIFICATIONS"
+        title="Notifications"
+        description="Choose what reaches you and where. Your account preferences follow you; browser permission belongs to this device."
+        action={
+          <div className="notice-test-actions">
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={!!busy || emailWait > 0}
+              onClick={() => void testEmail()}
+            >
+              {emailWait > 0 ? `Email test in ${emailWait}s` : "Test email"}
+            </button>
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={
+                !!busy || device !== "enabled" || !preferences?.browser || dirty
+              }
+              onClick={() => void test()}
+            >
+              Test browser
+            </button>
+          </div>
+        }
+      />
       {error && (
         <p className="notice-settings-error" role="alert">
           {error}
         </p>
       )}
-      {!preferences ? (
-        <p role="status">Loading preferences…</p>
-      ) : (
+      {!preferences && !preferencesFailed ? (
+        <RecordSkeleton />
+      ) : !preferences ? null : (
         <>
           <Card className="notice-settings-card">
             <label className="notice-master">

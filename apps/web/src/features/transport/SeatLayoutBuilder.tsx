@@ -11,6 +11,7 @@ import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { PageHeader } from "../../ui/PageHeader";
+import { RecordSkeleton } from "../../ui/Skeleton";
 import {
   getBuses,
   getSeatLayout,
@@ -133,9 +134,7 @@ export function SeatLayoutBuilder() {
       {busId ? (
         loading ? (
           <Card>
-            <div className={cn("state-message")}>
-              <Translate text={"Loading seat layout…"} />
-            </div>
+            <RecordSkeleton />
           </Card>
         ) : (
           <SeatLayoutEditor

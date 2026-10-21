@@ -83,20 +83,19 @@ export async function billingRequest<T>(
   return result.data as T;
 }
 export const getCatalog = () => billingRequest<Catalog>("/billing/plans");
-export const money = (paise: number) =>
-  new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 2,
-  }).format(paise / 100);
+const moneyFormatter = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 2,
+});
+const billingDateFormatter = new Intl.DateTimeFormat("en-IN", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Asia/Kolkata",
+});
+export const money = (paise: number) => moneyFormatter.format(paise / 100);
 export const dateLabel = (date: string | null) =>
-  date
-    ? new Intl.DateTimeFormat("en-IN", {
-        dateStyle: "medium",
-        timeStyle: "short",
-        timeZone: "Asia/Kolkata",
-      }).format(new Date(date)) + " IST"
-    : "—";
+  date ? billingDateFormatter.format(new Date(date)) + " IST" : "—";
 
 type RazorpayInstance = {
   open(): void;

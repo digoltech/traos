@@ -46,6 +46,17 @@ export type AgencyBranding = {
   phone: string | null;
   brandColor: string;
   logoUrl: string | null;
+  signatureUrl: string | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  gstNumber: string | null;
+  websiteUrl: string | null;
+  facebookUrl: string | null;
+  instagramUrl: string | null;
+  xUrl: string | null;
+  linkedinUrl: string | null;
   currency: string;
   defaultFare: number | string;
 };

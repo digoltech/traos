@@ -30,7 +30,7 @@ export function SiteFooter() {
           <Brand />
           <p>
             {t(
-              "More clarity for every route, booking, and decision. Built by Digol Tours for travel teams on the move.",
+              "More clarity for every route, booking, and decision. Built by Digol Tech for travel teams on the move.",
             )}
           </p>
         </div>

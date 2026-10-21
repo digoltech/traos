@@ -20,7 +20,7 @@ export function Brand({
           <strong>
             Digol <em>TravelOS</em>
           </strong>
-          <small>BY DIGOL TOURS</small>
+          <small>by Digol Tech</small>
         </span>
       )}
     </Link>

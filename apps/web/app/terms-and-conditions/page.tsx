@@ -19,7 +19,7 @@ export default function TermsPage() {
         <p>
           <Translate
             text={
-              "Digol TravelOS is provided by Digol Tours to help travel businesses manage agencies, branches, people, vehicles, routes, trips, bookings, and financial records. These terms apply when you create an account or use the platform."
+              "Digol TravelOS is provided by Digol Tech to help travel businesses manage agencies, branches, people, vehicles, routes, trips, bookings, and financial records. These terms apply when you create an account or use the platform."
             }
           />
         </p>

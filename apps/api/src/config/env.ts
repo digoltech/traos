@@ -14,6 +14,9 @@ const environmentSchema = z
     RESEND_API_KEY: z.string().optional(),
     MAIL_FROM: z.string().min(3).default("onboarding@resend.dev"),
     CONTACT_EMAIL: z.email().optional(),
+    SUPABASE_URL: z.url().optional(),
+    SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
+    SUPABASE_STORAGE_BUCKET: z.string().optional(),
     WEB_PUSH_PUBLIC_KEY: z.string().min(1).optional(),
     WEB_PUSH_PRIVATE_KEY: z.string().min(1).optional(),
     WEB_PUSH_CONTACT: z

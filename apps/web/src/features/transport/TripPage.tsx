@@ -24,6 +24,7 @@ import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { PageHeader } from "../../ui/PageHeader";
+import { RecordSkeleton } from "../../ui/Skeleton";
 import "../../styles/experience.css";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
@@ -842,9 +843,7 @@ export function TripPage({
         </div>
       )}
       {mode === "edit" && !recordReady && !error && (
-        <div className="state-message" role="status">
-          {t("Loading records...")}
-        </div>
+        <RecordSkeleton />
       )}
     </>
   );

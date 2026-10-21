@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { PageHeader } from "../../ui/PageHeader";
+import { RecordSkeleton } from "../../ui/Skeleton";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
   createTrip,
@@ -409,7 +410,7 @@ export function TripWizard({ tripId }: { tripId?: string }) {
       setSaving(false);
     }
   }
-  if (loading) return <p className="muted">Loading trip setup…</p>;
+  if (loading) return <RecordSkeleton />;
   if (
     user &&
     user.role !== "SUPER_ADMIN" &&

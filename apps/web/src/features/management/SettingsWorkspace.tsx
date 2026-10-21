@@ -1,181 +1,302 @@
 "use client";
-import { localizeText } from "../../i18n/errors";
-import { Translate } from "../../i18n/Translate";
 
-import { useEffect, useState } from "react";
-import { Check, Save } from "lucide-react";
-import { cn } from "../../lib/utils";
-import { Button } from "../../ui/Button";
-import { Card } from "../../ui/Card";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { Building2, ImageUp, Save } from "lucide-react";
+import type { AgencyBranding } from "@a-one-tours/shared";
 import {
   getAgencySettings,
   saveAgencySettings,
+  uploadAgencyAsset,
 } from "../auth/services/api-client";
 import { useAuth } from "../auth/components/AuthProvider";
-import type { AgencyBranding } from "@a-one-tours/shared";
 import { BillingWorkspace } from "../billing/BillingWorkspace";
 import { SubscriptionAdmin } from "./SubscriptionAdmin";
+import { SettingsHero } from "../../ui/SettingsHero";
+import { Button } from "../../ui/Button";
+import { RecordSkeleton } from "../../ui/Skeleton";
 
-type Values = {
-  name: string;
-  email: string;
-  phone: string;
-  brandColor: string;
-  logoUrl: string;
-  currency: string;
-  defaultFare: string;
-};
-const empty: Values = {
+type Field =
+  | "name"
+  | "email"
+  | "phone"
+  | "address"
+  | "city"
+  | "state"
+  | "country"
+  | "gstNumber"
+  | "websiteUrl"
+  | "facebookUrl"
+  | "instagramUrl"
+  | "xUrl"
+  | "linkedinUrl"
+  | "logoUrl"
+  | "signatureUrl";
+type Values = Record<Field, string>;
+const blank: Values = {
   name: "",
   email: "",
   phone: "",
-  brandColor: "#c62828",
+  address: "",
+  city: "",
+  state: "",
+  country: "",
+  gstNumber: "",
+  websiteUrl: "",
+  facebookUrl: "",
+  instagramUrl: "",
+  xUrl: "",
+  linkedinUrl: "",
   logoUrl: "",
-  currency: "INR",
-  defaultFare: "0",
+  signatureUrl: "",
 };
-function AgencySettingsContent({ section }: { section: "agency" | "billing" }) {
+const optional = Object.keys(blank).filter((key) => key !== "name") as Exclude<
+  Field,
+  "name"
+>[];
+function fromAgency(agency: AgencyBranding): Values {
+  return Object.fromEntries(
+    Object.keys(blank).map((key) => [key, String(agency[key as Field] ?? "")]),
+  ) as Values;
+}
+
+function AgencySettingsContent() {
   const { user } = useAuth();
-  const [values, setValues] = useState(empty);
-  const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
+  const editable =
+    user?.role === "AGENCY_ADMIN" && user.permissions.includes("agency:update");
+  const [values, setValues] = useState<Values>(blank);
   const [loaded, setLoaded] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   useEffect(() => {
+    if (!user?.agencyId) return;
     let active = true;
-    const agencyRequest =
-      section === "agency" &&
-      user?.roleScope === "AGENCY" &&
-      user?.permissions.includes("agency:update")
-        ? getAgencySettings()
-        : Promise.resolve(null);
-    agencyRequest
+    getAgencySettings()
       .then((agency) => {
-        if (!active) return;
-        if (agency)
-          setValues({
-            name: agency.name,
-            email: agency.email ?? "",
-            phone: agency.phone ?? "",
-            brandColor: agency.brandColor,
-            logoUrl: agency.logoUrl ?? "",
-            currency: agency.currency,
-            defaultFare: String(agency.defaultFare),
-          });
-        setLoaded(true);
+        if (active) {
+          setValues(fromAgency(agency));
+          setLoaded(true);
+        }
       })
       .catch((cause) => {
-        if (active)
+        if (active) {
           setError(
             cause instanceof Error
               ? cause.message
-              : localizeText("Unable to load settings"),
+              : "Unable to load agency settings",
           );
+          setLoadFailed(true);
+        }
       });
     return () => {
       active = false;
     };
-  }, [section, user?.role, user?.roleScope, user?.permissions]);
-  async function save() {
-    if (!loaded || saving) return;
-    setSaving(true);
+  }, [user?.agencyId]);
+  function change(key: Field, value: string) {
+    setValues((current) => ({ ...current, [key]: value }));
+    setNotice("");
+  }
+  function input(key: Field, label: string, type = "text") {
+    return (
+      <label className="settings-field">
+        <span>{label}</span>
+        <input
+          type={type}
+          value={values[key]}
+          onChange={(event) => change(key, event.target.value)}
+          disabled={!editable || !!busy}
+          required={key === "name"}
+          maxLength={key === "address" ? 500 : 160}
+        />
+      </label>
+    );
+  }
+  async function upload(
+    kind: "logo" | "signature",
+    event: ChangeEvent<HTMLInputElement>,
+  ) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (
+      !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
+      file.size > 1_048_576
+    ) {
+      setError("Choose a PNG, JPEG or WebP image no larger than 1 MB.");
+      event.target.value = "";
+      return;
+    }
+    setBusy(kind);
     setError("");
-    setSaved(false);
+    setNotice("");
     try {
-      const result: AgencyBranding = await saveAgencySettings({
-        ...values,
-        logoUrl: values.logoUrl || null,
-        email: values.email || null,
-        phone: values.phone || null,
-        defaultFare: Number(values.defaultFare),
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let binary = "";
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      const result = await uploadAgencyAsset({
+        kind,
+        mimeType: file.type as "image/png" | "image/jpeg" | "image/webp",
+        base64: btoa(binary),
       });
-      setValues((v) => ({ ...v, name: result.name }));
-      setSaved(true);
+      change(kind === "logo" ? "logoUrl" : "signatureUrl", result.url);
+      setNotice(
+        `${kind === "logo" ? "Logo" : "Signature"} uploaded. Save agency details to keep it.`,
+      );
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Image upload failed");
+    } finally {
+      setBusy("");
+      event.target.value = "";
+    }
+  }
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editable || busy) return;
+    setBusy("save");
+    setError("");
+    setNotice("");
+    try {
+      const payload = { ...values } as Record<Field, string | null>;
+      for (const key of optional) payload[key] = values[key].trim() || null;
+      const agency = await saveAgencySettings(
+        payload as Parameters<typeof saveAgencySettings>[0],
+      );
+      setValues(fromAgency(agency));
+      setNotice("Agency details saved.");
     } catch (cause) {
       setError(
         cause instanceof Error
           ? cause.message
-          : localizeText("Unable to save settings"),
+          : "Unable to save agency details",
       );
     } finally {
-      setSaving(false);
+      setBusy("");
     }
   }
-  const field = (key: keyof Values, label: string, type = "text") => (
-    <label>
-      {label}
-      <input
-        type={type}
-        value={values[key]}
-        onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))}
-      />
-    </label>
-  );
+  if (!user?.agencyId)
+    return (
+      <p className="state-message">Select an agency to view its details.</p>
+    );
   return (
-    <>
+    <div className="settings-stack">
+      <SettingsHero
+        icon={Building2}
+        eyebrow="AGENCY"
+        title="Agency"
+        description="Manage your business identity, contact details and public profiles."
+      />
       {error && (
-        <div className={cn("state-message state-error")} role="alert">
+        <p className="state-message state-error" role="alert">
           {error}
-        </div>
+        </p>
       )}
-      {section === "agency" &&
-        user?.roleScope === "AGENCY" &&
-        user?.permissions.includes("agency:update") && (
-          <Card className={cn("settings-card")}>
-            <p className={cn("eyebrow")}>
-              <Translate text={"AGENCY BRANDING"} />
-            </p>
-            <h2>
-              <Translate text={"Agency and ticket details"} />
-            </h2>
-            {field("name", "Agency name")}
-            {field("email", "Contact email", "email")}
-            {field("phone", "Contact phone", "tel")}
-            {field("logoUrl", "Logo image URL", "url")}
-            <div className="settings-style-169">
-              {field("brandColor", "Brand color", "color")}
-              <label>
-                <Translate text={"Currency"} />
-                <select
-                  value={values.currency}
-                  onChange={(e) =>
-                    setValues((v) => ({ ...v, currency: e.target.value }))
-                  }
-                >
-                  <option>
-                    <Translate text={"INR"} />
-                  </option>
-                  <option>
-                    <Translate text={"USD"} />
-                  </option>
-                  <option>
-                    <Translate text={"EUR"} />
-                  </option>
-                  <option>
-                    <Translate text={"GBP"} />
-                  </option>
-                </select>
-              </label>
+      {notice && (
+        <p className="state-message" role="status">
+          {notice}
+        </p>
+      )}
+      {loadFailed ? null : !loaded ? (
+        <RecordSkeleton />
+      ) : (
+        <form onSubmit={(event) => void save(event)} className="settings-stack">
+          <section className="settings-panel">
+            <div className="settings-panel-heading">
+              <h2>Business details</h2>
+              <p>All fields except agency name are optional.</p>
             </div>
-            {field("defaultFare", "Default one-way fare", "number")}
-            <div className="settings-style-187">
-              <Button
-                disabled={!loaded || saving}
-                loading={saving}
-                loadingLabel="Saving…"
-                onClick={() => void save()}
-              >
-                <Save size={15} /> <Translate text={"Save settings"} />
-              </Button>
+            <div className="settings-field-grid">
+              {input("name", "Agency name")}
+              {input("email", "Contact email", "email")}
+              {input("phone", "Contact number", "tel")}
+              {input("gstNumber", "GST number")}
             </div>
-            {saved && (
-              <p role="status">
-                <Check size={15} /> <Translate text={"Settings saved."} />
+            <div className="settings-field-grid">
+              {input("address", "Business address")}
+              {input("city", "City")}
+              {input("state", "State")}
+              {input("country", "Country")}
+            </div>
+          </section>
+          <section className="settings-panel">
+            <div className="settings-panel-heading">
+              <h2>Logo and signature</h2>
+              <p>
+                Upload PNG, JPEG or WebP images up to 1 MB. The configured
+                Supabase bucket must allow public reads.
               </p>
-            )}
-          </Card>
-        )}
-    </>
+            </div>
+            <div className="settings-asset-grid">
+              {(["logo", "signature"] as const).map((kind) => (
+                <div className="settings-asset" key={kind}>
+                  <strong>
+                    {kind === "logo" ? "Agency logo" : "Authorized signature"}
+                  </strong>
+                  {values[kind === "logo" ? "logoUrl" : "signatureUrl"] ? (
+                    <img
+                      src={values[kind === "logo" ? "logoUrl" : "signatureUrl"]}
+                      alt={
+                        kind === "logo"
+                          ? "Agency logo preview"
+                          : "Signature preview"
+                      }
+                    />
+                  ) : (
+                    <span className="settings-asset-empty">
+                      No image uploaded
+                    </span>
+                  )}
+                  <label className="button button-secondary">
+                    <ImageUp size={16} />{" "}
+                    {busy === kind ? "Uploading…" : `Upload ${kind}`}
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      disabled={!editable || !!busy}
+                      onChange={(event) => void upload(kind, event)}
+                    />
+                  </label>
+                  {values[kind === "logo" ? "logoUrl" : "signatureUrl"] && (
+                    <button
+                      type="button"
+                      className="text-link"
+                      disabled={!editable || !!busy}
+                      onClick={() =>
+                        change(kind === "logo" ? "logoUrl" : "signatureUrl", "")
+                      }
+                    >
+                      Remove image
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+          <section className="settings-panel">
+            <div className="settings-panel-heading">
+              <h2>Website and social media</h2>
+              <p>Links appear only when you add them.</p>
+            </div>
+            <div className="settings-field-grid">
+              {input("websiteUrl", "Website", "url")}
+              {input("facebookUrl", "Facebook", "url")}
+              {input("instagramUrl", "Instagram", "url")}
+              {input("xUrl", "X / Twitter", "url")}
+              {input("linkedinUrl", "LinkedIn", "url")}
+            </div>
+          </section>
+          <div className="settings-save">
+            <Button
+              type="submit"
+              disabled={!editable || !!busy}
+              loading={busy === "save"}
+            >
+              <Save size={16} />
+              Save agency details
+            </Button>
+          </div>
+        </form>
+      )}
+    </div>
   );
 }
 
@@ -191,5 +312,5 @@ export function AgencySettingsWorkspace({
     ) : (
       <BillingWorkspace embedded />
     );
-  return <AgencySettingsContent section="agency" />;
+  return <AgencySettingsContent />;
 }

@@ -6,6 +6,7 @@ import { DataTable } from "../../ui/DataTable";
 import { EditRecordLink } from "../../ui/RecordPage";
 import { PageHeader } from "../../ui/PageHeader";
 import { Card } from "../../ui/Card";
+import { SkeletonCards } from "../../ui/Skeleton";
 import { Badge } from "../../ui/Badge";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { useAuth } from "../auth/components/AuthProvider";
@@ -129,7 +130,7 @@ export function RolesPage() {
               )}
             </div>
             {loading ? (
-              <p role="status">{t("Loading records...")}</p>
+              <SkeletonCards count={3} />
             ) : (
               <div className="roles-grid">
                 {roles.map((role) => (

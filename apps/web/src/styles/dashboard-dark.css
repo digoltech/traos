@@ -1,0 +1,899 @@
+/* Dashboard-only palette. Public, auth, and printable pages keep their own colors. */
+html[data-theme="dark"] .app-shell {
+  color-scheme: dark;
+  --background: 204 23% 10%;
+  --foreground: 180 20% 95%;
+  --card: 201 22% 15%;
+  --card-foreground: 180 20% 95%;
+  --primary: 354 59% 43%;
+  --primary-foreground: 0 0% 100%;
+  --muted-foreground: 190 13% 73%;
+  --border: 197 24% 27%;
+  --ring: 357 100% 77%;
+  --ink: #edf5f4;
+  --muted: #b7c9ca;
+  --line: #3b535b;
+  --navy: #edf5f4;
+  --canvas: #111e24;
+  --surface: #1d3038;
+  --surface-subtle: #17272e;
+  --text-primary: #edf5f4;
+  --text-secondary: #b7c9ca;
+  --brand: #ff9298;
+  --brand-hover: #c43743;
+  --brand-soft: #432931;
+  --brand-border: #76505a;
+  --teal: #ff9298;
+  --pale: #432931;
+  --shadow-soft: 0 14px 36px rgb(0 0 0 / 14%);
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .app-shell :is(.content, .topbar, .dashboard-footer) {
+  background: var(--canvas);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .topbar-subtitle,
+    .dashboard-footer,
+    .dashboard-footer a,
+    .breadcrumb,
+    .eyebrow,
+    .field-label,
+    .header-search-caption,
+    .profile-symbol,
+    .icon-button
+  ) {
+  color: var(--muted);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .card,
+    .settings-panel,
+    .preferences-card,
+    .notice-settings-card,
+    .data-table,
+    .record-section,
+    .profile-panel,
+    .billing-card,
+    .workspace-tabs,
+    .dashboard-action,
+    .dashboard-stat,
+    .journey-tile,
+    .trip-directory-card,
+    .roles-card,
+    .fleet-profile-card,
+    .finance-panel,
+    .finance-toolbar-card,
+    .finance-presets,
+    .finance-mix-total,
+    .booking-steps,
+    .booking-journey-bar,
+    .booking-hold-bar,
+    .profile-nav,
+    .notice,
+    .dialog,
+    .logout-dialog
+  ) {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .booking-flow .management-card,
+    .booking-flow .management-form,
+    .booking-flow .seat-layout-card,
+    .booking-flow .passenger-form,
+    .member-tabs button
+  ) {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(.record-hero, .data-hero, .privacy-hero) {
+  background: linear-gradient(115deg, #24333a, #332932);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .settings-asset,
+    .settings-asset-empty,
+    .access-role-grid > div,
+    .notice-device,
+    .notice-essential,
+    .data-upload,
+    .profile-email-current,
+    .profile-pending,
+    .roles-scope,
+    .roles-card-permissions span,
+    .activity-count,
+    .activity-entity,
+    .activity-branch-label,
+    .finance-section-nav a,
+    .finance-mix-track,
+    .finance-record-count,
+    .finance-chart-empty,
+    .booking-driver-cab,
+    .trip-route-summary,
+    .profile-dropdown-identity,
+    .header-search-kind,
+    .header-search kbd,
+    .layout-mode-switch,
+    .member-tabs span,
+    .billing-toggle,
+    .billing-notice,
+    .finance-donut::before
+  ) {
+  background: var(--surface-subtle);
+  color: var(--muted);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+    select,
+    textarea,
+    .header-search,
+    .header-search-results,
+    .profile-dropdown,
+    .activity-input-wrap,
+    .search-field,
+    .data-table .data-table-search,
+    .roles-icon-button,
+    .button-secondary,
+    .billing-secondary,
+    .billing-toggle button[aria-pressed="true"]
+  ) {
+  background: #17282f;
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"] .app-shell :is(input, textarea)::placeholder {
+  color: #92a8ad;
+  opacity: 1;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(.settings-asset img, .member-document-image img) {
+  background: #fff;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .data-table table th,
+    .data-results th,
+    .table-wrapper thead,
+    .skeleton-panel,
+    .feedback-skeleton-heading
+  ) {
+  background: #243841;
+  color: var(--muted);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .page-header h1,
+    .dashboard-section-heading h2,
+    .journey-section-heading h2,
+    .journey-tile h3,
+    .trip-directory-card h3,
+    .journey-empty strong,
+    .data-hero h1,
+    .privacy-hero h1,
+    .settings-panel-heading h2,
+    .roles-section-heading h2,
+    .billing-card h2,
+    .finance-section-heading h2,
+    .finance-panel-heading h2
+  ) {
+  color: var(--ink);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .journey-code,
+    .journey-route-name,
+    .journey-tile-meta,
+    .journey-tile-foot,
+    .trip-directory-content > p,
+    .trip-directory-meta,
+    .trip-directory-footer,
+    .journey-section-heading p:last-child,
+    .journey-empty,
+    .billing-card > p,
+    .billing-footnote,
+    .billing-price small,
+    .billing-details dt,
+    .billing-invoice span,
+    .billing-mini,
+    .settings-panel-heading p,
+    .preference-help,
+    .notice-master small,
+    .notice-essential p,
+    .roles-agency-picker,
+    .roles-editor-fields label,
+    .data-controls label,
+    .privacy-form label,
+    .privacy-review label
+  ) {
+  color: var(--muted);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .settings-hero,
+    .dashboard-action-primary,
+    .button-primary,
+    .button-destructive,
+    .billing-primary
+  ) {
+  color: #fff;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .button-primary,
+    .button-destructive,
+    .billing-primary,
+    .dashboard-action-primary,
+    .sidebar .nav-item.nav-item-active
+  ) {
+  background: #ac2d39;
+  border-color: #c3444e;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .button-primary:hover,
+    .button-destructive:hover,
+    .billing-primary:hover,
+    .dashboard-action-primary:hover
+  ) {
+  background: #c43743;
+  color: #fff;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .button-secondary:hover,
+    .button-ghost:hover,
+    .icon-button:hover,
+    .header-search-result:hover,
+    .header-search-result:focus-visible,
+    .profile-dropdown > a:hover,
+    .profile-dropdown > button:hover,
+    .dashboard-action:hover,
+    .dashboard-stat:hover,
+    .workspace-tabs > :hover,
+    .member-tabs button:hover
+  ) {
+  background: var(--brand-soft);
+  color: var(--ink);
+  border-color: var(--brand-border);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .workspace-tabs > [aria-selected="true"],
+    .workspace-tabs > [aria-current="page"],
+    .member-tabs button.active,
+    .notifications-tabs button.active,
+    .layout-mode-switch button.active,
+    .finance-section-nav a[aria-current="page"]
+  ) {
+  background: var(--brand-soft);
+  color: #ffabb0;
+  border-color: var(--brand-border);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .record-fields > div,
+    .record-section-heading,
+    .journey-section-heading,
+    .journey-tile-foot,
+    .roles-card-actions,
+    .billing-row,
+    .billing-invoice,
+    .notice-master,
+    .data-table table td,
+    .data-table .data-table-scroll
+  ) {
+  border-color: var(--line);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .profile-icon,
+    .roles-overview-icon,
+    .roles-card-icon,
+    .activity-intro-icon,
+    .activity-empty-icon,
+    .activity-event-icon,
+    .activity-heading-icon,
+    .dashboard-action-icon,
+    .dashboard-stat-icon,
+    .record-hero-icon,
+    .data-hero-icon,
+    .privacy-hero > span
+  ) {
+  background: var(--brand-soft);
+  color: #ffabb0;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .roles-success,
+    .finance-success,
+    .data-status-good,
+    .privacy-status-verified,
+    .privacy-status-completed,
+    .notice-settings-success
+  ) {
+  background: #193a34;
+  color: #a5e7c7;
+  border-color: #397460;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .state-error,
+    .notice-settings-error,
+    .data-status-error,
+    .privacy-status-rejected,
+    .billing-notice[role="alert"]
+  ) {
+  background: #42272d;
+  color: #ffc2c4;
+  border-color: #895158;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(.billing-notice, .privacy-status-pending, .trip-warning) {
+  background: #453926;
+  color: #f4d59a;
+  border-color: #867046;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .booking-flow .seat-button,
+    .seat-layout-card .seat-button,
+    .booking-flow .seat-legend i,
+    .seat-legend i
+  ) {
+  background: #244339;
+  color: #c5f2d8;
+  border-color: #54836a;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .booking-flow .seat-sleeper-lower,
+    .seat-layout-card .seat-sleeper-lower,
+    .booking-flow .seat-button.seat-sleeper-lower
+  ) {
+  background: #263f58;
+  color: #d4e8ff;
+  border-color: #658bb0;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .booking-flow .seat-sleeper-upper,
+    .seat-layout-card .seat-sleeper-upper,
+    .booking-flow .seat-button.seat-sleeper-upper
+  ) {
+  background: #3b3159;
+  color: #e5d9ff;
+  border-color: #8b76bd;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .booking-flow .seat-button.seat-unavailable,
+    .seat-layout-card .seat-button.seat-unavailable,
+    .seat-unavailable.seat-button
+  ) {
+  background: #29343a;
+  color: #a2b1b5;
+  border-color: #56676d;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .booking-flow .seat-button.is-selected,
+    .seat-layout-card .seat-button.is-selected,
+    .seat-button.is-selected
+  ) {
+  background: #ac2d39;
+  color: #fff;
+  border-color: #f08a91;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(.skeleton, .skeleton-line, .skeleton-title) {
+  background: linear-gradient(90deg, #2b4149 25%, #3c5660 50%, #2b4149 75%);
+  background-size: 200% 100%;
+}
+
+html[data-theme="dark"] .app-shell .settings-hero-action .button {
+  background: #fff;
+  color: #164d40;
+  border-color: #fff;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  .dashboard-action-primary
+  .dashboard-action-copy
+  small {
+  color: #f7d5d7;
+}
+
+html[data-theme="dark"] .app-shell .data-table table tbody tr:hover,
+html[data-theme="dark"] .app-shell .table-wrapper tbody tr:hover {
+  background: #29404a;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .finance-booking-summary,
+    .finance-chart-footnote,
+    .finance-policy-empty,
+    .finance-chart-labels,
+    .finance-clear-filters,
+    .finance-overline,
+    .finance-panel-mark,
+    .finance-ledger-icon,
+    .finance-policy-agency,
+    .finance-section-nav a,
+    .finance-presets button,
+    .finance-cancellation-ratio div span,
+    .finance-filters label,
+    .finance-entry-grid label,
+    .finance-inline-search label,
+    .finance-tier-heading p,
+    .finance-panel-heading p,
+    .finance-section-heading p,
+    .finance-stat-copy small,
+    .finance-ledger-row small,
+    .finance-mix-total span,
+    .finance-history-lines span,
+    .finance-mix-row > div:first-child span,
+    .finance-stat-copy > span,
+    .finance-chart-footnote > span:first-child
+  ) {
+  color: var(--muted);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .finance-booking-summary b,
+    .finance-tier-heading h3,
+    .finance-donut span,
+    .finance-mix-total strong,
+    .finance-ledger-row strong,
+    .finance-ledger-row > b,
+    .finance-cancellation-ratio strong,
+    .finance-stat-copy strong,
+    .finance-mix-row > div:first-child strong,
+    .finance-booking-summary > strong
+  ) {
+  color: var(--ink);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .finance-ledger-row,
+    .finance-tier-row,
+    .finance-chart-footnote,
+    .finance-cancellation-ratio,
+    .finance-booking-detail,
+    .finance-history-lines,
+    .finance-policy-empty
+  ) {
+  border-color: var(--line);
+}
+
+html[data-theme="dark"] .app-shell .finance-chart-gridline {
+  stroke: #405860;
+}
+
+html[data-theme="dark"] .app-shell .finance-chart-area {
+  fill: #28483e;
+}
+
+html[data-theme="dark"] .app-shell .finance-chart-dot {
+  fill: var(--surface);
+  stroke: #78cfae;
+}
+
+html[data-theme="dark"] .app-shell .finance-chart-line {
+  stroke: #78cfae;
+}
+
+html[data-theme="dark"] .app-shell .finance-presets button:hover {
+  background: var(--brand-soft);
+  color: #ffabb0;
+}
+
+/* The confirmation dialog is a sibling of the shell in the workspace layout. */
+html[data-theme="dark"] body:has(.app-shell) .confirmation-modal {
+  color-scheme: dark;
+  --ink: #edf5f4;
+  --muted: #b7c9ca;
+  --line: #3b535b;
+  --card: 201 22% 15%;
+  --pale: #432931;
+  --teal: #ff9298;
+  color: var(--ink);
+  background: #1d3038;
+  border-color: var(--line);
+}
+
+html[data-theme="dark"]
+  body:has(.app-shell)
+  .confirmation-modal
+  .button-secondary {
+  color: var(--ink);
+  background: #17282f;
+  border-color: var(--line);
+}
+
+html[data-theme="dark"]
+  body:has(.app-shell)
+  .confirmation-modal
+  :is(.button-primary, .button-destructive) {
+  background: #ac2d39;
+  border-color: #c3444e;
+  color: #fff;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(.trip-profile-hero, .booking-flow-hero, .booking-driver-cab) {
+  background: linear-gradient(115deg, #23353d, #392b34);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .trip-profile-route,
+    .trip-profile-main strong,
+    .trip-profile-panel h2,
+    .directory-panel h2,
+    .trip-resource strong,
+    .trip-resource a,
+    .trip-stops li strong,
+    .directory-stats strong,
+    .directory-row,
+    .customer-main h2,
+    .customer-card strong
+  ) {
+  color: var(--ink);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .trip-profile-main span,
+    .trip-resource small,
+    .trip-resource div > span,
+    .trip-stops li span:last-child,
+    .directory-profile-hero p:last-child,
+    .directory-stats span,
+    .directory-panel > p,
+    .directory-row small,
+    .customer-main span,
+    .customer-last span,
+    .customer-main small,
+    .customer-last small,
+    .customer-pagination
+  ) {
+  color: var(--muted);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .trip-profile-main,
+    .trip-resource,
+    .directory-row,
+    .trip-directory-footer,
+    .trip-directory-actions,
+    .customer-directory-toolbar,
+    .customer-card,
+    .customer-pagination
+  ) {
+  border-color: var(--line);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .customer-card,
+    .trip-profile-panel,
+    .directory-panel,
+    .directory-stats > div
+  ) {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .activity-count,
+    .activity-input-wrap,
+    .notification-row-unread,
+    .notification-quick-item.is-unread,
+    .notifications-placeholder,
+    .booking-flow .seat-layout-card,
+    .billing-toggle button[aria-pressed="true"]
+  ) {
+  background: var(--surface-subtle);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .activity-count,
+    .activity-heading-icon,
+    .activity-event-icon,
+    .activity-entity,
+    .activity-branch-label,
+    .notification-row-icon,
+    .notification-row-icon-unread
+  ) {
+  color: var(--muted);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(.notification-new, .notifications-unread-count) {
+  background: var(--brand-soft);
+  color: #ffabb0;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .activity-clear,
+    .activity-event-time,
+    .activity-event-detail,
+    .activity-branch-label,
+    .notification-row-time,
+    .notification-row-preview,
+    .notifications-tabs button,
+    .notification-quick-item small
+  ) {
+  color: var(--muted);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .notification-row-title,
+    .notification-quick-item strong,
+    .activity-event-title,
+    .activity-event-actor
+  ) {
+  color: var(--ink);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .breadcrumb-part > strong,
+    .profile-info strong,
+    .topbar-page-meta strong
+  ) {
+  color: var(--ink);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .breadcrumb-part > strong,
+    .profile-symbol,
+    .notification-button,
+    .icon-button
+  ) {
+  background: var(--surface-subtle);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"] .app-shell .notification-button:hover {
+  background: var(--brand-soft);
+  color: #ffabb0;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .trip-wizard-steps li,
+    .trip-stop-card,
+    .trip-review div,
+    .trip-recurrence,
+    .seat-inspector,
+    .bus-outline,
+    .roles-search,
+    .roles-table th,
+    .roles-table td
+  ) {
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .trip-type-grid button,
+    .seat-inspector,
+    .bus-outline,
+    .trip-stop-card,
+    .trip-review div,
+    .trip-recurrence,
+    .roles-search,
+    .roles-table select
+  ) {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .trip-wizard-steps li span,
+    .trip-route-summary,
+    .seat-inspector-disable,
+    .seat-legend-unavailable.seat-legend,
+    .roles-status-inactive
+  ) {
+  background: var(--surface-subtle);
+  color: var(--muted);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(.trip-wizard-steps li.active, .trip-type-grid button.selected) {
+  background: var(--brand-soft);
+  color: var(--ink);
+  border-color: #e77981;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(.trip-wizard-steps li.active span, .trip-wizard-steps li.done span) {
+  background: #ac2d39;
+  color: #fff;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .trip-type-grid button span,
+    .trip-review dt,
+    .roles-table th,
+    .roles-agency-picker,
+    .roles-editor-fields label,
+    .roles-table td,
+    .roles-search,
+    .operator-empty p,
+    .operators-toolbar p,
+    .operator-bus-list small,
+    .seat-inspector-empty
+  ) {
+  color: var(--muted);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .seat-inspector-empty strong,
+    .roles-member strong,
+    .roles-permission-group strong
+  ) {
+  color: var(--ink);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .operator-icon,
+    .roles-avatar,
+    .roles-status-active,
+    .notifications-intro-icon,
+    .notification-empty-icon
+  ) {
+  background: var(--brand-soft);
+  color: #ffabb0;
+}
+
+html[data-theme="dark"] .app-shell .finance-remove-tier {
+  background: var(--brand-soft);
+  color: #ffabb0;
+}
+
+html[data-theme="dark"] .app-shell .billing-invoice-list > div {
+  background: var(--surface-subtle);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .profile-panel header p,
+    .profile-field,
+    .profile-help,
+    .profile-member-since,
+    .profile-email-current small
+  ) {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .app-shell .profile-panel header small {
+  color: #f1aaa3;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  .dashboard-action.dashboard-action-primary:hover,
+html[data-theme="dark"]
+  .app-shell
+  .dashboard-action.dashboard-action-primary:active {
+  background: #c43743;
+  border-color: #d75f68;
+  color: #fff;
+}
