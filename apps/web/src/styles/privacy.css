@@ -41,6 +41,14 @@
   margin-bottom: 17px;
   padding: 24px;
 }
+.data-hero-header {
+  flex: 1 1 auto;
+  margin-bottom: 0;
+}
+.privacy-hero-header {
+  flex: 1 1 auto;
+  margin-bottom: 0;
+}
 .data-card-heading {
   margin-bottom: 20px;
 }
@@ -200,6 +208,21 @@
   font-size: 12px;
   line-height: 1.6;
 }
+.privacy-card-header {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-bottom: 0;
+}
+.privacy-card-header .section-header-title {
+  font-size: 17px;
+}
+.privacy-card-header .section-header-description {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: left;
+}
 .privacy-form {
   display: grid;
   gap: 16px;
@@ -329,6 +352,18 @@
   .privacy-hero {
     align-items: flex-start;
     padding: 20px;
+  }
+}
+@media (max-width: 520px) {
+  .data-hero,
+  .privacy-hero {
+    flex-direction: column;
+    gap: 14px;
+  }
+  .data-hero-icon,
+  .privacy-hero > span {
+    flex: 0 0 44px;
+    height: 44px;
   }
 }
 .public-privacy-card {

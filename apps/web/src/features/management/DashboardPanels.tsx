@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowUpRight, type LucideIcon } from "lucide-react";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { useFormattingLocale } from "../../i18n/format-client";
+import { SectionHeader } from "../../ui/SectionHeader";
 import "../../styles/dashboard.css";
 
 export type DashboardAction = {
@@ -30,13 +31,12 @@ export function DashboardActions({ actions }: { actions: DashboardAction[] }) {
       className="dashboard-section"
       aria-labelledby="dashboard-actions-title"
     >
-      <div className="dashboard-section-heading">
-        <div>
-          <p className="eyebrow">{t("GET THINGS DONE")}</p>
-          <h2 id="dashboard-actions-title">{t("Quick actions")}</h2>
-        </div>
-        <p>{t("Your everyday tools, one click away.")}</p>
-      </div>
+      <SectionHeader
+        eyebrow={t("GET THINGS DONE")}
+        title={t("Quick actions")}
+        description={t("Your everyday tools, one click away.")}
+        id="dashboard-actions-title"
+      />
       <div className="dashboard-actions-grid">
         {actions.map(({ title, description, href, icon: Icon, primary }) => (
           <Link
@@ -80,21 +80,16 @@ export function DashboardStats({
       className="dashboard-section"
       aria-labelledby="dashboard-stats-title"
     >
-      <div className="dashboard-section-heading">
-        <div>
-          <p className="eyebrow">{t("AT A GLANCE")}</p>
-          <h2 id="dashboard-stats-title">
-            {t(platform ? "Platform overview" : "Today's overview")}
-          </h2>
-        </div>
-        <p>
-          {t(
-            platform
-              ? "Live totals across the travel network."
-              : "Live numbers for your operating scope.",
-          )}
-        </p>
-      </div>
+      <SectionHeader
+        eyebrow={t("AT A GLANCE")}
+        title={t(platform ? "Platform overview" : "Today's overview")}
+        description={t(
+          platform
+            ? "Live totals across the travel network."
+            : "Live numbers for your operating scope.",
+        )}
+        id="dashboard-stats-title"
+      />
       {error ? (
         <div className="state-message state-error" role="alert">
           {error}

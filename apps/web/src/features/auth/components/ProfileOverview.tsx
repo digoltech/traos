@@ -5,6 +5,7 @@ import { Building2, CircleUserRound, Globe2 } from "lucide-react";
 import type { AgencyBranding } from "@a-one-tours/shared";
 import { getFormattingLocale } from "../../../i18n/format-client";
 import { PageHeader } from "../../../ui/PageHeader";
+import { SectionHeader } from "../../../ui/SectionHeader";
 import { AccountHero } from "../../../ui/AccountHero";
 import { RecordSkeleton } from "../../../ui/Skeleton";
 import {
@@ -71,6 +72,7 @@ export function ProfileOverview() {
   return (
     <div className="profile-overview profile-workspace">
       <PageHeader
+        eyebrow="ACCOUNT"
         title="Profile"
         description="Your account and agency details in one place."
       />
@@ -100,11 +102,12 @@ export function ProfileOverview() {
               <span className="profile-icon">
                 <CircleUserRound size={21} />
               </span>
-              <div>
-                <small>USER PROFILE</small>
-                <h2>Personal details</h2>
-                <p>Your account identity and sign-in information.</p>
-              </div>
+              <SectionHeader
+                className="profile-panel-header"
+                eyebrow="USER PROFILE"
+                title="Personal details"
+                description="Your account identity and sign-in information."
+              />
             </header>
             <dl className="profile-overview-details">
               <Detail
@@ -148,11 +151,12 @@ export function ProfileOverview() {
               <span className="profile-icon green">
                 <Building2 size={21} />
               </span>
-              <div>
-                <small>AGENCY PROFILE</small>
-                <h2>Agency details</h2>
-                <p>Business identity, contact details, and public profiles.</p>
-              </div>
+              <SectionHeader
+                className="profile-panel-header"
+                eyebrow="AGENCY PROFILE"
+                title="Agency details"
+                description="Business identity, contact details, and public profiles."
+              />
             </header>
             {agencyError && (
               <p className="state-message state-error" role="alert">

@@ -8,6 +8,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "../features/auth/components/AuthProvider";
+import { SectionHeader } from "./SectionHeader";
 import "../styles/profile.css";
 
 export function SettingsHero({
@@ -32,12 +33,18 @@ export function SettingsHero({
         <span className="settings-hero-icon" aria-hidden="true">
           <Icon size={32} />
         </span>
-        <div className="settings-hero-copy">
-          <span className="profile-kicker">{eyebrow}</span>
-          <h2>{title}</h2>
-          <p>{description}</p>
-        </div>
-        {action && <div className="settings-hero-action">{action}</div>}
+        <SectionHeader
+          className="settings-hero-header"
+          level={1}
+          eyebrow={eyebrow}
+          title={title}
+          description={description}
+          action={
+            action ? (
+              <div className="settings-hero-action">{action}</div>
+            ) : undefined
+          }
+        />
       </div>
       <div className="settings-hero-foot profile-hero-foot">
         <span>

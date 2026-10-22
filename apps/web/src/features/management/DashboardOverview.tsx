@@ -132,6 +132,7 @@ export function DashboardOverview({
   return (
     <>
       <PageHeader
+        eyebrow="PLATFORM"
         title="Super Admin dashboard"
         description="Platform wide view of agencies, teams, fleet, routes, and trips."
       />

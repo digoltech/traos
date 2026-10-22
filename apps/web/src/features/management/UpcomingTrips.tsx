@@ -14,6 +14,7 @@ import { useFormattingLocale } from "../../i18n/format-client";
 import { Translate } from "../../i18n/Translate";
 import { Badge } from "../../ui/Badge";
 import { Card } from "../../ui/Card";
+import { SectionHeader } from "../../ui/SectionHeader";
 import { SkeletonList } from "../../ui/Skeleton";
 import { getTrips, type Trip } from "../auth/services/api-client";
 import "../../styles/experience.css";
@@ -50,26 +51,21 @@ export function UpcomingTrips({
 
   return (
     <Card className="journey-section">
-      <div className="journey-section-heading">
-        <div>
-          <p className="eyebrow">
-            <Translate text="Schedule" />
-          </p>
-          <h2>
-            <Translate text="Upcoming trips" />
-          </h2>
-          <p>
-            <Translate text="Your next scheduled departures." />
-          </p>
-        </div>
-        <Link
-          prefetch={false}
-          href="/dashboard/trips"
-          className="button button-secondary"
-        >
-          <Translate text="All trips" /> <ArrowRight size={16} />
-        </Link>
-      </div>
+      <SectionHeader
+        className="section-header-inset"
+        eyebrow={<Translate text="Schedule" />}
+        title={<Translate text="Upcoming trips" />}
+        description={<Translate text="Your next scheduled departures." />}
+        action={
+          <Link
+            prefetch={false}
+            href="/dashboard/trips"
+            className="button button-secondary"
+          >
+            <Translate text="All trips" /> <ArrowRight size={16} />
+          </Link>
+        }
+      />
       {error ? (
         <div className="state-message state-error" role="alert">
           {error}

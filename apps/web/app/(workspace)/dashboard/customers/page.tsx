@@ -10,6 +10,7 @@ import {
   type CustomerRecord,
 } from "../../../../src/features/auth/services/api-client";
 import { PageHeader } from "../../../../src/ui/PageHeader";
+import { SectionHeader } from "../../../../src/ui/SectionHeader";
 import "../../../../src/styles/experience.css";
 
 export default function CustomersPage() {
@@ -44,7 +45,13 @@ export default function CustomersPage() {
   return (
     <>
       <PageHeader
+        eyebrow="CUSTOMERS"
         title="Customers"
+        description="Passengers and contact details from your bookings."
+      />
+      <SectionHeader
+        eyebrow="CUSTOMERS"
+        title="All customers"
         description="Passengers and contact details from your bookings."
       />
       {error && (

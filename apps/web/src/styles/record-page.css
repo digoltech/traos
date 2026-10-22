@@ -56,6 +56,10 @@
   margin-left: auto;
   flex-shrink: 0;
 }
+.record-hero-header {
+  flex: 1 1 auto;
+  margin-bottom: 0;
+}
 .record-section {
   padding: 26px;
   background: hsl(var(--card));
@@ -68,6 +72,18 @@
   margin-bottom: 18px;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--line);
+}
+.record-section > .section-header {
+  margin-bottom: 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.record-section > .section-header .section-header-title {
+  font-size: 17px;
+}
+.record-section > .section-header .section-header-description {
+  font-size: 13px;
+  line-height: 1.7;
 }
 .record-section-heading h2 {
   font-size: 17px;

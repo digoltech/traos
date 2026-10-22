@@ -13,8 +13,12 @@ export default async function Page({
   return (
     <>
       <PageHeader
+        eyebrow="OPERATIONS"
         title="Bookings"
         description="Browse passenger bookings and open a ticket to manage its details."
+      />
+      <BookingHistory
+        initialSearch={search}
         action={
           <Link
             className="button button-secondary"
@@ -24,7 +28,6 @@ export default async function Page({
           </Link>
         }
       />
-      <BookingHistory initialSearch={search} />
     </>
   );
 }

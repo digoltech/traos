@@ -19,6 +19,7 @@ import {
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { PageHeader } from "./PageHeader";
+import { SectionHeader } from "./SectionHeader";
 import { useTranslations } from "../i18n/LocaleProvider";
 import "../styles/record-page.css";
 
@@ -105,7 +106,7 @@ export function RecordPage({
       className="record-page"
       data-mode={editing ? "edit" : creating ? "new" : "detail"}
     >
-      <PageHeader title={title} description={description} />
+      <PageHeader eyebrow={eyebrow} title={title} description={description} />
       <div className="record-toolbar">
         <Link prefetch={false} href={backHref} className="record-back">
           <ArrowLeft size={16} aria-hidden="true" />
@@ -126,12 +127,18 @@ export function RecordPage({
         <span className="record-hero-icon">
           <Icon size={29} strokeWidth={1.6} aria-hidden="true" />
         </span>
-        <div>
-          <p className="eyebrow">{t(eyebrow)}</p>
-          <h1>{t(title)}</h1>
-          <p>{t(description)}</p>
-        </div>
-        {actions && <div className="record-hero-actions">{actions}</div>}
+        <SectionHeader
+          className="record-hero-header"
+          level={1}
+          eyebrow={t(eyebrow)}
+          title={t(title)}
+          description={t(description)}
+          action={
+            actions ? (
+              <div className="record-hero-actions">{actions}</div>
+            ) : undefined
+          }
+        />
       </header>
       {summary?.length ? (
         <dl className="record-summary">
@@ -169,10 +176,10 @@ export function RecordSection({
   const t = useTranslations();
   return (
     <section className="record-section">
-      <div className="record-section-heading">
-        <h2>{t(title)}</h2>
-        {description && <p>{t(description)}</p>}
-      </div>
+      <SectionHeader
+        title={t(title)}
+        description={description ? t(description) : undefined}
+      />
       {children}
     </section>
   );

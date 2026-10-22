@@ -21,6 +21,13 @@
   margin: 0;
   color: var(--muted);
 }
+.booking-flow-header {
+  flex: 1 1 auto;
+  margin-bottom: 0;
+}
+.booking-flow-header .section-header-title {
+  font-size: 28px;
+}
 .booking-steps {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -224,6 +231,9 @@
     padding: 20px;
   }
   .booking-flow-heading h1 {
+    font-size: 24px;
+  }
+  .booking-flow-header .section-header-title {
     font-size: 24px;
   }
   .booking-steps {

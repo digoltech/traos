@@ -9,19 +9,22 @@ import { Translate } from "../../i18n/Translate";
 import "../../styles/booking.css";
 
 import { cn } from "../../lib/utils";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useAuth } from "../auth/components/AuthProvider";
 import { EditRecordLink, ViewRecordLink } from "../../ui/RecordPage";
+import { SectionHeader } from "../../ui/SectionHeader";
 import { Badge } from "../../ui/Badge";
 import { BookingRecord, getBookings } from "../auth/services/api-client";
 
 export function BookingHistory({
   compact = false,
   initialSearch = "",
+  action,
 }: {
   compact?: boolean;
   initialSearch?: string;
+  action?: ReactNode;
 }) {
   const { user } = useAuth();
   const preferredPageSize = useTablePageSize();
@@ -71,18 +74,25 @@ export function BookingHistory({
         compact ? "recent-bookings-title" : "booking-history-title"
       }
     >
-      <div className={cn("card-heading")}>
-        <div>
-          <p className={cn("eyebrow")}>
-            <Translate text={"Operations"} />
-          </p>
-          <h2 id={compact ? "recent-bookings-title" : "booking-history-title"}>
-            <LocalizedValue
-              value={compact ? "Recent bookings" : "Booking history"}
+      <SectionHeader
+        eyebrow={<Translate text={"Operations"} />}
+        title={
+          <LocalizedValue
+            value={compact ? "Recent bookings" : "Booking history"}
+          />
+        }
+        description={
+          compact ? (
+            <Translate text={"Your latest bookings at a glance."} />
+          ) : (
+            <Translate
+              text={"Browse passenger bookings and open a ticket to manage its details."}
             />
-          </h2>
-        </div>
-      </div>
+          )
+        }
+        id={compact ? "recent-bookings-title" : "booking-history-title"}
+        action={action}
+      />
       {error && (
         <div className={cn("state-message state-error")} role="alert">
           {error}

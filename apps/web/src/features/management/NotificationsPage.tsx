@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Bell, Check, MailOpen, Trash2 } from "lucide-react";
 import { Card } from "../../ui/Card";
 import { PageHeader } from "../../ui/PageHeader";
+import { SectionHeader } from "../../ui/SectionHeader";
 import { SkeletonList } from "../../ui/Skeleton";
 import {
   getNotifications,
@@ -115,7 +116,13 @@ export function NotificationsPage({
   return (
     <div className="notice-inbox-layout">
       <PageHeader
+        eyebrow="INBOX"
         title="Notifications"
+        description="Your workspace updates, all in one place."
+      />
+      <SectionHeader
+        eyebrow="INBOX"
+        title="All notifications"
         description="Your workspace updates, all in one place."
       />
       <div className="notice-inbox-toolbar">

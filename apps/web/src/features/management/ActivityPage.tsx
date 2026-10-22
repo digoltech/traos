@@ -12,12 +12,12 @@ import {
   CalendarDays,
   FilterX,
   Search,
-  SlidersHorizontal,
   UserRound,
 } from "lucide-react";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { PageHeader } from "../../ui/PageHeader";
+import { SectionHeader } from "../../ui/SectionHeader";
 import { SkeletonList } from "../../ui/Skeleton";
 import { useAuth } from "../auth/components/AuthProvider";
 import { getBranches, getAuditLogs } from "../auth/services/api-client";
@@ -143,6 +143,7 @@ export function ActivityPage() {
   return (
     <>
       <PageHeader
+        eyebrow="ACTIVITY"
         title={branchScoped ? "Branch activity" : "Agency activity"}
         description={
           branchScoped
@@ -151,30 +152,28 @@ export function ActivityPage() {
         }
       />
       <Card className="activity-filter-card">
-        <div className="activity-card-heading">
-          <div>
-            <span className="activity-heading-icon">
-              <SlidersHorizontal size={18} />
-            </span>
-            <div>
-              <h2>
-                <Translate text={"Filter activity"} />
-              </h2>
-              <p>
-                <Translate
-                  text={
-                    "Narrow the timeline by date, team member, action or record."
-                  }
-                />
-              </p>
-            </div>
-          </div>
-          {hasFilters && (
-            <button type="button" className="activity-clear" onClick={clear}>
-              <FilterX size={16} /> <Translate text={"Clear filters"} />
-            </button>
-          )}
-        </div>
+        <SectionHeader
+          eyebrow={<Translate text={"FILTERS"} />}
+          title={<Translate text={"Filter activity"} />}
+          description={
+            <Translate
+              text={
+                "Narrow the timeline by date, team member, action or record."
+              }
+            />
+          }
+          action={
+            hasFilters ? (
+              <button
+                type="button"
+                className="activity-clear"
+                onClick={clear}
+              >
+                <FilterX size={16} /> <Translate text={"Clear filters"} />
+              </button>
+            ) : undefined
+          }
+        />
         <form onSubmit={apply}>
           <div className="activity-filter-grid">
             {!branchScoped && (
@@ -314,21 +313,15 @@ export function ActivityPage() {
         </div>
       )}
       <Card className="activity-results">
-        <div className="activity-results-heading">
-          <div>
-            <p className="eyebrow">
-              <Translate text={"EVENT HISTORY"} />
-            </p>
-            <h2>
-              <Translate text={"Activity timeline"} />
-            </h2>
-          </div>
-          <span>
+        <SectionHeader
+          eyebrow={<Translate text={"EVENT HISTORY"} />}
+          title={<Translate text={"Activity timeline"} />}
+          description={
             <LocalizedValue
               value={loading ? "Loading" : `${rows.length} shown`}
             />
-          </span>
-        </div>
+          }
+        />
         {loading ? (
           <SkeletonList rows={5} />
         ) : rows.length ? (

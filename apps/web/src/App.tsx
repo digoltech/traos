@@ -5,7 +5,8 @@ import { getFormattingLocale } from "./i18n/format-client";
 import { Translate } from "./i18n/Translate";
 
 import { cn } from "./lib/utils";
-import { usePathname } from "next/navigation";
+import "./styles/section-header.css";
+import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Brand } from "./ui/Brand";
 import { NotificationQuickView } from "./features/management/NotificationQuickView";
@@ -16,8 +17,10 @@ import { Button } from "./ui/Button";
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
 import {
@@ -55,6 +58,8 @@ import {
   getBookings,
   getBranches,
   getBuses,
+  getCustomers,
+  getDrivers,
   getRoutes,
   getTrips,
 } from "./features/auth/services/api-client";
@@ -138,19 +143,45 @@ type HeaderSearchItem = {
   href: string;
 };
 
+const SEARCH_DEBOUNCE_MS = 300;
+const SEARCH_PER_KIND = 4;
+const SEARCH_MAX_RESULTS = 14;
+
+type NavItem = {
+  label: string;
+  path: string;
+  permission?: string;
+};
+
 function HeaderSearch({ user }: { user: AuthUser | null }) {
   const searchRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<HeaderSearchItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const normalized = query.trim();
   const can = useCallback(
     (permission: string) =>
       user?.role === "SUPER_ADMIN" || !!user?.permissions.includes(permission),
     [user],
   );
+
+  const quickLinks = useMemo<HeaderSearchItem[]>(() => {
+    const items = navGroups.flatMap((group) => group.items) as NavItem[];
+    return items
+      .filter((item) => !item.permission || can(item.permission))
+      .slice(0, 6)
+      .map((item) => ({
+        id: item.path,
+        title: item.label,
+        detail: "Open workspace page",
+        kind: "Page",
+        href: item.path,
+      }));
+  }, [can]);
 
   useEffect(() => {
     const onShortcut = (event: KeyboardEvent) => {
@@ -224,6 +255,33 @@ function HeaderSearch({ user }: { user: AuthUser | null }) {
             })),
           ),
         );
+      if (can("driver:read"))
+        tasks.push(
+          getDrivers({ search: normalized, limit: "5" }).then((page) =>
+            page.data.map((driver) => ({
+              id: driver.id,
+              title: `${driver.firstName} ${driver.lastName}`,
+              detail: `${driver.phone || "No phone"} · ${driver.licenseNumber}`,
+              kind: "Driver",
+              href: `/dashboard/drivers/${driver.id}`,
+            })),
+          ),
+        );
+      if (can("booking:read"))
+        tasks.push(
+          getCustomers({ search: normalized, limit: 5 }).then((page) =>
+            page.data.map((customer) => ({
+              id: customer.id,
+              title: `${customer.firstName} ${customer.lastName}`,
+              detail:
+                customer.email ||
+                customer.phone ||
+                `${customer.bookings} booking${customer.bookings === 1 ? "" : "s"}`,
+              kind: "Passenger",
+              href: `/dashboard/customers/${customer.id}`,
+            })),
+          ),
+        );
       if (can("agency:read"))
         tasks.push(
           getAgencies(normalized).then((rows) =>
@@ -275,7 +333,7 @@ function HeaderSearch({ user }: { user: AuthUser | null }) {
         );
       if (can("booking:read")) {
         tasks.push(
-          getBookings({ pnr: normalized, limit: "5" }).then((page) =>
+          getBookings({ search: normalized, limit: "5" }).then((page) =>
             page.data.map((booking) => ({
               id: booking.id,
               title: booking.pnr,
@@ -301,15 +359,64 @@ function HeaderSearch({ user }: { user: AuthUser | null }) {
         tasks.map((task) => task.catch(() => [] as HeaderSearchItem[])),
       );
       if (active) {
-        setResults(values.flat().slice(0, 10));
+        setResults(dedupeSearchResults(values.flat()));
         setLoading(false);
       }
-    }, 280);
+    }, SEARCH_DEBOUNCE_MS);
     return () => {
       active = false;
       window.clearTimeout(timer);
     };
   }, [normalized, user, can]);
+
+  const items = useMemo(
+    () => (normalized.length >= 2 ? results : quickLinks),
+    [normalized, results, quickLinks],
+  );
+
+  const close = useCallback(() => {
+    setOpen(false);
+    setActiveIndex(-1);
+  }, []);
+
+  const onKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLInputElement>) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setQuery("");
+        close();
+        return;
+      }
+      if (!items.length) return;
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        setOpen(true);
+        setActiveIndex((current) =>
+          current + 1 >= items.length ? 0 : current + 1,
+        );
+        return;
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        setOpen(true);
+        setActiveIndex((current) =>
+          current - 1 < 0 ? items.length - 1 : current - 1,
+        );
+        return;
+      }
+      if (event.key === "Enter") {
+        const item = items[activeIndex];
+        if (!item) return;
+        event.preventDefault();
+        setQuery("");
+        close();
+        router.push(item.href);
+      }
+    },
+    [activeIndex, close, items, router],
+  );
+
+  const showPanel = open && items.length > 0;
 
   return (
     <div
@@ -321,19 +428,19 @@ function HeaderSearch({ user }: { user: AuthUser | null }) {
         ref={inputRef}
         aria-label="Search records"
         type="search"
+        role="combobox"
+        aria-expanded={showPanel}
+        aria-controls="header-search-results"
+        autoComplete="off"
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
+          setActiveIndex(-1);
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            setOpen(false);
-            setQuery("");
-          }
-        }}
-        placeholder="Search bookings, trips, buses…"
+        onKeyDown={onKeyDown}
+        placeholder="Search bookings, passengers, trips, buses, routes…"
       />
       {query ? (
         <button
@@ -343,6 +450,7 @@ function HeaderSearch({ user }: { user: AuthUser | null }) {
           onClick={() => {
             setQuery("");
             setResults([]);
+            setActiveIndex(-1);
             inputRef.current?.focus();
           }}
         >
@@ -353,45 +461,83 @@ function HeaderSearch({ user }: { user: AuthUser | null }) {
           <Translate text={"Ctrl K"} />
         </kbd>
       )}
-      {open && normalized.length >= 2 && (
+      {showPanel && (
         <div
           className={cn("header-search-results")}
-          role="region"
+          id="header-search-results"
+          role="listbox"
           aria-label="Search results"
         >
           <div className={cn("header-search-caption")}>
             <LocalizedValue
               value={
-                loading
-                  ? "Searching records…"
-                  : results.length
-                    ? `${results.length} matching records`
-                    : "No matching records"
+                normalized.length < 2
+                  ? "Jump to a workspace page"
+                  : loading
+                    ? "Searching records…"
+                    : results.length
+                      ? `${results.length} matching records`
+                      : "No matching records"
               }
             />
           </div>
-          {results.map((item) => (
+          {items.map((item, index) => (
             <Link
-              className={cn("header-search-result")}
+              className={cn(
+                "header-search-result",
+                index === activeIndex && "is-active",
+              )}
               href={item.href}
               key={`${item.kind}-${item.id}`}
+              role="option"
+              aria-selected={index === activeIndex}
+              onMouseEnter={() => setActiveIndex(index)}
               onClick={() => {
                 setOpen(false);
+                setActiveIndex(-1);
                 setQuery("");
               }}
             >
-              <span className={cn("header-search-kind")}>{item.kind}</span>
+              <span className={cn("header-search-kind")}>
+                <LocalizedValue value={item.kind} />
+              </span>
               <span className={cn("header-search-result-copy")}>
                 <strong>{item.title}</strong>
-                <small>{item.detail}</small>
+                <small>
+                  <LocalizedValue value={item.detail} />
+                </small>
               </span>
               <ArrowRight size={15} />
             </Link>
           ))}
+          {normalized.length >= 2 && !loading && !results.length && (
+            <p className={cn("header-search-empty")}>
+              <LocalizedValue
+                value="No bookings, passengers, trips, buses or routes match your search."
+              />
+            </p>
+          )}
         </div>
       )}
     </div>
   );
+}
+
+function dedupeSearchResults(items: HeaderSearchItem[]) {
+  const seen = new Set<string>();
+  const perKind = new globalThis.Map<string, number>();
+  const output: HeaderSearchItem[] = [];
+  for (const item of items) {
+    const key = `${item.kind}:${item.id}`;
+    if (seen.has(key)) continue;
+    const count = perKind.get(item.kind) ?? 0;
+    if (count >= SEARCH_PER_KIND) continue;
+    seen.add(key);
+    perKind.set(item.kind, count + 1);
+    output.push(item);
+    if (output.length >= SEARCH_MAX_RESULTS) break;
+  }
+  return output;
 }
 
 function moneySearch(value: number | string) {
@@ -642,11 +788,6 @@ export function Shell({ children }: { children: ReactNode }) {
                   </span>
                 ))}
               </nav>
-              {workspaceHeading?.description && (
-                <p className={cn("topbar-subtitle")}>
-                  {workspaceHeading.description}
-                </p>
-              )}
             </div>
             {workspaceHeading?.action && (
               <div className={cn("topbar-page-action")}>

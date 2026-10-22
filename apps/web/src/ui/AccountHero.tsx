@@ -7,6 +7,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Translate } from "../i18n/Translate";
+import { SectionHeader } from "./SectionHeader";
 import "../styles/profile.css";
 
 export function AccountHero({
@@ -34,13 +35,13 @@ export function AccountHero({
         <span className="profile-avatar-large" aria-hidden="true">
           {initials || <CircleUserRound size={34} />}
         </span>
-        <div className="profile-hero-identity">
-          <span className="profile-kicker">
-            <Translate text="YOUR ACCOUNT" />
-          </span>
-          <h2>{name || "Your account"}</h2>
-          <p>{email || "Your platform account"}</p>
-        </div>
+        <SectionHeader
+          className="profile-hero-identity"
+          level={1}
+          eyebrow={<Translate text="YOUR ACCOUNT" />}
+          title={name || "Your account"}
+          description={email || "Your platform account"}
+        />
         {verified && (
           <span className="profile-verified">
             <ShieldCheck size={16} /> <Translate text="Verified account" />

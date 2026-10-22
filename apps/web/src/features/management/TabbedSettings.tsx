@@ -25,6 +25,7 @@ import { useTranslations } from "../../i18n/LocaleProvider";
 import { PageHeader } from "../../ui/PageHeader";
 import { Card } from "../../ui/Card";
 import { SettingsHero } from "../../ui/SettingsHero";
+import { SectionHeader } from "../../ui/SectionHeader";
 
 type Tab =
   | "profile"
@@ -223,6 +224,7 @@ export function SettingsWorkspace({
   return (
     <div className="settings-page">
       <PageHeader
+        eyebrow="SETTINGS"
         title="Settings"
         description="Manage your profile, security, agency, and workspace preferences."
       />
@@ -307,12 +309,13 @@ export function SettingsWorkspace({
               description="Manage custom roles and review who can use your workspace."
             />
             <Card className="preferences-card">
-              <h2>{t("Advanced access settings")}</h2>
-              <p>
-                {t(
+              <SectionHeader
+                eyebrow={t("ACCESS CONTROL")}
+                title={t("Advanced access settings")}
+                description={t(
                   "Use custom roles only when the standard owner, branch admin, and employee roles do not meet your needs.",
                 )}
-              </p>
+              />
               <div className="access-role-grid">
                 <div>
                   <strong>Agency owner</strong>
@@ -348,15 +351,13 @@ export function SettingsWorkspace({
               description="Choose how the workspace looks and behaves on this device."
             />
             <Card className="preferences-card ui-preferences">
-              <div>
-                <p className="eyebrow">{t("WORKSPACE PREFERENCES")}</p>
-                <h2>{t("Make the workspace yours")}</h2>
-                <p>
-                  {t(
-                    "Set how the whole workspace looks and behaves on this device.",
-                  )}
-                </p>
-              </div>
+              <SectionHeader
+                eyebrow={t("WORKSPACE PREFERENCES")}
+                title={t("Make the workspace yours")}
+                description={t(
+                  "Set how the whole workspace looks and behaves on this device.",
+                )}
+              />
               <div className="preference-row">
                 <div>
                   <strong>{t("Language")}</strong>

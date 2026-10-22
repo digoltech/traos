@@ -11,6 +11,7 @@ import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { PageHeader } from "../../ui/PageHeader";
+import { SectionHeader } from "../../ui/SectionHeader";
 import { RecordSkeleton } from "../../ui/Skeleton";
 import {
   getBuses,
@@ -89,6 +90,7 @@ export function SeatLayoutBuilder() {
   return (
     <>
       <PageHeader
+        eyebrow="SEAT LAYOUT"
         title="Seat layout builder"
         description="Plan seats and berths, and set passenger rules for a bus."
       />
@@ -98,21 +100,17 @@ export function SeatLayoutBuilder() {
         </div>
       )}
       <Card className="layout-setup-card">
-        <div className="layout-setup-heading">
-          <div>
-            <p className="eyebrow">
-              <Translate text={"LAYOUT SETUP"} />
-            </p>
-            <h2>
-              <Translate text={"Choose a bus"} />
-            </h2>
-          </div>
-          {activeBus && (
-            <Badge>
-              {activeBus.totalSeats} <Translate text={"seats"} />
-            </Badge>
-          )}
-        </div>
+        <SectionHeader
+          eyebrow={<Translate text={"LAYOUT SETUP"} />}
+          title={<Translate text={"Choose a bus"} />}
+          action={
+            activeBus ? (
+              <Badge>
+                {activeBus.totalSeats} <Translate text={"seats"} />
+              </Badge>
+            ) : undefined
+          }
+        />
         <label className="seat-layout-builder-style-64">
           <Translate text={"Bus"} />
           <select

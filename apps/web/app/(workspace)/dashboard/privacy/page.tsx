@@ -19,6 +19,7 @@ import { useConfirmation } from "../../../../src/ui/ConfirmationModal";
 import { Button } from "../../../../src/ui/Button";
 import { ExtraTabs } from "../../../../src/ui/ExtraTabs";
 import { PageHeader } from "../../../../src/ui/PageHeader";
+import { SectionHeader } from "../../../../src/ui/SectionHeader";
 import { SkeletonList } from "../../../../src/ui/Skeleton";
 
 export default function PrivacyWorkspacePage() {
@@ -148,6 +149,7 @@ export default function PrivacyWorkspacePage() {
   return (
     <>
       <PageHeader
+        eyebrow="PRIVACY"
         title="Extra"
         description="Manage your data and privacy requests."
       />
@@ -156,19 +158,17 @@ export default function PrivacyWorkspacePage() {
         <span>
           <LockKeyhole size={24} />
         </span>
-        <div>
-          <p className="eyebrow">
-            <Translate text={"YOUR DATA, YOUR CONTROL"} />
-          </p>
-          <h1>
-            <Translate text={"Privacy requests"} />
-          </h1>
-          <p>
+        <SectionHeader
+          className="privacy-hero-header"
+          level={1}
+          eyebrow={<Translate text={"YOUR DATA, YOUR CONTROL"} />}
+          title={<Translate text={"Privacy requests"} />}
+          description={
             <Translate
               text={"Track access and deletion requests in one place."}
             />
-          </p>
-        </div>
+          }
+        />
       </div>
       {message && (
         <p className="privacy-message" role="status">
@@ -179,18 +179,17 @@ export default function PrivacyWorkspacePage() {
         <Card className="privacy-card">
           <div className="privacy-card-heading">
             <FileText size={20} />
-            <div>
-              <h2>
-                <Translate text={"Request your account data"} />
-              </h2>
-              <p>
+            <SectionHeader
+              className="privacy-card-header"
+              title={<Translate text={"Request your account data"} />}
+              description={
                 <Translate
                   text={
                     "Tell us what you need. We’ll review your request and update its status here."
                   }
                 />
-              </p>
-            </div>
+              }
+            />
           </div>
           <form className="privacy-form" onSubmit={submit}>
             <label>
@@ -234,18 +233,17 @@ export default function PrivacyWorkspacePage() {
           <Card className="privacy-card privacy-review">
             <div className="privacy-card-heading">
               <ShieldCheck size={20} />
-              <div>
-                <h2>
-                  <Translate text={"Review requests"} />
-                </h2>
-                <p>
+              <SectionHeader
+                className="privacy-card-header"
+                title={<Translate text={"Review requests"} />}
+                description={
                   <Translate
                     text={
                       "Confirm identity outside this page before verifying a request. Release exports only after verification."
                     }
                   />
-                </p>
-              </div>
+                }
+              />
             </div>
             <label>
               <Translate text={"Review note"} />
@@ -267,21 +265,15 @@ export default function PrivacyWorkspacePage() {
           </Card>
         )}
       </div>
-      <div className="privacy-list-heading">
-        <div>
-          <p className="eyebrow">
-            <Translate text={"REQUEST HISTORY"} />
-          </p>
-          <h2>
-            <Translate text={"Recent requests"} />
-          </h2>
-        </div>
-        <span>
+      <SectionHeader
+        eyebrow={<Translate text={"REQUEST HISTORY"} />}
+        title={<Translate text={"Recent requests"} />}
+        description={
           <LocalizedValue
             value={loading ? "Loading…" : `${rows.length} total`}
           />
-        </span>
-      </div>
+        }
+      />
       {loading ? (
         <Card>
           <SkeletonList rows={4} />

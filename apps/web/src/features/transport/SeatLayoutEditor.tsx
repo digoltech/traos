@@ -9,6 +9,7 @@ import { useState } from "react";
 import { Armchair, Bed } from "lucide-react";
 import { Badge } from "../../ui/Badge";
 import { Card } from "../../ui/Card";
+import { SectionHeader } from "../../ui/SectionHeader";
 import { cn } from "../../lib/utils";
 
 export type SeatLayoutData = {
@@ -107,19 +108,15 @@ export function SeatLayoutEditor({
   return (
     <div className="seat-layout-editor-style-82">
       <Card className="layout-setup-card">
-        <div className={cn("layout-setup-heading")}>
-          <div>
-            <p className={cn("eyebrow")}>
-              <Translate text={"LAYOUT SETUP"} />
-            </p>
-            <h2>
-              <Translate text={"Plan the passenger seats"} />
-            </h2>
-          </div>
-          <span className={cn("layout-seat-count")}>
-            {seatCount} <Translate text={"seats"} />
-          </span>
-        </div>
+        <SectionHeader
+          eyebrow={<Translate text={"LAYOUT SETUP"} />}
+          title={<Translate text={"Plan the passenger seats"} />}
+          action={
+            <span className={cn("layout-seat-count")}>
+              {seatCount} <Translate text={"seats"} />
+            </span>
+          }
+        />
         <div className={cn("form-grid")}>
           <label>
             <Translate text={"Rows"} />
@@ -203,20 +200,16 @@ export function SeatLayoutEditor({
       </Card>
 
       <Card className="seat-layout-card">
-        <div className={cn("card-heading")}>
-          <div>
-            <p className={cn("eyebrow")}>
-              <Translate text={"BUS SEAT MAP · FRONT"} />
-            </p>
-            <h2>
-              <Translate text={"Seat plan"} />
-            </h2>
-          </div>
-          <Badge>
-            {seatCount - value.disabledSeats.length}{" "}
-            <Translate text={"available"} />
-          </Badge>
-        </div>
+        <SectionHeader
+          eyebrow={<Translate text={"BUS SEAT MAP · FRONT"} />}
+          title={<Translate text={"Seat plan"} />}
+          action={
+            <Badge>
+              {seatCount - value.disabledSeats.length}{" "}
+              <Translate text={"available"} />
+            </Badge>
+          }
+        />
         <div className={cn("bus-editor")}>
           <div
             className={cn("bus-outline")}
@@ -290,10 +283,11 @@ export function SeatLayoutEditor({
           <aside className={cn("seat-inspector")}>
             {selectedSeat ? (
               <>
-                <p className={cn("eyebrow")}>
-                  <Translate text={"EDIT SEAT"} />
-                </p>
-                <h3>{selectedSeat}</h3>
+                <SectionHeader
+                  level={3}
+                  eyebrow={<Translate text={"EDIT SEAT"} />}
+                  title={selectedSeat}
+                />
                 <label>
                   <Translate text={"Seat or berth type"} />
                   <select

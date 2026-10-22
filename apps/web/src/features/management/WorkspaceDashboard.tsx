@@ -148,6 +148,7 @@ export function WorkspaceDashboard({
   return (
     <>
       <PageHeader
+        eyebrow="OVERVIEW"
         title={owner ? "Agency dashboard" : "Branch dashboard"}
         description={
           owner

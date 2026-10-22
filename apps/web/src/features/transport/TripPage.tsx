@@ -24,6 +24,7 @@ import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { PageHeader } from "../../ui/PageHeader";
+import { SectionHeader } from "../../ui/SectionHeader";
 import { RecordSkeleton } from "../../ui/Skeleton";
 import "../../styles/experience.css";
 import { useAuth } from "../auth/components/AuthProvider";
@@ -352,27 +353,36 @@ export function TripPage({
   const content = (
     <>
       {mode === "list" && (
-        <PageHeader
-          title="Trips"
-          description="Schedule reusable routes with active buses and drivers."
-        />
+        <>
+          <PageHeader
+            eyebrow="OPERATIONS"
+            title="Trips"
+            description="Schedule reusable routes with active buses and drivers."
+          />
+          <SectionHeader
+            eyebrow="OPERATIONS"
+            title="All trips"
+            description="Schedule reusable routes with active buses and drivers."
+          />
+        </>
       )}
       {open && can(editingId ? "update" : "create") && recordReady && (
         <Card className="record-section record-form">
-          <div className={cn("card-heading")}>
-            <div>
-              <p className={cn("eyebrow")}>
-                <LocalizedValue
-                  value={editingId ? "Update schedule" : "New schedule"}
-                />
-              </p>
-              <h2>
-                <LocalizedValue
-                  value={editingId ? "Edit trip" : "Create trip"}
-                />
-              </h2>
-            </div>
-          </div>
+          <SectionHeader
+            eyebrow={
+              <LocalizedValue
+                value={editingId ? "Update schedule" : "New schedule"}
+              />
+            }
+            title={
+              <LocalizedValue
+                value={editingId ? "Edit trip" : "Create trip"}
+              />
+            }
+            description={
+              <Translate text="Set up a transport service or a complete tour." />
+            }
+          />
           <div className="record-form-grid">
             {user?.role === "SUPER_ADMIN" && (
               <label>

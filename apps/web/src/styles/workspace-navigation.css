@@ -8,19 +8,75 @@
   z-index: 100;
 }
 .app-shell .topbar-page-meta {
-  flex: 1 1 180px;
+  flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
+}
+.app-shell .breadcrumb {
+  min-width: 0;
+  overflow: hidden;
+}
+.app-shell .breadcrumb-part:last-child {
+  min-width: 0;
+  overflow: hidden;
+}
+.app-shell .breadcrumb-part:last-child strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .app-shell .topbar-actions {
   margin-left: auto;
-  flex: 0 1 600px;
+  flex: 0 1 auto;
   justify-content: flex-end;
   min-width: 0;
 }
 .app-shell .header-search {
-  width: clamp(260px, 32vw, 480px);
+  width: clamp(220px, 26vw, 420px);
   min-width: 0;
-  flex: 1 1 480px;
+  flex: 1 1 320px;
+}
+/* The header search fills the empty space between the breadcrumb and the
+   account controls, and drops the global brand-coloured focus outline. */
+.app-shell .header-search input:focus,
+.app-shell .header-search input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.app-shell .header-search input[type="search"]::-webkit-search-cancel-button,
+.app-shell .header-search input[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+.app-shell .header-search-result.is-active {
+  background: var(--brand-soft);
+  border-color: var(--brand-border);
+}
+.app-shell .header-search-empty {
+  margin: 0;
+  padding: 14px 12px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+@media (min-width: 900px) {
+  .app-shell .topbar-actions {
+    flex: 1 1 auto;
+    gap: 12px;
+  }
+  .app-shell .header-search {
+    width: auto;
+    max-width: 760px;
+    min-width: 280px;
+    flex: 1 1 auto;
+  }
+  .app-shell .header-search-results {
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: min(760px, calc(100vw - 32px));
+  }
 }
 .app-shell .header-search input {
   display: block;

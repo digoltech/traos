@@ -190,6 +190,7 @@ export function TourBookingFlow({
     return (
       <>
         <PageHeader
+          eyebrow="BOOKING DESK"
           title="Tour booking confirmed"
           description="Review the travellers and itinerary."
           action={<TicketExportMenu booking={booking} />}
@@ -203,6 +204,7 @@ export function TourBookingFlow({
   return (
     <div className="tour-booking-flow">
       <PageHeader
+        eyebrow="BOOKING DESK"
         title="Book whole tour"
         description={`${selected.route.source} → ${selected.route.destination} · ${dateTime(selected.departureTime)}`}
       />

@@ -55,6 +55,25 @@
   flex: 1 1 250px;
   min-width: 0;
 }
+.settings-hero-header {
+  flex: 1 1 250px;
+  min-width: 0;
+  margin-bottom: 0;
+}
+.settings-hero-header .section-header-eyebrow {
+  color: #bcd8d9;
+}
+.settings-hero-header .section-header-title {
+  margin: 5px 0 3px;
+  color: #fff;
+  font-size: clamp(23px, 3vw, 32px);
+  letter-spacing: -0.035em;
+}
+.settings-hero-header .section-header-description {
+  color: #d2e0df;
+  font-size: 13px;
+  line-height: 1.55;
+}
 .settings-hero-copy > span {
   color: #bcd8d9;
   font-size: 10px;

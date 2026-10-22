@@ -11,6 +11,7 @@ import Link from "next/link";
 import { Bus } from "lucide-react";
 import { Card } from "../../ui/Card";
 import { PageHeader } from "../../ui/PageHeader";
+import { SectionHeader } from "../../ui/SectionHeader";
 import { getBuses, type Bus as FleetBus } from "../auth/services/api-client";
 
 export function OperatorsPage() {
@@ -47,31 +48,28 @@ export function OperatorsPage() {
   return (
     <>
       <PageHeader
+        eyebrow="FLEET"
         title="Operators"
         description="Review transport operators linked to your fleet."
       />
       <Card className={cn("operators-toolbar")}>
-        <div>
-          <span className={cn("eyebrow")}>
-            <Translate text={"FLEET PARTNERS"} />
-          </span>
-          <h2>
-            <Translate text={"Operator directory"} />
-          </h2>
-          <p>
+        <SectionHeader
+          eyebrow={<Translate text={"FLEET PARTNERS"} />}
+          title={<Translate text={"Operator directory"} />}
+          description={
             <Translate
               text={"Operator details are maintained on each bus record."}
             />
-          </p>
-        </div>
-        <div className="operators-style-38">
-          <Link
-            className={cn("button button-secondary")}
-            href="/dashboard/buses"
-          >
-            <Bus size={15} /> <Translate text={"Manage buses"} />
-          </Link>
-        </div>
+          }
+          action={
+            <Link
+              className={cn("button button-secondary")}
+              href="/dashboard/buses"
+            >
+              <Bus size={15} /> <Translate text={"Manage buses"} />
+            </Link>
+          }
+        />
       </Card>
       {error && (
         <div className={cn("state-message state-error")} role="alert">

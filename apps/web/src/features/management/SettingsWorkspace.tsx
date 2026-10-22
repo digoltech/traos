@@ -12,6 +12,7 @@ import { useAuth } from "../auth/components/AuthProvider";
 import { BillingWorkspace } from "../billing/BillingWorkspace";
 import { SubscriptionAdmin } from "./SubscriptionAdmin";
 import { SettingsHero } from "../../ui/SettingsHero";
+import { SectionHeader } from "../../ui/SectionHeader";
 import { Button } from "../../ui/Button";
 import { RecordSkeleton } from "../../ui/Skeleton";
 
@@ -200,10 +201,11 @@ function AgencySettingsContent() {
       ) : (
         <form onSubmit={(event) => void save(event)} className="settings-stack">
           <section className="settings-panel">
-            <div className="settings-panel-heading">
-              <h2>Business details</h2>
-              <p>All fields except agency name are optional.</p>
-            </div>
+            <SectionHeader
+              eyebrow="AGENCY"
+              title="Business details"
+              description="All fields except agency name are optional."
+            />
             <div className="settings-field-grid">
               {input("name", "Agency name")}
               {input("email", "Contact email", "email")}
@@ -218,13 +220,11 @@ function AgencySettingsContent() {
             </div>
           </section>
           <section className="settings-panel">
-            <div className="settings-panel-heading">
-              <h2>Logo and signature</h2>
-              <p>
-                Upload PNG, JPEG or WebP images up to 1 MB. The configured
-                Supabase bucket must allow public reads.
-              </p>
-            </div>
+            <SectionHeader
+              eyebrow="BRANDING"
+              title="Logo and signature"
+              description="Upload PNG, JPEG or WebP images up to 1 MB. The configured Supabase bucket must allow public reads."
+            />
             <div className="settings-asset-grid">
               {(["logo", "signature"] as const).map((kind) => (
                 <div className="settings-asset" key={kind}>

@@ -424,6 +424,7 @@ export function TripWizard({ tripId }: { tripId?: string }) {
   return (
     <div className="trip-wizard">
       <PageHeader
+        eyebrow="OPERATIONS"
         title={tripId ? "Edit trip" : "Create trip"}
         description="Set up a transport service or a complete tour."
       />

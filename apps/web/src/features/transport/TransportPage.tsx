@@ -12,6 +12,7 @@ import { Plus } from "lucide-react";
 import { EditRecordLink } from "../../ui/RecordPage";
 import { Badge } from "../../ui/Badge";
 import { PageHeader } from "../../ui/PageHeader";
+import { SectionHeader } from "../../ui/SectionHeader";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
   getBuses,
@@ -29,11 +30,20 @@ type Resource = "buses" | "drivers" | "routes";
 type Row = Bus | Driver | Route;
 const copy = {
   buses: [
+    "FLEET",
     "Buses",
     "Keep the fleet available and assigned to the right branch.",
   ],
-  drivers: ["Drivers", "Manage licensed drivers and their branch assignments."],
-  routes: ["Routes", "Maintain reusable journeys and their ordered stops."],
+  drivers: [
+    "FLEET",
+    "Drivers",
+    "Manage licensed drivers and their branch assignments.",
+  ],
+  routes: [
+    "OPERATIONS",
+    "Routes",
+    "Maintain reusable journeys and their ordered stops.",
+  ],
 } as const;
 
 export function TransportPage({ resource }: { resource: Resource }) {
@@ -129,14 +139,29 @@ export function TransportPage({ resource }: { resource: Resource }) {
     Boolean(user?.permissions.includes(`${permissionBase}:${action}`));
   return (
     <>
-      <PageHeader title={copy[resource][0]} description={copy[resource][1]} />
+      <PageHeader
+        eyebrow={copy[resource][0]}
+        title={copy[resource][1]}
+        description={copy[resource][2]}
+      />
+      <SectionHeader
+        eyebrow={copy[resource][0]}
+        title={
+          resource === "buses"
+            ? "All buses"
+            : resource === "drivers"
+              ? "All drivers"
+              : "All routes"
+        }
+        description={copy[resource][2]}
+      />
       {error && (
         <div className="state-message state-error" role="alert">
           {error}
         </div>
       )}
       <DataTable
-        title={copy[resource][0]}
+        title={copy[resource][1]}
         data={rows}
         rowKey={(row) => row.id}
         loading={loading}

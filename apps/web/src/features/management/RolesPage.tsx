@@ -6,6 +6,7 @@ import { DataTable } from "../../ui/DataTable";
 import { EditRecordLink } from "../../ui/RecordPage";
 import { PageHeader } from "../../ui/PageHeader";
 import { Card } from "../../ui/Card";
+import { SectionHeader } from "../../ui/SectionHeader";
 import { SkeletonCards } from "../../ui/Skeleton";
 import { Badge } from "../../ui/Badge";
 import { useTranslations } from "../../i18n/LocaleProvider";
@@ -74,6 +75,7 @@ export function RolesPage() {
   if (!admin)
     return (
       <PageHeader
+        eyebrow="ACCESS CONTROL"
         title="Advanced access settings"
         description="Only agency owners can manage advanced access."
       />
@@ -81,6 +83,7 @@ export function RolesPage() {
   return (
     <>
       <PageHeader
+        eyebrow="ACCESS CONTROL"
         title="Advanced access settings"
         description="Manage team access across your agency."
       />
@@ -112,23 +115,23 @@ export function RolesPage() {
       {agencyId ? (
         <>
           <Card className="roles-section">
-            <div className="roles-section-heading">
-              <div>
-                <p className="eyebrow">{t("ACCESS CONTROL")}</p>
-                <h2>{t("Agency roles")}</h2>
-                <p>{t("Choose a role to review its permissions.")}</p>
-              </div>
-              {admin && (
-                <Link
-                  prefetch={false}
-                  className="button button-primary"
-                  href={`/dashboard/team/roles/new${query}`}
-                >
-                  <Plus size={16} />
-                  {t("Create role")}
-                </Link>
-              )}
-            </div>
+            <SectionHeader
+              eyebrow={t("ACCESS CONTROL")}
+              title={t("Agency roles")}
+              description={t("Choose a role to review its permissions.")}
+              action={
+                admin ? (
+                  <Link
+                    prefetch={false}
+                    className="button button-primary"
+                    href={`/dashboard/team/roles/new${query}`}
+                  >
+                    <Plus size={16} />
+                    {t("Create role")}
+                  </Link>
+                ) : undefined
+              }
+            />
             {loading ? (
               <SkeletonCards count={3} />
             ) : (
@@ -172,17 +175,13 @@ export function RolesPage() {
             )}
           </Card>
           <Card className="roles-section">
-            <div className="roles-section-heading">
-              <div>
-                <p className="eyebrow">{t("TEAM ACCESS")}</p>
-                <h2>{t("All team members")}</h2>
-                <p>
-                  {t(
-                    "Open a member to review their access or edit their assigned role.",
-                  )}
-                </p>
-              </div>
-            </div>
+            <SectionHeader
+              eyebrow={t("TEAM ACCESS")}
+              title={t("All team members")}
+              description={t(
+                "Open a member to review their access or edit their assigned role.",
+              )}
+            />
             <DataTable
               title="All team members"
               data={members}

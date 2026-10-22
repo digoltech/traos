@@ -6,6 +6,7 @@ import { DataTable } from "../../ui/DataTable";
 import { EditRecordLink, ViewRecordLink } from "../../ui/RecordPage";
 import { Badge } from "../../ui/Badge";
 import { PageHeader } from "../../ui/PageHeader";
+import { SectionHeader } from "../../ui/SectionHeader";
 import { Translate } from "../../i18n/Translate";
 import { useAuth } from "../auth/components/AuthProvider";
 import { isAgencyOwner, canManageTeam } from "@a-one-tours/shared/team-access";
@@ -20,14 +21,17 @@ type Resource = "agencies" | "branches" | "agents";
 type Row = Record<string, unknown> & { id: string; status: string };
 const labels = {
   agencies: {
+    eyebrow: "ORGANISATION",
     title: "Agencies",
     description: "Manage the organizations operating on the platform.",
   },
   branches: {
+    eyebrow: "ORGANISATION",
     title: "Branches",
     description: "Keep each agency's operating locations accurate.",
   },
   agents: {
+    eyebrow: "PEOPLE",
     title: "Team",
     description: "Manage branch admins and employees across your agency.",
   },
@@ -131,6 +135,7 @@ export function ManagementPage({
   if (resource === "agents" && !canManageTeam(user?.role))
     return (
       <PageHeader
+        eyebrow="PEOPLE"
         title="Team"
         description="Only agency owners and branch admins can manage employees."
       />
@@ -138,7 +143,23 @@ export function ManagementPage({
   return (
     <>
       <PageHeader
+        eyebrow={labels[resource].eyebrow}
         title={labels[resource].title}
+        description={
+          resource === "agents" && user?.role === "BRANCH_ADMIN"
+            ? "Manage employees in your assigned branch."
+            : labels[resource].description
+        }
+      />
+      <SectionHeader
+        eyebrow={labels[resource].eyebrow}
+        title={
+          resource === "agencies"
+            ? "All agencies"
+            : resource === "branches"
+              ? "All branches"
+              : "All team members"
+        }
         description={
           resource === "agents" && user?.role === "BRANCH_ADMIN"
             ? "Manage employees in your assigned branch."

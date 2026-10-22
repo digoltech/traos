@@ -22,6 +22,7 @@ import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { ExtraTabs } from "../../ui/ExtraTabs";
 import { PageHeader } from "../../ui/PageHeader";
+import { SectionHeader } from "../../ui/SectionHeader";
 import { cn } from "../../lib/utils";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
@@ -91,6 +92,7 @@ export function BulkDataPage() {
     return (
       <>
         <PageHeader
+          eyebrow="DATA"
           title="Extra"
           description="Manage your data and privacy requests."
         />
@@ -246,6 +248,7 @@ function BulkDataWorkspace() {
   return (
     <>
       <PageHeader
+        eyebrow="DATA"
         title="Extra"
         description="Manage your data and privacy requests."
       />
@@ -254,21 +257,19 @@ function BulkDataWorkspace() {
         <span className="data-hero-icon">
           <FileSpreadsheet size={25} />
         </span>
-        <div>
-          <p className="eyebrow">
-            <Translate text={"DATA WORKSPACE"} />
-          </p>
-          <h1>
-            <Translate text={"Move records with confidence"} />
-          </h1>
-          <p>
+        <SectionHeader
+          className="data-hero-header"
+          level={1}
+          eyebrow={<Translate text={"DATA WORKSPACE"} />}
+          title={<Translate text={"Move records with confidence"} />}
+          description={
             <Translate
               text={
                 "Download a template, validate your file, then import the rows that are ready."
               }
             />
-          </p>
-        </div>
+          }
+        />
       </div>
       {error && (
         <div className={cn("state-message state-error")} role="alert">
@@ -276,19 +277,13 @@ function BulkDataWorkspace() {
         </div>
       )}
       <Card className="data-card">
-        <div className="data-card-heading">
-          <div>
-            <p className="eyebrow">
-              <Translate text={"STEP 01"} />
-            </p>
-            <h2>
-              <Translate text={"Choose records"} />
-            </h2>
-            <p>
-              <Translate text={"Select the data you want to work with."} />
-            </p>
-          </div>
-        </div>
+        <SectionHeader
+          eyebrow={<Translate text={"STEP 01"} />}
+          title={<Translate text={"Choose records"} />}
+          description={
+            <Translate text={"Select the data you want to work with."} />
+          }
+        />
         <div className="data-controls">
           {user?.role === "SUPER_ADMIN" && (
             <label>
@@ -363,23 +358,17 @@ function BulkDataWorkspace() {
       </Card>
       {allowed("create") && (
         <Card className="data-card">
-          <div className="data-card-heading">
-            <div>
-              <p className="eyebrow">
-                <Translate text={"STEP 02"} />
-              </p>
-              <h2>
-                <Translate text={"Upload and validate"} />
-              </h2>
-              <p>
-                <Translate
-                  text={
-                    "Use the template’s exact column names. Files can contain up to 500 rows."
-                  }
-                />
-              </p>
-            </div>
-          </div>
+          <SectionHeader
+            eyebrow={<Translate text={"STEP 02"} />}
+            title={<Translate text={"Upload and validate"} />}
+            description={
+              <Translate
+                text={
+                  "Use the template’s exact column names. Files can contain up to 500 rows."
+                }
+              />
+            }
+          />
           <label className="data-upload">
             <UploadCloud size={26} />
             <strong>{fileName || "Choose a CSV file"}</strong>
@@ -454,24 +443,22 @@ function BulkDataWorkspace() {
       )}
       {result && (
         <Card className="data-card">
-          <div className="data-card-heading">
-            <div>
-              <p className="eyebrow">
-                <Translate text={"VALIDATION RESULTS"} />
-              </p>
-              <h2>
+          <SectionHeader
+            eyebrow={<Translate text={"VALIDATION RESULTS"} />}
+            title={
+              <>
                 {result.valid} <Translate text={"valid ·"} /> {result.invalid}{" "}
                 <Translate text={"need attention"} />
-              </h2>
-              <p>
-                <Translate
-                  text={
-                    "Review each CSV row before importing. Failed rows can be corrected in your file."
-                  }
-                />
-              </p>
-            </div>
-          </div>
+              </>
+            }
+            description={
+              <Translate
+                text={
+                  "Review each CSV row before importing. Failed rows can be corrected in your file."
+                }
+              />
+            }
+          />
           <DataTable
             title="Validation results"
             data={result.results}

@@ -315,6 +315,15 @@
   font-size: 1.18rem;
   color: #183239;
 }
+.trip-profile-panel .section-header-title,
+.directory-panel .section-header-title {
+  margin: 0.3rem 0 0;
+  font-size: 1.18rem;
+}
+.trip-profile-panel .section-header,
+.directory-panel .section-header {
+  margin-bottom: 1.2rem;
+}
 .trip-resource {
   display: flex;
   align-items: flex-start;

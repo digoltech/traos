@@ -52,6 +52,7 @@
   }
   .topbar-page-action {
     margin: 0 16px;
+    margin-left: auto;
   }
   .content {
     margin: 0 auto;

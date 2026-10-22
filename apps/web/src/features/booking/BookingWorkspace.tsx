@@ -30,6 +30,7 @@ import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { PageHeader } from "../../ui/PageHeader";
+import { SectionHeader } from "../../ui/SectionHeader";
 import { UpcomingTrips } from "../management/UpcomingTrips";
 import {
   BookingPassengerInput,
@@ -449,6 +450,7 @@ export function BookingWorkspace({
     return (
       <>
         <PageHeader
+          eyebrow="BOOKING DESK"
           title="Ticket details"
           description="Review the journey, passengers and current booking status."
           action={<TicketExportMenu booking={booking} />}
@@ -463,6 +465,7 @@ export function BookingWorkspace({
   return (
     <>
       <PageHeader
+        eyebrow="BOOKING DESK"
         title="New trip booking"
         description="Search scheduled transport and whole tours, then book travellers."
       />
@@ -473,14 +476,21 @@ export function BookingWorkspace({
       )}
       <div className="booking-flow">
         <div className="booking-flow-heading">
-          <div>
-            <p className="eyebrow">{t("BOOKING DESK")}</p>
-            <h1>{t("Book a trip")}</h1>
-            <p>{t("Choose transport seats or places on a whole tour.")}</p>
-          </div>
-          <Link href="/dashboard/bookings" className="button button-secondary">
-            {t("Back to bookings")}
-          </Link>
+          <SectionHeader
+            className="booking-flow-header"
+            level={1}
+            eyebrow={t("BOOKING DESK")}
+            title={t("Book a trip")}
+            description={t("Choose transport seats or places on a whole tour.")}
+            action={
+              <Link
+                href="/dashboard/bookings"
+                className="button button-secondary"
+              >
+                {t("Back to bookings")}
+              </Link>
+            }
+          />
         </div>
         <nav className="booking-steps" aria-label={t("Booking steps")}>
           {steps.map((label, index) => (
@@ -674,15 +684,11 @@ export function BookingWorkspace({
           )}
         {step === 2 && availability && (
           <Card className={cn("seat-layout-card")}>
-            <div className={cn("card-heading")}>
-              <div>
-                <p className={cn("eyebrow")}>{availability.trip.tripCode}</p>
-                <h2>
-                  <Translate text={"Select seats"} />
-                </h2>
-              </div>
-              <Badge>{availability.trip.bus.busType}</Badge>
-            </div>
+            <SectionHeader
+              eyebrow={availability.trip.tripCode}
+              title={<Translate text={"Select seats"} />}
+              action={<Badge>{availability.trip.bus.busType}</Badge>}
+            />
             <p className={cn("muted booking-seat-help")}>
               <Translate
                 text={
@@ -1312,6 +1318,7 @@ export function AgentBookingsDashboard({
   return (
     <>
       <PageHeader
+        eyebrow="BOOKING DESK"
         title="Employee dashboard"
         description="Find a scheduled trip and create a confirmed passenger booking."
       />
@@ -1358,25 +1365,25 @@ export function AgentBookingsDashboard({
       <UpcomingTrips initialTrips={trips} initialError={tripsError} />
       <div className={cn("dashboard-grid")}>
         <Card className={cn("setup-card")}>
-          <p className={cn("eyebrow")}>
-            <Translate text={"Booking desk"} />
-          </p>
-          <h2>
-            <Translate text={"Ready to book a trip?"} />
-          </h2>
-          <p className={cn("muted")}>
-            <Translate
-              text={
-                "Search live scheduled trips, lock seats while you enter passenger details, and print the ticket with its PNR."
-              }
-            />
-          </p>
-          <Link
-            className={cn("button button-primary")}
-            href="/dashboard/bookings/new"
-          >
-            <Translate text={"Start booking"} /> <ArrowRight size={16} />
-          </Link>
+          <SectionHeader
+            eyebrow={<Translate text={"Booking desk"} />}
+            title={<Translate text={"Ready to book a trip?"} />}
+            description={
+              <Translate
+                text={
+                  "Search live scheduled trips, lock seats while you enter passenger details, and print the ticket with its PNR."
+                }
+              />
+            }
+            action={
+              <Link
+                className={cn("button button-primary")}
+                href="/dashboard/bookings/new"
+              >
+                <Translate text={"Start booking"} /> <ArrowRight size={16} />
+              </Link>
+            }
+          />
         </Card>
       </div>
       <BookingHistory compact />

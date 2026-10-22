@@ -9,6 +9,7 @@ import "../../styles/finance.css";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { EditRecordLink } from "../../ui/RecordPage";
+import { SectionHeader } from "../../ui/SectionHeader";
 import {
   getCancellationActivity,
   getCancellationRequests,
@@ -57,16 +58,10 @@ export function CancellationRequests({
   }, [filterKey]);
   return (
     <section className="cancellation-requests-style-49">
-      <div className="card-heading">
-        <div>
-          <p className="eyebrow">
-            <Translate text={"CUSTOMER REQUESTS"} />
-          </p>
-          <h2>
-            <Translate text={"Cancellation review"} />
-          </h2>
-        </div>
-      </div>
+      <SectionHeader
+        eyebrow={<Translate text={"CUSTOMER REQUESTS"} />}
+        title={<Translate text={"Cancellation review"} />}
+      />
       {error && <p role="alert">{error}</p>}
       <DataTable
         title="Cancellation review"
@@ -119,16 +114,10 @@ export function CancellationRequests({
           },
         ]}
       />
-      <div className="card-heading">
-        <div>
-          <p className="eyebrow">
-            <Translate text="CANCELLATION & REFUND REPORT" />
-          </p>
-          <h2>
-            <Translate text="Recorded activity" />
-          </h2>
-        </div>
-      </div>
+      <SectionHeader
+        eyebrow={<Translate text="CANCELLATION & REFUND REPORT" />}
+        title={<Translate text="Recorded activity" />}
+      />
       <DataTable
         title="Cancellation and refund activity"
         data={activity}

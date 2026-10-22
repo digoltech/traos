@@ -36,6 +36,7 @@ import {
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { PageHeader } from "../../ui/PageHeader";
+import { SectionHeader } from "../../ui/SectionHeader";
 import { Skeleton } from "../../ui/Skeleton";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
@@ -584,6 +585,7 @@ export function FinanceWorkspace() {
   return (
     <>
       <PageHeader
+        eyebrow="FINANCE"
         title="Finance & reports"
         description={
           branchScoped
@@ -627,47 +629,45 @@ export function FinanceWorkspace() {
           <CancellationRequests filters={{ ...filters, from, to }} />
         )}
       <div className={cn("finance-toolbar-card")}>
-        <div className={cn("finance-filter-heading")}>
-          <div>
-            <span className={cn("finance-overline")}>
-              <Translate text={"REPORT PERIOD"} />
-            </span>
-            <strong>
-              <Translate text={"Filter your overview"} />
-            </strong>
-          </div>
-          <div className={cn("finance-presets")} aria-label="Date presets">
-            <button
-              type="button"
-              onClick={() => {
-                setFrom("");
-                setTo("");
-              }}
-            >
-              <Translate text={"All time"} />
-            </button>
-            <button type="button" onClick={() => setDateRange(7)}>
-              7 days
-            </button>
-            <button type="button" onClick={() => setDateRange(30)}>
-              30 days
-            </button>
-            <button type="button" onClick={() => setDateRange(90)}>
-              90 days
-            </button>
-          </div>
-          <Button
-            variant="secondary"
-            onClick={() => void refresh()}
-            disabled={loading}
-          >
-            <RefreshCw
-              size={15}
-              className={cn(loading ? "finance-spin" : "")}
-            />{" "}
-            <Translate text={"Refresh"} />
-          </Button>
-        </div>
+        <SectionHeader
+          eyebrow={<Translate text={"REPORT PERIOD"} />}
+          title={<Translate text={"Filter your overview"} />}
+          action={
+            <>
+              <div className={cn("finance-presets")} aria-label="Date presets">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFrom("");
+                    setTo("");
+                  }}
+                >
+                  <Translate text={"All time"} />
+                </button>
+                <button type="button" onClick={() => setDateRange(7)}>
+                  7 days
+                </button>
+                <button type="button" onClick={() => setDateRange(30)}>
+                  30 days
+                </button>
+                <button type="button" onClick={() => setDateRange(90)}>
+                  90 days
+                </button>
+              </div>
+              <Button
+                variant="secondary"
+                onClick={() => void refresh()}
+                disabled={loading}
+              >
+                <RefreshCw
+                  size={15}
+                  className={cn(loading ? "finance-spin" : "")}
+                />{" "}
+                <Translate text={"Refresh"} />
+              </Button>
+            </>
+          }
+        />
         <div className={cn("finance-filters")}>
           <label>
             <Translate text={"Date from"} />
@@ -845,26 +845,20 @@ export function FinanceWorkspace() {
         id="finance-overview"
       >
         <Card className={cn("finance-panel finance-revenue-panel")}>
-          <div className={cn("finance-panel-heading")}>
-            <div>
-              <span className={cn("finance-overline")}>
-                <Translate text={"PERFORMANCE"} />
+          <SectionHeader
+            eyebrow={<Translate text={"PERFORMANCE"} />}
+            title={<Translate text={"Booking value trend"} />}
+            description={
+              <Translate
+                text={"Daily confirmed booking value for the selected filters."}
+              />
+            }
+            action={
+              <span className={cn("finance-panel-mark")}>
+                <Activity size={17} />
               </span>
-              <h2>
-                <Translate text={"Booking value trend"} />
-              </h2>
-              <p>
-                <Translate
-                  text={
-                    "Daily confirmed booking value for the selected filters."
-                  }
-                />
-              </p>
-            </div>
-            <span className={cn("finance-panel-mark")}>
-              <Activity size={17} />
-            </span>
-          </div>
+            }
+          />
           {dailySales.length ? (
             <div className={cn("finance-line-chart-wrap")}>
               <svg
@@ -972,22 +966,18 @@ export function FinanceWorkspace() {
         </Card>
 
         <Card className={cn("finance-panel finance-mix-panel")}>
-          <div className={cn("finance-panel-heading")}>
-            <div>
-              <span className={cn("finance-overline")}>
-                <Translate text={"CASH FLOW"} />
+          <SectionHeader
+            eyebrow={<Translate text={"CASH FLOW"} />}
+            title={<Translate text={"Financial mix"} />}
+            description={
+              <Translate text={"Collections and deductions at a glance."} />
+            }
+            action={
+              <span className={cn("finance-panel-mark")}>
+                <Wallet size={17} />
               </span>
-              <h2>
-                <Translate text={"Financial mix"} />
-              </h2>
-              <p>
-                <Translate text={"Collections and deductions at a glance."} />
-              </p>
-            </div>
-            <span className={cn("finance-panel-mark")}>
-              <Wallet size={17} />
-            </span>
-          </div>
+            }
+          />
           <div className={cn("finance-mix-total")}>
             <span>
               <Translate text={"Net collections"} />
@@ -1106,26 +1096,22 @@ export function FinanceWorkspace() {
           className={cn("finance-panel finance-bookings-panel")}
           id="finance-bookings"
         >
-          <div className={cn("finance-panel-heading finance-table-heading")}>
-            <div>
-              <span className={cn("finance-overline")}>
-                <Translate text={"TRANSACTIONS"} />
+          <SectionHeader
+            eyebrow={<Translate text={"TRANSACTIONS"} />}
+            title={<Translate text={"Recent bookings"} />}
+            description={
+              <Translate
+                text={
+                  "Booking amounts, tax and commission for the selected period."
+                }
+              />
+            }
+            action={
+              <span className={cn("finance-record-count")}>
+                {reports?.meta.total ?? 0} <Translate text={"records"} />
               </span>
-              <h2>
-                <Translate text={"Recent bookings"} />
-              </h2>
-              <p>
-                <Translate
-                  text={
-                    "Booking amounts, tax and commission for the selected period."
-                  }
-                />
-              </p>
-            </div>
-            <span className={cn("finance-record-count")}>
-              {reports?.meta.total ?? 0} <Translate text={"records"} />
-            </span>
-          </div>
+            }
+          />
           <DataTable
             title="Recent bookings"
             data={reports?.bookings ?? []}
@@ -1240,43 +1226,34 @@ export function FinanceWorkspace() {
         </Card>
       </div>
       <div hidden={tab !== "payments"} className="finance-tab-content">
-        <div className={cn("finance-section-heading")} id="finance-actions">
-          <div>
-            <span className={cn("finance-overline")}>
-              <Translate text={"FINANCE OPERATIONS"} />
-            </span>
-            <h2>
-              <Translate text={"Payments, refunds and settlements"} />
-            </h2>
-          </div>
-          <p>
+        <SectionHeader
+          id="finance-actions"
+          eyebrow={<Translate text={"FINANCE OPERATIONS"} />}
+          title={<Translate text={"Payments, refunds and settlements"} />}
+          description={
             <Translate
               text={"Record manual transactions and manage your agency policy."}
             />
-          </p>
-        </div>
+          }
+        />
         <div className={cn("finance-workflow-grid")}>
           <Card className={cn("finance-panel finance-operation-card")}>
-            <div className={cn("finance-panel-heading")}>
-              <div>
-                <span className={cn("finance-overline")}>
-                  <Translate text={"BOOKING COLLECTIONS"} />
+            <SectionHeader
+              eyebrow={<Translate text={"BOOKING COLLECTIONS"} />}
+              title={<Translate text={"Payment & refund records"} />}
+              description={
+                <Translate
+                  text={
+                    "Find a booking to record a payment, cancellation or refund."
+                  }
+                />
+              }
+              action={
+                <span className={cn("finance-panel-mark")}>
+                  <Banknote size={17} />
                 </span>
-                <h2>
-                  <Translate text={"Payment & refund records"} />
-                </h2>
-                <p>
-                  <Translate
-                    text={
-                      "Find a booking to record a payment, cancellation or refund."
-                    }
-                  />
-                </p>
-              </div>
-              <span className={cn("finance-panel-mark")}>
-                <Banknote size={17} />
-              </span>
-            </div>
+              }
+            />
             <div className={cn("finance-inline-search")}>
               <label>
                 <Translate text={"Booking PNR"} />
@@ -1503,26 +1480,22 @@ export function FinanceWorkspace() {
 
           {canSettle && (
             <Card className={cn("finance-panel finance-operation-card")}>
-              <div className={cn("finance-panel-heading")}>
-                <div>
-                  <span className={cn("finance-overline")}>
-                    <Translate text={"TEAM & OPERATOR BALANCES"} />
+              <SectionHeader
+                eyebrow={<Translate text={"TEAM & OPERATOR BALANCES"} />}
+                title={<Translate text={"Post a settlement"} />}
+                description={
+                  <Translate
+                    text={
+                      "Record a direct payment against an agency balance."
+                    }
+                  />
+                }
+                action={
+                  <span className={cn("finance-panel-mark")}>
+                    <ShieldCheck size={17} />
                   </span>
-                  <h2>
-                    <Translate text={"Post a settlement"} />
-                  </h2>
-                  <p>
-                    <Translate
-                      text={
-                        "Record a direct payment against an agency balance."
-                      }
-                    />
-                  </p>
-                </div>
-                <span className={cn("finance-panel-mark")}>
-                  <ShieldCheck size={17} />
-                </span>
-              </div>
+                }
+              />
               <div className={cn("finance-entry-grid")}>
                 <label>
                   <Translate text={"Settlement party"} />
@@ -1636,26 +1609,22 @@ export function FinanceWorkspace() {
             className={cn("finance-panel finance-policy-card")}
             id="finance-policy"
           >
-            <div className={cn("finance-panel-heading")}>
-              <div>
-                <span className={cn("finance-overline")}>
-                  <Translate text={"AGENCY POLICY"} />
-                </span>
-                <h2>
-                  <Translate text={"Tax and commission"} />
-                </h2>
-                <p>
-                  <Translate
-                    text={
-                      "Set GST and commission for new bookings. Cancellation charges are chosen when a booking is cancelled."
-                    }
-                  />
-                </p>
-              </div>
-              <Button onClick={() => void saveSettings()} disabled={busy}>
-                <Save size={15} /> <Translate text={"Save policy"} />
-              </Button>
-            </div>
+            <SectionHeader
+              eyebrow={<Translate text={"AGENCY POLICY"} />}
+              title={<Translate text={"Tax and commission"} />}
+              description={
+                <Translate
+                  text={
+                    "Set GST and commission for new bookings. Cancellation charges are chosen when a booking is cancelled."
+                  }
+                />
+              }
+              action={
+                <Button onClick={() => void saveSettings()} disabled={busy}>
+                  <Save size={15} /> <Translate text={"Save policy"} />
+                </Button>
+              }
+            />
             {user?.role === "SUPER_ADMIN" && (
               <label className={cn("finance-policy-agency")}>
                 <Translate text={"Agency"} />
@@ -1750,22 +1719,18 @@ export function FinanceWorkspace() {
             className={cn("finance-panel finance-ledger-card")}
             id="finance-ledger"
           >
-            <div className={cn("finance-panel-heading")}>
-              <div>
-                <span className={cn("finance-overline")}>
-                  <Translate text={"ACCOUNT ACTIVITY"} />
+            <SectionHeader
+              eyebrow={<Translate text={"ACCOUNT ACTIVITY"} />}
+              title={<Translate text={"Recent ledger entries"} />}
+              description={
+                <Translate text={"Latest posted finance movements."} />
+              }
+              action={
+                <span className={cn("finance-record-count")}>
+                  {ledger.length} <Translate text={"entries"} />
                 </span>
-                <h2>
-                  <Translate text={"Recent ledger entries"} />
-                </h2>
-                <p>
-                  <Translate text={"Latest posted finance movements."} />
-                </p>
-              </div>
-              <span className={cn("finance-record-count")}>
-                {ledger.length} <Translate text={"entries"} />
-              </span>
-            </div>
+              }
+            />
             <DataTable
               title="Recent ledger entries"
               data={ledger}

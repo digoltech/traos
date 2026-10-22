@@ -21,6 +21,7 @@ import { useConfirmation } from "../../../../../src/ui/ConfirmationModal";
 import { Button } from "../../../../../src/ui/Button";
 import { Card } from "../../../../../src/ui/Card";
 import { RecordPage, EditRecordLink } from "../../../../../src/ui/RecordPage";
+import { SectionHeader } from "../../../../../src/ui/SectionHeader";
 import { useAuth } from "../../../../../src/features/auth/components/AuthProvider";
 import {
   getTrip,
@@ -135,17 +136,20 @@ export default function TripDetailPage() {
             user?.permissions.includes("trip:cancel")) &&
             trip.status !== "CANCELLED" && (
               <Card className="record-section">
-                <h2>Trip status</h2>
-                <p className="record-help">
-                  Cancel this trip if it will no longer operate.
-                </p>
-                <Button
-                  variant="secondary"
-                  disabled={cancelling}
-                  onClick={() => void cancel()}
-                >
-                  Cancel trip
-                </Button>
+                <SectionHeader
+                  eyebrow="TRIP"
+                  title="Trip status"
+                  description="Cancel this trip if it will no longer operate."
+                  action={
+                    <Button
+                      variant="secondary"
+                      disabled={cancelling}
+                      onClick={() => void cancel()}
+                    >
+                      Cancel trip
+                    </Button>
+                  }
+                />
               </Card>
             )}
           <Card className="trip-profile-hero">
@@ -224,12 +228,10 @@ export default function TripDetailPage() {
           </Card>
           <div className="trip-profile-grid">
             <Card className="trip-profile-panel">
-              <p className="eyebrow">
-                <Translate text="Assigned resources" />
-              </p>
-              <h2>
-                <Translate text="Bus & crew" />
-              </h2>
+              <SectionHeader
+                eyebrow={<Translate text="Assigned resources" />}
+                title={<Translate text="Bus & crew" />}
+              />
               <div className="trip-resource">
                 <span className="trip-resource-icon">
                   <BusFront size={22} />
@@ -277,18 +279,20 @@ export default function TripDetailPage() {
               </div>
             </Card>
             <Card className="trip-profile-panel">
-              <p className="eyebrow">
-                <Translate
-                  text={
-                    trip.type === "TOUR" ? "Tour itinerary" : "Route sequence"
-                  }
-                />
-              </p>
-              <h2>
-                <Translate
-                  text={trip.type === "TOUR" ? "Day-by-day stops" : "Stops"}
-                />
-              </h2>
+              <SectionHeader
+                eyebrow={
+                  <Translate
+                    text={
+                      trip.type === "TOUR" ? "Tour itinerary" : "Route sequence"
+                    }
+                  />
+                }
+                title={
+                  <Translate
+                    text={trip.type === "TOUR" ? "Day-by-day stops" : "Stops"}
+                  />
+                }
+              />
               {trip.type === "TOUR" ? (
                 trip.itinerary?.length ? (
                   <ol className="trip-stops">

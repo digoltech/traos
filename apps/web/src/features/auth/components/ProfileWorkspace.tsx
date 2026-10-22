@@ -24,6 +24,7 @@ import {
   type ProfileDetails,
 } from "../services/api-client";
 import { PageHeader } from "../../../ui/PageHeader";
+import { SectionHeader } from "../../../ui/SectionHeader";
 import { Button } from "../../../ui/Button";
 
 type Notice = { section: string; error: boolean; text: string } | null;
@@ -210,6 +211,7 @@ export function ProfileWorkspace({
     <>
       {!section && (
         <PageHeader
+          eyebrow="ACCOUNT"
           title="Profile & settings"
           description="Manage your personal account, agency details, and sign-in security."
         />
@@ -222,11 +224,11 @@ export function ProfileWorkspace({
               <span className="profile-avatar-large">
                 {initials || <CircleUserRound size={34} />}
               </span>
-              <div>
-                <span className="profile-kicker">
-                  <Translate text={"YOUR ACCOUNT"} />
-                </span>
-                <h1>
+              <SectionHeader
+                className="profile-hero-identity"
+                level={1}
+                eyebrow={<Translate text={"YOUR ACCOUNT"} />}
+                title={
                   <LocalizedValue
                     value={
                       profile
@@ -234,9 +236,9 @@ export function ProfileWorkspace({
                         : "Loading profile…"
                     }
                   />
-                </h1>
-                <p>{profile?.email ?? "Your platform account"}</p>
-              </div>
+                }
+                description={profile?.email ?? "Your platform account"}
+              />
               {profile?.emailVerifiedAt && (
                 <span className="profile-verified">
                   <ShieldCheck size={16} />{" "}
@@ -286,21 +288,18 @@ export function ProfileWorkspace({
                   <span className="profile-icon">
                     <CircleUserRound size={21} />
                   </span>
-                  <div>
-                    <small>
-                      <Translate text={"USER SETTINGS"} />
-                    </small>
-                    <h2>
-                      <Translate text={"Personal details"} />
-                    </h2>
-                    <p>
+                  <SectionHeader
+                    className="profile-panel-header"
+                    eyebrow={<Translate text={"USER SETTINGS"} />}
+                    title={<Translate text={"Personal details"} />}
+                    description={
                       <Translate
                         text={
                           "How your name and contact information appear in the platform."
                         }
                       />
-                    </p>
-                  </div>
+                    }
+                  />
                 </header>
                 <form onSubmit={submitPersonal}>
                   <div className="profile-grid two">

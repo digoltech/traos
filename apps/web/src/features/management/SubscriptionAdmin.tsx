@@ -5,6 +5,7 @@ import { Translate } from "../../i18n/Translate";
 
 import { useEffect, useState } from "react";
 import { Card } from "../../ui/Card";
+import { SectionHeader } from "../../ui/SectionHeader";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import { Button } from "../../ui/Button";
 import {
@@ -123,12 +124,10 @@ export function SubscriptionAdmin() {
   return (
     <>
       <Card className="settings-card">
-        <p className="eyebrow">
-          <Translate text={"SUPER ADMIN"} />
-        </p>
-        <h2>
-          <Translate text={"Agency subscription management"} />
-        </h2>
+        <SectionHeader
+          eyebrow={<Translate text={"SUPER ADMIN"} />}
+          title={<Translate text={"Agency subscription management"} />}
+        />
         {error && <p role="alert">{error}</p>}
         <label>
           <Translate text={"Agency"} />
