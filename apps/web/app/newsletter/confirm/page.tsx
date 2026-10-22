@@ -4,8 +4,6 @@ import "../../../src/styles/marketing.css";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { confirmNewsletter } from "../../../src/features/auth/services/api-client";
-import { Brand } from "../../../src/ui/Brand";
-import { LanguageSelector } from "../../../src/i18n/LanguageSelector";
 import { useTranslations } from "../../../src/i18n/LocaleProvider";
 
 export default function ConfirmNewsletterPage() {
@@ -29,10 +27,6 @@ export default function ConfirmNewsletterPage() {
   }, []);
   return (
     <main className="simple-result">
-      <header className="simple-result-header">
-        <Brand />
-        <LanguageSelector />
-      </header>
       <section>
         <h1>
           {t(

@@ -38,6 +38,7 @@ const gujarati = Noto_Sans_Gujarati({
 import "../src/index.css";
 import { LocaleProvider } from "../src/i18n/LocaleProvider";
 import { AppearanceSettings } from "../src/ui/AppearanceSettings";
+import { PublicSiteFrame } from "../src/ui/PublicSiteFrame";
 import { getLocale } from "../src/i18n/server";
 import { indexingEnabled, siteDescription, siteOrigin } from "../src/lib/seo";
 
@@ -69,7 +70,7 @@ export default async function RootLayout({
       <body>
         <LocaleProvider locale={locale}>
           <AppearanceSettings />
-          {children}
+          <PublicSiteFrame>{children}</PublicSiteFrame>
         </LocaleProvider>
       </body>
     </html>

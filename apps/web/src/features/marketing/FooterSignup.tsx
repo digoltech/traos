@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ArrowRight } from "lucide-react";
 import { subscribeNewsletter } from "../auth/services/api-client";
 
 export function FooterSignup() {
@@ -24,11 +23,8 @@ export function FooterSignup() {
 
   return (
     <form className="ops-footer-news" onSubmit={submit}>
-      <span className="ops-footer-news-label">OPERATIONS NOTES</span>
-      <h3>
-        Product releases and practical ideas for running routes, bookings and
-        branches.
-      </h3>
+      <span className="ops-footer-news-label">NEWSLETTER</span>
+      <h3>Product updates</h3>
       <label className="ops-footer-news-label" htmlFor="footer-email">
         Email address
       </label>
@@ -47,7 +43,7 @@ export function FooterSignup() {
           aria-label="Subscribe to operations notes"
           disabled={status === "loading"}
         >
-          <ArrowRight size={17} />
+          Join
         </button>
       </div>
       <small role="status">

@@ -42,8 +42,8 @@ export function revealOnScroll(root?: HTMLElement | null) {
     return () => {};
   }
   const context = gsap.context(() => {
-    gsap
-      .utils.toArray<HTMLElement>("[data-reveal-stagger]", scope)
+    gsap.utils
+      .toArray<HTMLElement>("[data-reveal-stagger]", scope)
       .forEach((group) => {
         const items = group.querySelectorAll<HTMLElement>("[data-reveal-item]");
         if (!items.length) return;
@@ -60,8 +60,8 @@ export function revealOnScroll(root?: HTMLElement | null) {
           },
         );
       });
-    gsap
-      .utils.toArray<HTMLElement>("[data-reveal]", scope)
+    gsap.utils
+      .toArray<HTMLElement>("[data-reveal]", scope)
       .forEach((element) => {
         if (element.hasAttribute("data-reveal-stagger")) return;
         gsap.fromTo(
@@ -100,24 +100,24 @@ export function playIntro(root?: HTMLElement | null) {
     timeline
       .fromTo(
         root.querySelectorAll("[data-intro='eyebrow']"),
-        { autoAlpha: 0, y: 12 },
-        { autoAlpha: 1, y: 0, duration: 0.5 },
+        { autoAlpha: 1, y: 10 },
+        { autoAlpha: 1, y: 0, duration: 0.45 },
       )
       .fromTo(
         root.querySelectorAll("[data-intro='line'] > span"),
-        { yPercent: 115 },
-        { yPercent: 0, duration: 0.9, stagger: 0.1 },
+        { yPercent: 12 },
+        { yPercent: 0, duration: 0.7, stagger: 0.08 },
         "-=0.3",
       )
       .fromTo(
         root.querySelectorAll("[data-intro='copy']"),
-        { autoAlpha: 0, y: 16 },
-        { autoAlpha: 1, y: 0, duration: 0.6, stagger: 0.09 },
+        { autoAlpha: 1, y: 12 },
+        { autoAlpha: 1, y: 0, duration: 0.6, stagger: 0.07 },
         "-=0.5",
       )
       .fromTo(
         root.querySelectorAll("[data-intro='panel']"),
-        { autoAlpha: 0, y: 22, scale: 0.99 },
+        { autoAlpha: 1, y: 16, scale: 0.99 },
         { autoAlpha: 1, y: 0, scale: 1, duration: 0.9 },
         "-=0.55",
       );
@@ -144,19 +144,21 @@ export function playParallax(root?: HTMLElement | null) {
   ensureGsap();
   if (!root || prefersReducedMotion()) return () => {};
   const context = gsap.context(() => {
-    gsap.utils.toArray<HTMLElement>("[data-parallax]", root).forEach((element) => {
-      const distance = Number(element.dataset.parallax ?? "20");
-      gsap.to(element, {
-        y: distance,
-        ease: "none",
-        scrollTrigger: {
-          trigger: element.closest("section") ?? element,
-          start: "top bottom",
-          end: "bottom top",
-          scrub: 0.6,
-        },
+    gsap.utils
+      .toArray<HTMLElement>("[data-parallax]", root)
+      .forEach((element) => {
+        const distance = Number(element.dataset.parallax ?? "20");
+        gsap.to(element, {
+          y: distance,
+          ease: "none",
+          scrollTrigger: {
+            trigger: element.closest("section") ?? element,
+            start: "top bottom",
+            end: "bottom top",
+            scrub: 0.6,
+          },
+        });
       });
-    });
   }, root);
   return () => context.revert();
 }

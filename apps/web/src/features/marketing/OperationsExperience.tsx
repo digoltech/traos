@@ -87,9 +87,9 @@ export function OperationsExperience() {
     <div className="ops-network" ref={container}>
       <div className="ops-network-top">
         <span>
-          <i className="ops-status-dot" /> YOUR OPERATION, CONNECTED
+          <i className="ops-status-dot" /> AGENCY NETWORK
         </span>
-        <span>LIVE NETWORK OVERVIEW</span>
+        <span>ILLUSTRATION</span>
       </div>
       <div className="ops-network-canvas" aria-hidden="true">
         <NetworkFallback />
@@ -100,13 +100,13 @@ export function OperationsExperience() {
         )}
       </div>
       <div className="ops-network-label ops-label-hq">
-        <span>THE BIG PICTURE</span>
-        <strong>One workspace.</strong>
-        <small>Every branch on the same page.</small>
+        <span>AGENCY</span>
+        <strong>Branches & staff</strong>
+        <small>Roles and permissions</small>
       </div>
       <div className="ops-network-label ops-label-routes">
         <span>ROUTE OPERATIONS</span>
-        <strong>Plan. Schedule. Repeat.</strong>
+        <strong>Routes & trips</strong>
         <div className="ops-mini-route">
           <b>AMD</b>
           <i />
@@ -120,7 +120,7 @@ export function OperationsExperience() {
             <i key={index} />
           ))}
         </div>
-        <small>Every seat, in context.</small>
+        <small>Seats and bookings</small>
       </div>
       <div className="ops-network-bottom">
         <span>ILLUSTRATIVE NETWORK</span>
@@ -137,8 +137,8 @@ export function OperationsExperience() {
 const views = [
   {
     name: "Route operations",
-    title: "Plan a route once. Run it every week.",
-    copy: "Stops, schedules and fleet allocation built around the services you actually operate.",
+    title: "Manage routes and trip schedules.",
+    copy: "Set route stops and assign buses to scheduled trips.",
     image: "/landing/routes-demo.jpg",
     width: 1092,
     height: 398,
@@ -146,8 +146,8 @@ const views = [
   },
   {
     name: "Booking desk",
-    title: "Search, seat and confirm in one flow.",
-    copy: "Your counter team books against live availability and issues the PNR on the spot.",
+    title: "Find trips and book seats.",
+    copy: "Enter passenger details, record payment and issue a booking reference.",
     image: "/landing/booking-demo.jpg",
     width: 1092,
     height: 410,
@@ -155,8 +155,8 @@ const views = [
   },
   {
     name: "Finance overview",
-    title: "Collections and refunds, already recorded.",
-    copy: "Booking value, payments, refunds and commission — reported per branch, per day.",
+    title: "Review branch financial records.",
+    copy: "Check booking values, payments, refunds and commissions.",
     image: "/landing/finance-demo.jpg",
     width: 1065,
     height: 355,
@@ -248,9 +248,9 @@ export function ProductWorkspace() {
                 ),
               )}
               <small>
-                ONE CONNECTED
+                AGENCY
                 <br />
-                OPERATION
+                WORKSPACE
               </small>
             </div>
             <div className="ops-screen-image" ref={screenRef}>

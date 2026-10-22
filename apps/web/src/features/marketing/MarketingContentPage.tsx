@@ -182,8 +182,8 @@ export function MarketingContentPage({
           <div>
             <h2>Ready to run your operation on one page?</h2>
             <p>
-              Create your workspace, add a branch and load one route — then
-              book a live trip and see the whole business move.
+              Create your workspace, add a branch and load one route — then book
+              a live trip and see the whole business move.
             </p>
           </div>
           <Link href="/auth/register">
@@ -203,20 +203,14 @@ export function MarketingContentIndex({
   pages: MarketingPage[];
 }) {
   const guides = kind === "guides";
-  const title = guides
-    ? "Run your operation like a pro"
-    : "The operating system behind every trip";
+  const title = guides ? "Setup and operations guides" : "TravelOS features";
   const intro = guides
-    ? "Step-by-step playbooks from the TravelOS team for the booking desk, branch permissions and day-end reporting — written for the people doing the work."
-    : "Digol TravelOS connects the booking desk, the fleet, every branch and the finance record in one workspace, so your team runs the operation instead of chasing it.";
+    ? "Instructions for bookings, branch permissions, routes and financial reporting."
+    : "Tools for managing bus bookings, fleet records, branches, staff access and collections.";
   return (
     <PublicLayout
       contentLanguage="en"
-      eyebrow={
-        guides
-          ? "OPERATIONS GUIDES / FROM THE DIGOL TRAVELOS TEAM"
-          : "PLATFORM / FOR BUS OPERATORS & TRAVEL AGENCIES"
-      }
+      eyebrow={guides ? "GUIDES" : "FEATURES"}
       title={title}
       intro={intro}
     >

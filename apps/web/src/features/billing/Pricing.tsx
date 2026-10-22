@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, ArrowRight } from "lucide-react";
 import { getCatalog, money, type Catalog, type Interval } from "./api";
-import { Reveals } from "../marketing/Reveals";
 import "../../styles/billing.css";
 
 export function IntervalToggle({
@@ -48,22 +47,6 @@ export function Pricing() {
   }, []);
   return (
     <main className="billing-public">
-      <Reveals />
-      <header className="billing-public-nav" data-reveal>
-        <Link href="/" className="billing-wordmark">
-          Digol <span>TravelOS</span>
-        </Link>
-        <div className="billing-public-nav-links">
-          <Link href="/features">Features</Link>
-          <Link href="/guides">Guides</Link>
-          <Link className="billing-public-nav-cta" href="/auth/register">
-            Start your workspace <ArrowRight size={16} />
-          </Link>
-          <Link href="/auth/login">
-            Sign in <ArrowRight size={16} />
-          </Link>
-        </div>
-      </header>
       <section className="billing-intro" data-intro-root>
         <p className="eyebrow" data-intro="eyebrow">
           PLANS FOR BUS OPERATORS & TRAVEL AGENCIES
@@ -72,9 +55,9 @@ export function Pricing() {
           <span>
             {plansAvailable ? (
               <>
-                One month free to
+                Try TravelOS free
                 <br />
-                run it properly.
+                for one month.
               </>
             ) : (
               "Plans for your travel business."
@@ -84,8 +67,7 @@ export function Pricing() {
         <p data-intro="copy">
           {plansAvailable ? (
             <>
-              Set up your workspace, load a route and take live bookings for a
-              month on us.
+              Choose a monthly or yearly plan. Your first month is free.
               <br />
               Authorize payment now — billing starts after the free month.
             </>
@@ -105,13 +87,9 @@ export function Pricing() {
       {!catalog && !error && <p role="status">Loading plans…</p>}
       {catalog && !catalog.plans.length && (
         <section className="billing-card billing-empty">
-          <h2>Plans are on the way</h2>
-          <p>
-            Our subscription plans are being finalised. Talk to us in the
-            meantime and we will help you scope the right setup for your
-            branches.
-          </p>
-          <Link href="/contact">Talk to our team</Link>
+          <h2>Pricing is not available yet</h2>
+          <p>Contact sales for plan details.</p>
+          <Link href="/contact">Contact sales</Link>
         </section>
       )}
       <div className="billing-plan-grid" data-reveal-stagger>
@@ -178,12 +156,9 @@ export function Pricing() {
         </p>
       )}
       <section className="billing-public-foot" data-reveal>
-        <p className="eyebrow">STILL DECIDING?</p>
-        <h2>Tell us how you run today.</h2>
-        <p>
-          We will map your branches, routes and team onto a TravelOS setup and
-          show you the workspace your counter will actually use.
-        </p>
+        <p className="eyebrow">PLAN QUESTIONS</p>
+        <h2>Contact sales</h2>
+        <p>Ask about pricing, features or setting up your agency.</p>
         <Link href="/contact">Book a demo</Link>
       </section>
     </main>

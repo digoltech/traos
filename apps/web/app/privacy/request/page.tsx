@@ -7,7 +7,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowLeft, LockKeyhole, ShieldCheck } from "lucide-react";
 import { submitPublicPrivacyRequest } from "../../../src/features/auth/services/api-client";
-import { AuthLayout } from "../../../src/features/auth/components/AuthLayout";
+import { PublicLayout } from "../../../src/ui/PublicLayout";
 import { Button } from "../../../src/ui/Button";
 import { Card } from "../../../src/ui/Card";
 import { Input } from "../../../src/ui/Input";
@@ -48,7 +48,11 @@ export default function PublicPrivacyRequestPage() {
   }
 
   return (
-    <AuthLayout>
+    <PublicLayout
+      eyebrow="YOUR DATA"
+      title="Your data, your request."
+      intro="Request access to your booking records or ask us to review them for deletion."
+    >
       <Card className="login-card public-privacy-card">
         <span className="public-privacy-icon">
           <LockKeyhole size={23} />
@@ -56,9 +60,9 @@ export default function PublicPrivacyRequestPage() {
         <p className="eyebrow">
           <Translate text={"PRIVACY CENTER"} />
         </p>
-        <h1>
+        <h2>
           <Translate text={"Personal data request"} />
-        </h1>
+        </h2>
         <p>
           <Translate
             text={
@@ -140,6 +144,6 @@ export default function PublicPrivacyRequestPage() {
           <ArrowLeft size={15} /> <Translate text={"Back to home"} />
         </Link>
       </Card>
-    </AuthLayout>
+    </PublicLayout>
   );
 }
