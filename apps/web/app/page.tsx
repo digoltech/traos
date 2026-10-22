@@ -1,382 +1,357 @@
-import { publicMetadata, productGraph } from "../src/lib/seo";
+import Link from "next/link";
+import {
+  OperationsExperience,
+  ProductWorkspace,
+} from "../src/features/marketing/OperationsExperience";
+import { productGraph, publicMetadata } from "../src/lib/seo";
+import { Brand } from "../src/ui/Brand";
 import { StructuredData } from "../src/ui/StructuredData";
-import { HomeSearchContent } from "../src/features/marketing/HomeSearchContent";
+import "../src/styles/marketing.css";
+import "../src/styles/landing-story.css";
+
 export const metadata = {
   ...publicMetadata({
     title: "Bus Booking & Agency Management Software",
     description:
-      "Manage bus trips, seat reservations, passengers, fleet, branch teams and financial records with Digol TravelOS for travel agencies in India.",
+      "One workspace for your travel business. Manage routes, bookings, branches and financial records with Digol TravelOS.",
     path: "/",
   }),
-  title: "Bus Booking & Agency Management Software | Digol TravelOS",
+  title: "Travel Business Management Software | Digol TravelOS",
 };
-import { cn } from "../src/lib/utils";
-import "../src/styles/marketing.css";
-import Link from "next/link";
-import { Brand } from "../src/ui/Brand";
-import { SiteFooter } from "../src/ui/SiteFooter";
-import { getLocale } from "../src/i18n/server";
-import { translate } from "../src/i18n/dictionaries";
-import {
-  ArrowDownRight,
-  ArrowRight,
-  ArrowUpRight,
-  Armchair,
-  BusFront,
-  ChartNoAxesCombined,
-  Check,
-  CircleDollarSign,
-  Clock3,
-  MapPin,
-  MoveRight,
-  Route,
-  ShieldCheck,
-  TicketCheck,
-} from "lucide-react";
 
-const capabilities = [
-  {
-    number: "01",
-    icon: TicketCheck,
-    title: "Bookings that stay in sync",
-    copy: "Hold seats, confirm passengers, and keep every booking tied to the trip it belongs to.",
-    tone: "red",
-  },
-  {
-    number: "02",
-    icon: CircleDollarSign,
-    title: "Finance with a clear trail",
-    copy: "Record payments, apply your policies, handle refunds, and follow commission and settlement balances.",
-    tone: "cream",
-  },
-  {
-    number: "03",
-    icon: ShieldCheck,
-    title: "The right view for every team",
-    copy: "Give agency owners, branch admins and employees their own operational view, with data scoped to their work.",
-    tone: "dark",
-  },
-];
-const steps = [
+const questions = [
   [
-    "01",
-    "Set up your network",
-    "Bring branches, people, fleet, and routes into one place.",
+    "Who is TravelOS built for?",
+    "Travel agencies, bus operators and teams running bookings across multiple branches.",
   ],
   [
-    "02",
-    "Plan the next departure",
-    "Schedule trips, set fares, and make seats ready to sell.",
+    "Can each team have different access?",
+    "Yes. Use roles and permissions to give staff access appropriate to their work, with branch context across your operation.",
   ],
   [
-    "03",
-    "Keep the whole journey moving",
-    "Manage bookings, payments, cancellations, and reports together.",
+    "Does TravelOS process payments?",
+    "TravelOS keeps payment, refund and collection records for operational reporting. Payments and refunds are handled outside the platform.",
+  ],
+  [
+    "Where should we start?",
+    "Create an agency account, configure your routes and fleet, then invite your team. Contact us to discuss your operation before getting started.",
   ],
 ];
 
-export default async function HomePage() {
-  const locale = await getLocale();
-  const t = (text: string) => translate(locale, text);
+export default function HomePage() {
   return (
-    <main className={cn("landing")}>
+    <main className="ops-home" lang="en">
       <StructuredData data={productGraph} />
-      <header className={cn("landing-header")}>
-        <div className={cn("landing-nav")}>
-          <Brand className="landing-brand" />
-          <nav className={cn("landing-nav-links")} aria-label="Main navigation">
-            <Link href="/pricing">{t("Pricing")}</Link>
-            <Link href="/features">{t("Features")}</Link>
-            <Link href="#workflow">{t("How it works")}</Link>
-            <Link href="/guides">{t("Guides")}</Link>
-          </nav>
-          <div className={cn("landing-nav-actions")}>
-            <Link className={cn("landing-nav-cta")} href="/auth/register">
-              {t("Get started")} <ArrowUpRight size={15} />
-            </Link>
-          </div>
+      <a className="ops-skip" href="#main-content">
+        Skip to content
+      </a>
+      <header className="ops-header">
+        <Brand />
+        <nav aria-label="Main navigation">
+          <Link href="#workspace">Platform</Link>
+          <Link href="#teams">For your team</Link>
+          <Link href="/pricing">Pricing</Link>
+        </nav>
+        <div className="ops-header-actions">
+          <Link href="/auth/login">Sign in</Link>
+          <Link className="ops-button ops-button-small" href="/contact">
+            Let’s talk <span aria-hidden="true">↗</span>
+          </Link>
         </div>
       </header>
-      <section className={cn("landing-hero")}>
-        <div className={cn("landing-hero-copy")}>
-          <div className={cn("landing-kicker")}>
-            <span /> {t("TRAVEL OPERATIONS, IN ONE PLACE")}
-          </div>
-          <h1>
-            {t("Bus booking")}
-            <br />
-            <em>{t("software.")}</em>
-          </h1>
-          <p className={cn("landing-intro")}>
-            {t(
-              "Digol TravelOS is bus booking and travel agency management software for trip schedules, seat reservations, fleet, branch teams and financial records.",
-            )}
-          </p>
-          <div className={cn("landing-hero-actions")}>
-            <Link className={cn("landing-primary-cta")} href="/auth/register">
-              {t("Create your account")} <ArrowRight size={17} />
-            </Link>
-            <Link className={cn("landing-secondary-cta")} href="/auth/login">
-              {t("I already have an account")} <MoveRight size={16} />
-            </Link>
-          </div>
-          <div className={cn("landing-proofline")}>
-            <ShieldCheck size={16} />
-            <span>
-              {t(
-                "Built for agencies, branches, and the people who keep them moving.",
-              )}
-            </span>
-          </div>
-        </div>
-        <div className={cn("landing-visual-wrap")}>
-          <div className={cn("landing-route-stamp")}>
-            <span>
-              {t("OPERATIONS")}
-              <br />
-              {t("IN MOTION")}
-            </span>
-            <ArrowDownRight size={21} />
-          </div>
-          <div
-            className={cn("landing-app-preview")}
-            role="img"
-            aria-label="Illustrative preview of Digol TravelOS"
-          >
-            <div className={cn("preview-window-bar")}>
-              <div className={cn("preview-window-brand")}>
-                <span>D</span>
-                <strong>Digol TravelOS</strong>
-              </div>
-              <span className={cn("preview-sample-tag")}>
-                {t("SAMPLE VIEW")}
-              </span>
-              <div className={cn("preview-avatar")}>AD</div>
-            </div>
-            <div className={cn("preview-body")}>
-              <aside className={cn("preview-sidebar")} aria-hidden="true">
-                <i className={cn("preview-side-active")} />
-                <i />
-                <i />
-                <i />
-                <i />
-              </aside>
-              <div className={cn("preview-content")}>
-                <div className={cn("preview-greeting")}>
-                  <div>
-                    <small>{t("FRIDAY · 25 SEPTEMBER")}</small>
-                    <h2>{t("Good morning, Asha")}</h2>
-                    <p>{t("Here’s what’s moving today.")}</p>
-                  </div>
-                  <span className={cn("preview-date")}>
-                    {t("Today")} <ArrowRight size={12} />
-                  </span>
-                </div>
-                <div className={cn("preview-stat-row")}>
-                  <div className={cn("preview-stat")}>
-                    <span>{t("Departures")}</span>
-                    <strong>12</strong>
-                    <small>
-                      <BusFront size={12} /> {t("Across 3 branches")}
-                    </small>
-                  </div>
-                  <div className={cn("preview-stat")}>
-                    <span>{t("Bookings")}</span>
-                    <strong>86</strong>
-                    <small>
-                      <TicketCheck size={12} /> 18 {t("seats left")}
-                    </small>
-                  </div>
-                  <div className={cn("preview-stat preview-stat-accent")}>
-                    <span>{t("Collected")}</span>
-                    <strong>{t("₹84.2k")}</strong>
-                    <small>
-                      <ChartNoAxesCombined size={12} /> {t("Sample figures")}
-                    </small>
-                  </div>
-                </div>
-                <div className={cn("preview-section-heading")}>
-                  <strong>{t("Next departures")}</strong>
-                  <span>
-                    {t("View trips")} <ArrowUpRight size={11} />
-                  </span>
-                </div>
-                <div className={cn("preview-trip-card")}>
-                  <div className={cn("preview-trip-icon")}>
-                    <BusFront size={17} />
-                  </div>
-                  <div className={cn("preview-trip-route")}>
-                    <strong>
-                      {t("Pune")} <MoveRight size={12} /> {t("Goa")}
-                    </strong>
-                    <small>
-                      <Clock3 size={11} /> 08:30 · Digol Express
-                    </small>
-                  </div>
-                  <div className={cn("preview-trip-seats")}>
-                    <strong>38 / 45</strong>
-                    <small>{t("seats booked")}</small>
-                  </div>
-                  <span className={cn("preview-status")}>{t("On time")}</span>
-                </div>
-                <div
-                  className={cn("preview-trip-card preview-trip-card-muted")}
-                >
-                  <div
-                    className={cn("preview-trip-icon preview-trip-icon-sand")}
-                  >
-                    <BusFront size={17} />
-                  </div>
-                  <div className={cn("preview-trip-route")}>
-                    <strong>
-                      {t("Mumbai")} <MoveRight size={12} /> {t("Nashik")}
-                    </strong>
-                    <small>
-                      <Clock3 size={11} /> 09:15 · Western Star
-                    </small>
-                  </div>
-                  <div className={cn("preview-trip-seats")}>
-                    <strong>24 / 36</strong>
-                    <small>{t("seats booked")}</small>
-                  </div>
-                  <span className={cn("preview-status preview-status-ready")}>
-                    {t("Boarding")}
-                  </span>
-                </div>
-                <div className={cn("preview-bottom-note")}>
-                  <span>
-                    <i /> {t("Illustrative data")}
-                  </span>
-                  <span>{t("Bookings · Trips · Finance")}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div className={cn("landing-map-mark")} aria-hidden="true">
-            <Route size={18} />
-            <span>{t("One connected operation")}</span>
-          </div>
-        </div>
-      </section>
-      <section className={cn("landing-ribbon")} aria-label="Platform modules">
-        <span>{t("MADE FOR THE DETAILS THAT MOVE A JOURNEY")}</span>
-        <i />
-        <b>
-          <Armchair size={15} /> {t("Seats & bookings")}
-        </b>
-        <b>
-          <BusFront size={15} /> {t("Fleet & trips")}
-        </b>
-        <b>
-          <CircleDollarSign size={15} /> {t("Payments & reports")}
-        </b>
-      </section>
-      <section className={cn("landing-platform")} id="platform">
-        <div className={cn("landing-section-heading")}>
+
+      <section className="ops-hero ops-container" id="main-content">
+        <div className="ops-hero-heading">
           <div>
-            <p className={cn("landing-eyebrow")}>
-              {t("ONE CONNECTED PLATFORM")}
-            </p>
-            <h2>
-              {t("Less chasing.")}
+            <span className="ops-eyebrow">
+              DIGOL TRAVELOS / BUILT FOR TRAVEL BUSINESSES
+            </span>
+            <h1>
+              Big operations.
               <br />
-              <em>{t("More moving.")}</em>
+              <em>One clear view.</em>
+            </h1>
+          </div>
+          <div className="ops-hero-copy">
+            <p>
+              Your routes, bookings, branches and finances.
+              <br />
+              Finally working from the same page.
+            </p>
+            <Link className="ops-button" href="/contact">
+              Talk to our team <span aria-hidden="true">↗</span>
+            </Link>
+            <Link className="ops-text-link" href="#workspace">
+              Explore the platform <span aria-hidden="true">↓</span>
+            </Link>
+          </div>
+        </div>
+        <OperationsExperience />
+        <div className="ops-audience">
+          <span>BUILT AROUND YOUR BUSINESS</span>
+          <p>Bus operators</p>
+          <p>Travel agencies</p>
+          <p>Multi-branch teams</p>
+        </div>
+      </section>
+
+      <section className="ops-shift ops-container" id="problem" data-reveal>
+        <div className="ops-section-head">
+          <span className="ops-eyebrow">01 / BRING IT TOGETHER</span>
+          <h2>
+            Your business grew.
+            <br />
+            <span>Your tools should keep up.</span>
+          </h2>
+        </div>
+        <div className="ops-shift-grid">
+          <div className="ops-before">
+            <span className="ops-panel-label">THE DAILY CHASE</span>
+            <div className="ops-fragment ops-fragment-one">
+              <span>branches_final_v3.xlsx</span>
+              <b>Which version is right?</b>
+              <div className="ops-sheet-lines" />
+            </div>
+            <div className="ops-fragment ops-fragment-two">
+              <small>BRANCH GROUP</small>
+              <p>“Is that seat still available?”</p>
+              <span>Checking with the counter…</span>
+            </div>
+            <div className="ops-fragment ops-fragment-three">
+              <small>DAY-END NOTES</small>
+              <p>Collections. Refunds. Follow-ups.</p>
+            </div>
+            <p className="ops-panel-bottom">More handoffs. Less visibility.</p>
+          </div>
+          <div className="ops-after">
+            <span className="ops-panel-label">THE CONNECTED WORKSPACE</span>
+            <div className="ops-connected">
+              <span>Routes</span>
+              <span>Bookings</span>
+              <strong>
+                Travel<span>OS</span>
+              </strong>
+              <span>Branches</span>
+              <span>Finance</span>
+            </div>
+            <p className="ops-panel-bottom">
+              One record. Context for every team.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="ops-workspace" id="workspace">
+        <div className="ops-container">
+          <div className="ops-section-head ops-head-inline" data-reveal>
+            <div>
+              <span className="ops-eyebrow">02 / RUN THE DAY</span>
+              <h2>
+                Less switching.
+                <br />
+                <span>More moving.</span>
+              </h2>
+            </div>
+            <p>
+              From the first departure
+              <br />
+              to the last reconciliation.
+            </p>
+          </div>
+          <ProductWorkspace />
+        </div>
+      </section>
+
+      <section className="ops-teams ops-container" id="teams">
+        <div className="ops-section-head ops-head-inline" data-reveal>
+          <div>
+            <span className="ops-eyebrow">03 / STAY IN CONTROL</span>
+            <h2>
+              More branches.
+              <br />
+              <span>Same operating picture.</span>
             </h2>
           </div>
-          <p>
-            {t(
-              "Good operations are built on small details working together. Digol TravelOS gives your team one place to see them, manage them, and keep the day on course.",
-            )}
-          </p>
+          <Link className="ops-text-link" href="/features">
+            Explore all capabilities <span aria-hidden="true">↗</span>
+          </Link>
         </div>
-        <div className={cn("landing-feature-grid")} id="finance">
-          {capabilities.map(({ number, icon: Icon, title, copy, tone }) => (
-            <article
-              className={cn(`landing-feature landing-feature-${tone}`)}
-              key={number}
+        <div className="ops-team-grid">
+          <article className="ops-branch-panel" data-reveal>
+            <div className="ops-card-heading">
+              <span>01 / OVERSIGHT</span>
+              <h3>
+                Local teams.
+                <br />
+                Central visibility.
+              </h3>
+            </div>
+            <div
+              className="ops-branch-tree"
+              aria-label="Agency oversight connects branch teams"
             >
-              <div className={cn("landing-feature-top")}>
-                <span>{number} / 03</span>
-                <Icon size={19} />
+              <div className="ops-agency-node">
+                <span className="ops-status-dot" /> AGENCY WORKSPACE{" "}
+                <small>Central overview</small>
               </div>
-              <h3>{t(title)}</h3>
-              <p>{t(copy)}</p>
-              <span className={cn("landing-feature-arrow")}>
-                <ArrowUpRight size={17} />
-              </span>
+              <div className="ops-branch-nodes">
+                <span>
+                  Branch A<small>Bookings & staff</small>
+                </span>
+                <span>
+                  Branch B<small>Bookings & staff</small>
+                </span>
+                <span>
+                  Branch C<small>Bookings & staff</small>
+                </span>
+              </div>
+            </div>
+            <p>Keep branch activity connected to your agency.</p>
+          </article>
+          <article className="ops-access-panel" data-reveal>
+            <div className="ops-card-heading">
+              <span>02 / ACCOUNTABILITY</span>
+              <h3>
+                The right access.
+                <br />
+                For the right people.
+              </h3>
+            </div>
+            <div className="ops-access-table">
+              <div>
+                <span>WORKSPACE</span>
+                <span>ACCESS BY ROLE</span>
+              </div>
+              <div>
+                <b>Agency admin</b>
+                <span>Manage the operation</span>
+              </div>
+              <div>
+                <b>Booking team</b>
+                <span>Serve passengers</span>
+              </div>
+              <div>
+                <b>Finance team</b>
+                <span>Review the records</span>
+              </div>
+            </div>
+            <p>Define permissions around how your team works.</p>
+          </article>
+        </div>
+      </section>
+
+      <section className="ops-start">
+        <div className="ops-container">
+          <div className="ops-section-head" data-reveal>
+            <span className="ops-eyebrow">04 / MAKE THE MOVE</span>
+            <h2>
+              A clearer operation.
+              <br />
+              <span>Starts with a simple setup.</span>
+            </h2>
+          </div>
+          <div className="ops-steps">
+            <article>
+              <span>01</span>
+              <h3>Set your foundation</h3>
+              <p>Add your agency, branches and team.</p>
             </article>
+            <article>
+              <span>02</span>
+              <h3>Connect your inventory</h3>
+              <p>Configure buses, routes and trips.</p>
+            </article>
+            <article>
+              <span>03</span>
+              <h3>Run from one workspace</h3>
+              <p>Book seats. Track records. Stay aligned.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section className="ops-faq ops-container" data-reveal>
+        <div>
+          <span className="ops-eyebrow">A FEW THINGS TO KNOW</span>
+          <h2>
+            Before you
+            <br />
+            <span>get moving.</span>
+          </h2>
+          <Link className="ops-text-link" href="/contact">
+            Ask us anything <span aria-hidden="true">↗</span>
+          </Link>
+        </div>
+        <div className="ops-faq-list">
+          {questions.map(([question, answer]) => (
+            <details key={question}>
+              <summary>
+                {question}
+                <span aria-hidden="true">+</span>
+              </summary>
+              <p>{answer}</p>
+            </details>
           ))}
         </div>
       </section>
-      <section className={cn("landing-workflow")} id="workflow">
-        <div className={cn("landing-workflow-inner")}>
-          <div className={cn("landing-workflow-intro")}>
-            <p className={cn("landing-eyebrow")}>
-              {t("A BETTER RHYTHM FOR THE DAY")}
-            </p>
-            <h2>
-              {t("From setup")}
-              <br />
-              {t("to settlement.")}
-            </h2>
-            <p>
-              {t(
-                "Bring the pieces of your operation together at a pace that works for your team.",
-              )}
-            </p>
-            <Link href="/auth/register" className={cn("landing-workflow-link")}>
-              {t("Get started")} <ArrowRight size={16} />
-            </Link>
-          </div>
-          <div className={cn("landing-steps")}>
-            {steps.map(([number, title, copy], index) => (
-              <article className={cn("landing-step")} key={number}>
-                <span className={cn("landing-step-number")}>{number}</span>
-                <div>
-                  <h3>{t(title)}</h3>
-                  <p>{t(copy)}</p>
-                </div>
-                <span
-                  className={cn(
-                    `landing-step-icon ${index === 2 ? "landing-step-icon-last" : ""}`,
-                  )}
-                >
-                  {index === 0 ? (
-                    <MapPin size={17} />
-                  ) : index === 1 ? (
-                    <BusFront size={17} />
-                  ) : (
-                    <Check size={17} />
-                  )}
-                </span>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-      <section className={cn("landing-final-cta")}>
-        <div className={cn("landing-final-icon")}>
-          <Route size={22} />
-        </div>
-        <p className={cn("landing-eyebrow")}>
-          {t("YOUR NEXT DEPARTURE STARTS HERE")}
-        </p>
+
+      <section className="ops-cta ops-container" data-reveal>
+        <span className="ops-eyebrow">YOUR BUSINESS. BETTER CONNECTED.</span>
         <h2>
-          {t("Give your operation")}
+          Ready for a clearer
           <br />
-          {t("room to move.")}
+          <em>way to operate?</em>
         </h2>
-        <p>
-          {t(
-            "Get started with Digol TravelOS and bring the journey into focus.",
-          )}
-        </p>
-        <Link className={cn("landing-primary-cta")} href="/auth/register">
-          {t("Create your account")} <ArrowRight size={17} />
-        </Link>
+        <div>
+          <Link className="ops-button" href="/contact">
+            Let’s talk about your business <span aria-hidden="true">↗</span>
+          </Link>
+          <Link className="ops-text-link" href="/auth/register">
+            Create an account <span aria-hidden="true">↗</span>
+          </Link>
+        </div>
+        <span className="ops-cta-coordinate" aria-hidden="true">
+          ROUTES / PEOPLE / POSSIBILITIES
+        </span>
       </section>
-      <HomeSearchContent />
-      <SiteFooter />
+
+      <footer className="ops-footer ops-container">
+        <div className="ops-footer-top">
+          <div>
+            <Brand />
+            <p>
+              The operating workspace
+              <br />
+              for travel businesses.
+            </p>
+          </div>
+          <nav aria-label="Platform links">
+            <span>PLATFORM</span>
+            <Link href="/features">Features</Link>
+            <Link href="/pricing">Pricing</Link>
+            <Link href="/guides">Guides</Link>
+          </nav>
+          <nav aria-label="Company links">
+            <span>LET’S CONNECT</span>
+            <Link href="/contact">Contact us</Link>
+            <Link href="/auth/login">Sign in</Link>
+            <Link href="/auth/register">Get started</Link>
+          </nav>
+          <div className="ops-footer-note">
+            Built for the people
+            <br />
+            behind every departure.<span>BY DIGOL TECH ↗</span>
+          </div>
+        </div>
+        <div className="ops-footer-bottom">
+          <span>© {new Date().getFullYear()} Digol TravelOS</span>
+          <nav aria-label="Legal links">
+            <Link href="/privacy-policy">Privacy Policy</Link>
+            <Link href="/terms-and-conditions">Terms & Conditions</Link>
+            <Link href="/privacy/request">Data request</Link>
+          </nav>
+        </div>
+      </footer>
     </main>
   );
 }

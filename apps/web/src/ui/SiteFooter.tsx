@@ -38,7 +38,7 @@ export function SiteFooter() {
           <h2>{t("Explore")}</h2>
           <Link href="/features">{t("Features")}</Link>
           <Link href="/guides">{t("Guides")}</Link>
-          <Link href="/#workflow">{t("How it works")}</Link>
+          <Link href="/#problem">{t("How it works")}</Link>
           <Link href="/auth/register">{t("Create an account")}</Link>
           <Link href="/contact">{t("Contact us")}</Link>
         </nav>
