@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, ArrowRight } from "lucide-react";
 import { getCatalog, money, type Catalog, type Interval } from "./api";
+import { Reveals } from "../marketing/Reveals";
 import "../../styles/billing.css";
 
 export function IntervalToggle({
@@ -47,37 +48,49 @@ export function Pricing() {
   }, []);
   return (
     <main className="billing-public">
-      <header className="billing-public-nav">
+      <Reveals />
+      <header className="billing-public-nav" data-reveal>
         <Link href="/" className="billing-wordmark">
           Digol <span>TravelOS</span>
         </Link>
-        <Link href="/auth/login">
-          Sign in <ArrowRight size={16} />
-        </Link>
+        <div className="billing-public-nav-links">
+          <Link href="/features">Features</Link>
+          <Link href="/guides">Guides</Link>
+          <Link className="billing-public-nav-cta" href="/auth/register">
+            Start your workspace <ArrowRight size={16} />
+          </Link>
+          <Link href="/auth/login">
+            Sign in <ArrowRight size={16} />
+          </Link>
+        </div>
       </header>
-      <section className="billing-intro">
-        <p className="eyebrow">ROOM FOR YOUR NEXT CHAPTER</p>
-        <h1>
-          {plansAvailable ? (
-            <>
-              One month to make
-              <br />
-              yourself at home.
-            </>
-          ) : (
-            "Plans for your travel team."
-          )}
+      <section className="billing-intro" data-intro-root>
+        <p className="eyebrow" data-intro="eyebrow">
+          PLANS FOR BUS OPERATORS & TRAVEL AGENCIES
+        </p>
+        <h1 data-intro="line">
+          <span>
+            {plansAvailable ? (
+              <>
+                One month free to
+                <br />
+                run it properly.
+              </>
+            ) : (
+              "Plans for your travel business."
+            )}
+          </span>
         </h1>
-        <p>
+        <p data-intro="copy">
           {plansAvailable ? (
             <>
-              Choose your plan and try your travel workspace free for one month.
+              Set up your workspace, load a route and take live bookings for a
+              month on us.
               <br />
-              Authorize payment now. Your subscription starts billing after the
-              trial.
+              Authorize payment now — billing starts after the free month.
             </>
           ) : (
-            "Explore Digol TravelOS for your agency. Plan availability and prices are shown below when published."
+            "Digol TravelOS plans for agencies and operators running scheduled transport. Prices are published below as soon as they are live."
           )}
         </p>
         {plansAvailable && (
@@ -92,15 +105,16 @@ export function Pricing() {
       {!catalog && !error && <p role="status">Loading plans…</p>}
       {catalog && !catalog.plans.length && (
         <section className="billing-card billing-empty">
-          <h2>Plans are being prepared</h2>
+          <h2>Plans are on the way</h2>
           <p>
-            Our subscription plans will be available shortly. Contact us to
-            learn more.
+            Our subscription plans are being finalised. Talk to us in the
+            meantime and we will help you scope the right setup for your
+            branches.
           </p>
-          <Link href="/contact">Contact us</Link>
+          <Link href="/contact">Talk to our team</Link>
         </section>
       )}
-      <div className="billing-plan-grid">
+      <div className="billing-plan-grid" data-reveal-stagger>
         {catalog?.plans.map((plan) => {
           const price = plan.prices.find(
             (price) => price.interval === interval,
@@ -108,10 +122,13 @@ export function Pricing() {
           return (
             <article
               key={plan.id}
+              data-reveal-item
               className={`billing-card ${plan.slug === "pro" ? "billing-featured" : ""}`}
             >
               <p className="eyebrow">
-                {plan.slug === "pro" ? "GROW TOGETHER" : "YOUR WORKSPACE"}
+                {plan.slug === "pro"
+                  ? "FOR GROWING AGENCIES"
+                  : "FOR YOUR FIRST BRANCH"}
               </p>
               <h2>{plan.name}</h2>
               <p>{plan.description}</p>
@@ -125,8 +142,8 @@ export function Pricing() {
               </div>
               <ul>
                 {[
-                  "One month free for new agencies",
-                  "All current workspace features",
+                  "First month free for new agencies",
+                  "Routes, bookings, branches and finance in one workspace",
                   "Cancel renewal any time",
                 ].map((item) => (
                   <li key={item}>
@@ -140,7 +157,7 @@ export function Pricing() {
                   className="billing-primary"
                   href={`/auth/register?plan=${encodeURIComponent(plan.slug)}&interval=${interval}`}
                 >
-                  Start one month free <ArrowRight size={16} />
+                  Start your free month <ArrowRight size={16} />
                 </Link>
               ) : (
                 <button className="billing-primary" disabled>
@@ -160,6 +177,15 @@ export function Pricing() {
           payments.
         </p>
       )}
+      <section className="billing-public-foot" data-reveal>
+        <p className="eyebrow">STILL DECIDING?</p>
+        <h2>Tell us how you run today.</h2>
+        <p>
+          We will map your branches, routes and team onto a TravelOS setup and
+          show you the workspace your counter will actually use.
+        </p>
+        <Link href="/contact">Book a demo</Link>
+      </section>
     </main>
   );
 }

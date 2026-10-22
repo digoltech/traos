@@ -1,16 +1,15 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Line, RoundedBox, useTexture } from "@react-three/drei";
 import { MathUtils, SRGBColorSpace, type Group } from "three";
 
 function HubMark() {
-  const texture = useTexture("/digol-mark.svg");
-  useEffect(() => {
-    texture.colorSpace = SRGBColorSpace;
-    texture.needsUpdate = true;
-  }, [texture]);
+  const texture = useTexture("/digol-mark.svg", (loadedTexture) => {
+    loadedTexture.colorSpace = SRGBColorSpace;
+    loadedTexture.needsUpdate = true;
+  });
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.332, 0]}>
       <planeGeometry args={[0.85, 0.85]} />
@@ -69,14 +68,14 @@ function Bus({ offset, red = false }: { offset: number; red?: boolean }) {
       </RoundedBox>
       <mesh position={[0, 0.31, 0.447]}>
         <boxGeometry args={[0.33, 0.19, 0.018]} />
-        <meshStandardMaterial color="#203d3b" roughness={0.2} />
+        <meshStandardMaterial color="#2a1a1a" roughness={0.2} />
       </mesh>
       {[-1, 1].map((side) => (
         <group key={side}>
           {[-0.24, 0, 0.24].map((position) => (
             <mesh key={position} position={[side * 0.215, 0.32, position]}>
               <boxGeometry args={[0.012, 0.14, 0.17]} />
-              <meshStandardMaterial color="#254540" />
+              <meshStandardMaterial color="#3a2422" />
             </mesh>
           ))}
           {[-0.26, 0.26].map((position) => (
@@ -86,7 +85,7 @@ function Bus({ offset, red = false }: { offset: number; red?: boolean }) {
               position={[side * 0.21, 0.08, position]}
             >
               <cylinderGeometry args={[0.09, 0.09, 0.06, 12]} />
-              <meshStandardMaterial color="#26352e" />
+              <meshStandardMaterial color="#241a1b" />
             </mesh>
           ))}
         </group>
@@ -120,7 +119,7 @@ function Network() {
         smoothness={3}
         position={[0, -0.17, 0]}
       >
-        <meshStandardMaterial color="#d9d5c7" roughness={0.8} />
+        <meshStandardMaterial color="#ded7c6" roughness={0.8} />
       </RoundedBox>
       {Array.from({ length: 15 }, (_, index) => (
         <Line
@@ -129,7 +128,7 @@ function Network() {
             [-5, 0.005, index * 0.5 - 3.5],
             [5, 0.005, index * 0.5 - 3.5],
           ]}
-          color="#c8c6b7"
+          color="#cdc4b4"
           lineWidth={0.5}
         />
       ))}
@@ -140,7 +139,7 @@ function Network() {
             [index * 0.5 - 4.75, 0.005, -3.8],
             [index * 0.5 - 4.75, 0.005, 3.8],
           ]}
-          color="#c8c6b7"
+          color="#cdc4b4"
           lineWidth={0.5}
         />
       ))}
@@ -152,7 +151,7 @@ function Network() {
               [0, 0.07, 0],
               [-position[0], 0.07, -position[2]],
             ]}
-            color="#a7ad9e"
+            color="#b0a696"
             lineWidth={1}
             dashed
             dashSize={0.08}
@@ -161,14 +160,14 @@ function Network() {
           <mesh position={[0, 0.07, 0]}>
             <cylinderGeometry args={[0.64, 0.7, 0.13, 48]} />
             <meshStandardMaterial
-              color="#b5baab"
+              color="#bcb2a4"
               metalness={0.3}
               roughness={0.6}
             />
           </mesh>
           <mesh position={[0, 0.15, 0]}>
             <cylinderGeometry args={[0.52, 0.52, 0.06, 48]} />
-            <meshStandardMaterial color="#f8f4e7" />
+            <meshStandardMaterial color="#f7f2e5" />
           </mesh>
           <group position={[0, 0.17, 0]}>
             <RoundedBox
@@ -184,18 +183,18 @@ function Network() {
             </RoundedBox>
             <mesh position={[0, 0.48, 0]}>
               <boxGeometry args={[0.61, 0.06, 0.51]} />
-              <meshStandardMaterial color="#677e6f" />
+              <meshStandardMaterial color="#8a3f38" />
             </mesh>
             {[-0.16, 0, 0.16].map((horizontal) => (
               <mesh key={horizontal} position={[horizontal, 0.28, 0.23]}>
                 <boxGeometry args={[0.09, 0.15, 0.015]} />
-                <meshStandardMaterial color="#294b40" />
+                <meshStandardMaterial color="#3a2422" />
               </mesh>
             ))}
           </group>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
             <ringGeometry args={[0.8, 0.82, 48]} />
-            <meshBasicMaterial color="#9eaa98" />
+            <meshBasicMaterial color="#a89c8c" />
           </mesh>
         </group>
       ))}
@@ -203,14 +202,14 @@ function Network() {
         <mesh>
           <cylinderGeometry args={[1.25, 1.4, 0.18, 6]} />
           <meshStandardMaterial
-            color="#8b9c88"
+            color="#968a78"
             metalness={0.3}
             roughness={0.5}
           />
         </mesh>
         <mesh position={[0, 0.14, 0]}>
           <cylinderGeometry args={[1.15, 1.15, 0.12, 6]} />
-          <meshStandardMaterial color="#f2ecde" />
+          <meshStandardMaterial color="#f2ebdb" />
         </mesh>
       </group>
       <group ref={hub} position={[0, 0.65, 0]}>
@@ -240,13 +239,13 @@ export default function OperationsScene({ running }: { running: boolean }) {
       gl={{ alpha: false, antialias: true }}
       fallback={null}
     >
-      <color attach="background" args={["#e6e4d8"]} />
+      <color attach="background" args={["#eae3d5"]} />
       <ambientLight intensity={1.5} />
       <directionalLight position={[3, 8, 5]} intensity={3.5} color="#fff2df" />
       <directionalLight
         position={[-5, 3, -4]}
         intensity={1.2}
-        color="#d8e1df"
+        color="#e2d9c9"
       />
       <Network />
     </Canvas>

@@ -33,22 +33,22 @@ export default function ContactPage() {
   }
   return (
     <PublicLayout
-      eyebrow="LET’S TALK"
-      title="Contact Digol Tours"
-      intro="Questions about Digol TravelOS, your account, or a travel operation? Send us a note and we’ll get back to you."
+      eyebrow="TALK TO THE TEAM"
+      title="Tell us how you run today"
+      intro="Questions about rollout, pricing, migration or your own operation? Send us the shape of your business and we will come back with a plan for it."
     >
-      <div className="contact-grid">
-        <div className="contact-aside">
+      <div className="contact-grid" data-reveal-stagger>
+        <div className="contact-aside" data-reveal-item>
           <span>
             <Mail size={24} />
           </span>
           <h2>
-            <Translate text={"We’re here to help."} />
+            <Translate text={"We reply within one working day."} />
           </h2>
           <p>
             <Translate
               text={
-                "Tell us what you need and include the best email address for a reply. For a personal data request, use the dedicated request page linked below."
+                "Include the best email address for a reply, plus how many branches and services you run. For a personal data request, use the dedicated request page linked below."
               }
             />
           </p>
@@ -56,7 +56,7 @@ export default function ContactPage() {
             <Translate text={"Submit a data request →"} />
           </a>
         </div>
-        <form className="contact-form" onSubmit={submit}>
+        <form className="contact-form" onSubmit={submit} data-reveal-item>
           <div className="contact-pair">
             <label>
               <Translate text={"Your name"} />
@@ -89,7 +89,7 @@ export default function ContactPage() {
             />
           </label>
           <label>
-            <Translate text={"How can we help?"} />
+            <Translate text={"What do you need help with?"} />
             <textarea
               value={values.message}
               onChange={change("message")}

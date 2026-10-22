@@ -3,9 +3,9 @@ import { MarketingContentIndex } from "../../src/features/marketing/MarketingCon
 import { publicMetadata } from "../../src/lib/seo";
 
 export const metadata = publicMetadata({
-  title: "Travel Operations Guides",
+  title: "Guides for Bus & Travel Agency Operations",
   description:
-    "Practical Digol TravelOS guides for the bus booking workflow, agency roles and branch team permissions.",
+    "Practical Digol TravelOS guides for the bus booking workflow, agency roles, branch permissions and day-end reporting.",
   path: "/guides",
 });
 export default function GuidesPage() {

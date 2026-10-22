@@ -3,9 +3,9 @@ import { MarketingContentIndex } from "../../src/features/marketing/MarketingCon
 import { publicMetadata } from "../../src/lib/seo";
 
 export const metadata = publicMetadata({
-  title: "Travel Agency Software Features",
+  title: "Bus & Travel Agency Management Software Features",
   description:
-    "Explore Digol TravelOS bus booking, travel agency management and fleet management features for agency and branch teams.",
+    "Digol TravelOS features for bus operators and travel agencies: route planning, the booking desk, branch and role control, and collections and refunds in one workspace.",
   path: "/features",
 });
 export default function FeaturesPage() {

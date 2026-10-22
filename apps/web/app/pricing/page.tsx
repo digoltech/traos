@@ -1,9 +1,9 @@
 import { Pricing } from "../../src/features/billing/Pricing";
 import { publicMetadata } from "../../src/lib/seo";
 export const metadata = publicMetadata({
-  title: "Travel Agency Software Plans",
+  title: "Pricing for Bus & Travel Agency Software",
   description:
-    "Check Digol TravelOS plan availability for your travel agency and review published monthly or yearly options when available.",
+    "Digol TravelOS plans for bus operators and travel agencies. Start with a free month, then pay monthly or yearly — every plan includes the full workspace.",
   path: "/pricing",
 });
 export default function PricingPage() {

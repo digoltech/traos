@@ -1,8 +1,8 @@
 import { publicMetadata } from "../../src/lib/seo";
 export const metadata = publicMetadata({
-  title: "Contact Digol Tours",
+  title: "Talk to the TravelOS Team",
   description:
-    "Contact Digol Tours about Digol TravelOS, bus booking software, agency operations, your account or support.",
+    "Tell us how you run your bus or travel business. Get help with Digol TravelOS rollout, pricing, migration, branch setup or support.",
   path: "/contact",
 });
 export default function PageLayout({

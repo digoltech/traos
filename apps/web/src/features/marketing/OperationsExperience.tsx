@@ -2,10 +2,8 @@
 
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import Link from "next/link";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { playSwap } from "./motion";
 
 const OperationsScene = dynamic(() => import("./OperationsScene"), {
   ssr: false,
@@ -79,26 +77,9 @@ export function OperationsExperience() {
       { rootMargin: "50px" },
     );
     if (container.current) observer.observe(container.current);
-    gsap.registerPlugin(ScrollTrigger);
-    const animations = gsap.matchMedia();
-    animations.add("(prefers-reduced-motion: no-preference)", () => {
-      gsap.utils.toArray<HTMLElement>("[data-reveal]").forEach((section) => {
-        gsap.fromTo(
-          section,
-          { y: 32 },
-          {
-            y: 0,
-            duration: 0.9,
-            ease: "power3.out",
-            scrollTrigger: { trigger: section, start: "top 92%", once: true },
-          },
-        );
-      });
-    });
     return () => {
       preference.removeEventListener("change", update);
       observer.disconnect();
-      animations.revert();
     };
   }, []);
 
@@ -108,7 +89,7 @@ export function OperationsExperience() {
         <span>
           <i className="ops-status-dot" /> YOUR OPERATION, CONNECTED
         </span>
-        <span>NETWORK OVERVIEW</span>
+        <span>LIVE NETWORK OVERVIEW</span>
       </div>
       <div className="ops-network-canvas" aria-hidden="true">
         <NetworkFallback />
@@ -121,7 +102,7 @@ export function OperationsExperience() {
       <div className="ops-network-label ops-label-hq">
         <span>THE BIG PICTURE</span>
         <strong>One workspace.</strong>
-        <small>Every branch connected.</small>
+        <small>Every branch on the same page.</small>
       </div>
       <div className="ops-network-label ops-label-routes">
         <span>ROUTE OPERATIONS</span>
@@ -146,7 +127,6 @@ export function OperationsExperience() {
         {available && (
           <button onClick={() => setPaused(!paused)} aria-pressed={paused}>
             {paused ? "Resume motion" : "Pause motion"}
-            <span aria-hidden="true">{paused ? " ▷" : " Ⅱ"}</span>
           </button>
         )}
       </div>
@@ -157,33 +137,40 @@ export function OperationsExperience() {
 const views = [
   {
     name: "Route operations",
-    title: "Build the schedule. Keep it connected.",
-    copy: "Routes, stops and trips, organized around your fleet.",
+    title: "Plan a route once. Run it every week.",
+    copy: "Stops, schedules and fleet allocation built around the services you actually operate.",
     image: "/landing/routes-demo.jpg",
+    width: 1092,
+    height: 398,
     labels: ["Route planning", "Fleet allocation", "Trip schedules"],
-    path: "/features",
   },
   {
     name: "Booking desk",
-    title: "From trip search to confirmed seat.",
-    copy: "A guided flow your counter team can work through.",
+    title: "Search, seat and confirm in one flow.",
+    copy: "Your counter team books against live availability and issues the PNR on the spot.",
     image: "/landing/booking-demo.jpg",
+    width: 1092,
+    height: 410,
     labels: ["Trip search", "Seat selection", "Booking records"],
-    path: "/features",
   },
   {
     name: "Finance overview",
-    title: "Close the day with the full picture.",
-    copy: "Collections, refunds and branch records in one view.",
+    title: "Collections and refunds, already recorded.",
+    copy: "Booking value, payments, refunds and commission — reported per branch, per day.",
     image: "/landing/finance-demo.jpg",
+    width: 1065,
+    height: 355,
     labels: ["Collection records", "Refund tracking", "Branch reporting"],
-    path: "/features",
   },
 ];
 
 export function ProductWorkspace() {
   const [selected, setSelected] = useState(0);
+  const screenRef = useRef<HTMLDivElement>(null);
   const view = views[selected];
+  useEffect(() => {
+    playSwap(screenRef.current?.querySelector("img") ?? null);
+  }, [selected]);
   return (
     <div className="ops-product" data-reveal>
       <div
@@ -220,7 +207,6 @@ export function ProductWorkspace() {
           >
             <span>0{index + 1}</span>
             {item.name}
-            <b aria-hidden="true">↗</b>
           </button>
         ))}
       </div>
@@ -235,9 +221,6 @@ export function ProductWorkspace() {
             <h3>{view.title}</h3>
             <p>{view.copy}</p>
           </div>
-          <Link href={view.path}>
-            View capabilities <span aria-hidden="true">↗</span>
-          </Link>
         </div>
         <div className="ops-product-screen">
           <div className="ops-screen-bar">
@@ -270,13 +253,13 @@ export function ProductWorkspace() {
                 OPERATION
               </small>
             </div>
-            <div className="ops-screen-image">
+            <div className="ops-screen-image" ref={screenRef}>
               <Image
                 key={view.image}
                 src={view.image}
                 alt={`Actual Digol TravelOS ${view.name.toLowerCase()} demo screen`}
-                width={1092}
-                height={410}
+                width={view.width}
+                height={view.height}
                 sizes="(max-width: 760px) 95vw, 75vw"
               />
             </div>

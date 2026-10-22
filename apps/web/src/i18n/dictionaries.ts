@@ -26,6 +26,49 @@ export const translations = {
   "Edit vehicle": { hi: "वाहन संपादित करें", gu: "વાહન સંપાદિત કરો" },
   "New vehicle": { hi: "नया वाहन", gu: "નવું વાહન" },
   "Trip details": { hi: "यात्रा का विवरण", gu: "મુસાફરીની વિગતો" },
+  "Pricing": { hi: "मूल्य", gu: "કિંમત" },
+  "Start your workspace": {
+    hi: "अपना वर्कस्पेस शुरू करें",
+    gu: "તમારું વર્કસ્પેસ શરૂ કરો",
+  },
+  "Talk to sales": { hi: "सेल्स से बात करें", gu: "સેલ્સ સાથે વાત કરો" },
+  "Book a demo": { hi: "डेमो बुक करें", gu: "ડેમો બુક કરો" },
+  "Start your free month": {
+    hi: "अपना निःशुल्क महीना शुरू करें",
+    gu: "તમારો મફત મહિનો શરૂ કરો",
+  },
+  "First month free for new agencies": {
+    hi: "नई एजेंसियों के लिए पहला महीना निःशुल्क",
+    gu: "નવી એજન્સીઓ માટે પહેલો મહિનો મફત",
+  },
+  "We reply within one working day.": {
+    hi: "हम एक कार्य दिवस के भीतर उत्तर देते हैं।",
+    gu: "અમે એક કાર્યદિવસમાં જવાબ આપીએ છીએ.",
+  },
+  "What do you need help with?": {
+    hi: "आपको किस चीज़ में मदद चाहिए?",
+    gu: "તમને શેમાં મદદ જોઈએ છે?",
+  },
+  "Built for the people behind every departure.": {
+    hi: "हर यात्रा के पीछे खड़े लोगों के लिए बनाया गया।",
+    gu: "દરેક પ્રવાસ પાછળ ઊભા થયેલા લોકો માટે બનાવેલું.",
+  },
+  "The operating system for bus operators and travel agencies. Built by Digol Tech for the teams behind every departure.": {
+    hi: "बस ऑपरेटरों और ट्रैवल एजेंसियों के लिए ऑपरेटिंग सिस्टम। हर यात्रा के पीछे खड़ी टीमों के लिए डिगोल टेक द्वारा निर्मित।",
+    gu: "બસ ઓપરેટરો અને ટ્રાવેલ એજન્સીઓ માટે ઓપરેટિંગ સિસ્ટમ. દરેક પ્રવાસ પાછળ ઊભી ટીમો માટે ડિગોલ ટેક દ્વારા બનાવેલું.",
+  },
+  "Operations notes for your team.": {
+    hi: "आपकी टीम के लिए ऑपरेशन नोट्स।",
+    gu: "તમારી ટીમ માટે ઓપરેશન નોંધો.",
+  },
+  "Product releases and practical ideas for running routes, bookings and branches. Sent only when you opt in.": {
+    hi: "रूट, बुकिंग और शाखाएँ चलाने के लिए उत्पाद अपडेट और व्यावहारिक विचार। केवल आपके सहमति से भेजे जाते हैं।",
+    gu: "રૂટ, બુકિંગ અને શાખાઓ ચલાવવા માટે પ્રોડક્ટ અપડેટ અને ઉપયોગી વિચાર. ફક્ત તમારી સંમતિથી મોકલાય છે.",
+  },
+  "Include the best email address for a reply, plus how many branches and services you run. For a personal data request, use the dedicated request page linked below.": {
+    hi: "उत्तर के लिए सबसे अच्छा ईमेल पता दें, साथ ही यह बताएं कि आप कितनी शाखाएँ और सेवाएँ चलाते हैं। व्यक्तिगत डेटा अनुरोध के लिए नीचे दिए गए अनुरोध पृष्ठ का उपयोग करें।",
+    gu: "જવાબ માટે સાચો ઈમેલ સરનામો આપો, અને કેટલી શાખાઓ અને સેવાઓ ચલાવો છે તે પણ જણાવો. વ્યક્તિગત ડેટા વિનંતી માટે નીચે આપેલ વિનંતી પાનો વાપરો.",
+  },
   "Trip": { hi: "यात्रा", gu: "મુસાફરી" },
   "Bus": { hi: "बस", gu: "બસ" },
   "Route": { hi: "मार्ग", gu: "રસ્તો" },

@@ -71,7 +71,7 @@
     sans-serif;
 }
 .site-footer nav a {
-  color: #b9c5be;
+  color: #cdc3b6;
   font-size: 12px;
   text-decoration: none;
   transition: color 0.2s;
@@ -102,7 +102,7 @@
 }
 .site-footer-newsletter p {
   margin: 0 0 20px;
-  color: #b9c5be;
+  color: #cdc3b6;
   font-size: 11px;
   line-height: 1.65;
 }
@@ -141,7 +141,7 @@
   display: block;
   min-height: 32px;
   margin-top: 10px;
-  color: #b9c5be;
+  color: #cdc3b6;
   font-size: 10px;
   line-height: 1.5;
 }
@@ -157,7 +157,7 @@
 .public-page {
   min-height: 100svh;
   background: #fbfaf7;
-  color: #24332d;
+  color: #241c17;
 }
 .public-header {
   display: flex;
@@ -195,7 +195,7 @@
   max-width: 710px;
   margin-bottom: 45px;
 }
-.public-intro span {
+.public-intro > span {
   color: #b43137;
   font-size: 11px;
   font-weight: 850;
@@ -203,14 +203,19 @@
 }
 .public-intro h1 {
   margin: 12px 0 13px;
+  overflow: hidden;
+  padding-bottom: 0.08em;
   font:
     700 clamp(38px, 5vw, 62px)/1.05 var(--font-display),
     sans-serif;
   letter-spacing: -0.055em;
 }
+.public-intro h1 > span {
+  display: inline-block;
+}
 .public-intro p {
   margin: 0;
-  color: #637169;
+  color: #6b6157;
   font-size: 15px;
   line-height: 1.7;
 }
@@ -226,7 +231,7 @@
 }
 .legal-copy h2 {
   margin: 32px 0 8px;
-  color: #24332d;
+  color: #241c17;
   font:
     700 20px var(--font-display),
     sans-serif;
@@ -243,7 +248,7 @@
 }
 .legal-date {
   margin-top: 0;
-  color: #637169 !important;
+  color: #6b6157 !important;
   font-size: 11px !important;
 }
 .contact-grid {
@@ -267,7 +272,7 @@
     sans-serif;
 }
 .contact-aside p {
-  color: #617169;
+  color: #6b6157;
   font-size: 13px;
   line-height: 1.8;
 }
@@ -291,7 +296,7 @@
 .contact-form textarea {
   width: 100%;
   padding: 12px 13px;
-  border: 1px solid #dbe3db;
+  border: 1px solid #e2dbcd;
   border-radius: 9px;
   outline: 0;
   background: #fcfdfb;
@@ -363,7 +368,7 @@
     sans-serif;
 }
 .simple-result p {
-  color: #617169;
+  color: #6b6157;
   font-size: 13px;
   line-height: 1.7;
 }

@@ -30,7 +30,7 @@ export function SiteFooter() {
           <Brand />
           <p>
             {t(
-              "More clarity for every route, booking, and decision. Built by Digol Tech for travel teams on the move.",
+              "The operating system for bus operators and travel agencies. Built by Digol Tech for the teams behind every departure.",
             )}
           </p>
         </div>
@@ -38,9 +38,10 @@ export function SiteFooter() {
           <h2>{t("Explore")}</h2>
           <Link href="/features">{t("Features")}</Link>
           <Link href="/guides">{t("Guides")}</Link>
+          <Link href="/pricing">{t("Pricing")}</Link>
           <Link href="/#problem">{t("How it works")}</Link>
-          <Link href="/auth/register">{t("Create an account")}</Link>
-          <Link href="/contact">{t("Contact us")}</Link>
+          <Link href="/auth/register">{t("Start your workspace")}</Link>
+          <Link href="/contact">{t("Talk to sales")}</Link>
         </nav>
         <nav aria-label={t("Information")}>
           <h2>{t("Information")}</h2>
@@ -53,10 +54,10 @@ export function SiteFooter() {
           <span className="site-footer-mail">
             <Mail size={19} />
           </span>
-          <h2>{t("Good news for the road ahead.")}</h2>
+          <h2>{t("Operations notes for your team.")}</h2>
           <p>
             {t(
-              "Product updates and useful travel operations ideas. Sent only when you opt in.",
+              "Product releases and practical ideas for running routes, bookings and branches. Sent only when you opt in.",
             )}
           </p>
           <form onSubmit={submit}>
@@ -93,7 +94,7 @@ export function SiteFooter() {
       </div>
       <div className="site-footer-bottom">
         <span>© {new Date().getFullYear()} Digol Tours. Digol TravelOS.</span>
-        <span>{t("Thoughtfully made for travel teams.")}</span>
+        <span>{t("Built for the people behind every departure.")}</span>
       </div>
     </footer>
   );

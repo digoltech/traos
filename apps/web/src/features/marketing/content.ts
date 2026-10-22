@@ -18,10 +18,10 @@ export const featurePages: MarketingPage[] = [
     slug: "bus-booking-software",
     title: "Bus Booking Software for Travel Agencies",
     description:
-      "Manage trip search, seat holds, passenger details, PNR lookup and manual payment records for agency teams in India.",
+      "One counter flow for trip search, seat holds, passenger details, PNR lookup and payment records — scoped to the branch doing the work.",
     heading: "Bus booking software for your branch teams",
     definition:
-      "Bus booking software connects a scheduled trip, a selected seat, passenger details and a payment record. Digol TravelOS gives agency teams a guided booking workspace and a searchable ticket history, with access scoped to the branch doing the work.",
+      "Your counter should never need three places to confirm a seat. Digol TravelOS puts trip search, seat holds, passenger details, PNR and payment records in one guided flow that every branch runs the same way.",
     audience:
       "For travel agencies and bus operators in India that sell scheduled trips through their own staff and need a consistent process at every booking desk.",
     sections: [
@@ -111,10 +111,10 @@ export const featurePages: MarketingPage[] = [
     slug: "travel-agency-management-software",
     title: "Travel Agency Management Software for Multiple Branches",
     description:
-      "Bring branch teams, bookings, routes, fleet and finance records together for a multi-branch travel agency in India.",
+      "Run several branches from one place: shared routes, local teams, branch-scoped access and agency-wide reporting.",
     heading: "Travel agency management software for connected branches",
     definition:
-      "Travel agency management software gives an agency a shared system for its people, branches, trips, bookings and financial records. Digol TravelOS uses an agency owner, branch admin and employee model so teams can work locally while the owner maintains an agency-wide view.",
+      "Multi-branch agencies run on one shared definition of the business. Digol TravelOS gives the owner agency-wide control while every branch keeps its own team, records and daily workflow.",
     audience:
       "For a travel agency in India growing from one booking desk into several branches, with a need to keep responsibilities and operational records clear.",
     sections: [
@@ -204,10 +204,10 @@ export const featurePages: MarketingPage[] = [
     slug: "bus-fleet-management-software",
     title: "Bus Fleet Management Software for Trip Operations",
     description:
-      "Organize bus records, seat layouts, operators, drivers and scheduled trips for agency and operator teams in India.",
+      "Keep buses, seat layouts, operators, drivers, routes and scheduled departures in records the booking desk can actually use.",
     heading: "Bus fleet management software for trip planning",
     definition:
-      "Bus fleet management software organizes the vehicles and people used to run departures. Digol TravelOS connects bus records, seat layouts, operators and drivers with scheduled trips so booking staff can sell seats against the right vehicle information.",
+      "A departure is only sellable when the vehicle, seat map, driver and route behind it are correct. Digol TravelOS links fleet records to scheduled trips so your team always sells against the right bus.",
     audience:
       "For agencies and operators that need their fleet records and booking workspace to agree on the bus assigned to a departure.",
     sections: [
@@ -301,10 +301,10 @@ export const guidePages: MarketingPage[] = [
     slug: "bus-booking-workflow",
     title: "Bus Booking Workflow: From Trip Search to Payment Record",
     description:
-      "A practical guide for booking staff: select a trip, check the bus, hold seats, verify passenger details and record payment in Digol TravelOS.",
+      "The five-stage counter routine: confirm the journey, hold seats, verify passenger details, record payment and follow up after the trip.",
     heading: "How to run a bus booking workflow",
     definition:
-      "A reliable bus booking workflow checks the journey first, seats second, passenger details third and the actual payment before confirming its record. This product-authored guide explains the five stages supported by Digol TravelOS and the checks staff should make at each stage.",
+      "Most booking errors are not typing errors — they are steps skipped under pressure. This guide defines the five stages of a booking, the check to make at each one, and what to record before you confirm a ticket.",
     audience:
       "For booking employees and branch admins preparing a consistent process for counter bookings and customer enquiries.",
     sections: [
@@ -398,10 +398,10 @@ export const guidePages: MarketingPage[] = [
     slug: "branch-team-permissions",
     title: "Agency Owner, Branch Admin and Employee Permissions Guide",
     description:
-      "Understand who manages branches, staff and bookings in Digol TravelOS, including owner-only actions and branch-scoped employee access.",
+      "Who manages branches, staff, bookings and money in TravelOS — including owner-only actions and branch-scoped employee access.",
     heading: "How agency and branch team permissions work",
     definition:
-      "Digol TravelOS uses three standard agency roles: Agency owner, Branch admin and Employee. The owner manages the agency; branch admins manage their branch employees; employees handle branch operations. Platform Super Admin is a separate role, not another name for an agency owner.",
+      "Clear access is what makes a multi-branch agency safe to grow. Digol TravelOS uses three standard roles — Agency owner, Branch admin and Employee — so authority for branches, staff and money always sits with the right person.",
     audience:
       "A product-authored reference for agency owners assigning responsibilities and branch admins onboarding employees.",
     sections: [
