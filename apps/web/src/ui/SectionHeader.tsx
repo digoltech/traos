@@ -13,9 +13,7 @@ export type SectionHeaderProps = {
 };
 
 export function SectionHeader({
-  eyebrow,
   title,
-  description,
   action,
   id,
   level = 2,
@@ -25,21 +23,11 @@ export function SectionHeader({
   return (
     <div className={cn("section-header", className)} data-level={level}>
       <div className="section-header-copy">
-        {eyebrow ? (
-          <p className="section-header-eyebrow">{eyebrow}</p>
-        ) : null}
         <Heading className="section-header-title" id={id}>
           {title}
         </Heading>
       </div>
-      {description || action ? (
-        <div className="section-header-aside">
-          {description ? (
-            <p className="section-header-description">{description}</p>
-          ) : null}
-          {action}
-        </div>
-      ) : null}
+      {action ? <div className="section-header-aside">{action}</div> : null}
     </div>
   );
 }

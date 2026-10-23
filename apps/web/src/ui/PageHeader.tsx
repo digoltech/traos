@@ -30,9 +30,7 @@ function sameAction(left: ReactNode, right: ReactNode) {
 }
 
 export function PageHeader({
-  eyebrow,
   title,
-  description,
   action,
 }: {
   eyebrow?: string;
@@ -42,8 +40,6 @@ export function PageHeader({
 }) {
   const t = useTranslations();
   const localizedTitle = t(title);
-  const localizedDescription = t(description);
-  const localizedEyebrow = eyebrow ? t(eyebrow) : undefined;
   const setWorkspaceHeading = useContext(WorkspaceHeadingContext);
   useEffect(() => {
     if (!setWorkspaceHeading) return;
@@ -59,13 +55,7 @@ export function PageHeader({
   if (setWorkspaceHeading) return null;
   return (
     <div className={cn("page-header")}>
-      <div>
-        {localizedEyebrow ? (
-          <p className="section-header-eyebrow">{localizedEyebrow}</p>
-        ) : null}
-        <h1>{localizedTitle}</h1>
-        <p className={cn("page-description")}>{localizedDescription}</p>
-      </div>
+      <h1>{localizedTitle}</h1>
       {action}
     </div>
   );

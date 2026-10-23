@@ -43,7 +43,7 @@ export function PublicSiteFrame({ children }: { children: ReactNode }) {
             Features
           </Link>
           <Link href="/#how-to-use">How it works</Link>
-          <Link href="/#teams">Branches</Link>
+          <Link href="/#problem">Why TravelOS</Link>
           <Link
             href="/pricing"
             aria-current={pathname === "/pricing" ? "page" : undefined}

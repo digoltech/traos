@@ -52,9 +52,6 @@ export default function HomePage() {
       >
         <div className="ops-hero-heading">
           <div>
-            <span className="ops-eyebrow" data-intro="eyebrow">
-              DIGOL TRAVELOS
-            </span>
             <h1>
               <span className="ops-hero-line" data-intro="line">
                 <span>Bus bookings and</span>
@@ -70,10 +67,6 @@ export default function HomePage() {
             </h1>
           </div>
           <div className="ops-hero-copy">
-            <p data-intro="copy">
-              Manage routes, trips, seat bookings and collections across your
-              branches.
-            </p>
             <div className="ops-hero-actions" data-intro="copy">
               <Link className="ops-button" href="/auth/register">
                 Create account
@@ -82,16 +75,12 @@ export default function HomePage() {
                 Request a demo
               </Link>
             </div>
-            <small className="ops-hero-note" data-intro="copy">
-              First month free · Monthly and yearly plans
-            </small>
           </div>
         </div>
         <div data-intro="panel">
           <OperationsExperience />
         </div>
         <div className="ops-audience" data-reveal-stagger>
-          <span data-reveal-item>INCLUDED</span>
           <p data-reveal-item>Routes & schedules</p>
           <p data-reveal-item>Seats & bookings</p>
           <p data-reveal-item>Branches & finance</p>
@@ -101,7 +90,6 @@ export default function HomePage() {
       <section className="ops-shift ops-container" id="problem">
         <div className="ops-section-head ops-head-inline" data-reveal>
           <div>
-            <span className="ops-eyebrow">RECORDKEEPING</span>
             <h2>
               Routes, seats and payments.
               <br />
@@ -119,7 +107,6 @@ export default function HomePage() {
         <div className="ops-section-inner">
           <div className="ops-section-head ops-head-inline" data-reveal>
             <div>
-              <span className="ops-eyebrow">PRODUCT</span>
               <h2>
                 See the screens
                 <br />
@@ -139,7 +126,6 @@ export default function HomePage() {
       <section className="ops-teams ops-container" id="teams">
         <div className="ops-section-head ops-head-inline" data-reveal>
           <div>
-            <span className="ops-eyebrow">STAFF ACCESS</span>
             <h2>
               Manage access
               <br />
@@ -153,7 +139,6 @@ export default function HomePage() {
         <div className="ops-team-grid" data-reveal-stagger>
           <article className="ops-branch-panel" data-reveal-item>
             <div className="ops-card-heading">
-              <span>BRANCHES</span>
               <h3>Review branch activity</h3>
             </div>
             <div
@@ -176,11 +161,9 @@ export default function HomePage() {
                 </span>
               </div>
             </div>
-            <p>Review branch records from the agency account.</p>
           </article>
           <article className="ops-access-panel" data-reveal-item>
             <div className="ops-card-heading">
-              <span>PERMISSIONS</span>
               <h3>Set staff permissions</h3>
             </div>
             <div className="ops-access-table">
@@ -201,14 +184,12 @@ export default function HomePage() {
                 <span>Review the records</span>
               </div>
             </div>
-            <p>Assign access for booking, operations and finance staff.</p>
           </article>
         </div>
       </section>
 
       <section className="ops-faq ops-container">
         <div data-reveal>
-          <span className="ops-eyebrow">HELP</span>
           <h2>Common questions</h2>
           <Link className="ops-button ops-button-outline" href="/contact">
             Talk to our team

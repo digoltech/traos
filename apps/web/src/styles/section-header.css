@@ -1,4 +1,4 @@
-/* Shared section header: eyebrow + title on the left, muted subtitle/action on the right. */
+/* Shared section header: title and optional action. */
 .section-header {
   display: flex;
   flex-wrap: wrap;
@@ -65,12 +65,6 @@
   .section-header {
     align-items: flex-start;
     gap: 6px;
-  }
-  .section-header .section-header-aside {
-    justify-content: flex-start;
-  }
-  .section-header .section-header-description {
-    text-align: left;
   }
   .section-header .section-header-title {
     font-size: 19px;

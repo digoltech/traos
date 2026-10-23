@@ -3,7 +3,7 @@ import { publicMetadata } from "../../src/lib/seo";
 export const metadata = publicMetadata({
   title: "Pricing for Bus & Travel Agency Software",
   description:
-    "Digol TravelOS plans for bus operators and travel agencies. Start with a free month, then pay monthly or yearly — every plan includes the full workspace.",
+    "Digol TravelOS Plus and Pro plans for travel agencies. Get your first month free, or save two months with annual billing.",
   path: "/pricing",
 });
 export default function PricingPage() {

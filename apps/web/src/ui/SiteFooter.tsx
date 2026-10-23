@@ -1,15 +1,67 @@
+import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUpRight } from "lucide-react";
 import { Brand } from "./Brand";
 import { FooterSignup } from "../features/marketing/FooterSignup";
+
+const FooterOrbit = dynamic(() => import("./FooterOrbit"), {
+  ssr: false,
+  loading: () => <div className="footer-orbit-loading" aria-hidden="true" />,
+});
+
+function FooterOrbitGate() {
+  const container = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const target = container.current;
+    if (!target || !("IntersectionObserver" in window)) {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        setVisible(true);
+        observer.disconnect();
+      },
+      { rootMargin: "180px" },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div className="footer-orbit-shell" ref={container} aria-hidden="true">
+      {visible ? (
+        <FooterOrbit />
+      ) : (
+        <div className="footer-orbit-loading" />
+      )}
+    </div>
+  );
+}
 
 export function SiteFooter() {
   return (
     <footer className="site-footer-new ops-container">
+      <div className="footer-new-hero">
+        <div className="footer-new-hero-copy">
+          <h2>
+            Choose a plan
+            <br />
+            <em>for your operation.</em>
+          </h2>
+          <Link className="footer-new-hero-cta" href="/pricing">
+            View plans <ArrowUpRight size={17} aria-hidden="true" />
+          </Link>
+        </div>
+        <FooterOrbitGate />
+      </div>
       <div className="footer-new-grid">
         <div className="footer-new-brand">
           <Brand />
-          <p>Bus booking and agency management software.</p>
-          <span className="footer-brand-signature">BUILT BY DIGOL TECH</span>
         </div>
         <nav aria-label="Explore the platform">
           <h3>The platform</h3>
@@ -27,11 +79,13 @@ export function SiteFooter() {
         </nav>
         <FooterSignup />
       </div>
-      <div className="footer-wordmark" aria-hidden="true">
-        Travel<span>OS</span>
-      </div>
       <div className="footer-new-bottom">
-        <span>© {new Date().getFullYear()} Digol TravelOS</span>
+        <span>
+          © {new Date().getFullYear()} TravelOS by{" "}
+          <a href="https://digoltech.com" target="_blank" rel="noreferrer">
+            DigolTech
+          </a>
+        </span>
         <nav aria-label="Legal information">
           <Link href="/privacy-policy">Privacy Policy</Link>
           <Link href="/terms-and-conditions">Terms & Conditions</Link>

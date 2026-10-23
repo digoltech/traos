@@ -97,30 +97,39 @@ export function playIntro(root?: HTMLElement | null) {
     const timeline = gsap.timeline({
       defaults: { ease: "power3.out" },
     });
-    timeline
-      .fromTo(
-        root.querySelectorAll("[data-intro='eyebrow']"),
+    const addIntro = (
+      selector: string,
+      from: gsap.TweenVars,
+      to: gsap.TweenVars,
+      position?: string,
+    ) => {
+      const targets = root.querySelectorAll(selector);
+      if (targets.length)
+        timeline.fromTo(targets, from, to, position);
+    };
+    addIntro(
+      "[data-intro='eyebrow']",
         { autoAlpha: 1, y: 10 },
         { autoAlpha: 1, y: 0, duration: 0.45 },
-      )
-      .fromTo(
-        root.querySelectorAll("[data-intro='line'] > span"),
+    );
+    addIntro(
+      "[data-intro='line'] > span",
         { yPercent: 12 },
         { yPercent: 0, duration: 0.7, stagger: 0.08 },
-        "-=0.3",
-      )
-      .fromTo(
-        root.querySelectorAll("[data-intro='copy']"),
+      "-=0.3",
+    );
+    addIntro(
+      "[data-intro='copy']",
         { autoAlpha: 1, y: 12 },
         { autoAlpha: 1, y: 0, duration: 0.6, stagger: 0.07 },
-        "-=0.5",
-      )
-      .fromTo(
-        root.querySelectorAll("[data-intro='panel']"),
+      "-=0.5",
+    );
+    addIntro(
+      "[data-intro='panel']",
         { autoAlpha: 1, y: 16, scale: 0.99 },
         { autoAlpha: 1, y: 0, scale: 1, duration: 0.9 },
-        "-=0.55",
-      );
+      "-=0.55",
+    );
   }, root);
   return () => context.revert();
 }

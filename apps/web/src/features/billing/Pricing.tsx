@@ -2,8 +2,38 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, ArrowRight } from "lucide-react";
-import { getCatalog, money, type Catalog, type Interval } from "./api";
+import { getCatalog, type Catalog, type Interval } from "./api";
 import "../../styles/billing.css";
+
+const formatPrice = (paise: number) =>
+  `₹${Math.round(paise / 100).toLocaleString("en-IN")}`;
+
+const plans = [
+  {
+    slug: "plus",
+    name: "Plus",
+    monthlyPaise: 99_900,
+    yearlyPaise: 999_000,
+    features: [
+      "Routes, buses, trips and seat layouts",
+      "Bookings, passenger records and ticket lookup",
+      "Branches, staff roles and access controls",
+      "Collections, cancellations and finance reports",
+    ],
+  },
+  {
+    slug: "pro",
+    name: "Pro",
+    monthlyPaise: 199_900,
+    yearlyPaise: 1_999_000,
+    features: [
+      "Everything in Plus",
+      "AI integration for operational insights",
+      "Advanced finance and performance reporting",
+      "Priority onboarding and support",
+    ],
+  },
+] as const;
 
 export function IntervalToggle({
   value,
@@ -30,16 +60,14 @@ export function IntervalToggle({
 export function Pricing() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [interval, setInterval] = useState<Interval>("monthly");
-  const [error, setError] = useState("");
-  const plansAvailable = Boolean(catalog?.configured && catalog.plans.length);
   useEffect(() => {
     let active = true;
     getCatalog()
       .then((data) => {
         if (active) setCatalog(data);
       })
-      .catch((cause) => {
-        if (active) setError(cause.message);
+      .catch(() => {
+        if (active) setCatalog(null);
       });
     return () => {
       active = false;
@@ -48,117 +76,89 @@ export function Pricing() {
   return (
     <main className="billing-public">
       <section className="billing-intro" data-intro-root>
-        <p className="eyebrow" data-intro="eyebrow">
-          PLANS FOR BUS OPERATORS & TRAVEL AGENCIES
-        </p>
         <h1 data-intro="line">
-          <span>
-            {plansAvailable ? (
-              <>
-                Try TravelOS free
-                <br />
-                for one month.
-              </>
-            ) : (
-              "Plans for your travel business."
-            )}
-          </span>
+          <span>Plans that grow with your operation.</span>
         </h1>
-        <p data-intro="copy">
-          {plansAvailable ? (
-            <>
-              Choose a monthly or yearly plan. Your first month is free.
-              <br />
-              Authorize payment now — billing starts after the free month.
-            </>
-          ) : (
-            "Digol TravelOS plans for agencies and operators running scheduled transport. Prices are published below as soon as they are live."
-          )}
+        <p>
+          Every plan starts with one month free. Pay yearly to save two more
+          months.
         </p>
-        {plansAvailable && (
-          <IntervalToggle value={interval} onChange={setInterval} />
-        )}
+        <IntervalToggle value={interval} onChange={setInterval} />
+        <p className="billing-interval-note" aria-live="polite">
+          {interval === "yearly"
+            ? "Annual billing is 10 months’ price for 12 months of access."
+            : "Your first month is free; billing starts after the trial."}
+        </p>
       </section>
-      {error && (
-        <p role="alert" className="billing-notice">
-          {error}
-        </p>
-      )}
-      {!catalog && !error && <p role="status">Loading plans…</p>}
-      {catalog && !catalog.plans.length && (
-        <section className="billing-card billing-empty">
-          <h2>Pricing is not available yet</h2>
-          <p>Contact sales for plan details.</p>
-          <Link href="/contact">Contact sales</Link>
-        </section>
-      )}
       <div className="billing-plan-grid" data-reveal-stagger>
-        {catalog?.plans.map((plan) => {
-          const price = plan.prices.find(
-            (price) => price.interval === interval,
+        {plans.map((plan) => {
+          const amountPaise =
+            interval === "yearly" ? plan.yearlyPaise : plan.monthlyPaise;
+          const catalogPlan = catalog?.plans.find(
+            (candidate) => candidate.slug === plan.slug,
           );
+          const publishedPrice = catalogPlan?.prices.find(
+            (price) =>
+              price.interval === interval && price.amountPaise === amountPaise,
+          );
+          const checkoutAvailable = Boolean(
+            catalog?.configured && publishedPrice,
+          );
+          const savingsPaise = plan.monthlyPaise * 12 - plan.yearlyPaise;
           return (
             <article
-              key={plan.id}
+              key={plan.slug}
               data-reveal-item
-              className={`billing-card ${plan.slug === "pro" ? "billing-featured" : ""}`}
+              className={`billing-card billing-plan-card ${plan.slug === "pro" ? "billing-featured" : ""}`}
             >
-              <p className="eyebrow">
-                {plan.slug === "pro"
-                  ? "FOR GROWING AGENCIES"
-                  : "FOR YOUR FIRST BRANCH"}
-              </p>
               <h2>{plan.name}</h2>
-              <p>{plan.description}</p>
               <div className="billing-price">
-                {price ? money(price.amountPaise) : "Coming soon"}
+                {formatPrice(amountPaise)}
                 <small>
-                  {price
-                    ? `per ${interval === "yearly" ? "year, billed annually" : "month"}`
-                    : "Pricing will be announced soon"}
+                  {interval === "yearly"
+                    ? "per year · billed annually"
+                    : "per month"}
                 </small>
               </div>
+              <div className="billing-offer">
+                <strong>
+                  {interval === "yearly" ? "2 months free" : "1 month free"}
+                </strong>
+                <span>
+                  {interval === "yearly"
+                    ? `Then ${formatPrice(plan.yearlyPaise)} yearly · save ${formatPrice(savingsPaise)} vs monthly.`
+                    : `Then ${formatPrice(plan.monthlyPaise)} every month.`}
+                </span>
+              </div>
               <ul>
-                {[
-                  "First month free for new agencies",
-                  "Routes, bookings, branches and finance in one workspace",
-                  "Cancel renewal any time",
-                ].map((item) => (
+                {plan.features.map((item) => (
                   <li key={item}>
-                    <Check size={16} />
+                    <Check size={17} aria-hidden="true" />
                     {item}
                   </li>
                 ))}
               </ul>
-              {price && catalog.configured ? (
+              {checkoutAvailable ? (
                 <Link
                   className="billing-primary"
-                  href={`/auth/register?plan=${encodeURIComponent(plan.slug)}&interval=${interval}`}
+                  href={`/auth/register?plan=${plan.slug}&interval=${interval}`}
                 >
-                  Start your free month <ArrowRight size={16} />
+                  Start free month <ArrowRight size={16} aria-hidden="true" />
                 </Link>
               ) : (
-                <button className="billing-primary" disabled>
-                  Available soon
-                </button>
+                <Link
+                  className="billing-primary billing-primary-contact"
+                  href="/contact"
+                >
+                  Contact to activate <ArrowRight size={16} aria-hidden="true" />
+                </Link>
               )}
             </article>
           );
         })}
       </div>
-      {plansAvailable && (
-        <p className="billing-footnote">
-          Prices are in INR and show the full amount charged. Yearly plans bill
-          once a year after the free month.
-          <br />
-          Razorpay may require an authorization transaction to set up automatic
-          payments.
-        </p>
-      )}
       <section className="billing-public-foot" data-reveal>
-        <p className="eyebrow">PLAN QUESTIONS</p>
         <h2>Contact sales</h2>
-        <p>Ask about pricing, features or setting up your agency.</p>
         <Link href="/contact">Book a demo</Link>
       </section>
     </main>

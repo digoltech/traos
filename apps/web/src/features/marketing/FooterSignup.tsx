@@ -23,7 +23,6 @@ export function FooterSignup() {
 
   return (
     <form className="ops-footer-news" onSubmit={submit}>
-      <span className="ops-footer-news-label">NEWSLETTER</span>
       <h3>Product updates</h3>
       <label className="ops-footer-news-label" htmlFor="footer-email">
         Email address
@@ -46,13 +45,15 @@ export function FooterSignup() {
           Join
         </button>
       </div>
-      <small role="status">
-        {status === "success"
-          ? "Check your inbox to confirm your subscription."
-          : status === "error"
-            ? "We could not send the confirmation. Please try again."
-            : "Sent only when you opt in. Unsubscribe any time."}
-      </small>
+      {status !== "idle" && (
+        <small role="status" aria-live="polite">
+          {status === "success"
+            ? "Check your inbox to confirm your subscription."
+            : status === "error"
+              ? "We could not send the confirmation. Please try again."
+              : "Sending…"}
+        </small>
+      )}
     </form>
   );
 }

@@ -193,7 +193,7 @@
 }
 .public-intro {
   max-width: 710px;
-  margin-bottom: 45px;
+  margin-bottom: 0;
 }
 .public-intro > span {
   color: #b43137;
@@ -202,7 +202,7 @@
   letter-spacing: 0.16em;
 }
 .public-intro h1 {
-  margin: 12px 0 13px;
+  margin: 0;
   overflow: hidden;
   padding-bottom: 0.08em;
   font:
