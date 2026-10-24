@@ -1,0 +1,95 @@
+.required-mark {
+  color: var(--brand);
+  font-weight: 700;
+}
+.field-caption {
+  display: block;
+}
+.password-control {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+}
+.password-control > input.password-control-input[type] {
+  width: 100%;
+  padding-inline-end: 48px;
+}
+.password-control > .password-control-toggle {
+  position: absolute;
+  inset-inline-end: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+}
+.password-control-toggle:hover:not(:disabled) {
+  background: var(--surface-subtle);
+  color: var(--ink);
+}
+.password-control-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+/* Keep the field's border highlight, without stacking an outline and shadow. */
+:is(.app-shell, .platform-shell, .auth-main, .onboarding-screen)
+  :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not(
+        [type="submit"]
+      ):not([type="file"]):not([type="range"]):not([type="color"]),
+    select,
+    textarea
+  ):focus {
+  outline: none;
+  box-shadow: none;
+  border-color: var(--brand);
+}
+.app-shell :is(.activity-input-wrap, .data-table-search):focus-within {
+  outline: none;
+  box-shadow: none;
+  border-color: var(--brand);
+}
+.app-shell .sidebar > .navigation {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.app-shell .sidebar > .navigation::-webkit-scrollbar {
+  display: none;
+}
+.app-shell .sidebar .nav-item {
+  font-family: var(--font-manrope), sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.app-shell .sidebar .nav-item > span {
+  font: inherit;
+}
+.app-shell > .sidebar {
+  min-height: 0;
+  height: 100dvh;
+  overflow-y: hidden;
+}
+.app-shell .sidebar > .sidebar-footer {
+  flex-shrink: 0;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid rgb(255 255 255 / 15%);
+}
+.sidebar-footer > button.nav-item {
+  width: 100%;
+  border: 0;
+  text-align: start;
+}
+.sidebar-footer > button.nav-item:not(:hover) {
+  background: transparent;
+}

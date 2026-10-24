@@ -29,6 +29,7 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   useEffect(() => {
     let active = true;
     async function load() {
@@ -69,6 +70,7 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
   }
   const prepare = () =>
     perform(async () => {
+      setAgreed(false);
       setCheckout(
         await billingRequest<Checkout>("/billing/checkout", {
           planSlug,
@@ -78,7 +80,7 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
     });
   const authorize = () =>
     perform(async () => {
-      if (!checkout) return;
+      if (!checkout || !agreed) return;
       const authorization = await authorizeCheckout(checkout);
       const next = await billingRequest<BillingSummary>("/billing/verify", {
         attemptId: checkout.attemptId,
@@ -86,12 +88,15 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
       });
       setSummary(next);
       setCheckout(null);
+      setAgreed(false);
       setNotice(
         next.pending?.authorizedAt
           ? next.pending.purpose === "CHANGE"
             ? "Your change is authorized and scheduled for the next renewal."
             : "Authorization is confirmed. Waiting for Razorpay to confirm the subscription payment. Refresh payment status shortly."
-          : "Your subscription is authorized. Your workspace is ready.",
+          : !["SETUP_REQUIRED", "RESTRICTED"].includes(next.access)
+            ? "Your subscription is authorized. Your workspace is ready. Continue to your dashboard below."
+            : "Authorization is awaiting confirmation. Refresh payment status shortly.",
       );
       router.refresh();
     });
@@ -111,6 +116,7 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
         }),
       );
       setCheckout(null);
+      setAgreed(false);
       router.refresh();
       setNotice(
         pendingOnly
@@ -311,6 +317,7 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
               onChange={(value) => {
                 setInterval(value);
                 setCheckout(null);
+                setAgreed(false);
               }}
             />
             <div className="billing-form">
@@ -322,6 +329,7 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
                   onChange={(event) => {
                     setPlanSlug(event.target.value);
                     setCheckout(null);
+                    setAgreed(false);
                   }}
                 >
                   <option value="" disabled>
@@ -380,9 +388,32 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
                   your payment method. You can cancel renewal any time from this
                   page.
                 </p>
+                {checkout.keyId.startsWith("rzp_test_") && (
+                  <p className="billing-mini">
+                    Razorpay test mode — no real subscription charges.
+                  </p>
+                )}
+                <label className="billing-agreement">
+                  <input
+                    type="checkbox"
+                    checked={agreed}
+                    disabled={busy}
+                    onChange={(event) => setAgreed(event.target.checked)}
+                  />
+                  <span>
+                    I agree to {money(checkout.amountPaise)}{" "}
+                    {checkout.interval === "yearly" ? "per year" : "per month"}
+                    {checkout.trialEndsAt
+                      ? ` after my free month ends on ${dateLabel(checkout.trialEndsAt)}`
+                      : ` starting ${dateLabel(checkout.startAt)}`}
+                    . Automatic renewal continues until I cancel. I can cancel
+                    anytime and keep access through my trial or paid-through
+                    date.
+                  </span>
+                </label>
                 <button
                   className="billing-primary"
-                  disabled={busy}
+                  disabled={busy || !agreed}
                   onClick={() => void authorize()}
                 >
                   {busy

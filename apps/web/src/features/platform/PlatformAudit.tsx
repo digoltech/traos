@@ -1,4 +1,5 @@
 "use client";
+import { ValidatedForm } from "../../ui/ValidatedForm";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { FileClock, Search } from "lucide-react";
@@ -59,7 +60,7 @@ export function PlatformAudit() {
         </p>
       ) : null}
       <section className="platform-panel">
-        <form className="platform-audit-filters" onSubmit={submit}>
+        <ValidatedForm className="platform-audit-filters" onSubmit={submit}>
           <label>
             Action
             <input
@@ -79,7 +80,7 @@ export function PlatformAudit() {
           <Button type="submit" variant="secondary">
             <Search size={16} /> Apply filters
           </Button>
-        </form>
+        </ValidatedForm>
       </section>
       <section className="platform-panel">
         {loading ? (

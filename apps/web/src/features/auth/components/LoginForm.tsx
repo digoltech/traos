@@ -45,15 +45,18 @@ export function LoginForm() {
       router.push(
         result.user.emailVerified === false
           ? "/auth/verify-email"
-          : ["SETUP_REQUIRED", "RESTRICTED"].includes(
-                result.user.billingAccess ?? "",
-              )
-            ? "/billing"
-            : result.user.onboardingCompleted
-              ? result.user.role === "SUPER_ADMIN"
-                ? "/platform"
-                : "/dashboard/home"
-              : "/onboaridng/",
+          : result.user.role === "AGENCY_ADMIN" &&
+              !result.user.onboardingCompleted
+            ? "/onboaridng/"
+            : ["SETUP_REQUIRED", "RESTRICTED"].includes(
+                  result.user.billingAccess ?? "",
+                )
+              ? "/billing"
+              : result.user.onboardingCompleted
+                ? result.user.role === "SUPER_ADMIN"
+                  ? "/platform"
+                  : "/dashboard/home"
+                : "/onboaridng/",
       );
       router.refresh();
     } catch (requestError) {
@@ -74,6 +77,7 @@ export function LoginForm() {
           label="Email address"
           id="email"
           type="email"
+          required
           autoComplete="email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
@@ -84,6 +88,7 @@ export function LoginForm() {
           label="Password"
           id="password"
           autoComplete="current-password"
+          required
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           placeholder="Your password"

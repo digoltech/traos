@@ -17,8 +17,14 @@ const user = {
   billingAccess: "ACTIVE",
 };
 function backend(data: unknown, status = 200) {
-  const mock = spyOn(globalThis, "fetch").mockResolvedValue(
-    new Response(JSON.stringify({ success: status === 200, data }), { status }),
+  const mock = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(
+      async () =>
+        new Response(JSON.stringify({ success: status === 200, data }), {
+          status,
+        }),
+      { preconnect: globalThis.fetch.preconnect },
+    ),
   );
   cleanups.push(() => mock.mockRestore());
   return mock;
@@ -33,6 +39,64 @@ function request(path: string, token?: string) {
 }
 
 describe("frontend security boundary", () => {
+  test("new verified owners finish setup before checkout without redirect loops", async () => {
+    backend({
+      ...user,
+      onboardingCompleted: false,
+      billingAccess: "SETUP_REQUIRED",
+    });
+    for (const path of ["/billing", "/dashboard/home", "/bookings"]) {
+      const response = await proxy(request(path, "synthetic-session"));
+      expect(response.headers.get("location")).toContain("/onboaridng/");
+    }
+    const response = await proxy(request("/onboaridng/", "synthetic-session"));
+    expect(response.headers.get("location")).toBeNull();
+    expect(
+      response.headers.get("x-middleware-request-x-aone-auth-user"),
+    ).toContain('"onboardingCompleted":false');
+  });
+
+  test("completed setup requires authorization before workspace access", async () => {
+    backend({ ...user, billingAccess: "SETUP_REQUIRED" });
+    for (const path of ["/onboaridng/", "/dashboard/home", "/bookings"]) {
+      const response = await proxy(request(path, "synthetic-session"));
+      expect(response.headers.get("location")).toContain("/billing");
+    }
+    expect(
+      (await proxy(request("/billing", "synthetic-session"))).headers.get(
+        "location",
+      ),
+    ).toBeNull();
+  });
+
+  test("unverified owners cannot skip verification to setup or billing", async () => {
+    backend({
+      ...user,
+      emailVerified: false,
+      onboardingCompleted: false,
+      billingAccess: "SETUP_REQUIRED",
+    });
+    for (const path of ["/onboaridng/", "/billing"]) {
+      expect(
+        (await proxy(request(path, "synthetic-session"))).headers.get(
+          "location",
+        ),
+      ).toContain("/auth/verify-email");
+    }
+  });
+
+  test("trial and legacy accounts can enter their workspace", async () => {
+    for (const billingAccess of ["TRIAL", "LEGACY"]) {
+      const mock = backend({ ...user, billingAccess });
+      expect(
+        (
+          await proxy(request("/dashboard/home", "synthetic-session"))
+        ).headers.get("location"),
+      ).toBeNull();
+      mock.mockRestore();
+    }
+  });
+
   test("public city lookup exposes only bounded city results with a public cache policy", async () => {
     const response = await cities(
       new Request("https://staging.invalid/api/india-cities?q=Delhi"),

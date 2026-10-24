@@ -313,7 +313,9 @@ html[data-motion="reduced"] .app-shell *::after {
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
-html[data-focus="enhanced"] .app-shell :focus-visible {
+html[data-focus="enhanced"]
+  .app-shell
+  :focus-visible:not(input):not(select):not(textarea) {
   outline: 3px solid #bc2029 !important;
   outline-offset: 3px !important;
   box-shadow: 0 0 0 6px #fff4f4 !important;

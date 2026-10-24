@@ -3,7 +3,7 @@ import { localizeText } from "../../../i18n/errors";
 import { Translate } from "../../../i18n/Translate";
 
 import { cn } from "../../../lib/utils";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
 import { ArrowRight, Check } from "lucide-react";
@@ -13,7 +13,7 @@ import { Input } from "../../../ui/Input";
 import { Card } from "../../../ui/Card";
 import { PasswordInput } from "./PasswordInput";
 import { useTranslations } from "../../../i18n/LocaleProvider";
-import { getCatalog, type Catalog } from "../../billing/api";
+import { money, type Catalog } from "../../billing/api";
 
 const schema = z
   .object({
@@ -29,11 +29,15 @@ const schema = z
   });
 
 export function RegisterForm({
-  planSlug = "plus",
+  planSlug,
   interval = "monthly",
+  catalog,
+  onChangePlan,
 }: {
-  planSlug?: string;
+  planSlug: string;
   interval?: "monthly" | "yearly";
+  catalog: Catalog;
+  onChangePlan: () => void;
 }) {
   const t = useTranslations();
   const router = useRouter();
@@ -46,34 +50,19 @@ export function RegisterForm({
   });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [catalog, setCatalog] = useState<Catalog | null>(null);
-  const [catalogError, setCatalogError] = useState("");
-  useEffect(() => {
-    let active = true;
-    getCatalog()
-      .then((value) => {
-        if (active) setCatalog(value);
-      })
-      .catch(() => {
-        if (active)
-          setCatalogError(
-            "Unable to check available plans. Please try again later.",
-          );
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
   const selectedPlan = catalog?.plans.find(
     (plan) =>
       plan.slug === planSlug &&
       plan.prices.some((price) => price.interval === interval),
   );
+  const selectedPrice = selectedPlan?.prices.find(
+    (price) => price.interval === interval,
+  );
   const update = (key: keyof typeof form, value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!catalog?.configured || !selectedPlan) {
+    if (!selectedPlan || !selectedPrice) {
       setError(
         "The selected plan is not available. Please choose an available plan.",
       );
@@ -104,20 +93,7 @@ export function RegisterForm({
       setLoading(false);
     }
   }
-  if (catalogError)
-    return (
-      <Card className={cn("login-card")}>
-        <p role="alert">{catalogError}</p>
-        <a href="/pricing">View plans</a>
-      </Card>
-    );
-  if (!catalog)
-    return (
-      <Card className={cn("login-card")}>
-        <p role="status">Checking available plans…</p>
-      </Card>
-    );
-  if (!catalog.configured || !selectedPlan)
+  if (!selectedPlan || !selectedPrice)
     return (
       <Card className={cn("login-card")}>
         <p role="status">
@@ -125,7 +101,7 @@ export function RegisterForm({
             ? "This plan is not available for registration yet."
             : "Plans are being prepared. Registration will open when a plan is available."}
         </p>
-        <a href="/pricing">View available plans</a>
+        <Button onClick={onChangePlan}>Choose a plan</Button>
       </Card>
     );
   return (
@@ -133,8 +109,16 @@ export function RegisterForm({
       <form onSubmit={submit} noValidate>
         <p className="auth-hint">
           Selected plan: {selectedPlan.name} ·{" "}
-          {interval === "yearly" ? "Yearly" : "Monthly"}.{" "}
-          <a href="/pricing">Change plan</a>
+          {money(selectedPrice.amountPaise)}{" "}
+          {interval === "yearly" ? "per year" : "per month"} after your free
+          month.{" "}
+          <button
+            className="auth-plan-change"
+            type="button"
+            onClick={onChangePlan}
+          >
+            Change plan
+          </button>
         </p>
         <div className={cn("form-grid")}>
           <Input
@@ -186,8 +170,8 @@ export function RegisterForm({
           required
         />
         <p className="auth-hint">
-          One month free on your selected plan. Authorize payment after email
-          verification; cancel renewal any time.
+          1 month free. Cancel anytime. Complete your business setup first, then
+          review and authorize your subscription.
         </p>
         <p className="auth-hint">
           <Check size={14} />{" "}

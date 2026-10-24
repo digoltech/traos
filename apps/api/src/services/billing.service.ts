@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { signupPlanOffers } from "@a-one-tours/shared";
 import type { BillingAttempt, Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
 import { environment } from "../config/env.js";
@@ -98,6 +99,7 @@ export async function queueBillingEmail(
   );
 }
 export async function listBillingPlans(admin = false) {
+  const configured = razorpayConfigured();
   const plans = await prisma.billingPlan.findMany({
     where: admin ? {} : { enabled: true },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
@@ -109,15 +111,43 @@ export async function listBillingPlans(admin = false) {
     },
   });
   return {
-    configured: razorpayConfigured(),
-    plans: plans.map((plan) => ({
-      ...plan,
-      prices: plan.prices.map(({ id, interval, amountPaise }) => ({
-        id,
-        interval,
-        amountPaise,
-      })),
-    })),
+    configured,
+    plans:
+      !admin && !configured
+        ? signupPlanOffers.map((offer, index) => {
+            const existing = plans.find((plan) => plan.slug === offer.slug);
+            return {
+              id: existing?.id ?? `signup-${offer.slug}`,
+              slug: offer.slug,
+              name: existing?.name ?? offer.name,
+              description: existing?.description ?? offer.features[0],
+              sortOrder: existing?.sortOrder ?? index,
+              enabled: true,
+              // Signup offers do not create provider plans or authorize workspace access.
+              prices: (["monthly", "yearly"] as const).map((interval) => {
+                const published = existing?.prices.find(
+                  (price) => price.interval === interval,
+                );
+                return {
+                  id: published?.id ?? `signup-${offer.slug}-${interval}`,
+                  interval,
+                  amountPaise:
+                    published?.amountPaise ??
+                    (interval === "monthly"
+                      ? offer.monthlyPaise
+                      : offer.yearlyPaise),
+                };
+              }),
+            };
+          })
+        : plans.map((plan) => ({
+            ...plan,
+            prices: plan.prices.map(({ id, interval, amountPaise }) => ({
+              id,
+              interval,
+              amountPaise,
+            })),
+          })),
   };
 }
 export async function saveBillingPlan(input: {

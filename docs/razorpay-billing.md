@@ -1,7 +1,8 @@
 # Subscription billing setup
 
-New self-service agency accounts must verify email and authorize a Razorpay
-subscription before onboarding or accessing operational APIs. Existing accounts
+New self-service agency accounts choose a plan, create an account, verify email,
+complete business onboarding, and then review and authorize a Razorpay
+subscription before accessing operational APIs. Existing accounts
 keep their legacy access until their owner explicitly enrolls in Razorpay.
 
 ## Configure Razorpay
@@ -17,7 +18,7 @@ RAZORPAY_WEBHOOK_SECRET=your_webhook_secret
 Use matching test credentials first. Enable Subscriptions for your Razorpay
 account before using live credentials. Only the public key ID is returned to
 Checkout; secrets remain on the API server. Missing configuration disables
-checkout without preventing existing accounts from signing in.
+checkout without preventing signup, business setup, or existing-account sign-in.
 
 Configure an HTTPS webhook in Razorpay pointing to:
 
@@ -60,6 +61,10 @@ Open **Platform → Billing → Plans and prices**:
 3. Publish the plan to make it visible at `/pricing`.
 
 An option can only be purchased after both its plan and its price are published.
+Before Razorpay is configured, the public catalog offers the advertised Plus and
+Pro plans for registration. These are signup selections, not provider prices;
+they do not authorize access or start a trial. Owners can finish account and
+business setup while payment configuration is pending.
 All current app features are included in each tier. New plans can be added from
 the same screen. Existing subscribers retain their agreed price when you publish
 a new version. Test and live price mappings are separate: after switching API
@@ -68,6 +73,16 @@ credentials, publish live prices before accepting live subscriptions.
 ## Customer behavior
 
 - `/pricing` offers monthly/yearly selection and preserves it in registration.
+- Public signup links open registration. Registration without a valid selection
+  opens an accessible plan dialog using the same cards as pricing. Changing plans
+  preserves entered registration details. Sign-in resumes verification, business
+  setup, or billing as needed.
+- Verified owners can complete their initial business setup before authorization;
+  operational APIs remain restricted. Final review requires agreement to the
+  renewal amount, interval, trial deadline, and cancellation terms before Checkout.
+- Use matching test credentials and test-published prices for the signup test
+  journey. Checkout identifies test mode; production credentials are not replaced
+  or exposed by the signup UI.
 - `/billing` is available even when workspace access is restricted. Only owners
   can authorize, change, or cancel billing; staff are directed to their owner.
 - A new agency's persisted first checkout timestamp sets a calendar-month trial

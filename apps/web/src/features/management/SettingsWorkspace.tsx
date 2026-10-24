@@ -1,4 +1,6 @@
 "use client";
+import { RequiredMark } from "../../ui/RequiredMark";
+import { ValidatedForm } from "../../ui/ValidatedForm";
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Building2, ImageUp, Save } from "lucide-react";
@@ -101,7 +103,10 @@ function AgencySettingsContent() {
   function input(key: Field, label: string, type = "text") {
     return (
       <label className="settings-field">
-        <span>{label}</span>
+        <span className="field-caption">
+          <span>{label}</span>
+          <RequiredMark required={key === "name"} />
+        </span>
         <input
           type={type}
           value={values[key]}
@@ -199,7 +204,10 @@ function AgencySettingsContent() {
       {loadFailed ? null : !loaded ? (
         <RecordSkeleton />
       ) : (
-        <form onSubmit={(event) => void save(event)} className="settings-stack">
+        <ValidatedForm
+          onSubmit={(event) => void save(event)}
+          className="settings-stack"
+        >
           <section className="settings-panel">
             <SectionHeader
               eyebrow="AGENCY"
@@ -294,7 +302,7 @@ function AgencySettingsContent() {
               Save agency details
             </Button>
           </div>
-        </form>
+        </ValidatedForm>
       )}
     </div>
   );

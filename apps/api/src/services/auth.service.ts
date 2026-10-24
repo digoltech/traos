@@ -243,13 +243,6 @@ export async function registerUser(input: {
   const billingInterval = input.interval ?? "monthly";
   const { listBillingPlans } = await import("./billing.service.js");
   const catalog = await listBillingPlans();
-  if (!catalog.configured)
-    throw Object.assign(
-      new Error(
-        "Registration is unavailable while billing is being configured",
-      ),
-      { statusCode: 503, code: "BILLING_UNAVAILABLE" },
-    );
   if (
     !catalog.plans.some(
       (plan) =>

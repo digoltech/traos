@@ -1,7 +1,7 @@
 import { Translate } from "../../../src/i18n/Translate";
 import { cn } from "../../../src/lib/utils";
 import Link from "next/link";
-import { RegisterForm } from "../../../src/features/auth/components/RegisterForm";
+import { RegistrationFlow } from "../../../src/features/auth/components/RegistrationFlow";
 import { AuthLayout } from "../../../src/features/auth/components/AuthLayout";
 
 export default async function RegisterPage({
@@ -23,16 +23,16 @@ export default async function RegisterPage({
           <p>
             <Translate
               text={
-                "Choose an available plan, confirm your email, and set up your business."
+                "Create your account, confirm your email, and set up your business. Review your subscription before checkout."
               }
             />
           </p>
         </div>
-        <RegisterForm
+        <RegistrationFlow
           planSlug={
             selection.plan && /^[a-z0-9-]{1,80}$/.test(selection.plan)
               ? selection.plan
-              : "plus"
+              : undefined
           }
           interval={selection.interval === "yearly" ? "yearly" : "monthly"}
         />

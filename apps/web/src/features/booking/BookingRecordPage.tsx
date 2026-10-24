@@ -1,4 +1,5 @@
 "use client";
+import { ValidatedForm } from "../../ui/ValidatedForm";
 import {
   useConfirmation,
   type ConfirmationOptions,
@@ -230,7 +231,7 @@ export function BookingRecordPage({
                     title="Request cancellation"
                     description="Send a reason to the agency for review."
                   >
-                    <form
+                    <ValidatedForm
                       className="record-form"
                       onSubmit={(event) => {
                         event.preventDefault();
@@ -273,7 +274,7 @@ export function BookingRecordPage({
                           )}
                         </Button>
                       </div>
-                    </form>
+                    </ValidatedForm>
                   </RecordSection>
                 )}
                 {((booking.status === "CONFIRMED" && can("finance:payment")) ||
@@ -287,7 +288,10 @@ export function BookingRecordPage({
                         : "Record payment"
                     }
                   >
-                    <form className="record-form" onSubmit={transaction}>
+                    <ValidatedForm
+                      className="record-form"
+                      onSubmit={transaction}
+                    >
                       <div className="record-form-grid">
                         <label>
                           {t("Amount")} *
@@ -335,7 +339,7 @@ export function BookingRecordPage({
                         <Save size={15} />
                         {t("Save record")}
                       </Button>
-                    </form>
+                    </ValidatedForm>
                   </RecordSection>
                 )}
                 {booking.status !== "CONFIRMED" &&

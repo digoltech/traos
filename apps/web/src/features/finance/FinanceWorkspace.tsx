@@ -1,4 +1,5 @@
 "use client";
+import { RequiredMark } from "../../ui/RequiredMark";
 import {
   useConfirmation,
   type ConfirmationOptions,
@@ -375,6 +376,17 @@ export function FinanceWorkspace() {
     confirmation?: ConfirmationOptions,
   ) {
     if (busy) return;
+    if (
+      [
+        "Payment recorded successfully",
+        "Refund recorded successfully",
+        "Settlement posted successfully",
+      ].includes(success) &&
+      (!Number.isFinite(Number(formAmount)) || Number(formAmount) <= 0)
+    ) {
+      setError(localizeText("Enter a valid amount greater than zero."));
+      return;
+    }
     const prompts: Record<string, ConfirmationOptions> = {
       "Payment recorded successfully": {
         title: "Record payment?",
@@ -832,7 +844,9 @@ export function FinanceWorkspace() {
             </div>
             <div className={cn("finance-stat-copy")}>
               <span>{label}</span>
-              <strong>{loading ? <Skeleton className="skeleton-value" /> : value}</strong>
+              <strong>
+                {loading ? <Skeleton className="skeleton-value" /> : value}
+              </strong>
               <small>{detail}</small>
             </div>
           </Card>
@@ -950,7 +964,11 @@ export function FinanceWorkspace() {
             </div>
           ) : (
             <div className={cn("finance-chart-empty")}>
-              {loading ? <Skeleton className="skeleton-title" /> : <LocalizedValue value="No bookings match these filters yet." />}
+              {loading ? (
+                <Skeleton className="skeleton-title" />
+              ) : (
+                <LocalizedValue value="No bookings match these filters yet." />
+              )}
             </div>
           )}
           <div className={cn("finance-chart-footnote")}>
@@ -1368,8 +1386,12 @@ export function FinanceWorkspace() {
                 )}
                 <div className={cn("finance-entry-grid")}>
                   <label>
-                    <Translate text={"Amount"} />
+                    <span className="field-caption">
+                      <Translate text={"Amount"} />
+                      <RequiredMark required />
+                    </span>
                     <input
+                      required
                       type="number"
                       min="0.01"
                       step="0.01"
@@ -1485,9 +1507,7 @@ export function FinanceWorkspace() {
                 title={<Translate text={"Post a settlement"} />}
                 description={
                   <Translate
-                    text={
-                      "Record a direct payment against an agency balance."
-                    }
+                    text={"Record a direct payment against an agency balance."}
                   />
                 }
                 action={
@@ -1541,8 +1561,12 @@ export function FinanceWorkspace() {
                   </label>
                 )}
                 <label>
-                  <Translate text={"Amount"} />
+                  <span className="field-caption">
+                    <Translate text={"Amount"} />
+                    <RequiredMark required />
+                  </span>
                   <input
+                    required
                     type="number"
                     min="0.01"
                     step="0.01"

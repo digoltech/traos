@@ -451,6 +451,7 @@ export function BusFormWorkspace({
                   <Translate text={"Agency"} />{" "}
                   <span className="bus-form-style-243">*</span>
                   <select
+                    required
                     className={inputClass}
                     value={selectedAgencyId}
                     onChange={(event) => {
@@ -474,6 +475,7 @@ export function BusFormWorkspace({
                   <Translate text={"Bus number"} />{" "}
                   <span className="bus-form-style-245">*</span>
                   <input
+                    required
                     className={inputClass}
                     value={form.busNumber}
                     onChange={(event) =>
@@ -487,6 +489,7 @@ export function BusFormWorkspace({
                   <Translate text={"Registration number"} />{" "}
                   <span className="bus-form-style-246">*</span>
                   <input
+                    required
                     className={inputClass}
                     value={form.registrationNumber}
                     onChange={(event) =>
@@ -519,6 +522,7 @@ export function BusFormWorkspace({
                   <Translate text={"Bus type"} />{" "}
                   <span className="bus-form-style-248">*</span>
                   <select
+                    required
                     className={inputClass}
                     value={form.busType}
                     onChange={(event) =>
@@ -543,6 +547,7 @@ export function BusFormWorkspace({
                   <Translate text={"Total seats / berths"} />{" "}
                   <span className="bus-form-style-249">*</span>
                   <input
+                    required
                     className={inputClass}
                     type="number"
                     min="1"
@@ -557,6 +562,7 @@ export function BusFormWorkspace({
                   <Translate text={"Branch"} />{" "}
                   <span className="bus-form-style-250">*</span>
                   <select
+                    required
                     className={inputClass}
                     value={form.branchId}
                     onChange={(event) =>

@@ -4,7 +4,13 @@ import { cn } from "../../../lib/utils";
 import "../../../styles/account.css";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowUpRight, ShieldCheck } from "lucide-react";
+import {
+  ArrowUpRight,
+  ArrowRight,
+  ShieldCheck,
+  CircleHelp,
+} from "lucide-react";
+import { usePathname } from "next/navigation";
 import { Brand } from "../../../ui/Brand";
 import { LanguageSelector } from "../../../i18n/LanguageSelector";
 import { useTranslations } from "../../../i18n/LocaleProvider";
@@ -12,15 +18,33 @@ import type { ReactNode } from "react";
 
 export function AuthLayout({ children }: { children: ReactNode }) {
   const t = useTranslations();
+  const loginPage = usePathname() === "/auth/login";
   return (
     <div className={cn("auth-shell")}>
       <header className={cn("auth-header")}>
-        <Brand className="auth-brand" />
+        <div className="auth-header-brand">
+          <Brand className="auth-brand" />
+          <span className="auth-header-note">
+            <ShieldCheck size={14} aria-hidden="true" />{" "}
+            {t("Secure account access")}
+          </span>
+        </div>
         <nav className="auth-header-links" aria-label={t("Account navigation")}>
-          <Link href="/contact">{t("Need help?")}</Link>
-          <LanguageSelector />
-          <Link href="/auth/login">
-            {t("Sign in")} <ArrowUpRight size={14} />
+          <Link
+            className="auth-header-control auth-help"
+            href="/contact"
+            aria-label={t("Need help?")}
+          >
+            <CircleHelp size={17} aria-hidden="true" />
+            <span>{t("Need help?")}</span>
+          </Link>
+          <LanguageSelector className="auth-header-control auth-language" />
+          <Link
+            className="button button-primary auth-header-cta"
+            href={loginPage ? "/auth/register" : "/auth/login"}
+          >
+            {t(loginPage ? "Create account" : "Sign in")}{" "}
+            <ArrowRight size={16} aria-hidden="true" />
           </Link>
         </nav>
       </header>

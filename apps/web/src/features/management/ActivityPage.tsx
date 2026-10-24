@@ -1,4 +1,5 @@
 "use client";
+import { ValidatedForm } from "../../ui/ValidatedForm";
 import { LocalizedValue } from "../../i18n/LocalizedValue";
 import { localizeText } from "../../i18n/errors";
 import { getFormattingLocale } from "../../i18n/format-client";
@@ -164,17 +165,13 @@ export function ActivityPage() {
           }
           action={
             hasFilters ? (
-              <button
-                type="button"
-                className="activity-clear"
-                onClick={clear}
-              >
+              <button type="button" className="activity-clear" onClick={clear}>
                 <FilterX size={16} /> <Translate text={"Clear filters"} />
               </button>
             ) : undefined
           }
         />
-        <form onSubmit={apply}>
+        <ValidatedForm onSubmit={apply}>
           <div className="activity-filter-grid">
             {!branchScoped && (
               <label>
@@ -305,7 +302,7 @@ export function ActivityPage() {
               <Translate text={"Showing the most recent matching activity"} />
             </span>
           </div>
-        </form>
+        </ValidatedForm>
       </Card>
       {error && (
         <div className="state-message state-error" role="alert">

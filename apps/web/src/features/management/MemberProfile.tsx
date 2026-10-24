@@ -1,4 +1,6 @@
 "use client";
+import { RequiredMark } from "../../ui/RequiredMark";
+import { ValidatedForm } from "../../ui/ValidatedForm";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -360,14 +362,17 @@ export function MemberProfile({
         member &&
         (editPersonal ? (
           canWrite ? (
-            <form className="record-form" onSubmit={saveDetails}>
+            <ValidatedForm className="record-form" onSubmit={saveDetails}>
               <RecordSection
                 title="Account and assignment"
                 description="Update identity, contact details and workspace access."
               >
                 <div className="record-form-grid">
                   <label>
-                    {t("First name")}
+                    <span className="field-caption">
+                      {t("First name")}
+                      <RequiredMark required />
+                    </span>
                     <input
                       required
                       value={core.firstName}
@@ -380,7 +385,10 @@ export function MemberProfile({
                     />
                   </label>
                   <label>
-                    {t("Last name")}
+                    <span className="field-caption">
+                      {t("Last name")}
+                      <RequiredMark required />
+                    </span>
                     <input
                       required
                       value={core.lastName}
@@ -393,7 +401,10 @@ export function MemberProfile({
                     />
                   </label>
                   <label>
-                    {t("Email")}
+                    <span className="field-caption">
+                      {t("Email")}
+                      <RequiredMark required />
+                    </span>
                     <input
                       type="email"
                       required
@@ -562,7 +573,7 @@ export function MemberProfile({
                   {t("Save changes")}
                 </Button>
               </div>
-            </form>
+            </ValidatedForm>
           ) : (
             <p>{t("You cannot edit this record.")}</p>
           )
@@ -864,7 +875,7 @@ export function MemberProfile({
                     title="Add document image"
                     description="PNG, JPEG or WebP · Up to 1 MB per image · Maximum 10 documents."
                   >
-                    <form className="record-form" onSubmit={upload}>
+                    <ValidatedForm className="record-form" onSubmit={upload}>
                       <div className="record-form-grid">
                         <label>
                           {t("Document title")} *
@@ -895,8 +906,11 @@ export function MemberProfile({
                         </label>
                       </div>
                       <label className="member-upload">
-                        <Upload size={25} />
-                        <strong>{t("Choose document image")}</strong>
+                        <span className="field-caption">
+                          <Upload size={25} />
+                          <strong>{t("Choose document image")}</strong>
+                          <RequiredMark required />
+                        </span>
                         <input
                           type="file"
                           accept="image/png,image/jpeg,image/webp"
@@ -914,7 +928,7 @@ export function MemberProfile({
                         <Plus size={16} />
                         {t("Upload document")}
                       </Button>
-                    </form>
+                    </ValidatedForm>
                   </RecordSection>
                 )}
               </>

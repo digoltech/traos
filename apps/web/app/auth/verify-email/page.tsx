@@ -75,7 +75,7 @@ export default function VerifyEmailPage() {
     status === "success"
       ? emailChanged
         ? "Your new address is active. Sign in again to continue."
-        : "Your email is confirmed. Next, authorize your subscription to start your free month."
+        : "Your email is confirmed. Next, complete your business setup, then review your subscription to start your free month."
       : status === "loading"
         ? "This takes just a moment."
         : status === "error"
@@ -145,7 +145,7 @@ export default function VerifyEmailPage() {
           {status === "success" ? (
             <Link
               className="button button-primary auth-result-action"
-              href={emailChanged ? "/auth/login" : "/billing"}
+              href={emailChanged ? "/auth/login" : "/onboaridng/"}
             >
               <LocalizedValue value={emailChanged ? "Sign in" : "Continue"} />
               <ArrowRight size={16} />

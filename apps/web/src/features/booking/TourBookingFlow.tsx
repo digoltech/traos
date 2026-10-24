@@ -1,4 +1,5 @@
 "use client";
+import { RequiredMark } from "../../ui/RequiredMark";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "../../ui/Button";
@@ -111,6 +112,7 @@ export function TourBookingFlow({
   async function reserve() {
     if (
       !availability ||
+      !Number.isInteger(quantity) ||
       quantity < 1 ||
       quantity > availability.availablePlaces
     ) {
@@ -265,8 +267,11 @@ export function TourBookingFlow({
               : "Loading availability…"}
           </p>
           <label>
-            Number of travellers{" "}
+            <span className="field-caption">
+              Number of travellers <RequiredMark required />
+            </span>
             <input
+              required
               type="number"
               min="1"
               max={availability?.availablePlaces ?? 1}
@@ -286,6 +291,7 @@ export function TourBookingFlow({
               disabled={
                 !availability ||
                 busy ||
+                !Number.isInteger(quantity) ||
                 quantity < 1 ||
                 quantity > availability.availablePlaces
               }
@@ -308,7 +314,10 @@ export function TourBookingFlow({
               <legend>Traveller {index + 1}</legend>
               <div className="record-form-grid">
                 <label>
-                  First name
+                  <span className="field-caption">
+                    First name
+                    <RequiredMark required />
+                  </span>
                   <input
                     required
                     value={p.firstName}
@@ -318,7 +327,10 @@ export function TourBookingFlow({
                   />
                 </label>
                 <label>
-                  Last name
+                  <span className="field-caption">
+                    Last name
+                    <RequiredMark required />
+                  </span>
                   <input
                     required
                     value={p.lastName}
@@ -328,7 +340,10 @@ export function TourBookingFlow({
                   />
                 </label>
                 <label>
-                  Age
+                  <span className="field-caption">
+                    Age
+                    <RequiredMark required />
+                  </span>
                   <input
                     type="number"
                     min="0"
@@ -355,7 +370,10 @@ export function TourBookingFlow({
                   </select>
                 </label>
                 <label>
-                  Phone
+                  <span className="field-caption">
+                    Phone
+                    <RequiredMark required />
+                  </span>
                   <input
                     type="tel"
                     required
@@ -391,7 +409,17 @@ export function TourBookingFlow({
               Change places
             </Button>
             <Button
-              onClick={() => {
+              onClick={(event) => {
+                const fields = event.currentTarget
+                  .closest(".management-card")
+                  ?.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
+                    "input, select",
+                  );
+                if (
+                  fields &&
+                  !Array.from(fields).every((field) => field.reportValidity())
+                )
+                  return;
                 if (
                   passengers.some(
                     (p) =>
@@ -399,6 +427,7 @@ export function TourBookingFlow({
                       !p.lastName.trim() ||
                       !Number.isInteger(p.age) ||
                       p.age < 0 ||
+                      p.age > 120 ||
                       !p.gender ||
                       p.phone.replace(/\D/g, "").length < 7,
                   )
@@ -459,8 +488,11 @@ export function TourBookingFlow({
                   </label>
                   {paymentMode === "PARTIAL" && (
                     <label>
-                      Amount
+                      <span className="field-caption">
+                        Amount <RequiredMark required />
+                      </span>
                       <input
+                        required
                         type="number"
                         min="0.01"
                         max={total}

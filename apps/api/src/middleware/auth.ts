@@ -37,7 +37,7 @@ export async function authenticate(
     request.auth = toAuthContext(user);
     if (
       !request.auth.emailVerified &&
-      !["/me", "/onboarding", "/verify-email/resend"].includes(request.path)
+      !["/me", "/verify-email/resend"].includes(request.path)
     )
       return sendError(
         response,
@@ -61,11 +61,19 @@ function enforceBillingBoundary(
   response: Response,
   next: NextFunction,
 ) {
+  const ownerSetup =
+    request.method === "POST" &&
+    request.originalUrl.split("?")[0].replace(/\/$/, "") ===
+      "/api/auth/onboarding" &&
+    request.auth?.role === "AGENCY_ADMIN" &&
+    request.auth.emailVerified === true &&
+    request.auth.onboardingCompleted === false;
   if (
     request.auth?.role !== "SUPER_ADMIN" &&
     request.auth?.billingAccess &&
     !billingAllowsOperations(request.auth.billingAccess) &&
-    !billingRecoveryRoute(request.originalUrl)
+    !billingRecoveryRoute(request.originalUrl) &&
+    !ownerSetup
   )
     return sendError(
       response,

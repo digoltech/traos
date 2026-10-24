@@ -1,4 +1,6 @@
 "use client";
+import { RequiredMark } from "../../ui/RequiredMark";
+import { ValidatedForm } from "../../ui/ValidatedForm";
 import { LocalizedValue } from "../../i18n/LocalizedValue";
 import { localizeText } from "../../i18n/errors";
 import {
@@ -554,7 +556,7 @@ export function BookingWorkspace({
         )}
         {step === 0 && (
           <Card className={cn("management-form")}>
-            <form
+            <ValidatedForm
               onSubmit={(event) => {
                 event.preventDefault();
                 void search();
@@ -562,7 +564,10 @@ export function BookingWorkspace({
             >
               <div className={cn("form-grid")}>
                 <label>
-                  <Translate text={"From"} />
+                  <span className="field-caption">
+                    <Translate text={"From"} />
+                    <RequiredMark required />
+                  </span>
                   <input
                     value={source}
                     list="booking-india-cities"
@@ -573,7 +578,10 @@ export function BookingWorkspace({
                   />
                 </label>
                 <label>
-                  <Translate text={"To"} />
+                  <span className="field-caption">
+                    <Translate text={"To"} />
+                    <RequiredMark required />
+                  </span>
                   <input
                     value={destination}
                     list="booking-india-cities"
@@ -584,7 +592,10 @@ export function BookingWorkspace({
                   />
                 </label>
                 <label>
-                  <Translate text={"Travel date"} />
+                  <span className="field-caption">
+                    <Translate text={"Travel date"} />
+                    <RequiredMark required />
+                  </span>
                   <input
                     type="date"
                     min={today}
@@ -608,7 +619,7 @@ export function BookingWorkspace({
                   value={loading ? "Searching..." : "Search buses"}
                 />
               </Button>
-            </form>
+            </ValidatedForm>
           </Card>
         )}
         {(step === 0 || step === 1) &&
@@ -807,7 +818,7 @@ export function BookingWorkspace({
         )}
         {step === 3 && hold && availability && (
           <Card className={cn("management-form")}>
-            <form
+            <ValidatedForm
               onSubmit={(event) => {
                 event.preventDefault();
                 const invalid = passengers.some(
@@ -853,7 +864,10 @@ export function BookingWorkspace({
             >
               <div className={cn("form-grid")}>
                 <label>
-                  <Translate text={"Boarding point"} />
+                  <span className="field-caption">
+                    <Translate text={"Boarding point"} />
+                    <RequiredMark required />
+                  </span>
                   <select
                     required
                     value={boardingStopId}
@@ -893,7 +907,10 @@ export function BookingWorkspace({
                   </select>
                 </label>
                 <label>
-                  <Translate text={"Drop-off point"} />
+                  <span className="field-caption">
+                    <Translate text={"Drop-off point"} />
+                    <RequiredMark required />
+                  </span>
                   <select
                     required
                     value={dropOffStopId}
@@ -1091,13 +1108,13 @@ export function BookingWorkspace({
               <Button type="submit">
                 {t("Continue to payment")} <ArrowRight size={16} />
               </Button>
-            </form>
+            </ValidatedForm>
           </Card>
         )}
         {step === 4 && hold && availability && (
           <Card className="management-form">
             <h2>{t("Review & payment")}</h2>
-            <form
+            <ValidatedForm
               onSubmit={(event) => {
                 event.preventDefault();
                 void submit();
@@ -1279,7 +1296,7 @@ export function BookingWorkspace({
                   }
                 />
               </Button>
-            </form>
+            </ValidatedForm>
           </Card>
         )}
         {step === 1 &&

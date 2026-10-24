@@ -62,10 +62,23 @@ async function resolveProxy(request: NextRequest) {
         const billingRestricted = ["SETUP_REQUIRED", "RESTRICTED"].includes(
           String(payload.data?.billingAccess),
         );
+        const isOnboarding =
+          request.nextUrl.pathname.replace(/\/$/, "") === "/onboaridng";
+        const ownerNeedsSetup =
+          payload.data?.role === "AGENCY_ADMIN" &&
+          payload.data?.onboardingCompleted === false;
+        if (
+          ownerNeedsSetup &&
+          !isOnboarding &&
+          (!recoveryPage ||
+            request.nextUrl.pathname.replace(/\/$/, "") === "/billing")
+        )
+          return NextResponse.redirect(new URL("/onboaridng/", request.url));
         if (
           payload.data?.role !== "SUPER_ADMIN" &&
           billingRestricted &&
-          !recoveryPage
+          !recoveryPage &&
+          !(ownerNeedsSetup && isOnboarding)
         )
           return NextResponse.redirect(new URL("/billing", request.url));
         const onboardingDone = payload.data?.onboardingCompleted === true;

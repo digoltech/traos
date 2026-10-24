@@ -1,3 +1,4 @@
+import { additionalFeaturePages } from "./feature-stories";
 export type MarketingPage = {
   slug: string;
   title: string;
@@ -13,7 +14,7 @@ export type MarketingPage = {
   related: { href: string; label: string }[];
 };
 
-export const featurePages: MarketingPage[] = [
+const coreFeaturePages: MarketingPage[] = [
   {
     slug: "bus-booking-software",
     title: "Bus Booking Software for Travel Agencies",
@@ -294,6 +295,11 @@ export const featurePages: MarketingPage[] = [
       },
     ],
   },
+];
+
+export const featurePages: MarketingPage[] = [
+  ...coreFeaturePages,
+  ...additionalFeaturePages,
 ];
 
 export const guidePages: MarketingPage[] = [

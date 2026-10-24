@@ -1,4 +1,5 @@
 "use client";
+import { RequiredMark } from "../../ui/RequiredMark";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -261,12 +262,17 @@ export function TripWizard({ tripId }: { tripId?: string }) {
         return "Enter the trip code and departure and arrival times.";
       if (
         !Number.isFinite(time(draft.departureTime)) ||
+        !Number.isFinite(time(draft.arrivalTime)) ||
         time(draft.arrivalTime) <= time(draft.departureTime)
       )
         return "Arrival must be after departure.";
       if (draft.travelDate !== draft.departureTime.slice(0, 10))
         return "Travel date must match departure date.";
-      if (!Number.isFinite(Number(draft.fare)) || Number(draft.fare) < 0)
+      if (
+        !draft.fare.trim() ||
+        !Number.isFinite(Number(draft.fare)) ||
+        Number(draft.fare) < 0
+      )
         return "Enter a valid per-person fare.";
       if (draft.type === "TRANSPORT" && (!draft.busId || !draft.driverId))
         return "Select a bus and driver for transport.";
@@ -293,6 +299,8 @@ export function TripWizard({ tripId }: { tripId?: string }) {
           !stop.place.trim() ||
           !stop.arrivalTime ||
           !stop.departureTime ||
+          !Number.isFinite(time(stop.arrivalTime)) ||
+          !Number.isFinite(time(stop.departureTime)) ||
           time(stop.arrivalTime) < previous ||
           time(stop.departureTime) <= time(stop.arrivalTime) ||
           time(stop.departureTime) > time(draft.arrivalTime)
@@ -480,8 +488,12 @@ export function TripWizard({ tripId }: { tripId?: string }) {
             <div className="record-form-grid">
               {user?.role === "SUPER_ADMIN" && (
                 <label>
-                  Agency
+                  <span className="field-caption">
+                    Agency
+                    <RequiredMark required />
+                  </span>
                   <select
+                    required
                     value={draft.agencyId}
                     onChange={(e) => {
                       set("agencyId", e.target.value);
@@ -499,8 +511,12 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                 </label>
               )}
               <label>
-                Branch
+                <span className="field-caption">
+                  Branch
+                  <RequiredMark required />
+                </span>
                 <select
+                  required
                   value={draft.branchId}
                   onChange={(e) => set("branchId", e.target.value)}
                 >
@@ -518,6 +534,7 @@ export function TripWizard({ tripId }: { tripId?: string }) {
             <div className="trip-route-switch">
               <label>
                 <input
+                  name="route-mode"
                   type="radio"
                   checked={draft.routeMode === "existing"}
                   onChange={() => set("routeMode", "existing")}
@@ -527,6 +544,7 @@ export function TripWizard({ tripId }: { tripId?: string }) {
               {owner && !tripId && (
                 <label>
                   <input
+                    name="route-mode"
                     type="radio"
                     checked={draft.routeMode === "new"}
                     onChange={() => set("routeMode", "new")}
@@ -538,8 +556,12 @@ export function TripWizard({ tripId }: { tripId?: string }) {
             {draft.routeMode === "existing" ? (
               <div className="record-form-grid">
                 <label>
-                  Route
+                  <span className="field-caption">
+                    Route
+                    <RequiredMark required />
+                  </span>
                   <select
+                    required
                     value={draft.routeId}
                     onChange={(e) => set("routeId", e.target.value)}
                   >
@@ -565,29 +587,45 @@ export function TripWizard({ tripId }: { tripId?: string }) {
             ) : (
               <div className="record-form-grid">
                 <label>
-                  Route name
+                  <span className="field-caption">
+                    Route name
+                    <RequiredMark required />
+                  </span>
                   <input
+                    required
                     value={draft.routeName}
                     onChange={(e) => set("routeName", e.target.value)}
                   />
                 </label>
                 <label>
-                  Route code
+                  <span className="field-caption">
+                    Route code
+                    <RequiredMark required />
+                  </span>
                   <input
+                    required
                     value={draft.routeCode}
                     onChange={(e) => set("routeCode", e.target.value)}
                   />
                 </label>
                 <label>
-                  Start location
+                  <span className="field-caption">
+                    Start location
+                    <RequiredMark required />
+                  </span>
                   <input
+                    required
                     value={draft.source}
                     onChange={(e) => set("source", e.target.value)}
                   />
                 </label>
                 <label>
-                  Destination
+                  <span className="field-caption">
+                    Destination
+                    <RequiredMark required />
+                  </span>
                   <input
+                    required
                     value={draft.destination}
                     onChange={(e) => set("destination", e.target.value)}
                   />
@@ -601,15 +639,23 @@ export function TripWizard({ tripId }: { tripId?: string }) {
             <h2>Schedule & availability</h2>
             <div className="record-form-grid">
               <label>
-                Trip code
+                <span className="field-caption">
+                  Trip code
+                  <RequiredMark required />
+                </span>
                 <input
+                  required
                   value={draft.tripCode}
                   onChange={(e) => set("tripCode", e.target.value)}
                 />
               </label>
               <label>
-                Fare per person (INR)
+                <span className="field-caption">
+                  Fare per person (INR)
+                  <RequiredMark required />
+                </span>
                 <input
+                  required
                   type="number"
                   min="0"
                   step="0.01"
@@ -618,24 +664,36 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                 />
               </label>
               <label>
-                Travel date
+                <span className="field-caption">
+                  Travel date
+                  <RequiredMark required />
+                </span>
                 <input
+                  required
                   type="date"
                   value={draft.travelDate}
                   onChange={(e) => set("travelDate", e.target.value)}
                 />
               </label>
               <label>
-                Departure
+                <span className="field-caption">
+                  Departure
+                  <RequiredMark required />
+                </span>
                 <input
+                  required
                   type="datetime-local"
                   value={draft.departureTime}
                   onChange={(e) => set("departureTime", e.target.value)}
                 />
               </label>
               <label>
-                Arrival
+                <span className="field-caption">
+                  Arrival
+                  <RequiredMark required />
+                </span>
                 <input
+                  required
                   type="datetime-local"
                   value={draft.arrivalTime}
                   onChange={(e) => set("arrivalTime", e.target.value)}
@@ -643,8 +701,12 @@ export function TripWizard({ tripId }: { tripId?: string }) {
               </label>
               {draft.type === "TOUR" && (
                 <label>
-                  Traveller capacity
+                  <span className="field-caption">
+                    Traveller capacity
+                    <RequiredMark required />
+                  </span>
                   <input
+                    required
                     type="number"
                     min="1"
                     step="1"
@@ -654,8 +716,12 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                 </label>
               )}
               <label>
-                Bus {draft.type === "TOUR" && "(optional)"}
+                <span className="field-caption">
+                  Bus {draft.type === "TOUR" && "(optional)"}
+                  <RequiredMark required={draft.type === "TRANSPORT"} />
+                </span>
                 <select
+                  required={draft.type === "TRANSPORT"}
                   value={draft.busId}
                   onChange={(e) => set("busId", e.target.value)}
                 >
@@ -674,8 +740,12 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                 </select>
               </label>
               <label>
-                Driver {draft.type === "TOUR" && "(optional)"}
+                <span className="field-caption">
+                  Driver {draft.type === "TOUR" && "(optional)"}
+                  <RequiredMark required={draft.type === "TRANSPORT"} />
+                </span>
                 <select
+                  required={draft.type === "TRANSPORT"}
                   value={draft.driverId}
                   onChange={(e) => set("driverId", e.target.value)}
                 >
@@ -733,8 +803,12 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                   above.
                 </p>
                 <label>
-                  Repeat until
+                  <span className="field-caption">
+                    Repeat until
+                    <RequiredMark required />
+                  </span>
                   <input
+                    required
                     type="date"
                     min={draft.travelDate}
                     value={repeatEndDate}
@@ -806,8 +880,12 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                     </div>
                     <div className="record-form-grid">
                       <label>
-                        Place
+                        <span className="field-caption">
+                          Place
+                          <RequiredMark required />
+                        </span>
                         <input
+                          required
                           value={stop.place}
                           onChange={(e) =>
                             setStops((rows) =>
@@ -821,8 +899,12 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                         />
                       </label>
                       <label>
-                        Arrival
+                        <span className="field-caption">
+                          Arrival
+                          <RequiredMark required />
+                        </span>
                         <input
+                          required
                           type="datetime-local"
                           value={stop.arrivalTime}
                           onChange={(e) =>
@@ -837,8 +919,12 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                         />
                       </label>
                       <label>
-                        Departure
+                        <span className="field-caption">
+                          Departure
+                          <RequiredMark required />
+                        </span>
                         <input
+                          required
                           type="datetime-local"
                           value={stop.departureTime}
                           onChange={(e) =>

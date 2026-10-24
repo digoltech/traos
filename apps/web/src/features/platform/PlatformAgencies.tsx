@@ -1,4 +1,6 @@
 "use client";
+import { RequiredMark } from "../../ui/RequiredMark";
+import { ValidatedForm } from "../../ui/ValidatedForm";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -94,9 +96,12 @@ export function PlatformAgencies() {
               <X size={18} />
             </button>
           </div>
-          <form className="platform-form-grid" onSubmit={submit}>
+          <ValidatedForm className="platform-form-grid" onSubmit={submit}>
             <label>
-              Agency name
+              <span className="field-caption">
+                Agency name
+                <RequiredMark required />
+              </span>
               <input
                 required
                 minLength={2}
@@ -118,7 +123,10 @@ export function PlatformAgencies() {
               />
             </label>
             <label>
-              Agency code
+              <span className="field-caption">
+                Agency code
+                <RequiredMark required />
+              </span>
               <input
                 required
                 minLength={2}
@@ -151,7 +159,7 @@ export function PlatformAgencies() {
                 Create agency
               </Button>
             </div>
-          </form>
+          </ValidatedForm>
         </section>
       ) : null}
       {error ? (

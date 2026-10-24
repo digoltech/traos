@@ -18,6 +18,7 @@ let counter = 0;
 const provider: Record<string, Row> = {};
 const invoices: Row[] = [];
 let creationUncertain = false;
+let billingConfigured = true;
 let cancelFails = false;
 let emailFails = false;
 let emailSimulated = false;
@@ -89,6 +90,9 @@ const db: any = {
   $queryRaw: async () => [],
 };
 for (const name of [
+  "role",
+  "agency",
+  "branch",
   "subscription",
   "billingPlan",
   "billingPrice",
@@ -211,6 +215,9 @@ mock.module("../src/services/push.service.js", () => ({
 }));
 mock.module("../src/services/email.service.js", () => ({
   sendPasswordResetOtp: async () => {},
+  sendTeamWelcome: async () => {},
+  sendTeamInvitation: async () => {},
+  sendEmailChangeConfirmation: async () => {},
   sendEmail: async (input: Row) => {
     if (emailFails) throw new Error("Email temporarily unavailable");
     sentEmails.push(input);
@@ -223,7 +230,7 @@ mock.module("../src/services/email.service.js", () => ({
 }));
 mock.module("../src/services/razorpay.service.js", () => ({
   razorpayMode: () => "test",
-  razorpayConfigured: () => true,
+  razorpayConfigured: () => billingConfigured,
   fetchProviderSubscription: async (id: string) => ({ ...provider[id] }),
   razorpay: async (path: string, method = "GET", body?: Row) => {
     calls.push({ path, body });
@@ -264,6 +271,7 @@ const billing = await import("../src/services/billing.service.js");
 const { billingAccess } = await import("../src/services/billing-policy.js");
 const { razorpayWebhook } = await import("../src/routes/billing.routes.js");
 const { authenticate } = await import("../src/middleware/auth.js");
+const { registerUser } = await import("../src/services/auth.service.js");
 const { adminSubscription, markInvoicePaid, requestPlan } =
   await import("../src/services/stage4.service.js");
 const { runBillingJobs } =
@@ -342,6 +350,7 @@ beforeEach(() => {
   sentEmails.length = 0;
   counter = 0;
   creationUncertain = false;
+  billingConfigured = true;
   cancelFails = false;
   emailFails = false;
   emailSimulated = false;
@@ -390,6 +399,63 @@ beforeEach(() => {
 });
 
 describe("Razorpay subscription lifecycle", () => {
+  test("signup offers remain selectable without Razorpay credentials or published prices", async () => {
+    billingConfigured = false;
+    tables.billingPlan.length = 0;
+    tables.billingPrice.length = 0;
+    const catalog = await billing.listBillingPlans();
+    expect(catalog.configured).toBe(false);
+    expect(catalog.plans.map((plan) => plan.slug)).toEqual(["plus", "pro"]);
+    expect(
+      catalog.plans[1].prices.find((price) => price.interval === "yearly")
+        ?.amountPaise,
+    ).toBe(1999000);
+    expect((await billing.listBillingPlans(true)).plans).toHaveLength(0);
+    expect(calls).toHaveLength(0);
+  });
+
+  test("registration preserves the plan before payment setup without granting trial access", async () => {
+    billingConfigured = false;
+    tables.billingPlan.length = 0;
+    tables.billingPrice.length = 0;
+    tables.role.push({ id: "owner-role", code: "AGENCY_ADMIN" });
+    const user = await registerUser({
+      firstName: "New",
+      lastName: "Owner",
+      email: "signup@example.invalid",
+      password: "Synthetic-password-2026",
+      planSlug: "pro",
+      interval: "yearly",
+    });
+    expect(user.onboardingCompleted).toBe(false);
+    const saved = tables.subscription.find(
+      (row) => row.agencyId === user.agencyId,
+    )!;
+    expect(saved.selectedPlanSlug).toBe("pro");
+    expect(saved.billingInterval).toBe("yearly");
+    expect(billingAccess(saved as any)).toBe("SETUP_REQUIRED");
+    expect(calls).toHaveLength(0);
+    await expect(
+      billing.createBillingCheckout(context, "pro", "yearly"),
+    ).rejects.toThrow("not configured");
+    expect(calls).toHaveLength(0);
+  });
+
+  test("registration still rejects unknown plans before account creation", async () => {
+    billingConfigured = false;
+    await expect(
+      registerUser({
+        firstName: "New",
+        lastName: "Owner",
+        email: "signup@example.invalid",
+        password: "Synthetic-password-2026",
+        planSlug: "unknown",
+        interval: "monthly",
+      }),
+    ).rejects.toThrow("selected plan is unavailable");
+    expect(tables.agency).toHaveLength(0);
+  });
+
   test("monthly checkout uses server prices, requires authorization, and retains its deadline on retry", async () => {
     const checkout = await billing.createBillingCheckout(
       context,
@@ -700,6 +766,49 @@ describe("Razorpay subscription lifecycle", () => {
       passed = true;
     });
     expect(passed).toBe(true);
+  });
+  test("only verified owners with unfinished setup can onboard before billing", async () => {
+    for (const [overrides, method, originalUrl, allowed] of [
+      [{}, "POST", "/api/auth/onboarding", true],
+      [{}, "POST", "/api/auth/onboarding/?resume=1", true],
+      [{}, "GET", "/api/auth/onboarding", false],
+      [{}, "POST", "/api/auth/onboarding/other", false],
+      [{ emailVerified: false }, "POST", "/api/auth/onboarding", false],
+      [{ onboardingCompleted: true }, "POST", "/api/auth/onboarding", false],
+      [{ role: "AGENT" }, "POST", "/api/auth/onboarding", false],
+      [{}, "GET", "/api/bookings", false],
+      [{}, "GET", "/api/finance", false],
+    ] as const) {
+      let passed = false;
+      let status = 200;
+      const response: any = {
+        json: () => response,
+        status: (value: number) => {
+          status = value;
+          return response;
+        },
+      };
+      await authenticate(
+        {
+          auth: {
+            ...context,
+            role: "AGENCY_ADMIN",
+            emailVerified: true,
+            onboardingCompleted: false,
+            billingAccess: "SETUP_REQUIRED",
+            ...overrides,
+          },
+          method,
+          originalUrl,
+        } as any,
+        response,
+        () => {
+          passed = true;
+        },
+      );
+      expect(passed).toBe(allowed);
+      expect(status).toBe(allowed ? 200 : 402);
+    }
   });
   test("manual administration and invoice marking cannot activate Razorpay subscriptions", async () => {
     await expect(

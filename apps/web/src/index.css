@@ -5,6 +5,8 @@
 @import "./styles/shared-shell.css";
 @import "./styles/workspace-navigation.css";
 @import "./styles/theme-interactions.css";
+@import "./styles/form-controls.css";
+@import "./styles/interaction-system.css";
 
 html[lang="hi"] body {
   font-family: var(--font-hindi), sans-serif;

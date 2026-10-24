@@ -298,6 +298,19 @@
   font-size: 13px;
   color: #5b6c75;
 }
+.billing-agreement {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 18px 0;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.billing-agreement input {
+  flex-shrink: 0;
+  margin-top: 5px;
+  accent-color: #c62828;
+}
 .billing-page button:focus-visible,
 .billing-public button:focus-visible,
 .billing-page a:focus-visible,

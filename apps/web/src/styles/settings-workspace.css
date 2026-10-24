@@ -60,16 +60,16 @@
   min-width: 0;
   margin-bottom: 0;
 }
-.settings-hero-header .section-header-eyebrow {
+.app-shell .settings-hero.profile-hero .section-header-eyebrow {
   color: #bcd8d9;
 }
-.settings-hero-header .section-header-title {
+.app-shell .settings-hero.profile-hero .section-header-title {
   margin: 5px 0 3px;
   color: #fff;
   font-size: clamp(23px, 3vw, 32px);
   letter-spacing: -0.035em;
 }
-.settings-hero-header .section-header-description {
+.app-shell .settings-hero.profile-hero .section-header-description {
   color: #d2e0df;
   font-size: 13px;
   line-height: 1.55;

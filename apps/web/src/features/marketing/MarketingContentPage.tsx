@@ -5,6 +5,10 @@ import { StructuredData } from "../../ui/StructuredData";
 import { absoluteUrl } from "../../lib/seo";
 import type { MarketingPage } from "./content";
 import "../../styles/seo-content.css";
+import "../../styles/feature-experience.css";
+import { FeatureStoryPage } from "./FeatureStoryPage";
+import { FeatureIcon } from "./FeatureIcon";
+import { featureStory } from "./feature-stories";
 
 export function MarketingContentPage({
   page,
@@ -52,6 +56,8 @@ export function MarketingContentPage({
       })),
     },
   ];
+  if (kind === "features")
+    return <FeatureStoryPage page={page} structuredData={structuredData} />;
   return (
     <PublicLayout
       contentLanguage="en"
@@ -186,7 +192,7 @@ export function MarketingContentPage({
               a live trip and see the whole business move.
             </p>
           </div>
-          <Link href="/auth/register">
+          <Link className="ops-button ops-button-cream" href="/auth/register">
             Start your workspace <ArrowRight size={18} aria-hidden="true" />
           </Link>
         </section>
@@ -203,7 +209,9 @@ export function MarketingContentIndex({
   pages: MarketingPage[];
 }) {
   const guides = kind === "guides";
-  const title = guides ? "Setup and operations guides" : "TravelOS features";
+  const title = guides
+    ? "Setup and operations guides"
+    : "Every part of your operation. Connected.";
   const intro = guides
     ? "Instructions for bookings, branch permissions, routes and financial reporting."
     : "Tools for managing bus bookings, fleet records, branches, staff access and collections.";
@@ -235,15 +243,49 @@ export function MarketingContentIndex({
         }}
       />
       <div className="seo-index">
+        {!guides && (
+          <div className="feature-index-intro" data-reveal>
+            <p>
+              {pages.length} connected workflows for the booking desk, trip
+              operations and agency team.
+            </p>
+            <Link
+              className="ops-button ops-button-outline"
+              href="/auth/register"
+            >
+              Build your workspace <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          </div>
+        )}
         <div className="seo-card-grid" data-reveal-stagger>
           {pages.map((page) => (
             <article className="seo-card" key={page.slug} data-reveal-item>
-              <span>{guides ? "OPERATIONS GUIDE" : "PRODUCT FEATURE"}</span>
+              <div className="feature-card-top">
+                <span className="feature-icon">
+                  {guides ? (
+                    <ArrowRight size={21} aria-hidden="true" />
+                  ) : (
+                    <FeatureIcon slug={page.slug} />
+                  )}
+                </span>
+                <span className="feature-card-category">
+                  {guides
+                    ? "OPERATIONS GUIDE"
+                    : featureStory(page.slug)?.category}
+                </span>
+              </div>
               <h2>
-                <Link href={`/${kind}/${page.slug}`}>{page.title}</Link>
+                <Link href={`/${kind}/${page.slug}`}>
+                  {guides
+                    ? page.title
+                    : (featureStory(page.slug)?.label ?? page.title)}
+                </Link>
               </h2>
               <p>{page.description}</p>
-              <Link className="seo-card-link" href={`/${kind}/${page.slug}`}>
+              <Link
+                className="ops-button ops-button-outline feature-card-action"
+                href={`/${kind}/${page.slug}`}
+              >
                 {guides ? "Read the guide" : "Explore the feature"}
                 <ArrowRight size={17} aria-hidden="true" />
               </Link>
@@ -261,7 +303,10 @@ export function MarketingContentIndex({
               ? "Each guide maps to the exact screen your team will use — routes, bookings, branches or finance."
               : "Use the practical guides to review your booking process and branch responsibilities before you switch."}
           </p>
-          <Link href={guides ? "/features" : "/guides"}>
+          <Link
+            className="ops-button ops-button-outline"
+            href={guides ? "/features" : "/guides"}
+          >
             {guides ? "Explore all features" : "Browse the guides"}
             <ArrowRight size={17} aria-hidden="true" />
           </Link>

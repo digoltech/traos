@@ -1,7 +1,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Brand } from "./Brand";
 import { FooterSignup } from "../features/marketing/FooterSignup";
 
@@ -34,11 +34,7 @@ function FooterOrbitGate() {
 
   return (
     <div className="footer-orbit-shell" ref={container} aria-hidden="true">
-      {visible ? (
-        <FooterOrbit />
-      ) : (
-        <div className="footer-orbit-loading" />
-      )}
+      {visible ? <FooterOrbit /> : <div className="footer-orbit-loading" />}
     </div>
   );
 }
@@ -49,12 +45,16 @@ export function SiteFooter() {
       <div className="footer-new-hero">
         <div className="footer-new-hero-copy">
           <h2>
-            Choose a plan
+            Your next journey,
             <br />
-            <em>for your operation.</em>
+            <em>better connected.</em>
           </h2>
-          <Link className="footer-new-hero-cta" href="/pricing">
-            View plans <ArrowUpRight size={17} aria-hidden="true" />
+          <p>
+            Start with one month free. Bring your bookings, team and daily
+            operations together.
+          </p>
+          <Link className="ops-button" href="/auth/register">
+            Create your workspace <ArrowRight size={17} aria-hidden="true" />
           </Link>
         </div>
         <FooterOrbitGate />

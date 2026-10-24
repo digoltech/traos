@@ -126,3 +126,30 @@ export type FinanceReportResponse = {
     refunds: { amount: number | string }[];
   }[];
 };
+
+export const signupPlanOffers = [
+  {
+    slug: "plus",
+    name: "Plus",
+    monthlyPaise: 99_900,
+    yearlyPaise: 999_000,
+    features: [
+      "Routes, buses, trips and seat layouts",
+      "Bookings, passenger records and ticket lookup",
+      "Branches, staff roles and access controls",
+      "Collections, cancellations and finance reports",
+    ],
+  },
+  {
+    slug: "pro",
+    name: "Pro",
+    monthlyPaise: 199_900,
+    yearlyPaise: 1_999_000,
+    features: [
+      "Everything in Plus",
+      "AI integration for operational insights",
+      "Advanced finance and performance reporting",
+      "Priority onboarding and support",
+    ],
+  },
+] as const;

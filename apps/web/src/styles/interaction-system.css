@@ -1,0 +1,79 @@
+/* Shared action rhythm; semantic colors and icon-only controls retain their roles. */
+:root {
+  --control-radius: 9px;
+  --control-speed: 180ms;
+}
+:is(.public-site-shell, .auth-shell, .app-shell, .platform-shell)
+  :is(.button, .ops-button, .billing-primary, .billing-secondary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 11px 20px;
+  border-radius: var(--control-radius);
+  font-family: var(--font-manrope), sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--control-speed) ease,
+    border-color var(--control-speed) ease,
+    color var(--control-speed) ease,
+    transform var(--control-speed) ease;
+}
+:is(.app-shell, .platform-shell) button {
+  font-family: var(--font-manrope), sans-serif;
+}
+:is(.app-shell, .platform-shell)
+  :is(.button, .billing-primary, .billing-secondary):hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+:is(.app-shell, .platform-shell, .auth-shell)
+  :is(.button, .billing-primary, .billing-secondary):active:not(:disabled) {
+  transform: translateY(0);
+}
+.public-site-shell.ops-home :focus-visible,
+.auth-shell .auth-header-links :focus-visible,
+.app-shell .button:focus-visible {
+  outline: 1px solid var(--brand);
+  outline-offset: 2px;
+}
+.public-site-shell.ops-home .ops-button {
+  min-height: 44px;
+  border-radius: var(--control-radius);
+  font:
+    600 13px/1.4 var(--font-manrope),
+    sans-serif;
+  transition-duration: var(--control-speed);
+}
+.public-site-shell.ops-home .ops-button::before {
+  transition-duration: var(--control-speed);
+}
+.public-site-shell.ops-home .ops-button:hover {
+  transform: translateY(-1px);
+  box-shadow: none;
+}
+.public-site-shell.ops-home .ops-button:focus-visible {
+  transform: none;
+  box-shadow: none;
+}
+.public-site-shell .footer-new-hero-copy > p {
+  max-width: 42ch;
+  margin: 18px 0 25px;
+  color: #786564;
+  font-size: 14px;
+  line-height: 1.7;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.public-site-shell, .auth-shell, .app-shell, .platform-shell)
+    :is(.button, .ops-button, .billing-primary, .billing-secondary) {
+    transition: none;
+    transform: none;
+  }
+  .public-site-shell.ops-home .ops-button::before {
+    transition: none;
+  }
+}

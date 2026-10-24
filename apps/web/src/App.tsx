@@ -512,9 +512,7 @@ function HeaderSearch({ user }: { user: AuthUser | null }) {
           ))}
           {normalized.length >= 2 && !loading && !results.length && (
             <p className={cn("header-search-empty")}>
-              <LocalizedValue
-                value="No bookings, passengers, trips, buses or routes match your search."
-              />
+              <LocalizedValue value="No bookings, passengers, trips, buses or routes match your search." />
             </p>
           )}
         </div>
@@ -558,6 +556,11 @@ export function Shell({ children }: { children: ReactNode }) {
   );
   const pathname = usePathname();
   const { user, logout } = useAuth();
+  function openLogout() {
+    setMobileOpen(false);
+    setLogoutError("");
+    setLogoutOpen(true);
+  }
   useEffect(() => {
     try {
       document.documentElement.dataset.density =
@@ -757,6 +760,34 @@ export function Shell({ children }: { children: ReactNode }) {
               </div>
             ))}
           </nav>
+          <nav className="sidebar-footer" aria-label={t("Account navigation")}>
+            <Link
+              href="/dashboard/settings"
+              className={cn(
+                "nav-item",
+                pathname.startsWith("/dashboard/settings") && "nav-item-active",
+              )}
+              title={t("Settings")}
+              aria-label={t("Settings")}
+              aria-current={
+                pathname.startsWith("/dashboard/settings") ? "page" : undefined
+              }
+              onClick={() => setMobileOpen(false)}
+            >
+              <Settings size={18} />
+              <span>{t("Settings")}</span>
+            </Link>
+            <button
+              type="button"
+              className="nav-item"
+              title={t("Log out")}
+              aria-label={t("Log out")}
+              onClick={openLogout}
+            >
+              <LogOut size={18} />
+              <span>{t("Log out")}</span>
+            </button>
+          </nav>
         </aside>
         {mobileOpen && (
           <button
@@ -854,13 +885,7 @@ export function Shell({ children }: { children: ReactNode }) {
                     <Link href="/dashboard/settings">
                       <Settings size={16} /> {t("Settings")}
                     </Link>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setLogoutError("");
-                        setLogoutOpen(true);
-                      }}
-                    >
+                    <button type="button" onClick={openLogout}>
                       <LogOut size={15} /> {t("Log out")}
                     </button>
                   </div>

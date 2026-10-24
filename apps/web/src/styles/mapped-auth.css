@@ -1,6 +1,5 @@
 @layer mapped {
-  .auth-image-caption,
-  .password-visibility {
+  .auth-image-caption {
     position: absolute;
   }
   .auth-switch,
@@ -9,8 +8,7 @@
   }
   .onboarding-step,
   .onboarding-step-icon,
-  .auth-visual,
-  .password-input-wrap {
+  .auth-visual {
     position: relative;
   }
   .auth-image-caption {
@@ -18,12 +16,6 @@
   }
   .login-brand {
     top: 28px;
-  }
-  .password-visibility {
-    top: 50%;
-  }
-  .password-visibility {
-    right: 7px;
   }
   .auth-image-caption {
     right: 22px;
@@ -125,7 +117,6 @@
   .auth-shell,
   .auth-main,
   .auth-proof-icon,
-  .password-visibility,
   .onboarding-progress-modern {
     display: grid;
   }
@@ -144,9 +135,6 @@
   }
   .auth-proof-icon {
     height: 34px;
-  }
-  .password-visibility {
-    height: 40px;
   }
   .onboarding-ready-icon {
     height: 58px;
@@ -176,9 +164,6 @@
   }
   .auth-proof-icon {
     width: 34px;
-  }
-  .password-visibility {
-    width: 40px;
   }
   .onboarding-ready-icon {
     width: 58px;
@@ -230,14 +215,10 @@
   .onboarding-step-icon {
     flex: 0 0 28px;
   }
-  .password-visibility {
-    transform: translateY(-50%);
-  }
   .auth-spinner {
     animation: 0.75s linear infinite auth-spin;
   }
-  .auth-text-button,
-  .password-visibility {
+  .auth-text-button {
     cursor: pointer;
   }
   .auth-main {
@@ -270,8 +251,7 @@
   .login-page,
   .onboarding-step-icon,
   .onboarding-ready-icon,
-  .auth-proof-icon,
-  .password-visibility {
+  .auth-proof-icon {
     place-items: center;
   }
   .onboarding-actions,
@@ -342,8 +322,7 @@
   .auth-visual {
     overflow: hidden;
   }
-  .onboarding-step-icon,
-  .password-visibility {
+  .onboarding-step-icon {
     border-radius: 8px;
   }
   .auth-proof-icon {
@@ -496,9 +475,6 @@
   .auth-shell {
     color: #183440;
   }
-  .password-visibility {
-    color: #748582;
-  }
   .onboarding-topline {
     color: #829199;
   }
@@ -581,8 +557,7 @@
       linear-gradient(160deg, #102a36 0%, #0b202a 100%);
   }
   .reset-back,
-  .auth-text-button,
-  .password-visibility {
+  .auth-text-button {
     background: 0 0;
   }
   .onboarding-ready-icon {
@@ -595,8 +570,7 @@
     border-top: 1px solid #e8edeb;
   }
   .reset-back,
-  .auth-text-button,
-  .password-visibility {
+  .auth-text-button {
     border: 0;
   }
   .onboarding-step-icon {
@@ -631,12 +605,6 @@
     text-decoration: none;
   }
   @media (hover: hover) {
-    .password-visibility:hover {
-      color: #748582;
-    }
-    .password-visibility:hover {
-      background: var(--brand-soft);
-    }
   }
   .auth-text-button:disabled {
     cursor: not-allowed;
@@ -1014,9 +982,6 @@
   }
   .login-card.auth-card-stack input {
     border-color: #dce5e3;
-  }
-  .password-input-wrap.auth-card-stack input {
-    padding-right: 48px;
   }
   .login-card.auth-card-stack input {
     color: #1d343c;
@@ -1496,9 +1461,6 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .password-visibility {
-      transition-duration: 1ms;
-    }
     .auth-spinner {
       animation-duration: 2s;
     }

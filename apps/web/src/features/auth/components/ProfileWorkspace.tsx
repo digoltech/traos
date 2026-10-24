@@ -1,8 +1,8 @@
 "use client";
+import { ValidatedForm } from "../../../ui/ValidatedForm";
 import { LocalizedValue } from "../../../i18n/LocalizedValue";
 import { getFormattingLocale } from "../../../i18n/format-client";
 import { Translate } from "../../../i18n/Translate";
-import { useTranslations } from "../../../i18n/LocaleProvider";
 
 import "../../../styles/profile.css";
 
@@ -26,6 +26,7 @@ import {
 import { PageHeader } from "../../../ui/PageHeader";
 import { SectionHeader } from "../../../ui/SectionHeader";
 import { Button } from "../../../ui/Button";
+import { Input } from "../../../ui/Input";
 
 type Notice = { section: string; error: boolean; text: string } | null;
 const empty = {
@@ -54,36 +55,6 @@ function fields(profile: ProfileDetails): Values {
     state: profile.agency?.state ?? "",
     country: profile.agency?.country ?? "",
   };
-}
-function Field({
-  label,
-  value,
-  onChange,
-  type = "text",
-  placeholder,
-  disabled = false,
-}: {
-  label: string;
-  value: string;
-  onChange?: (value: string) => void;
-  type?: string;
-  placeholder?: string;
-  disabled?: boolean;
-}) {
-  const t = useTranslations();
-  return (
-    <label className="profile-field">
-      <span>{t(label)}</span>
-      <input
-        type={type}
-        value={value}
-        onChange={(e) => onChange?.(e.target.value)}
-        placeholder={placeholder ? t(placeholder) : undefined}
-        disabled={disabled}
-        maxLength={160}
-      />
-    </label>
-  );
 }
 
 export function ProfileWorkspace({
@@ -301,26 +272,40 @@ export function ProfileWorkspace({
                     }
                   />
                 </header>
-                <form onSubmit={submitPersonal}>
+                <ValidatedForm onSubmit={submitPersonal}>
                   <div className="profile-grid two">
-                    <Field
+                    <Input
+                      containerClassName="profile-field"
                       label="First name"
+                      required
+                      minLength={2}
+                      maxLength={80}
                       value={values.firstName}
-                      onChange={change("firstName")}
+                      onChange={(event) =>
+                        change("firstName")(event.target.value)
+                      }
                     />
-                    <Field
+                    <Input
+                      containerClassName="profile-field"
                       label="Last name"
+                      required
+                      minLength={2}
+                      maxLength={80}
                       value={values.lastName}
-                      onChange={change("lastName")}
+                      onChange={(event) =>
+                        change("lastName")(event.target.value)
+                      }
                     />
-                    <Field
+                    <Input
+                      containerClassName="profile-field"
                       label="Mobile number"
                       type="tel"
                       value={values.phone}
-                      onChange={change("phone")}
+                      onChange={(event) => change("phone")(event.target.value)}
                       placeholder="Add a mobile number"
                     />
-                    <Field
+                    <Input
+                      containerClassName="profile-field"
                       label="Role · managed by administrator"
                       value={profile?.role.name ?? user?.roleName ?? ""}
                       disabled
@@ -339,7 +324,7 @@ export function ProfileWorkspace({
                       />
                     </Button>
                   </footer>
-                </form>
+                </ValidatedForm>
               </section>
             )}
             {profile?.agency && (!section || section === "agency") && (
@@ -364,60 +349,81 @@ export function ProfileWorkspace({
                     </p>
                   </div>
                 </header>
-                <form onSubmit={submitAgency}>
+                <ValidatedForm onSubmit={submitAgency}>
                   <div className="profile-grid two">
-                    <Field
+                    <Input
+                      containerClassName="profile-field"
                       label="Agency name"
+                      required
+                      minLength={2}
+                      maxLength={80}
                       value={values.agencyName}
-                      onChange={change("agencyName")}
+                      onChange={(event) =>
+                        change("agencyName")(event.target.value)
+                      }
                       disabled={!canEditAgency}
                     />
-                    <Field
+                    <Input
+                      containerClassName="profile-field"
                       label="Branch · managed in platform settings"
                       value={profile.branch?.name ?? "—"}
                       disabled
                     />
-                    <Field
+                    <Input
+                      containerClassName="profile-field"
                       label="Contact email"
                       type="email"
                       value={values.agencyEmail}
-                      onChange={change("agencyEmail")}
+                      onChange={(event) =>
+                        change("agencyEmail")(event.target.value)
+                      }
                       placeholder="agency@example.com"
                       disabled={!canEditAgency}
                     />
-                    <Field
+                    <Input
+                      containerClassName="profile-field"
                       label="Contact phone"
                       type="tel"
                       value={values.agencyPhone}
-                      onChange={change("agencyPhone")}
+                      onChange={(event) =>
+                        change("agencyPhone")(event.target.value)
+                      }
                       disabled={!canEditAgency}
                     />
                   </div>
                   <div className="profile-grid">
-                    <Field
+                    <Input
+                      containerClassName="profile-field"
                       label="Business address"
                       value={values.address}
-                      onChange={change("address")}
+                      onChange={(event) =>
+                        change("address")(event.target.value)
+                      }
                       disabled={!canEditAgency}
                     />
                   </div>
                   <div className="profile-grid three">
-                    <Field
+                    <Input
+                      containerClassName="profile-field"
                       label="City"
                       value={values.city}
-                      onChange={change("city")}
+                      onChange={(event) => change("city")(event.target.value)}
                       disabled={!canEditAgency}
                     />
-                    <Field
+                    <Input
+                      containerClassName="profile-field"
                       label="State"
                       value={values.state}
-                      onChange={change("state")}
+                      onChange={(event) => change("state")(event.target.value)}
                       disabled={!canEditAgency}
                     />
-                    <Field
+                    <Input
+                      containerClassName="profile-field"
                       label="Country"
                       value={values.country}
-                      onChange={change("country")}
+                      onChange={(event) =>
+                        change("country")(event.target.value)
+                      }
                       disabled={!canEditAgency}
                     />
                   </div>
@@ -444,7 +450,7 @@ export function ProfileWorkspace({
                       </span>
                     )}
                   </footer>
-                </form>
+                </ValidatedForm>
               </section>
             )}
             {(!section || section === "security") && (
@@ -497,20 +503,26 @@ export function ProfileWorkspace({
                     <strong>{profile.pendingEmail}</strong>
                   </p>
                 )}
-                <form onSubmit={submitEmail}>
+                <ValidatedForm onSubmit={submitEmail}>
                   <div className="profile-grid two">
-                    <Field
+                    <Input
+                      containerClassName="profile-field"
                       label="New email address"
+                      required
+                      autoComplete="email"
                       type="email"
                       value={nextEmail}
-                      onChange={setNextEmail}
+                      onChange={(event) => setNextEmail(event.target.value)}
                       placeholder="new@example.com"
                     />
-                    <Field
+                    <Input
+                      containerClassName="profile-field"
                       label="Current password"
+                      required
+                      autoComplete="current-password"
                       type="password"
                       value={password}
-                      onChange={setPassword}
+                      onChange={(event) => setPassword(event.target.value)}
                       placeholder="Confirm your password"
                     />
                   </div>
@@ -544,7 +556,7 @@ export function ProfileWorkspace({
                       />
                     </Button>
                   </footer>
-                </form>
+                </ValidatedForm>
               </section>
             )}
             <p className="profile-member-since">

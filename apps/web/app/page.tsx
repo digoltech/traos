@@ -1,8 +1,6 @@
 import Link from "next/link";
-import {
-  SetupJourney,
-  OperationShift,
-} from "../src/features/marketing/SetupJourney";
+import { SetupJourney } from "../src/features/marketing/SetupJourney";
+import { WhyTravelOS } from "../src/features/marketing/WhyTravelOS";
 import {
   OperationsExperience,
   ProductWorkspace,
@@ -87,7 +85,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="ops-shift ops-container" id="problem">
+      {/* Archived records overview section.
+<section className="ops-shift ops-container" id="problem">
         <div className="ops-section-head ops-head-inline" data-reveal>
           <div>
             <h2>
@@ -102,6 +101,8 @@ export default function HomePage() {
         </div>
         <OperationShift />
       </section>
+      */}
+      <WhyTravelOS />
 
       <section className="ops-workspace ops-container" id="workspace">
         <div className="ops-section-inner">

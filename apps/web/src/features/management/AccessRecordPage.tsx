@@ -1,4 +1,6 @@
 "use client";
+import { RequiredMark } from "../../ui/RequiredMark";
+import { ValidatedForm } from "../../ui/ValidatedForm";
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -376,11 +378,17 @@ export function AccessRecordPage({
             {t("You do not have permission to change this record.")}
           </div>
         ) : (
-          <form className="record-form" onSubmit={(event) => void save(event)}>
+          <ValidatedForm
+            className="record-form"
+            onSubmit={(event) => void save(event)}
+          >
             {kind === "member" && (
               <RecordSection title="Assigned role">
                 <label>
-                  {t("Role")}
+                  <span className="field-caption">
+                    {t("Role")}
+                    <RequiredMark required />
+                  </span>
                   <select
                     value={selectedRoleId}
                     required
@@ -606,7 +614,7 @@ export function AccessRecordPage({
                 {t("Save changes")}
               </Button>
             </div>
-          </form>
+          </ValidatedForm>
         ))
       )}
     </RecordPage>

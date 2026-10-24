@@ -1,4 +1,5 @@
 "use client";
+import { ValidatedForm } from "../../ui/ValidatedForm";
 import { useId, useState, type FormEvent } from "react";
 import { Search, Ticket } from "lucide-react";
 import Link from "next/link";
@@ -69,7 +70,7 @@ export function TicketLookup() {
           <p>{t("Search with a PNR, passenger email or phone number.")}</p>
         </div>
       </div>
-      <form onSubmit={search}>
+      <ValidatedForm onSubmit={search}>
         <label htmlFor={id}>{t("PNR, email or phone number")}</label>
         <div className="ticket-lookup-controls">
           <input
@@ -145,7 +146,7 @@ export function TicketLookup() {
             {t(error)}
           </p>
         )}
-      </form>
+      </ValidatedForm>
       {matches.length > 0 && (
         <div className="ticket-search-results" aria-live="polite">
           <p>

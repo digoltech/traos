@@ -99,7 +99,11 @@ export default function ContactPage() {
               rows={6}
             />
           </label>
-          <button type="submit" disabled={status === "loading"}>
+          <button
+            className="ops-button"
+            type="submit"
+            disabled={status === "loading"}
+          >
             <Send size={17} />
             <LocalizedValue
               value={status === "loading" ? "Sending…" : "Send message"}

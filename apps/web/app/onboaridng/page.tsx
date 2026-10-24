@@ -42,6 +42,7 @@ export default function OnboardingPage() {
     phone: "",
   });
   const [error, setError] = useState("");
+  const [destination, setDestination] = useState("/billing");
   const [saving, setSaving] = useState(false);
   const [phase, setPhase] = useState<"form" | "loading" | "celebrate">("form");
   const [loadingStep, setLoadingStep] = useState(0);
@@ -59,7 +60,13 @@ export default function OnboardingPage() {
     setSaving(true);
     setError("");
     try {
-      await completeOnboarding(form);
+      const { user } = await completeOnboarding(form);
+      const nextPath = ["SETUP_REQUIRED", "RESTRICTED"].includes(
+        user.billingAccess ?? "",
+      )
+        ? "/billing"
+        : "/dashboard/home";
+      setDestination(nextPath);
       setPhase("loading");
       [700, 1500, 2300].forEach((delay, index) =>
         timers.current.push(
@@ -69,7 +76,7 @@ export default function OnboardingPage() {
       timers.current.push(window.setTimeout(() => setPhase("celebrate"), 3000));
       timers.current.push(
         window.setTimeout(() => {
-          router.replace("/dashboard/home");
+          router.replace(nextPath);
           router.refresh();
         }, 4900),
       );
@@ -166,7 +173,9 @@ export default function OnboardingPage() {
           <p>
             {t(
               phase === "celebrate"
-                ? "Your Digol TravelOS dashboard is ready. Let’s take a look."
+                ? destination === "/billing"
+                  ? "Your business setup is saved. Review your subscription to start your free month."
+                  : "Your Digol TravelOS dashboard is ready. Let’s take a look."
                 : "We’re putting the final pieces in place.",
             )}
           </p>
@@ -198,11 +207,18 @@ export default function OnboardingPage() {
             <button
               className="onboarding-dashboard-link"
               onClick={() => {
-                router.replace("/dashboard/home");
+                router.replace(destination);
                 router.refresh();
               }}
             >
-              <Translate text={"Open dashboard"} /> <ArrowRight size={16} />
+              <LocalizedValue
+                value={
+                  destination === "/billing"
+                    ? "Review subscription"
+                    : "Open dashboard"
+                }
+              />{" "}
+              <ArrowRight size={16} />
             </button>
           )}
         </main>
@@ -272,6 +288,7 @@ export default function OnboardingPage() {
                     />
                   </p>
                   <Input
+                    required
                     label="Business or agency name"
                     id="agencyName"
                     value={form.agencyName}
@@ -309,6 +326,7 @@ export default function OnboardingPage() {
                     />
                   </p>
                   <Input
+                    required
                     label="Main operating location"
                     id="branchName"
                     value={form.branchName}
@@ -372,7 +390,7 @@ export default function OnboardingPage() {
                   <p className={cn("muted")}>
                     <Translate
                       text={
-                        "Next, you can invite your team, register your fleet, and plan your first route from the dashboard."
+                        "Save your business details, then continue to your subscription review. Once activated, you can invite your team and plan your first route."
                       }
                     />
                   </p>

@@ -1,4 +1,6 @@
 "use client";
+import { RequiredMark } from "../../ui/RequiredMark";
+import { ValidatedForm } from "../../ui/ValidatedForm";
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -12,6 +14,7 @@ import {
 } from "../../ui/ConfirmationModal";
 import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
+import { PasswordControl } from "../../ui/PasswordControl";
 import {
   EditRecordLink,
   RecordFields,
@@ -757,7 +760,10 @@ export function EntityRecordPage({
           {t("You do not have permission to change this record.")}
         </div>
       ) : (
-        <form className="record-form" onSubmit={(event) => void save(event)}>
+        <ValidatedForm
+          className="record-form"
+          onSubmit={(event) => void save(event)}
+        >
           <RecordSection
             title="Record information"
             description="Fields marked with * are required."
@@ -767,7 +773,10 @@ export function EntityRecordPage({
                 resource !== "agencies" &&
                 resource !== "stops" && (
                   <label>
-                    {t("Agency")}
+                    <span className="field-caption">
+                      {t("Agency")}
+                      <RequiredMark required />
+                    </span>
                     <select
                       required
                       value={agencyId}
@@ -789,7 +798,14 @@ export function EntityRecordPage({
                   </label>
                 )}
               {editableFields.map((field) => (
-                <label key={field.key}>
+                <label
+                  key={field.key}
+                  htmlFor={
+                    field.type === "password"
+                      ? `record-${field.key}`
+                      : undefined
+                  }
+                >
                   <span>
                     {t(field.label)}
                     {field.required && (
@@ -799,6 +815,17 @@ export function EntityRecordPage({
                   {field.type === "textarea" ? (
                     <textarea
                       value={form[field.key] ?? ""}
+                      onChange={(event) =>
+                        update(field.key, event.target.value)
+                      }
+                    />
+                  ) : field.type === "password" ? (
+                    <PasswordControl
+                      id={`record-${field.key}`}
+                      value={form[field.key] ?? ""}
+                      required={field.required}
+                      minLength={field.minLength}
+                      autoComplete="new-password"
                       onChange={(event) =>
                         update(field.key, event.target.value)
                       }
@@ -819,9 +846,6 @@ export function EntityRecordPage({
                       onChange={(event) =>
                         update(field.key, event.target.value)
                       }
-                      autoComplete={
-                        field.type === "password" ? "new-password" : undefined
-                      }
                     />
                   )}
                   {field.help && (
@@ -831,8 +855,18 @@ export function EntityRecordPage({
               ))}
               {(resource === "agents" || resource === "drivers") && (
                 <label>
-                  {t("Branch")}
-                  {" *"}
+                  <span>
+                    {t("Branch")}
+                    <RequiredMark
+                      required={
+                        resource === "drivers" ||
+                        mode === "new" ||
+                        !record?.role ||
+                        record.role.isSystem ||
+                        record.role.scope === "BRANCH"
+                      }
+                    />
+                  </span>
                   <select
                     required={
                       resource === "drivers" ||
@@ -915,7 +949,7 @@ export function EntityRecordPage({
               {t(mode === "new" ? "Create record" : "Save changes")}
             </Button>
           </div>
-        </form>
+        </ValidatedForm>
       )}
     </RecordPage>
   );
@@ -946,7 +980,7 @@ function StopPoints({
         ))}
       </div>
       {canEdit && (
-        <form
+        <ValidatedForm
           className="record-form"
           onSubmit={(event) => {
             event.preventDefault();
@@ -998,7 +1032,7 @@ function StopPoints({
           <Button type="submit" loading={busy}>
             {t("Configure point")}
           </Button>
-        </form>
+        </ValidatedForm>
       )}
       {message && <p role="status">{t(message)}</p>}
     </RecordSection>
