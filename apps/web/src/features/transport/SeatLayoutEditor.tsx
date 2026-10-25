@@ -222,6 +222,7 @@ export function SeatLayoutEditor({
             </div>
             <div
               className={cn("seat-grid")}
+              data-columns={value.columns}
               style={{
                 gridTemplateColumns:
                   value.columns === 4

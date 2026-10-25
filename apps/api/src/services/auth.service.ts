@@ -116,18 +116,36 @@ export async function findUserById(id: string) {
   });
 }
 
-export async function createSession(user: AuthContext) {
+export async function createSession(
+  user: AuthContext,
+  adminMfa = false,
+  recentAuthenticator = true,
+  client: Pick<Prisma.TransactionClient, "session"> = prisma,
+  verifiedPasswordAt = new Date(),
+) {
+  if (user.role === "SUPER_ADMIN" && !adminMfa)
+    throw new Error("Admin MFA is required");
+  if (adminMfa && user.role !== "SUPER_ADMIN")
+    throw new Error("Invalid admin role");
   const sessionId = randomBytes(32).toString("hex");
-  const ttlSeconds = user.role === "SUPER_ADMIN" ? 8 * 3600 : 24 * 3600;
-  await prisma.session.create({
+  const ttlSeconds = adminMfa ? 4 * 3600 : 24 * 3600;
+  await client.session.create({
     data: {
       userId: user.userId,
       tokenHash: hashToken(sessionId),
+      realm: adminMfa ? "ADMIN" : "CUSTOMER",
+      mfaVerifiedAt: adminMfa ? new Date() : null,
+      reauthenticatedAt:
+        adminMfa && recentAuthenticator ? verifiedPasswordAt : null,
       expiresAt: new Date(Date.now() + ttlSeconds * 1000),
     },
   });
-  return new SignJWT({ type: "session" })
+  return new SignJWT({
+    type: "session",
+    realm: adminMfa ? "ADMIN" : "CUSTOMER",
+  })
     .setProtectedHeader({ alg: "HS256" })
+    .setAudience(adminMfa ? "travelos-admin" : "travelos-customer")
     .setSubject(user.userId)
     .setJti(sessionId)
     .setIssuedAt()
@@ -135,10 +153,17 @@ export async function createSession(user: AuthContext) {
     .sign(secret);
 }
 
-export async function verifySession(token: string) {
-  const { payload } = await jwtVerify(token, secret, { algorithms: ["HS256"] });
+export async function verifySession(
+  token: string,
+  realm: "CUSTOMER" | "ADMIN" = "CUSTOMER",
+) {
+  const { payload } = await jwtVerify(token, secret, {
+    algorithms: ["HS256"],
+    ...(realm === "ADMIN" ? { audience: "travelos-admin" } : {}),
+  });
   if (
     payload.type !== "session" ||
+    (payload.realm ?? "CUSTOMER") !== realm ||
     typeof payload.sub !== "string" ||
     typeof payload.jti !== "string"
   )
@@ -146,6 +171,13 @@ export async function verifySession(token: string) {
   const session = await prisma.session.findUnique({
     where: {
       tokenHash: hashToken(payload.jti),
+      realm,
+      ...(realm === "ADMIN"
+        ? {
+            mfaVerifiedAt: { not: null },
+            lastSeenAt: { gt: new Date(Date.now() - 15 * 60 * 1000) },
+          }
+        : {}),
       userId: payload.sub,
       revokedAt: null,
       expiresAt: { gt: new Date() },
@@ -166,6 +198,22 @@ export async function verifySession(token: string) {
   });
   if (!sessionIsActive(session, payload.sub)) return null;
   const user = session!.user;
+  if ((realm === "ADMIN") !== (user.role.code === "SUPER_ADMIN")) return null;
+  if (realm === "ADMIN" && (!user.emailVerifiedAt || user.status !== "ACTIVE"))
+    return null;
+  if (realm === "ADMIN") {
+    const touched = await prisma.session.updateMany({
+      where: {
+        id: session!.id,
+        realm,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+        lastSeenAt: { gt: new Date(Date.now() - 15 * 60 * 1000) },
+      },
+      data: { lastSeenAt: new Date() },
+    });
+    if (touched.count !== 1) return null;
+  }
   // Standard-role permissions come from the shared contract. Custom roles still
   // read their current assignments from Postgres on each request.
   const permissions = standardRolePermissions[user.role.code]
@@ -476,12 +524,21 @@ function randomOtp() {
   return String(randomInt(100000, 1000000));
 }
 
-export async function requestPasswordReset(email: string) {
+export async function requestPasswordReset(
+  email: string,
+  purpose = "CUSTOMER",
+) {
   const normalizedEmail = email.toLowerCase().trim();
   const user = await prisma.user.findUnique({
     where: { email: normalizedEmail },
+    include: { role: true },
   });
-  if (!user || user.status !== "ACTIVE") return;
+  if (
+    !user ||
+    user.status !== "ACTIVE" ||
+    (user.role.code === "SUPER_ADMIN") !== (purpose === "ADMIN")
+  )
+    return;
   await prisma.passwordResetOtp.deleteMany({
     where: { userId: user.id, usedAt: null },
   });
@@ -490,22 +547,34 @@ export async function requestPasswordReset(email: string) {
     data: {
       userId: user.id,
       email: normalizedEmail,
+      purpose,
       codeHash: await hashPassword(otp),
       expiresAt: new Date(Date.now() + 10 * 60 * 1000),
     },
   });
   try {
-    await sendPasswordResetOtp(normalizedEmail, otp);
+    await sendPasswordResetOtp(normalizedEmail, otp, purpose === "ADMIN");
   } catch (error) {
     await prisma.passwordResetOtp.delete({ where: { id: record.id } });
     throw error;
   }
 }
 
-export async function verifyPasswordResetOtp(email: string, otp: string) {
+export async function verifyPasswordResetOtp(
+  email: string,
+  otp: string,
+  purpose = "CUSTOMER",
+) {
   const record = await prisma.passwordResetOtp.findFirst({
     where: {
       email: email.toLowerCase().trim(),
+      purpose,
+      user: {
+        status: "ACTIVE",
+        role: {
+          code: purpose === "ADMIN" ? "SUPER_ADMIN" : { not: "SUPER_ADMIN" },
+        },
+      },
       usedAt: null,
       expiresAt: { gt: new Date() },
     },
@@ -539,18 +608,35 @@ export async function resetPassword(
   email: string,
   otp: string,
   password: string,
+  purpose = "CUSTOMER",
 ) {
   const normalizedEmail = email.toLowerCase().trim();
   const record = await prisma.passwordResetOtp.findFirst({
     where: {
       email: normalizedEmail,
+      purpose,
+      user: {
+        status: "ACTIVE",
+        role: {
+          code: purpose === "ADMIN" ? "SUPER_ADMIN" : { not: "SUPER_ADMIN" },
+        },
+      },
       usedAt: null,
       verifiedAt: { not: null },
       expiresAt: { gt: new Date() },
     },
     orderBy: { createdAt: "desc" },
   });
-  if (!record || !(await verifyPassword(otp, record.codeHash))) {
+  if (
+    !record ||
+    record.attempts >= 5 ||
+    !(await verifyPassword(otp, record.codeHash))
+  ) {
+    if (record)
+      await prisma.passwordResetOtp.updateMany({
+        where: { id: record.id },
+        data: { attempts: { increment: 1 } },
+      });
     const error = new Error(
       "Verify the reset code before choosing a new password",
     ) as Error & { statusCode?: number; code?: string };
@@ -558,18 +644,35 @@ export async function resetPassword(
     error.code = "RESET_NOT_VERIFIED";
     throw error;
   }
-  await prisma.$transaction([
-    prisma.user.update({
-      where: { id: record.userId },
-      data: { passwordHash: await hashPassword(password) },
-    }),
-    prisma.passwordResetOtp.update({
-      where: { id: record.id },
+  const passwordHash = await hashPassword(password);
+  await prisma.$transaction(async (tx) => {
+    const claimed = await tx.passwordResetOtp.updateMany({
+      where: {
+        id: record.id,
+        usedAt: null,
+        verifiedAt: { not: null },
+        attempts: { lt: 5 },
+        expiresAt: { gt: new Date() },
+      },
       data: { usedAt: new Date() },
-    }),
-    prisma.session.updateMany({
+    });
+    if (claimed.count !== 1)
+      throw Object.assign(new Error("Reset code is invalid or expired"), {
+        statusCode: 400,
+        code: "INVALID_OTP",
+      });
+    await tx.user.update({
+      where: { id: record.userId },
+      data: { passwordHash },
+    });
+    await tx.session.updateMany({
       where: { userId: record.userId, revokedAt: null },
       data: { revokedAt: new Date() },
-    }),
-  ]);
+    });
+    if (purpose === "ADMIN")
+      await tx.adminChallenge.updateMany({
+        where: { userId: record.userId, consumedAt: null },
+        data: { consumedAt: new Date() },
+      });
+  });
 }

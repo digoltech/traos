@@ -76,10 +76,33 @@ export function PlatformOverview({
             place.
           </span>
         </div>
-        <Link className="button button-primary" href="/platform/agencies">
+        <Link
+          className="button button-primary"
+          href="/super-admin/dashboard/agencies"
+        >
           Manage agencies <ArrowRight size={17} />
         </Link>
       </div>
+      <nav className="admin-settings-tabs" aria-label="Admin shortcuts">
+        <Link
+          className="button button-secondary"
+          href="/super-admin/dashboard/billing"
+        >
+          Subscriptions
+        </Link>
+        <Link
+          className="button button-secondary"
+          href="/super-admin/dashboard/service-status#jobs"
+        >
+          Failed jobs
+        </Link>
+        <Link
+          className="button button-secondary"
+          href="/super-admin/dashboard/service-status#security-history"
+        >
+          Security history
+        </Link>
+      </nav>
       <section className="platform-metrics" aria-label="Platform metrics">
         {metrics.map((metric) => (
           <article key={metric.label} className="platform-metric">
@@ -100,14 +123,17 @@ export function PlatformOverview({
             <p>RECENT ACCOUNTS</p>
             <h2>Agencies</h2>
           </div>
-          <Link href="/platform/agencies">
+          <Link href="/super-admin/dashboard/agencies">
             View all <ArrowRight size={15} />
           </Link>
         </div>
         {agencies.length ? (
           <div className="platform-agency-list">
             {agencies.map((agency) => (
-              <Link key={agency.id} href={`/platform/agencies/${agency.id}`}>
+              <Link
+                key={agency.id}
+                href={`/super-admin/dashboard/agencies/${agency.id}`}
+              >
                 <span className="platform-agency-mark">
                   {agency.name.slice(0, 2).toUpperCase()}
                 </span>

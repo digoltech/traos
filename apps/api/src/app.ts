@@ -24,7 +24,10 @@ import { auditPlatformMutation } from "./middleware/security-audit.js";
 import { privacyRouter } from "./routes/privacy.routes.js";
 import { platformReportsRouter } from "./routes/platform-reports.routes.js";
 
+import { adminAuthRouter } from "./routes/admin-auth.routes.js";
+
 export const app = express();
+export default app;
 
 app.disable("x-powered-by");
 app.set("trust proxy", "loopback");
@@ -32,6 +35,7 @@ app.use(helmet());
 app.use(cors({ origin: environment.WEB_URL, credentials: true }));
 app.use((_request, response, next) => {
   response.setHeader("Cache-Control", "no-store");
+  response.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
   next();
 });
 app.post(
@@ -60,6 +64,7 @@ app.use((request, response, next) => {
   next();
 });
 app.use("/api/health", healthRouter);
+app.use("/api/super-admin/auth", adminAuthRouter);
 app.use("/api", billingRouter);
 app.use("/api/notifications/push", pushRouter);
 app.use("/api", privacyRouter);

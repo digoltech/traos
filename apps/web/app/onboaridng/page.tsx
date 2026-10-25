@@ -17,6 +17,10 @@ import {
   Sparkles,
 } from "lucide-react";
 import { completeOnboarding } from "../../src/features/auth/services/api-client";
+import { StepProgress } from "../../src/ui/StepProgress";
+import { FormError } from "../../src/ui/FormError";
+import { ValidatedForm } from "../../src/ui/ValidatedForm";
+import { useStepFocus } from "../../src/ui/useStepFocus";
 import { Button } from "../../src/ui/Button";
 import { Card } from "../../src/ui/Card";
 import { Input } from "../../src/ui/Input";
@@ -36,6 +40,7 @@ export default function OnboardingPage() {
   const t = useTranslations();
   const router = useRouter();
   const [step, setStep] = useState(0);
+  const panelRef = useStepFocus(step);
   const [form, setForm] = useState<FormState>({
     agencyName: "",
     branchName: "",
@@ -53,10 +58,13 @@ export default function OnboardingPage() {
     },
     [],
   );
-  const update = (key: keyof FormState, value: string) =>
+  const update = (key: keyof FormState, value: string) => {
+    setError("");
     setForm((current) => ({ ...current, [key]: value }));
+  };
 
   async function finish() {
+    if (saving) return;
     setSaving(true);
     setError("");
     try {
@@ -113,6 +121,7 @@ export default function OnboardingPage() {
     else void finish();
   }
   function skipOptionalStep() {
+    setForm((current) => ({ ...current, phone: "" }));
     setError("");
     setStep((value) => value + 1);
   }
@@ -243,220 +252,226 @@ export default function OnboardingPage() {
             className={cn("onboarding-main")}
             aria-label="Business setup"
           >
+            <StepProgress
+              steps={steps.map((item) => ({
+                title: item.label,
+                description: item.detail,
+              }))}
+              current={step}
+              label="Business setup steps"
+              busy={saving}
+              onStepChange={(index) => {
+                setError("");
+                setStep(index);
+              }}
+            />
             <div
-              className={cn("onboarding-progress onboarding-progress-modern")}
-              aria-label="Setup progress"
+              ref={panelRef}
+              className="step-form-panel onboarding-form-panel"
             >
-              {steps.map((item, index) => {
-                const Icon = item.icon;
-                const isComplete = index < step;
-                const isCurrent = index === step;
-                return (
-                  <div
-                    className={cn(
-                      `onboarding-step ${isCurrent ? "current" : ""} ${isComplete ? "complete" : ""}`,
+              <Card className={cn("onboarding-card")}>
+                <ValidatedForm
+                  key={step}
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    next();
+                  }}
+                >
+                  <FormError message={error} />
+                  {step === 0 && (
+                    <>
+                      <p className={cn("eyebrow")}>
+                        <Translate text={"Step 1 · Required"} />
+                      </p>
+                      <h2>
+                        <Translate
+                          text={"Tell us about your travel business"}
+                        />
+                      </h2>
+                      <p className={cn("muted")}>
+                        <Translate
+                          text={
+                            "This name will appear in team access and operations views."
+                          }
+                        />
+                      </p>
+                      <Input
+                        required
+                        label="Business or agency name"
+                        id="agencyName"
+                        minLength={2}
+                        value={form.agencyName}
+                        onChange={(event) =>
+                          update("agencyName", event.target.value)
+                        }
+                        placeholder="Your travel business"
+                        autoFocus
+                      />
+                      <div className={cn("onboarding-tip")}>
+                        <Building2 size={17} />
+                        <span>
+                          <Translate
+                            text={
+                              "Use the name customers recognize on bookings and invoices."
+                            }
+                          />
+                        </span>
+                      </div>
+                    </>
+                  )}
+                  {step === 1 && (
+                    <>
+                      <p className={cn("eyebrow")}>
+                        <Translate text={"Step 2 · Required"} />
+                      </p>
+                      <h2>
+                        <Translate text={"Where does your operation start?"} />
+                      </h2>
+                      <p className={cn("muted")}>
+                        <Translate
+                          text={
+                            "Add your first office, depot, or branch. You can add more locations later."
+                          }
+                        />
+                      </p>
+                      <Input
+                        required
+                        label="Main operating location"
+                        id="branchName"
+                        minLength={2}
+                        value={form.branchName}
+                        onChange={(event) =>
+                          update("branchName", event.target.value)
+                        }
+                        placeholder="Ahmedabad Main Office"
+                        autoFocus
+                      />
+                      <div className={cn("onboarding-tip")}>
+                        <MapPin size={17} />
+                        <span>
+                          <Translate
+                            text={
+                              "This becomes your default location for future routes and trips."
+                            }
+                          />
+                        </span>
+                      </div>
+                    </>
+                  )}
+                  {step === 2 && (
+                    <>
+                      <p className={cn("eyebrow")}>
+                        <Translate text={"Step 3 · Optional"} />
+                      </p>
+                      <h2>
+                        <Translate text={"Add a business contact number"} />
+                      </h2>
+                      <p className={cn("muted")}>
+                        <Translate
+                          text={
+                            "Helpful for branch coordination and customer communication, but you can safely add it later in Settings."
+                          }
+                        />
+                      </p>
+                      <Input
+                        label="Phone number"
+                        id="phone"
+                        type="tel"
+                        value={form.phone}
+                        onChange={(event) =>
+                          update("phone", event.target.value)
+                        }
+                        placeholder="+91 00000 00000"
+                        autoFocus
+                      />
+                    </>
+                  )}
+                  {step === 3 && (
+                    <div className={cn("onboarding-ready")}>
+                      <div className={cn("onboarding-ready-icon")}>
+                        <CurrentIcon size={24} />
+                      </div>
+                      <p className={cn("eyebrow")}>
+                        <Translate text={"You are ready to go"} />
+                      </p>
+                      <h2>
+                        <Translate
+                          text={"Your business is ready for its first journey."}
+                        />
+                      </h2>
+                      <p className={cn("muted")}>
+                        <Translate
+                          text={
+                            "Save your business details, then continue to your subscription review. Once activated, you can invite your team and plan your first route."
+                          }
+                        />
+                      </p>
+                      <div className={cn("onboarding-summary")}>
+                        <div>
+                          <span>
+                            <Translate text={"Business"} />
+                          </span>
+                          <strong>{form.agencyName}</strong>
+                        </div>
+                        <div>
+                          <span>
+                            <Translate text={"Operating base"} />
+                          </span>
+                          <strong>{form.branchName}</strong>
+                        </div>
+                        <div>
+                          <span>
+                            <Translate text={"Contact"} />
+                          </span>
+                          <strong>{form.phone || "Add later"}</strong>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  <div className={cn("onboarding-actions")}>
+                    {step > 0 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        disabled={saving}
+                        onClick={() => {
+                          setError("");
+                          setStep((value) => value - 1);
+                        }}
+                      >
+                        <Translate text={"Back"} />
+                      </Button>
                     )}
-                    key={item.label}
-                    aria-current={isCurrent ? "step" : undefined}
-                  >
-                    <span className={cn("onboarding-step-icon")}>
-                      {isComplete ? <Check size={15} /> : <Icon size={15} />}
-                    </span>
-                    <span>
-                      <strong>{t(item.label)}</strong>
-                      <small>{t(item.detail)}</small>
-                    </span>
+                    {step === 2 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        disabled={saving}
+                        onClick={skipOptionalStep}
+                      >
+                        <Translate text={"Skip for now"} />
+                      </Button>
+                    )}
+                    <Button
+                      type="submit"
+                      loading={saving}
+                      loadingLabel="Saving setup…"
+                    >
+                      <LocalizedValue
+                        value={
+                          saving
+                            ? "Saving…"
+                            : step === steps.length - 1
+                              ? "Finish setup"
+                              : "Continue"
+                        }
+                      />
+                      {!saving && <ArrowRight size={16} />}
+                    </Button>
                   </div>
-                );
-              })}
+                </ValidatedForm>
+              </Card>
             </div>
-
-            <Card className={cn("onboarding-card")}>
-              {step === 0 && (
-                <>
-                  <p className={cn("eyebrow")}>
-                    <Translate text={"Step 1 · Required"} />
-                  </p>
-                  <h2>
-                    <Translate text={"Tell us about your travel business"} />
-                  </h2>
-                  <p className={cn("muted")}>
-                    <Translate
-                      text={
-                        "This name will appear in team access and operations views."
-                      }
-                    />
-                  </p>
-                  <Input
-                    required
-                    label="Business or agency name"
-                    id="agencyName"
-                    value={form.agencyName}
-                    onChange={(event) =>
-                      update("agencyName", event.target.value)
-                    }
-                    placeholder="Your travel business"
-                    autoFocus
-                  />
-                  <div className={cn("onboarding-tip")}>
-                    <Building2 size={17} />
-                    <span>
-                      <Translate
-                        text={
-                          "Use the name customers recognize on bookings and invoices."
-                        }
-                      />
-                    </span>
-                  </div>
-                </>
-              )}
-              {step === 1 && (
-                <>
-                  <p className={cn("eyebrow")}>
-                    <Translate text={"Step 2 · Required"} />
-                  </p>
-                  <h2>
-                    <Translate text={"Where does your operation start?"} />
-                  </h2>
-                  <p className={cn("muted")}>
-                    <Translate
-                      text={
-                        "Add your first office, depot, or branch. You can add more locations later."
-                      }
-                    />
-                  </p>
-                  <Input
-                    required
-                    label="Main operating location"
-                    id="branchName"
-                    value={form.branchName}
-                    onChange={(event) =>
-                      update("branchName", event.target.value)
-                    }
-                    placeholder="Colombo Main Office"
-                    autoFocus
-                  />
-                  <div className={cn("onboarding-tip")}>
-                    <MapPin size={17} />
-                    <span>
-                      <Translate
-                        text={
-                          "This becomes your default location for future routes and trips."
-                        }
-                      />
-                    </span>
-                  </div>
-                </>
-              )}
-              {step === 2 && (
-                <>
-                  <p className={cn("eyebrow")}>
-                    <Translate text={"Step 3 · Optional"} />
-                  </p>
-                  <h2>
-                    <Translate text={"Add a business contact number"} />
-                  </h2>
-                  <p className={cn("muted")}>
-                    <Translate
-                      text={
-                        "Helpful for branch coordination and customer communication, but you can safely add it later in Settings."
-                      }
-                    />
-                  </p>
-                  <Input
-                    label="Phone number"
-                    id="phone"
-                    type="tel"
-                    value={form.phone}
-                    onChange={(event) => update("phone", event.target.value)}
-                    placeholder="+91 00000 00000"
-                    autoFocus
-                  />
-                </>
-              )}
-              {step === 3 && (
-                <div className={cn("onboarding-ready")}>
-                  <div className={cn("onboarding-ready-icon")}>
-                    <CurrentIcon size={24} />
-                  </div>
-                  <p className={cn("eyebrow")}>
-                    <Translate text={"You are ready to go"} />
-                  </p>
-                  <h2>
-                    <Translate
-                      text={"Your business is ready for its first journey."}
-                    />
-                  </h2>
-                  <p className={cn("muted")}>
-                    <Translate
-                      text={
-                        "Save your business details, then continue to your subscription review. Once activated, you can invite your team and plan your first route."
-                      }
-                    />
-                  </p>
-                  <div className={cn("onboarding-summary")}>
-                    <div>
-                      <span>
-                        <Translate text={"Business"} />
-                      </span>
-                      <strong>{form.agencyName}</strong>
-                    </div>
-                    <div>
-                      <span>
-                        <Translate text={"Operating base"} />
-                      </span>
-                      <strong>{form.branchName}</strong>
-                    </div>
-                    <div>
-                      <span>
-                        <Translate text={"Contact"} />
-                      </span>
-                      <strong>{form.phone || "Add later"}</strong>
-                    </div>
-                  </div>
-                </div>
-              )}
-              {error && (
-                <p className={cn("form-error")} role="alert">
-                  {error}
-                </p>
-              )}
-              <div className={cn("onboarding-actions")}>
-                {step > 0 && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => {
-                      setError("");
-                      setStep((value) => value - 1);
-                    }}
-                  >
-                    <Translate text={"Back"} />
-                  </Button>
-                )}
-                {step === 2 && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={skipOptionalStep}
-                  >
-                    <Translate text={"Skip for now"} />
-                  </Button>
-                )}
-                <Button type="button" onClick={next} disabled={saving}>
-                  <LocalizedValue
-                    value={
-                      saving
-                        ? "Saving…"
-                        : step === steps.length - 1
-                          ? "Finish setup"
-                          : "Continue"
-                    }
-                  />
-                  {!saving && <ArrowRight size={16} />}
-                </Button>
-              </div>
-            </Card>
             <p className={cn("onboarding-footer-note")}>
               <Translate
                 text={"You can update these details later in Settings."}

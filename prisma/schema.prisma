@@ -244,6 +244,10 @@ model Agency {
 }
 
 model Session {
+  realm String @default("CUSTOMER")
+  lastSeenAt DateTime @default(now())
+  mfaVerifiedAt DateTime?
+  reauthenticatedAt DateTime?
   id        String    @id @default(cuid())
   userId    String
   tokenHash String    @unique
@@ -477,7 +481,7 @@ model Trip {
   tripCode      String
   travelDate    DateTime   @db.Date
   departureTime DateTime
-  arrivalTime   DateTime
+  arrivalTime   DateTime?
   status        TripStatus @default(SCHEDULED)
   fare          Decimal    @default(0) @db.Decimal(10, 2)
   createdAt     DateTime   @default(now())
@@ -531,6 +535,7 @@ model TourHold {
 }
 
 model PasswordResetOtp {
+  purpose String @default("CUSTOMER")
   id         String    @id @default(cuid())
   userId     String
   email      String
@@ -1069,4 +1074,43 @@ model BillingJob {
   lastError   String?
   createdAt   DateTime @default(now())
   @@index([completedAt, runAt, lockedUntil])
+}
+
+// Admin security state is deliberately separate from customer credentials.
+model AdminCredential {
+  userId String @id
+  encryptedSecret String
+  lastUsedStep BigInt @default(0)
+  recoveryHashes String[]
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+model AdminChallenge {
+  passwordVersion String
+  tokenHash String @id
+  userId String
+  purpose String
+  encryptedSecret String?
+  credentialVersion Int?
+  attempts Int @default(0)
+  expiresAt DateTime
+  consumedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([userId, expiresAt])
+}
+model AdminRateLimit {
+  key String @id
+  count Int @default(1)
+  expiresAt DateTime
+  @@index([expiresAt])
+}
+model AdminAuthEvent {
+  id String @id @default(cuid())
+  userId String?
+  action String
+  identifierHash String?
+  createdAt DateTime @default(now())
+  @@index([createdAt])
+  @@index([userId, createdAt])
 }

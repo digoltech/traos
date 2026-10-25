@@ -42,3 +42,23 @@ export function clearAuthCookie(response: Response) {
     `${AUTH_COOKIE}=; ${cookieAttributes(environment.NODE_ENV === "production")}; Max-Age=0`,
   );
 }
+
+export const ADMIN_COOKIE = "aone_admin_session";
+export const ADMIN_CHALLENGE_COOKIE = "aone_admin_challenge";
+export function setAdminCookie(
+  response: Response,
+  name: string,
+  token: string,
+  seconds: number,
+) {
+  response.append(
+    "Set-Cookie",
+    name +
+      "=" +
+      encodeURIComponent(token) +
+      "; Path=/; HttpOnly; SameSite=Strict" +
+      (environment.NODE_ENV === "production" ? "; Secure" : "") +
+      "; Max-Age=" +
+      seconds,
+  );
+}

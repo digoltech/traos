@@ -41,6 +41,7 @@ type DataTableProps<T> = {
   data: T[];
   columns: TableColumn<T>[];
   rowKey: (row: T) => string | number;
+  rowClassName?: (row: T) => string | undefined;
   /** For complex existing rows; otherwise provide a render function on each column. */
   renderRow?: (row: T) => ReactNode;
   title: string;
@@ -66,6 +67,7 @@ export function DataTable<T>({
   data,
   columns,
   rowKey,
+  rowClassName,
   renderRow,
   title,
   searchPlaceholder = "Search records",
@@ -411,7 +413,7 @@ export function DataTable<T>({
                 renderRow ? (
                   renderRow(row)
                 ) : (
-                  <tr key={rowKey(row)}>
+                  <tr key={rowKey(row)} className={rowClassName?.(row)}>
                     {columns.map((column) => (
                       <td key={column.id}>{column.render?.(row)}</td>
                     ))}

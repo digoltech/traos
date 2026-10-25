@@ -19,6 +19,7 @@ export type SecurityRoute = {
 
 const mounts: Record<string, string> = {
   "auth.routes.ts": "/api/auth",
+  "admin-auth.routes.ts": "/api/super-admin/auth",
   "billing.routes.ts": "/api",
   "booking.routes.ts": "/api",
   "bulk.routes.ts": "/api",
@@ -38,6 +39,11 @@ const mounts: Record<string, string> = {
 };
 
 const publicRoutes = new Set([
+  "POST /api/super-admin/auth/login",
+  "POST /api/super-admin/auth/mfa/verify",
+  "POST /api/super-admin/auth/forgot-password",
+  "POST /api/super-admin/auth/forgot-password/verify",
+  "POST /api/super-admin/auth/forgot-password/reset",
   "GET /api/health",
   "GET /api/health/live",
   "GET /api/billing/plans",
@@ -80,7 +86,9 @@ function classify(
   const authorization =
     access === "public"
       ? "none"
-      : path.startsWith("/api/admin/") || path.startsWith("/api/platform/")
+      : path.startsWith("/api/super-admin/") ||
+          path.startsWith("/api/admin/") ||
+          path.startsWith("/api/platform/")
         ? "platform"
         : path.startsWith("/api/billing/") ||
             path === "/api/billing" ||
@@ -107,7 +115,10 @@ function classify(
           ? "public"
           : "operations";
   let rateLimit = "general:300/5m";
-  if (path === "/api/webhooks/razorpay")
+  if (path.startsWith("/api/super-admin/auth/"))
+    rateLimit =
+      "persistent-admin:60/ip/15m; login:5/account+10/ip/15m; mfa:5/challenge+10/account/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m";
+  else if (path === "/api/webhooks/razorpay")
     rateLimit = "webhook:120/1m + nginx-api";
   else if (path === "/api/auth/login")
     rateLimit = "general + login-ip:20/15m + login-account:10/15m";
@@ -244,7 +255,7 @@ export function discoverSecurityRoutes() {
       args
         .map((arg) => arg.getText(source).replace(/\s+/g, " "))
         .filter((text) =>
-          /^(authenticate|requireRole\(|requirePermission\(|requireTenantAccess\(|rateLimit\(|\.?\.?\.?\w+Limit)/.test(
+          /^(authenticate|requireRole\(|requirePermission\(|requireTenantAccess\(|adminLimit\(|rateLimit\(|\.?\.?\.?\w+Limit)/.test(
             text,
           ),
         );

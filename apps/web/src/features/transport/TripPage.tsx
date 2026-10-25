@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus, Save } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { TripWizard } from "./TripWizard";
+import { isPastTrip } from "./trip-timing";
 import { EditRecordLink } from "../../ui/RecordPage";
 import {
   useConfirmation,
@@ -316,7 +317,8 @@ export function TripPage({
     void getTrip(tripId)
       .then((trip) => {
         if (!active) return;
-        const localDate = (value: string) => {
+        const localDate = (value: string | null) => {
+          if (!value) return "";
           const date = new Date(value);
           date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
           return date.toISOString().slice(0, 16);
@@ -375,9 +377,7 @@ export function TripPage({
               />
             }
             title={
-              <LocalizedValue
-                value={editingId ? "Edit trip" : "Create trip"}
-              />
+              <LocalizedValue value={editingId ? "Edit trip" : "Create trip"} />
             }
             description={
               <Translate text="Set up a transport service or a complete tour." />
@@ -701,6 +701,9 @@ export function TripPage({
           title="Trips"
           data={trips}
           rowKey={(trip) => trip.id}
+          rowClassName={(trip) =>
+            isPastTrip(trip) ? "trip-row-past" : undefined
+          }
           loading={loading}
           searchValue={search}
           onSearchChange={setSearch}
@@ -766,6 +769,13 @@ export function TripPage({
                   href={`/dashboard/trips/${trip.id}`}
                 >
                   <strong>{trip.tripCode}</strong>
+                  {isPastTrip(trip) && (
+                    <span className="trip-past-label">
+                      {trip.status === "CANCELLED"
+                        ? "Cancelled trip"
+                        : "Past trip"}
+                    </span>
+                  )}
                 </Link>
               ),
             },
@@ -801,7 +811,7 @@ export function TripPage({
               id: "time",
               header: "Departure / arrival",
               render: (trip) =>
-                `${new Date(trip.departureTime).toLocaleTimeString(formattingLocale, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })} – ${new Date(trip.arrivalTime).toLocaleTimeString(formattingLocale, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}`,
+                `${new Date(trip.departureTime).toLocaleTimeString(formattingLocale, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })} – ${trip.arrivalTime ? new Date(trip.arrivalTime).toLocaleTimeString(formattingLocale, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "Arrival not set"}`,
             },
             {
               id: "bus",
@@ -852,9 +862,7 @@ export function TripPage({
           {t("You do not have permission to change this record.")}
         </div>
       )}
-      {mode === "edit" && !recordReady && !error && (
-        <RecordSkeleton />
-      )}
+      {mode === "edit" && !recordReady && !error && <RecordSkeleton />}
     </>
   );
   return mode === "list" ? content : <TripWizard tripId={tripId} />;

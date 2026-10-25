@@ -242,7 +242,7 @@ const tripPayload = z.object({
   tripCode: z.string().min(1),
   travelDate: z.string().datetime(),
   departureTime: z.string().datetime(),
-  arrivalTime: z.string().datetime(),
+  arrivalTime: z.string().datetime().nullish(),
   fare: z.coerce.number().min(0).optional(),
   status: z.enum(TripStatus).optional(),
 });
@@ -260,14 +260,24 @@ const recurringTripPayload = z.object({
   agencyId: agency,
   branchId: id,
   routeId: id,
-  busId: id,
-  driverId: id,
+  busId: id.nullish(),
+  driverId: id.nullish(),
   tripCode: z.string().trim().min(1).max(60),
   startDate: z.iso.date(),
-  endDate: z.iso.date(),
+  endDate: z.iso.date().optional(),
   weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7),
   departureTime: z.string().datetime(),
-  arrivalTime: z.string().datetime(),
+  arrivalTime: z.string().datetime().nullish(),
+  dayTimings: z
+    .array(
+      z.object({
+        weekday: z.number().int().min(0).max(6),
+        departureTime: z.iso.time({ precision: -1 }).optional(),
+        arrivalTime: z.iso.time({ precision: -1 }).optional(),
+      }),
+    )
+    .max(7)
+    .optional(),
   fare: z.coerce.number().min(0).optional(),
 });
 export const previewRecurringTripsController = wrap(async (r) =>

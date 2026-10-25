@@ -103,6 +103,21 @@ describe("recurrenceDates", () => {
 describe("tour itinerary", () => {
   const departure = new Date("2099-06-01T04:00:00Z");
   const arrival = new Date("2099-06-04T14:00:00Z");
+  test("accepts stops while the final arrival is not set", () => {
+    expect(
+      itineraryRows(
+        [
+          {
+            place: "Jaipur",
+            arrivalTime: "2099-06-01T10:00:00Z",
+            departureTime: "2099-06-02T10:00:00Z",
+          },
+        ],
+        departure,
+        null,
+      ),
+    ).toHaveLength(1);
+  });
   test("accepts optional and multi-day ordered stops", () => {
     expect(itineraryRows([], departure, arrival)).toEqual([]);
     const rows = itineraryRows(

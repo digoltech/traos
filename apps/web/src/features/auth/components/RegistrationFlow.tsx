@@ -6,6 +6,7 @@ import { getCatalog, type Catalog, type Interval } from "../../billing/api";
 import { IntervalToggle } from "../../billing/Pricing";
 import { PlanCards } from "../../billing/PlanCards";
 import { RegisterForm } from "./RegisterForm";
+import { StepProgress } from "../../../ui/StepProgress";
 import { Button } from "../../../ui/Button";
 
 export function RegistrationFlow({
@@ -53,6 +54,11 @@ export function RegistrationFlow({
     if (!node) return;
     if (choosing && !node.open) node.showModal();
     if (!choosing && node.open) node.close();
+    const overflow = document.body.style.overflow;
+    if (choosing) document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = overflow;
+    };
   }, [choosing]);
   const valid = catalog?.plans.some(
     (plan) =>
@@ -81,6 +87,14 @@ export function RegistrationFlow({
   );
   return (
     <>
+      {!choosing && (
+        <StepProgress
+          compact
+          steps={["Choose plan", "Create account", "Confirm email"]}
+          current={choosing || !valid ? 0 : 1}
+          label="Account setup steps"
+        />
+      )}
       {catalog && valid ? (
         <RegisterForm
           catalog={catalog}
@@ -145,6 +159,12 @@ export function RegistrationFlow({
             <X size={20} />
           </button>
         </div>
+        <StepProgress
+          compact
+          steps={["Choose plan", "Create account", "Confirm email"]}
+          current={0}
+          label="Account setup steps"
+        />
         {error ? (
           loadError
         ) : !catalog ? (

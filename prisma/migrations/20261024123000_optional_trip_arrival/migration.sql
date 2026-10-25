@@ -1,0 +1,1 @@
+ALTER TABLE "Trip" ALTER COLUMN "arrivalTime" DROP NOT NULL;

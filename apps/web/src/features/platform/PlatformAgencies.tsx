@@ -235,7 +235,7 @@ export function PlatformAgencies() {
                     <td>
                       <Link
                         className="platform-row-link"
-                        href={`/platform/agencies/${agency.id}`}
+                        href={`/super-admin/dashboard/agencies/${agency.id}`}
                         aria-label={`Open ${agency.name}`}
                       >
                         <ArrowRight size={18} />

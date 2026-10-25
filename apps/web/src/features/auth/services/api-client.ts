@@ -14,6 +14,12 @@ import type {
 } from "@a-one-tours/shared";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
+function browserAuthHeaders(): Record<string, string> {
+  return typeof window !== "undefined" &&
+    window.location.pathname.startsWith("/super-admin/")
+    ? { "X-Auth-Realm": "ADMIN" }
+    : {};
+}
 
 export type PlatformReportSection =
   | "bookings"
@@ -109,7 +115,7 @@ export function getPlatformReportOptions(agencyId?: string) {
 export async function downloadPlatformReport(filters: PlatformReportFilters) {
   const response = await fetch(
     `${apiUrl}/api/admin/reports/export.csv?${platformReportQuery(filters)}`,
-    { credentials: "include" },
+    { credentials: "include", headers: browserAuthHeaders() },
   );
   if (!response.ok) throw new Error("Unable to export report");
   const url = URL.createObjectURL(await response.blob());
@@ -147,6 +153,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     credentials: "include",
     headers: {
       ...(options?.body ? { "Content-Type": "application/json" } : {}),
+      ...browserAuthHeaders(),
       ...options?.headers,
     },
   });
@@ -278,7 +285,7 @@ export function reviewPrivacyRequest(
 export async function downloadPrivacyExport(id: string) {
   const response = await fetch(
     `${apiUrl}/api/privacy/requests/${encodeURIComponent(id)}/export`,
-    { credentials: "include" },
+    { credentials: "include", headers: browserAuthHeaders() },
   );
   if (!response.ok) throw new Error("Unable to export this request");
   const blob = await response.blob();
@@ -696,6 +703,7 @@ export async function fetchBulkCsv(
 ) {
   const query = agencyId ? `?agencyId=${encodeURIComponent(agencyId)}` : "";
   const response = await fetch(`${apiUrl}/api/bulk/${entity}/${kind}${query}`, {
+    headers: browserAuthHeaders(),
     credentials: "include",
   });
   if (!response.ok) throw new Error("Unable to download CSV");
@@ -914,7 +922,7 @@ export type Trip = {
   tripCode: string;
   travelDate: string;
   departureTime: string;
-  arrivalTime: string;
+  arrivalTime: string | null;
   status: string;
   fare: number | string;
   route: Route;
@@ -1457,14 +1465,15 @@ export type RecurringTripInput = {
   agencyId?: string;
   branchId: string;
   routeId: string;
-  busId: string;
-  driverId: string;
+  busId?: string | null;
+  driverId?: string | null;
   tripCode: string;
   startDate: string;
-  endDate: string;
+  endDate?: string;
   weekdays: number[];
   departureTime: string;
-  arrivalTime: string;
+  arrivalTime?: string | null;
+  dayTimings?: { weekday: number; departureTime?: string; arrivalTime?: string }[];
   fare?: number;
 };
 export function previewRecurringTrips(data: RecurringTripInput) {
@@ -1473,7 +1482,7 @@ export function previewRecurringTrips(data: RecurringTripInput) {
       date: string;
       tripCode: string;
       departureTime: string;
-      arrivalTime: string;
+      arrivalTime: string | null;
       create: boolean;
       reason?: string;
     }[]

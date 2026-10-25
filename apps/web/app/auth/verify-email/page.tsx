@@ -17,6 +17,7 @@ import {
   resendEmailVerification,
   verifyEmail,
 } from "../../../src/features/auth/services/api-client";
+import { StepProgress } from "../../../src/ui/StepProgress";
 import { Card } from "../../../src/ui/Card";
 
 export default function VerifyEmailPage() {
@@ -91,6 +92,15 @@ export default function VerifyEmailPage() {
           <h2>{title}</h2>
           <p>{description}</p>
         </div>
+        {!emailChanged && (
+          <StepProgress
+            compact
+            steps={["Choose plan", "Create account", "Confirm email"]}
+            current={2}
+            complete={status === "success"}
+            label="Account setup steps"
+          />
+        )}
         <Card className="login-card email-result">
           <div
             className={`auth-result-icon ${status === "success" ? "success" : ""}`}

@@ -78,7 +78,10 @@ async function actor(
   });
   return {
     id: user.id,
-    token: await createSession(toAuthContext((await findUserById(user.id))!)),
+    token: await createSession(
+      toAuthContext((await findUserById(user.id))!),
+      !agencyId,
+    ),
   };
 }
 
@@ -92,7 +95,15 @@ async function request(
     method,
     redirect: "manual",
     headers: {
-      ...(who ? { Authorization: `Bearer ${who.token}` } : {}),
+      ...(who === platform
+        ? {
+            Cookie: `aone_admin_session=${who.token}`,
+            "X-Auth-Realm": "ADMIN",
+            Origin: "http://localhost:3000",
+          }
+        : who
+          ? { Authorization: `Bearer ${who.token}` }
+          : {}),
       ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -349,7 +360,14 @@ describe("PostgreSQL two-agency authorization", () => {
         route.method,
         route.method === "GET" ? undefined : {},
       );
-      if (response.status !== 403)
+      if (
+        response.status !==
+        (route.path.startsWith("/api/super-admin/") && route.method !== "GET"
+          ? 403
+          : /^\/api\/(super-admin|admin|platform)(\/|$)/.test(route.path)
+            ? 401
+            : 403)
+      )
         throw new Error(
           `${route.method} ${route.path}: no-permission account received ${response.status}`,
         );
@@ -556,7 +574,7 @@ describe("PostgreSQL two-agency authorization", () => {
         .status,
     ).toBe(403);
     expect((await request(own.employee, "/admin/billing/plans")).status).toBe(
-      403,
+      401,
     );
   });
 

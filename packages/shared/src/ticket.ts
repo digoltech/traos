@@ -39,7 +39,7 @@ export type TicketSource = {
     tripCode: string;
     travelDate: string | Date;
     departureTime: string | Date;
-    arrivalTime?: string | Date;
+    arrivalTime?: string | Date | null;
     route: { name?: string; source: string; destination: string };
     bus?: {
       busNumber: string;
@@ -118,7 +118,7 @@ const amount = (value?: Amount) => {
   const number = Number(value?.toString() ?? 0);
   return Number.isFinite(number) ? number : 0;
 };
-const dateString = (value?: Date | string) =>
+const dateString = (value?: Date | string | null) =>
   value ? new Date(value).toISOString() : undefined;
 function tourDay(start: string, visit: string) {
   const day = (value: string) => {

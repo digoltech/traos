@@ -4,7 +4,7 @@ import {
   toAuthContext,
   accountIsActive,
 } from "../services/auth.service.js";
-import { AUTH_COOKIE, readCookie } from "../utils/cookies.js";
+import { AUTH_COOKIE, ADMIN_COOKIE, readCookie } from "../utils/cookies.js";
 import { sendError } from "../utils/api-response.js";
 import { canAccessTenant } from "./tenant-policy.js";
 import { billingAllowsOperations } from "../services/billing-policy.js";
@@ -18,7 +18,17 @@ export async function authenticate(
   // while retaining a fresh database session/permission check on every new request.
   if (request.auth) return enforceBillingBoundary(request, response, next);
   try {
-    const token = readCookie(request, AUTH_COOKIE) ?? readBearerToken(request);
+    const adminToken = readCookie(request, ADMIN_COOKIE);
+    const customerToken =
+      readCookie(request, AUTH_COOKIE) ?? readBearerToken(request);
+    const adminRoute =
+      /^\/api\/(super-admin|admin|platform)(\/|$)/.test(request.originalUrl) ||
+      request.get("X-Auth-Realm") === "ADMIN";
+    const token = adminRoute ? adminToken : (customerToken ?? adminToken);
+    const realm =
+      token && token === adminToken && (adminRoute || !customerToken)
+        ? "ADMIN"
+        : "CUSTOMER";
     if (!token)
       return sendError(
         response,
@@ -26,7 +36,7 @@ export async function authenticate(
         "UNAUTHENTICATED",
         "Authentication is required",
       );
-    const user = await verifySession(token);
+    const user = await verifySession(token, realm);
     if (!user || !accountIsActive(user))
       return sendError(
         response,
@@ -87,12 +97,14 @@ function enforceBillingBoundary(
 }
 
 const platformMutationAllowlist = [
+  ["POST", /^\/api\/super-admin\/auth\//],
+  ["DELETE", /^\/api\/super-admin\/auth\/sessions\//],
+  ["PATCH", /^\/api\/super-admin\/auth\/profile$/],
   ["POST", /^\/api\/notifications\/push\/(subscriptions|test)$/],
   ["DELETE", /^\/api\/notifications\/push\/subscriptions$/],
   ["POST", /^\/api\/admin\/billing\/(plans|prices)$/],
   ["POST", /^\/api\/auth\/(logout|verify-email\/resend)$/],
   ["PATCH", /^\/api\/auth\/profile$/],
-  ["POST", /^\/api\/auth\/profile\/email-change$/],
   ["POST", /^\/api\/agencies$/],
   ["PATCH", /^\/api\/agencies\/[^/]+$/],
   ["PUT", /^\/api\/admin\/agencies\/[^/]+\/subscription$/],

@@ -10,10 +10,12 @@ export function Input({
   label,
   id,
   containerClassName,
+  error,
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & {
   label: string;
   containerClassName?: string;
+  error?: string;
 }) {
   const t = useTranslations();
   const generatedId = useId();
@@ -21,6 +23,11 @@ export function Input({
   const inputProps = {
     ...props,
     id: fieldId,
+    "aria-invalid": error ? true : props["aria-invalid"],
+    "aria-describedby":
+      [props["aria-describedby"], error ? `${fieldId}-error` : undefined]
+        .filter(Boolean)
+        .join(" ") || undefined,
     placeholder: props.placeholder ? t(props.placeholder) : undefined,
     "aria-label": props["aria-label"] ? t(props["aria-label"]) : undefined,
   };
@@ -35,6 +42,11 @@ export function Input({
       <div className={cn("field-label password-field", containerClassName)}>
         <label htmlFor={fieldId}>{caption}</label>
         <PasswordControl {...inputProps} />
+        {error && (
+          <span className="form-field-error" id={`${fieldId}-error`}>
+            {t(error)}
+          </span>
+        )}
       </div>
     );
   }
@@ -42,6 +54,11 @@ export function Input({
     <label className={cn("field-label", containerClassName)} htmlFor={fieldId}>
       {caption}
       <input {...inputProps} />
+      {error && (
+        <span className="form-field-error" id={`${fieldId}-error`}>
+          {t(error)}
+        </span>
+      )}
     </label>
   );
 }

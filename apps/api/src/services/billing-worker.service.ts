@@ -16,6 +16,7 @@ import { sendBookingNotifications } from "./stage4.service.js";
 import type { NotificationEvent } from "./notification-events.js";
 
 let running = false;
+let nextAdminCleanup = 0;
 let timer: ReturnType<typeof setInterval> | undefined;
 export async function runBillingJobs() {
   if (running) return;
@@ -165,6 +166,17 @@ export async function runBillingJobs() {
 export function startBillingWorker() {
   if (timer) return;
   const run = () => {
+    if (Date.now() >= nextAdminCleanup) {
+      nextAdminCleanup = Date.now() + 15 * 60000;
+      void Promise.all([
+        prisma.adminRateLimit.deleteMany({
+          where: { expiresAt: { lt: new Date(Date.now() - 3600000) } },
+        }),
+        prisma.adminChallenge.deleteMany({
+          where: { expiresAt: { lt: new Date(Date.now() - 86400000) } },
+        }),
+      ]).catch(() => console.error("Admin security cleanup failed"));
+    }
     void runBillingJobs().catch(() =>
       console.error("Billing worker failed; retrying on next tick"),
     );

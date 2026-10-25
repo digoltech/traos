@@ -93,6 +93,7 @@ export async function login(request: Request, response: Response) {
   if (
     !user ||
     !accountIsActive(user) ||
+    user.role.code === "SUPER_ADMIN" ||
     !(await verifyPassword(result.data.password, user.passwordHash))
   )
     return sendError(

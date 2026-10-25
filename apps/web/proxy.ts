@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 const protectedPaths = [
   "/billing",
   "/platform",
+  "/super-admin",
   "/dashboard",
   "/onboaridng",
   "/agencies",
@@ -22,7 +23,68 @@ const protectedPaths = [
 
 const userHeader = "x-aone-auth-user";
 
+function publicApiUrl(request: NextRequest, path: string) {
+  return new URL(path, request.url);
+}
+
 async function resolveProxy(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  const legacyRoot = ["/platform", "/superadmin", "/dashboard/superadmin"].find(
+    (root) => path === root || path.startsWith(root + "/"),
+  );
+  if (legacyRoot || path === "/super-admin/dashboard/account") {
+    const suffix = legacyRoot ? path.slice(legacyRoot.length) : "/account";
+    const destination =
+      "/super-admin/dashboard" + (suffix === "/account" ? "/settings" : suffix);
+    return NextResponse.redirect(
+      new URL(destination + request.nextUrl.search, request.url),
+      308,
+    );
+  }
+  const adminPath = path === "/super-admin" || path.startsWith("/super-admin/");
+  if (adminPath) {
+    const token = request.cookies.get("aone_admin_session")?.value;
+    let user: Record<string, unknown> | undefined;
+    if (token) {
+      try {
+        const response = await fetch(
+          publicApiUrl(request, "/api/super-admin/auth/me"),
+          {
+            headers: { Cookie: `aone_admin_session=${token}` },
+            cache: "no-store",
+          },
+        );
+        if (response.ok)
+          user = ((await response.json()) as { data?: Record<string, unknown> })
+            .data;
+      } catch {
+        /* API failure must never grant access. */
+      }
+    }
+    const authPath = path.startsWith("/super-admin/auth/");
+    if (user?.role === "SUPER_ADMIN") {
+      if (!authPath && path.startsWith("/super-admin/dashboard")) {
+        const requestHeaders = new Headers(request.headers);
+        requestHeaders.set(userHeader, JSON.stringify(user));
+        requestHeaders.set("x-aone-auth-realm", "ADMIN");
+        return NextResponse.next({ request: { headers: requestHeaders } });
+      }
+      if (!authPath || path.endsWith("/login"))
+        return NextResponse.redirect(
+          new URL("/super-admin/dashboard", request.url),
+        );
+    }
+    if (authPath) {
+      const requestHeaders = new Headers(request.headers);
+      requestHeaders.delete(userHeader);
+      requestHeaders.delete("x-aone-auth-realm");
+      return NextResponse.next({ request: { headers: requestHeaders } });
+    }
+    const login = new URL("/super-admin/auth/login", request.url);
+    if (path.startsWith("/super-admin/dashboard"))
+      login.searchParams.set("from", path + request.nextUrl.search);
+    return NextResponse.redirect(login);
+  }
   if (
     !protectedPaths.some(
       (path) =>
@@ -36,7 +98,7 @@ async function resolveProxy(request: NextRequest) {
   if (token) {
     try {
       const response = await fetch(
-        `${process.env.API_INTERNAL_URL ?? "http://127.0.0.1:4000"}/api/auth/me`,
+        publicApiUrl(request, "/api/auth/me"),
         { headers: { Cookie: `aone_session=${token}` }, cache: "no-store" },
       );
       if (response.ok) {
@@ -107,6 +169,7 @@ async function resolveProxy(request: NextRequest) {
           return NextResponse.redirect(new URL("/onboaridng/", request.url));
         if (payload.data) {
           const requestHeaders = new Headers(request.headers);
+          requestHeaders.set("x-aone-auth-realm", "CUSTOMER");
           requestHeaders.set(userHeader, JSON.stringify(payload.data));
           return NextResponse.next({ request: { headers: requestHeaders } });
         }
@@ -131,8 +194,25 @@ export async function proxy(request: NextRequest) {
         request.nextUrl.pathname === path ||
         request.nextUrl.pathname.startsWith(`${path}/`),
     )
-  )
+  ) {
     response.headers.set("Cache-Control", "private, no-store, max-age=0");
+    if (
+      [
+        "/super-admin",
+        "/platform",
+        "/superadmin",
+        "/dashboard/superadmin",
+      ].some(
+        (root) =>
+          request.nextUrl.pathname === root ||
+          request.nextUrl.pathname.startsWith(root + "/"),
+      )
+    )
+      response.headers.set(
+        "X-Robots-Tag",
+        "noindex, nofollow, noarchive, nosnippet",
+      );
+  }
   return response;
 }
 
@@ -140,6 +220,7 @@ export const config = {
   matcher: [
     "/billing/:path*",
     "/platform/:path*",
+    "/super-admin/:path*",
     "/dashboard/:path*",
     "/onboaridng/:path*",
     "/agencies/:path*",

@@ -10,6 +10,10 @@ const environmentSchema = z
     DATABASE_URL: z.string().url().optional(),
     DIRECT_URL: z.string().url().optional(),
     JWT_SECRET: z.string().min(32),
+    ADMIN_MFA_ENCRYPTION_KEY: z
+      .string()
+      .regex(/^[a-fA-F0-9]{64}$/)
+      .optional(),
     WEB_URL: z.string().url().default("http://localhost:3000"),
     RESEND_API_KEY: z.string().optional(),
     MAIL_FROM: z.string().min(3).default("onboarding@resend.dev"),
@@ -38,6 +42,7 @@ const environmentSchema = z
     if (value.NODE_ENV !== "production") return;
     for (const [key, candidate] of [
       ["DATABASE_URL", value.DATABASE_URL],
+      ["ADMIN_MFA_ENCRYPTION_KEY", value.ADMIN_MFA_ENCRYPTION_KEY],
       ["RESEND_API_KEY", value.RESEND_API_KEY],
     ] as const) {
       if (!candidate)

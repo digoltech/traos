@@ -15,6 +15,10 @@ import {
 } from "../../../src/features/auth/services/api-client";
 import { AuthLayout } from "../../../src/features/auth/components/AuthLayout";
 import { PasswordInput } from "../../../src/features/auth/components/PasswordInput";
+import { StepProgress } from "../../../src/ui/StepProgress";
+import { FormError } from "../../../src/ui/FormError";
+import { ValidatedForm } from "../../../src/ui/ValidatedForm";
+import { useStepFocus } from "../../../src/ui/useStepFocus";
 import { Button } from "../../../src/ui/Button";
 import { Card } from "../../../src/ui/Card";
 import { Input } from "../../../src/ui/Input";
@@ -26,6 +30,7 @@ const passwordSchema = z
 
 export default function ForgotPasswordPage() {
   const [step, setStep] = useState(0);
+  const panelRef = useStepFocus(step);
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [password, setPassword] = useState("");
@@ -150,7 +155,10 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthLayout>
-      <div className={cn("auth-card-stack auth-card-stack-narrow")}>
+      <div
+        ref={panelRef}
+        className={cn("auth-card-stack auth-card-stack-narrow step-form-panel")}
+      >
         <div className={cn("auth-heading")}>
           <p className={cn("eyebrow")}>
             <Translate text={"ACCOUNT RECOVERY"} />
@@ -183,19 +191,20 @@ export default function ForgotPasswordPage() {
           </p>
         </div>
         <Card className={cn("login-card reset-card")}>
-          <div
-            className="auth-step-indicator"
-            aria-label={`Recovery step ${Math.min(step + 1, 3)} of 3`}
-          >
-            {[0, 1, 2].map((index) => (
-              <i className={index <= step ? "active" : ""} key={index} />
-            ))}
-          </div>
+          <StepProgress
+            compact
+            steps={["Email address", "Verify code", "New password"]}
+            current={Math.min(step, 2)}
+            complete={step === 3}
+            label="Password recovery steps"
+          />
+          <FormError message={error} />
           {step === 0 && (
-            <form onSubmit={submitEmail}>
+            <ValidatedForm key={step} onSubmit={submitEmail}>
               <Input
                 label="Email address"
                 id="reset-email"
+                required
                 type="email"
                 autoComplete="email"
                 value={email}
@@ -211,11 +220,6 @@ export default function ForgotPasswordPage() {
                   }
                 />
               </p>
-              {error && (
-                <p className={cn("form-error")} role="alert">
-                  {error}
-                </p>
-              )}
               <Button
                 type="submit"
                 loading={loading}
@@ -224,13 +228,16 @@ export default function ForgotPasswordPage() {
                 <Translate text={"Send reset code"} />
                 <ArrowRight size={16} />
               </Button>
-            </form>
+            </ValidatedForm>
           )}
           {step === 1 && (
-            <form onSubmit={submitOtp}>
+            <ValidatedForm key={step} onSubmit={submitOtp}>
               <Input
                 label="6-digit reset code"
                 id="reset-otp"
+                required
+                pattern="[0-9]{6}"
+                minLength={6}
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 maxLength={6}
@@ -241,11 +248,6 @@ export default function ForgotPasswordPage() {
                 disabled={loading}
                 placeholder="000000"
               />
-              {error && (
-                <p className={cn("form-error")} role="alert">
-                  {error}
-                </p>
-              )}
               <Button
                 type="submit"
                 loading={loading}
@@ -281,21 +283,26 @@ export default function ForgotPasswordPage() {
               </div>
               <button
                 className={cn("auth-text-button reset-back")}
+                disabled={loading}
                 type="button"
                 onClick={() => {
                   setStep(0);
+                  setOtp("");
+                  setNotice("");
                   setError("");
                 }}
               >
                 <Translate text={"Use a different email"} />
               </button>
-            </form>
+            </ValidatedForm>
           )}
           {step === 2 && (
-            <form onSubmit={submitPassword}>
+            <ValidatedForm key={step} onSubmit={submitPassword}>
               <PasswordInput
                 label="New password"
                 id="new-password"
+                required
+                minLength={8}
                 autoComplete="new-password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
@@ -304,6 +311,8 @@ export default function ForgotPasswordPage() {
               <PasswordInput
                 label="Confirm password"
                 id="confirm-password"
+                required
+                minLength={8}
                 autoComplete="new-password"
                 value={passwordConfirmation}
                 onChange={(event) =>
@@ -314,11 +323,6 @@ export default function ForgotPasswordPage() {
               <p className={cn("password-hint")}>
                 <Translate text={"Use at least 8 characters."} />
               </p>
-              {error && (
-                <p className={cn("form-error")} role="alert">
-                  {error}
-                </p>
-              )}
               <Button
                 type="submit"
                 loading={loading}
@@ -327,7 +331,7 @@ export default function ForgotPasswordPage() {
                 <KeyRound size={16} />
                 <Translate text={"Reset password"} />
               </Button>
-            </form>
+            </ValidatedForm>
           )}
           {step === 3 && (
             <Link

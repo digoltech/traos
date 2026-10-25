@@ -6,12 +6,15 @@ type EmailInput = {
   text: string;
   html: string;
   idempotencyKey?: string;
+  sensitive?: boolean;
 };
 
 export async function sendEmail(input: EmailInput) {
   if (!environment.RESEND_API_KEY) {
-    if (environment.NODE_ENV === "production")
-      throw new Error("Email delivery is not configured");
+    if (environment.NODE_ENV === "production" || input.sensitive)
+      throw Object.assign(new Error("Email delivery is not configured"), {
+        statusCode: 503,
+      });
     console.info(`[email:${input.subject}] ${input.to}\n${input.text}`);
     return { accepted: false };
   }
@@ -34,17 +37,25 @@ export async function sendEmail(input: EmailInput) {
     signal: AbortSignal.timeout(15000),
   });
   if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    console.error("Resend delivery failed", detail);
+    console.error("Email provider rejected delivery", {
+      status: response.status,
+    });
     throw new Error("Email delivery failed");
   }
   return { accepted: true };
 }
 
-export function sendPasswordResetOtp(email: string, otp: string) {
+export function sendPasswordResetOtp(
+  email: string,
+  otp: string,
+  admin = false,
+) {
   return sendEmail({
     to: email,
-    subject: "Your Digol TravelOS password reset code",
+    sensitive: admin,
+    subject: admin
+      ? "Your Digol TravelOS admin password reset code"
+      : "Your Digol TravelOS password reset code",
     text: `Your password reset code is ${otp}. It expires in 10 minutes. Never share this code. If you did not request a reset, ignore this email.`,
     html: emailLayout(
       "Reset your password",

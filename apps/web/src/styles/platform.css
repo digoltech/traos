@@ -882,3 +882,132 @@
     flex-basis: 25px;
   }
 }
+
+.platform-sidebar nav {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.platform-sidebar nav::-webkit-scrollbar {
+  display: none;
+}
+.platform-sidebar .platform-nav-link {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  flex-shrink: 0;
+}
+.platform-sidebar .platform-nav-link:hover {
+  background: #1a3b48;
+}
+.platform-sidebar .platform-nav-link-active,
+.platform-sidebar .platform-nav-link-active:hover {
+  background: #fff;
+  color: #102a36;
+}
+.platform-nav-link svg {
+  flex-shrink: 0;
+}
+.platform-sidebar-footer {
+  gap: 6px;
+  padding-left: 0;
+  padding-right: 0;
+}
+.platform-sidebar-footer > div {
+  padding: 0 13px 10px;
+}
+.platform-collapse {
+  display: grid;
+}
+.platform-shell {
+  overflow-x: clip;
+}
+.platform-panel {
+  min-width: 0;
+}
+.platform-table-wrap {
+  max-width: 100%;
+}
+.platform-sidebar,
+.platform-main {
+  transition:
+    width 180ms ease,
+    margin-left 180ms ease,
+    transform 180ms ease;
+}
+@media (min-width: 1025px) {
+  .platform-shell-collapsed .platform-sidebar {
+    width: 88px;
+    padding-inline: 12px;
+  }
+  .platform-shell-collapsed .platform-main {
+    margin-left: 88px;
+  }
+  .platform-shell-collapsed .platform-brand-row {
+    padding-inline: 0;
+    justify-content: center;
+  }
+  .platform-shell-collapsed .platform-owner-badge {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .platform-shell-collapsed .platform-owner-badge span,
+  .platform-shell-collapsed .platform-nav-link span,
+  .platform-shell-collapsed .platform-sidebar-footer > div {
+    display: none;
+  }
+  .platform-shell-collapsed .platform-nav-link {
+    justify-content: center;
+    padding: 0;
+  }
+}
+@media (max-width: 1024px) {
+  .platform-collapse {
+    display: none;
+  }
+  .platform-sidebar:not(.platform-sidebar-open) {
+    visibility: hidden;
+  }
+  .platform-sidebar {
+    width: min(300px, 88vw);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .platform-sidebar,
+  .platform-main {
+    transition: none;
+  }
+}
+html[data-motion="reduced"] :is(.platform-sidebar, .platform-main) {
+  transition: none;
+}
+html[data-theme="dark"] .platform-shell {
+  background: var(--canvas);
+  color: var(--text-primary);
+}
+html[data-theme="dark"]
+  :is(.platform-panel, .platform-metric, .platform-topbar) {
+  background: var(--surface);
+  color: var(--text-primary);
+  border-color: var(--line);
+}
+html[data-theme="dark"]
+  .platform-content
+  :is(h1, h2, h3, strong, td, th, label, input, select, textarea) {
+  color: var(--text-primary);
+}
+html[data-theme="dark"] .platform-content :is(input, select, textarea) {
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"]
+  .platform-content
+  :is(p, small, .platform-page-heading span, .platform-report-pagination) {
+  color: var(--text-secondary);
+}

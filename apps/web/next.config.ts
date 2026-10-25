@@ -2,14 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  distDir: process.env.NEXT_DIST_DIR ?? ".next",
   async redirects() {
     return [
-      {
-        source: "/dashboard/superadmin",
-        destination: "/platform",
-        permanent: true,
-      },
-      { source: "/superadmin", destination: "/platform", permanent: true },
       {
         source: "/dashboard/roles/:path*",
         destination: "/dashboard/team/roles/:path*",
@@ -53,6 +48,7 @@ const nextConfig: NextConfig = {
       ...[
         "dashboard",
         "platform",
+        "super-admin",
         "auth",
         "newsletter",
         "onboaridng",
@@ -72,7 +68,13 @@ const nextConfig: NextConfig = {
         "trips",
       ].map((path) => ({
         source: `/${path}/:path*`,
-        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+        headers: [
+          {
+            key: "X-Robots-Tag",
+            value: "noindex, nofollow, noarchive, nosnippet",
+          },
+          { key: "Cache-Control", value: "private, no-store" },
+        ],
       })),
       {
         source: "/privacy/request",

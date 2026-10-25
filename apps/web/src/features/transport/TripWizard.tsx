@@ -1,7 +1,22 @@
 "use client";
 import { RequiredMark } from "../../ui/RequiredMark";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { FormError } from "../../ui/FormError";
+import { useStepFocus } from "../../ui/useStepFocus";
+import { StepProgress } from "../../ui/StepProgress";
+import {
+  BusFront,
+  CalendarDays,
+  ChevronRight,
+  Compass,
+  LockKeyhole,
+} from "lucide-react";
+import {
+  WeeklyScheduleModal,
+  weekDays,
+  type WeeklySchedule,
+} from "./WeeklyScheduleModal";
 import { useRouter } from "next/navigation";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
@@ -60,7 +75,8 @@ const steps = [
   "Itinerary",
   "Review",
 ];
-function localDateTime(value: string) {
+function localDateTime(value: string | null) {
+  if (!value) return "";
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Kolkata",
     year: "numeric",
@@ -106,6 +122,7 @@ export function TripWizard({ tripId }: { tripId?: string }) {
   const router = useRouter();
   const { user } = useAuth();
   const [step, setStep] = useState(0);
+  const panelRef = useStepFocus(step);
   const [draft, setDraft] = useState<Draft>({
     type: "TRANSPORT",
     agencyId: user?.agencyId ?? "",
@@ -134,8 +151,15 @@ export function TripWizard({ tripId }: { tripId?: string }) {
   const [agencies, setAgencies] = useState<{ id: string; name: string }[]>([]);
   const [bookingCount, setBookingCount] = useState(0);
   const [repeatWeekly, setRepeatWeekly] = useState(false);
-  const [repeatEndDate, setRepeatEndDate] = useState("");
-  const [weekdays, setWeekdays] = useState<number[]>([]);
+  const [weekly, setWeekly] = useState<WeeklySchedule>({
+    weekdays: [],
+    endDate: "",
+    dayTimings: [],
+  });
+  const [weeklyOpen, setWeeklyOpen] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const { weekdays, endDate: repeatEndDate } = weekly;
   const [recurrencePreview, setRecurrencePreview] = useState<
     Awaited<ReturnType<typeof previewRecurringTrips>>
   >([]);
@@ -150,8 +174,30 @@ export function TripWizard({ tripId }: { tripId?: string }) {
     draft.type === "TRANSPORT" && repeatWeekly && !tripId;
   const set = (key: keyof Draft, value: string) => {
     setRecurrencePreview([]);
-    setDraft((d) => ({ ...d, [key]: value }));
+    setFieldErrors((current) => {
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+    setError("");
+    setDraft((d) => ({
+      ...d,
+      [key]: value,
+      ...(key === "branchId" ? { busId: "", driverId: "" } : {}),
+      ...(key === "travelDate" && d.departureTime && value
+        ? { departureTime: `${value}T${d.departureTime.slice(11)}` }
+        : {}),
+      ...(key === "departureTime" && value
+        ? { travelDate: value.slice(0, 10) }
+        : {}),
+    }));
   };
+  const fieldError = (key: string) =>
+    fieldErrors[key] ? (
+      <span id={`trip-error-${key}`} className="trip-field-error">
+        {fieldErrors[key]}
+      </span>
+    ) : null;
   useEffect(() => {
     let alive = true;
     void Promise.all([
@@ -171,6 +217,11 @@ export function TripWizard({ tripId }: { tripId?: string }) {
     ])
       .then(([routePage, busPage, driverPage, branchRows, trip]) => {
         if (!alive) return;
+        if (!tripId)
+          setDraft((current) => ({
+            ...current,
+            tripCode: `TRP-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+          }));
         setRoutes(routePage.data);
         setBuses(busPage.data);
         setDrivers(driverPage.data);
@@ -238,63 +289,59 @@ export function TripWizard({ tripId }: { tripId?: string }) {
       : (selectedRoute?.destination ?? "");
   const time = (value: string) => istTime(value).getTime();
   function validate(index: number) {
+    const errors: Record<string, string> = {};
     if (index >= 1) {
-      if (!agencyId || !draft.branchId) return "Select an agency and branch.";
+      if (!agencyId) errors.agencyId = "Select an agency.";
+      if (!draft.branchId)
+        errors.branchId = "Select the branch operating this trip.";
       if (draft.routeMode === "existing" && !draft.routeId)
-        return "Select a route.";
-      if (
-        draft.routeMode === "new" &&
-        (!owner ||
-          !draft.routeName.trim() ||
-          !draft.routeCode.trim() ||
-          !draft.source.trim() ||
-          !draft.destination.trim())
-      )
-        return "Enter a route name, code, start, and destination.";
+        errors.routeId = "Select a saved route.";
+      if (draft.routeMode === "new") {
+        for (const [key, label] of [
+          ["routeName", "route name"],
+          ["routeCode", "route code"],
+          ["source", "start location"],
+          ["destination", "destination"],
+        ] as const) {
+          if (!draft[key].trim()) errors[key] = `Enter the ${label}.`;
+        }
+      }
     }
     if (index >= 2) {
+      if (!draft.travelDate) errors.travelDate = "Choose a travel date.";
+      if (!draft.departureTime || !Number.isFinite(time(draft.departureTime)))
+        errors.departureTime = "Enter a departure date and time.";
       if (
-        !draft.tripCode.trim() ||
-        !draft.travelDate ||
-        !draft.departureTime ||
-        !draft.arrivalTime
+        draft.arrivalTime &&
+        (!Number.isFinite(time(draft.arrivalTime)) ||
+          time(draft.arrivalTime) <= time(draft.departureTime))
       )
-        return "Enter the trip code and departure and arrival times.";
-      if (
-        !Number.isFinite(time(draft.departureTime)) ||
-        !Number.isFinite(time(draft.arrivalTime)) ||
-        time(draft.arrivalTime) <= time(draft.departureTime)
-      )
-        return "Arrival must be after departure.";
-      if (draft.travelDate !== draft.departureTime.slice(0, 10))
-        return "Travel date must match departure date.";
+        errors.arrivalTime =
+          "Arrival must be after departure. Check the date for overnight trips.";
       if (
         !draft.fare.trim() ||
         !Number.isFinite(Number(draft.fare)) ||
         Number(draft.fare) < 0
       )
-        return "Enter a valid per-person fare.";
-      if (draft.type === "TRANSPORT" && (!draft.busId || !draft.driverId))
-        return "Select a bus and driver for transport.";
+        errors.fare = "Enter a fare of zero or more.";
       if (
         draft.type === "TOUR" &&
         (!Number.isInteger(Number(draft.capacity)) ||
           Number(draft.capacity) < 1)
       )
-        return "Enter a positive tour capacity.";
+        errors.capacity = "Enter a capacity of at least one traveller.";
       if (
         repeatingTransport &&
         (draft.routeMode !== "existing" ||
-          !repeatEndDate ||
-          repeatEndDate < draft.travelDate ||
-          weekdays.length === 0)
+          !weekdays.length ||
+          (repeatEndDate && repeatEndDate < draft.travelDate))
       )
-        return "Weekly trips need a saved route, end date, and at least one weekday.";
+        errors.weekly =
+          "Choose a saved route and at least one service day. The end date cannot be before the travel date.";
     }
     if (index >= 3 && draft.type === "TOUR") {
       let previous = time(draft.departureTime);
-      for (let i = 0; i < stops.length; i++) {
-        const stop = stops[i];
+      stops.forEach((stop, i) => {
         if (
           !stop.place.trim() ||
           !stop.arrivalTime ||
@@ -303,13 +350,18 @@ export function TripWizard({ tripId }: { tripId?: string }) {
           !Number.isFinite(time(stop.departureTime)) ||
           time(stop.arrivalTime) < previous ||
           time(stop.departureTime) <= time(stop.arrivalTime) ||
-          time(stop.departureTime) > time(draft.arrivalTime)
+          (draft.arrivalTime &&
+            time(stop.departureTime) > time(draft.arrivalTime))
         )
-          return `Check the place and times for itinerary stop ${i + 1}.`;
+          errors[`stop-${i}`] =
+            `Stop ${i + 1}: enter a place and ordered times within the trip.`;
         previous = time(stop.departureTime);
-      }
+      });
     }
-    return "";
+    setFieldErrors(errors);
+    return Object.values(errors).length
+      ? "Please check the highlighted fields before continuing."
+      : "";
   }
   function next() {
     const issue = validate(step);
@@ -326,14 +378,17 @@ export function TripWizard({ tripId }: { tripId?: string }) {
       agencyId,
       branchId: draft.branchId,
       routeId: draft.routeId,
-      busId: draft.busId,
-      driverId: draft.driverId,
+      busId: draft.busId || null,
+      driverId: draft.driverId || null,
       tripCode: draft.tripCode.trim(),
       startDate: draft.travelDate,
-      endDate: repeatEndDate,
+      endDate: repeatEndDate || undefined,
+      dayTimings: weekly.dayTimings,
       weekdays,
       departureTime: istTime(draft.departureTime).toISOString(),
-      arrivalTime: istTime(draft.arrivalTime).toISOString(),
+      arrivalTime: draft.arrivalTime
+        ? istTime(draft.arrivalTime).toISOString()
+        : null,
       fare: Number(draft.fare),
     };
   }
@@ -391,7 +446,9 @@ export function TripWizard({ tripId }: { tripId?: string }) {
         tripCode: draft.tripCode.trim(),
         travelDate: new Date(`${draft.travelDate}T00:00:00.000Z`).toISOString(),
         departureTime: istTime(draft.departureTime).toISOString(),
-        arrivalTime: istTime(draft.arrivalTime).toISOString(),
+        arrivalTime: draft.arrivalTime
+          ? istTime(draft.arrivalTime).toISOString()
+          : null,
         busId: draft.busId || null,
         driverId: draft.driverId || null,
         capacity: draft.type === "TOUR" ? Number(draft.capacity) : undefined,
@@ -430,663 +487,872 @@ export function TripWizard({ tripId }: { tripId?: string }) {
       </div>
     );
   return (
-    <div className="trip-wizard">
+    <div ref={panelRef} className="trip-wizard step-form-panel">
       <PageHeader
         eyebrow="OPERATIONS"
         title={tripId ? "Edit trip" : "Create trip"}
-        description="Set up a transport service or a complete tour."
+        description="Plan your route, set the schedule, and review everything before creating your trip."
       />
-      <ol className="trip-wizard-steps">
-        {steps.map((name, index) => (
-          <li
-            key={name}
-            className={index === step ? "active" : index < step ? "done" : ""}
-          >
-            <span>{index + 1}</span>
-            {name}
-          </li>
-        ))}
-      </ol>
-      {error && (
-        <div className="state-message state-error" role="alert">
-          {error}
-        </div>
-      )}
-      <Card className="trip-wizard-card">
-        {step === 0 && (
-          <>
-            <h2>What kind of trip is this?</h2>
-            <div className="trip-type-grid">
-              <button
-                type="button"
-                className={transportStyle}
-                disabled={Boolean(tripId && bookingCount)}
-                onClick={() => set("type", "TRANSPORT")}
-              >
-                🚌 <strong>Transport trip</strong>
-                <span>
-                  Passengers choose bus seats and boarding and drop-off stops.
-                </span>
-              </button>
-              <button
-                type="button"
-                className={tourStyle}
-                disabled={Boolean(tripId && bookingCount)}
-                onClick={() => set("type", "TOUR")}
-              >
-                🧭 <strong>Whole tour</strong>
-                <span>
-                  Travellers book the entire journey from start to finish.
-                </span>
-              </button>
-            </div>
-          </>
+      <StepProgress
+        steps={steps}
+        current={step}
+        label="Trip setup steps"
+        busy={saving}
+        onStepChange={(index) => {
+          setStep(index);
+          setError("");
+          setFieldErrors({});
+        }}
+      />
+      <FormError message={error}>
+        {Object.keys(fieldErrors).length > 0 && (
+          <ul>
+            {Object.entries(fieldErrors).map(([key, message]) => (
+              <li key={key}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetStep = [
+                      "agencyId",
+                      "branchId",
+                      "routeId",
+                      "routeName",
+                      "routeCode",
+                      "source",
+                      "destination",
+                    ].includes(key)
+                      ? 1
+                      : key.startsWith("stop-")
+                        ? 3
+                        : 2;
+                    setStep(targetStep);
+                    requestAnimationFrame(() =>
+                      formRef.current
+                        ?.querySelector<HTMLElement>(
+                          key.startsWith("stop-")
+                            ? `[data-stop-error="${key.slice(5)}"]`
+                            : `[name="${key}"]`,
+                        )
+                        ?.focus(),
+                    );
+                  }}
+                >
+                  {message}
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
-        {step === 1 && (
-          <>
-            <h2>Route & locations</h2>
-            <div className="record-form-grid">
-              {user?.role === "SUPER_ADMIN" && (
+      </FormError>
+      <Card className="trip-wizard-card">
+        <div className="trip-step-caption">
+          STEP {step + 1} OF 5{" "}
+          <span>{tripId ? "Update trip details" : "New trip setup"}</span>
+        </div>
+        <form
+          ref={formRef}
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (step < 4) next();
+            else void save();
+          }}
+        >
+          {step === 0 && (
+            <>
+              <h2>What kind of trip is this?</h2>
+              <div className="trip-type-grid">
+                <button
+                  type="button"
+                  className={transportStyle}
+                  aria-pressed={draft.type === "TRANSPORT"}
+                  disabled={Boolean(tripId && bookingCount)}
+                  onClick={() => set("type", "TRANSPORT")}
+                >
+                  <BusFront size={30} aria-hidden="true" />{" "}
+                  <strong>Transport trip</strong>
+                  <span>
+                    Passengers choose bus seats and boarding and drop-off stops.
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={tourStyle}
+                  aria-pressed={draft.type === "TOUR"}
+                  disabled={Boolean(tripId && bookingCount)}
+                  onClick={() => set("type", "TOUR")}
+                >
+                  <Compass size={30} aria-hidden="true" />{" "}
+                  <strong>Whole tour</strong>
+                  <span>
+                    Travellers book the entire journey from start to finish.
+                  </span>
+                </button>
+              </div>
+            </>
+          )}
+          {step === 1 && (
+            <>
+              <h2>Route & locations</h2>
+              <div className="record-form-grid">
+                {user?.role === "SUPER_ADMIN" && (
+                  <label>
+                    <span className="field-caption">
+                      Agency
+                      <RequiredMark required />
+                    </span>
+                    <select
+                      required
+                      name="agencyId"
+                      aria-invalid={Boolean(fieldErrors.agencyId)}
+                      aria-describedby={
+                        fieldErrors.agencyId ? "trip-error-agencyId" : undefined
+                      }
+                      value={draft.agencyId}
+                      onChange={(e) => {
+                        set("agencyId", e.target.value);
+                        set("branchId", "");
+                        set("routeId", "");
+                      }}
+                    >
+                      <option value="">Select agency</option>
+                      {agencies.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name}
+                        </option>
+                      ))}
+                    </select>
+                    {fieldError("agencyId")}
+                  </label>
+                )}
                 <label>
                   <span className="field-caption">
-                    Agency
+                    Branch
                     <RequiredMark required />
                   </span>
                   <select
                     required
-                    value={draft.agencyId}
-                    onChange={(e) => {
-                      set("agencyId", e.target.value);
-                      set("branchId", "");
-                      set("routeId", "");
-                    }}
+                    name="branchId"
+                    aria-invalid={Boolean(fieldErrors.branchId)}
+                    aria-describedby={
+                      fieldErrors.branchId ? "trip-error-branchId" : undefined
+                    }
+                    value={draft.branchId}
+                    onChange={(e) => set("branchId", e.target.value)}
                   >
-                    <option value="">Select agency</option>
-                    {agencies.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
+                    <option value="">Select branch</option>
+                    {branches
+                      .filter((b) => !agencyId || b.agencyId === agencyId)
+                      .map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
                   </select>
+                  {fieldError("branchId")}
                 </label>
-              )}
-              <label>
-                <span className="field-caption">
-                  Branch
-                  <RequiredMark required />
-                </span>
-                <select
-                  required
-                  value={draft.branchId}
-                  onChange={(e) => set("branchId", e.target.value)}
-                >
-                  <option value="">Select branch</option>
-                  {branches
-                    .filter((b) => !agencyId || b.agencyId === agencyId)
-                    .map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name}
-                      </option>
-                    ))}
-                </select>
-              </label>
-            </div>
-            <div className="trip-route-switch">
-              <label>
-                <input
-                  name="route-mode"
-                  type="radio"
-                  checked={draft.routeMode === "existing"}
-                  onChange={() => set("routeMode", "existing")}
-                />{" "}
-                Select saved route
-              </label>
-              {owner && !tripId && (
+              </div>
+              <div className="trip-route-switch">
                 <label>
                   <input
                     name="route-mode"
                     type="radio"
-                    checked={draft.routeMode === "new"}
-                    onChange={() => set("routeMode", "new")}
+                    checked={draft.routeMode === "existing"}
+                    onChange={() => set("routeMode", "existing")}
                   />{" "}
-                  Create a route
+                  Select saved route
                 </label>
+                {owner && !tripId && (
+                  <label>
+                    <input
+                      name="route-mode"
+                      type="radio"
+                      checked={draft.routeMode === "new"}
+                      onChange={() => set("routeMode", "new")}
+                    />{" "}
+                    Create a route
+                  </label>
+                )}
+              </div>
+              {draft.routeMode === "existing" ? (
+                <div className="record-form-grid">
+                  <label>
+                    <span className="field-caption">
+                      Route
+                      <RequiredMark required />
+                    </span>
+                    <select
+                      required
+                      name="routeId"
+                      aria-invalid={Boolean(fieldErrors.routeId)}
+                      aria-describedby={
+                        fieldErrors.routeId ? "trip-error-routeId" : undefined
+                      }
+                      value={draft.routeId}
+                      onChange={(e) => set("routeId", e.target.value)}
+                    >
+                      <option value="">Select route</option>
+                      {visibleRoutes.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.name} · {r.source} → {r.destination}
+                        </option>
+                      ))}
+                    </select>
+                    {fieldError("routeId")}
+                  </label>
+                  {selectedRoute && (
+                    <p className="trip-route-summary">
+                      Start: <strong>{source}</strong>
+                      <br />
+                      Destination: <strong>{destination}</strong>
+                    </p>
+                  )}
+                  {!owner && !visibleRoutes.length && (
+                    <p>Ask your agency owner to create a reusable route.</p>
+                  )}
+                </div>
+              ) : (
+                <div className="record-form-grid">
+                  <label>
+                    <span className="field-caption">
+                      Route name
+                      <RequiredMark required />
+                    </span>
+                    <input
+                      required
+                      name="routeName"
+                      aria-invalid={Boolean(fieldErrors.routeName)}
+                      aria-describedby={
+                        fieldErrors.routeName
+                          ? "trip-error-routeName"
+                          : undefined
+                      }
+                      value={draft.routeName}
+                      onChange={(e) => set("routeName", e.target.value)}
+                    />
+                    {fieldError("routeName")}
+                  </label>
+                  <label>
+                    <span className="field-caption">
+                      Route code
+                      <RequiredMark required />
+                    </span>
+                    <input
+                      required
+                      name="routeCode"
+                      aria-invalid={Boolean(fieldErrors.routeCode)}
+                      aria-describedby={
+                        fieldErrors.routeCode
+                          ? "trip-error-routeCode"
+                          : undefined
+                      }
+                      value={draft.routeCode}
+                      onChange={(e) => set("routeCode", e.target.value)}
+                    />
+                    {fieldError("routeCode")}
+                  </label>
+                  <label>
+                    <span className="field-caption">
+                      Start location
+                      <RequiredMark required />
+                    </span>
+                    <input
+                      required
+                      name="source"
+                      aria-invalid={Boolean(fieldErrors.source)}
+                      aria-describedby={
+                        fieldErrors.source ? "trip-error-source" : undefined
+                      }
+                      value={draft.source}
+                      onChange={(e) => set("source", e.target.value)}
+                    />
+                    {fieldError("source")}
+                  </label>
+                  <label>
+                    <span className="field-caption">
+                      Destination
+                      <RequiredMark required />
+                    </span>
+                    <input
+                      required
+                      name="destination"
+                      aria-invalid={Boolean(fieldErrors.destination)}
+                      aria-describedby={
+                        fieldErrors.destination
+                          ? "trip-error-destination"
+                          : undefined
+                      }
+                      value={draft.destination}
+                      onChange={(e) => set("destination", e.target.value)}
+                    />
+                    {fieldError("destination")}
+                  </label>
+                </div>
               )}
-            </div>
-            {draft.routeMode === "existing" ? (
+            </>
+          )}
+          {step === 2 && (
+            <>
+              <h2>Schedule & availability</h2>
+              <p className="trip-section-description">
+                Set the departure and fare. Arrival, bus, and driver can be
+                added later. All times are in IST.
+              </p>
               <div className="record-form-grid">
                 <label>
                   <span className="field-caption">
-                    Route
-                    <RequiredMark required />
-                  </span>
-                  <select
-                    required
-                    value={draft.routeId}
-                    onChange={(e) => set("routeId", e.target.value)}
-                  >
-                    <option value="">Select route</option>
-                    {visibleRoutes.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name} · {r.source} → {r.destination}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {selectedRoute && (
-                  <p className="trip-route-summary">
-                    Start: <strong>{source}</strong>
-                    <br />
-                    Destination: <strong>{destination}</strong>
-                  </p>
-                )}
-                {!owner && !visibleRoutes.length && (
-                  <p>Ask your agency owner to create a reusable route.</p>
-                )}
-              </div>
-            ) : (
-              <div className="record-form-grid">
-                <label>
-                  <span className="field-caption">
-                    Route name
-                    <RequiredMark required />
+                    Trip code
+                    <LockKeyhole size={13} aria-hidden="true" />
                   </span>
                   <input
-                    required
-                    value={draft.routeName}
-                    onChange={(e) => set("routeName", e.target.value)}
+                    readOnly
+                    value={draft.tripCode}
+                    aria-describedby="trip-code-help"
                   />
-                </label>
-                <label>
-                  <span className="field-caption">
-                    Route code
-                    <RequiredMark required />
+                  <span id="trip-code-help" className="trip-field-help">
+                    Generated automatically. This code cannot be edited.
                   </span>
-                  <input
-                    required
-                    value={draft.routeCode}
-                    onChange={(e) => set("routeCode", e.target.value)}
-                  />
                 </label>
                 <label>
                   <span className="field-caption">
-                    Start location
-                    <RequiredMark required />
-                  </span>
-                  <input
-                    required
-                    value={draft.source}
-                    onChange={(e) => set("source", e.target.value)}
-                  />
-                </label>
-                <label>
-                  <span className="field-caption">
-                    Destination
-                    <RequiredMark required />
-                  </span>
-                  <input
-                    required
-                    value={draft.destination}
-                    onChange={(e) => set("destination", e.target.value)}
-                  />
-                </label>
-              </div>
-            )}
-          </>
-        )}
-        {step === 2 && (
-          <>
-            <h2>Schedule & availability</h2>
-            <div className="record-form-grid">
-              <label>
-                <span className="field-caption">
-                  Trip code
-                  <RequiredMark required />
-                </span>
-                <input
-                  required
-                  value={draft.tripCode}
-                  onChange={(e) => set("tripCode", e.target.value)}
-                />
-              </label>
-              <label>
-                <span className="field-caption">
-                  Fare per person (INR)
-                  <RequiredMark required />
-                </span>
-                <input
-                  required
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={draft.fare}
-                  onChange={(e) => set("fare", e.target.value)}
-                />
-              </label>
-              <label>
-                <span className="field-caption">
-                  Travel date
-                  <RequiredMark required />
-                </span>
-                <input
-                  required
-                  type="date"
-                  value={draft.travelDate}
-                  onChange={(e) => set("travelDate", e.target.value)}
-                />
-              </label>
-              <label>
-                <span className="field-caption">
-                  Departure
-                  <RequiredMark required />
-                </span>
-                <input
-                  required
-                  type="datetime-local"
-                  value={draft.departureTime}
-                  onChange={(e) => set("departureTime", e.target.value)}
-                />
-              </label>
-              <label>
-                <span className="field-caption">
-                  Arrival
-                  <RequiredMark required />
-                </span>
-                <input
-                  required
-                  type="datetime-local"
-                  value={draft.arrivalTime}
-                  onChange={(e) => set("arrivalTime", e.target.value)}
-                />
-              </label>
-              {draft.type === "TOUR" && (
-                <label>
-                  <span className="field-caption">
-                    Traveller capacity
+                    Fare per person (INR)
                     <RequiredMark required />
                   </span>
                   <input
                     required
                     type="number"
-                    min="1"
-                    step="1"
-                    value={draft.capacity}
-                    onChange={(e) => set("capacity", e.target.value)}
+                    min="0"
+                    step="0.01"
+                    name="fare"
+                    aria-invalid={Boolean(fieldErrors.fare)}
+                    aria-describedby={
+                      fieldErrors.fare ? "trip-error-fare" : undefined
+                    }
+                    value={draft.fare}
+                    onChange={(e) => set("fare", e.target.value)}
                   />
+                  {fieldError("fare")}
                 </label>
-              )}
-              <label>
-                <span className="field-caption">
-                  Bus {draft.type === "TOUR" && "(optional)"}
-                  <RequiredMark required={draft.type === "TRANSPORT"} />
-                </span>
-                <select
-                  required={draft.type === "TRANSPORT"}
-                  value={draft.busId}
-                  onChange={(e) => set("busId", e.target.value)}
-                >
-                  <option value="">
-                    {draft.type === "TOUR" ? "No bus assigned" : "Select bus"}
-                  </option>
-                  {buses
-                    .filter(
-                      (b) => !draft.branchId || b.branch.id === draft.branchId,
-                    )
-                    .map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.busNumber} · {b.registrationNumber}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <label>
-                <span className="field-caption">
-                  Driver {draft.type === "TOUR" && "(optional)"}
-                  <RequiredMark required={draft.type === "TRANSPORT"} />
-                </span>
-                <select
-                  required={draft.type === "TRANSPORT"}
-                  value={draft.driverId}
-                  onChange={(e) => set("driverId", e.target.value)}
-                >
-                  <option value="">
-                    {draft.type === "TOUR"
-                      ? "No driver assigned"
-                      : "Select driver"}
-                  </option>
-                  {drivers
-                    .filter(
-                      (d) => !draft.branchId || d.branch.id === draft.branchId,
-                    )
-                    .map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.firstName} {d.lastName}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              {tripId && (
-                <label>
-                  Status
-                  <select
-                    value={draft.status}
-                    onChange={(e) => set("status", e.target.value)}
-                  >
-                    {["SCHEDULED", "IN_PROGRESS", "COMPLETED", "CANCELLED"].map(
-                      (s) => (
-                        <option key={s}>{s}</option>
-                      ),
-                    )}
-                  </select>
-                </label>
-              )}
-            </div>
-          </>
-        )}
-        {step === 2 && draft.type === "TRANSPORT" && !tripId && (
-          <section className="trip-recurrence">
-            <label>
-              <input
-                type="checkbox"
-                checked={repeatWeekly}
-                onChange={(e) => {
-                  setRepeatWeekly(e.target.checked);
-                  setRecurrencePreview([]);
-                }}
-              />{" "}
-              Repeat weekly
-            </label>
-            {repeatWeekly && (
-              <>
-                <p className="muted">
-                  Weekly trips use a saved route. Enter the first departure date
-                  above.
-                </p>
                 <label>
                   <span className="field-caption">
-                    Repeat until
+                    Travel date
                     <RequiredMark required />
                   </span>
                   <input
                     required
                     type="date"
-                    min={draft.travelDate}
-                    value={repeatEndDate}
-                    onChange={(e) => {
-                      setRepeatEndDate(e.target.value);
-                      setRecurrencePreview([]);
-                    }}
+                    name="travelDate"
+                    aria-invalid={Boolean(fieldErrors.travelDate)}
+                    aria-describedby={
+                      fieldErrors.travelDate
+                        ? "trip-error-travelDate"
+                        : undefined
+                    }
+                    value={draft.travelDate}
+                    onChange={(e) => set("travelDate", e.target.value)}
                   />
+                  {fieldError("travelDate")}
                 </label>
-                <fieldset>
-                  <legend>Days of week</legend>
-                  <div className="trip-weekdays">
-                    {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(
-                      (day, index) => (
-                        <label key={day}>
-                          <input
-                            type="checkbox"
-                            checked={weekdays.includes(index)}
-                            onChange={(e) => {
-                              setWeekdays((rows) =>
-                                e.target.checked
-                                  ? [...rows, index].sort()
-                                  : rows.filter((x) => x !== index),
-                              );
-                              setRecurrencePreview([]);
-                            }}
-                          />{" "}
-                          {day}
-                        </label>
-                      ),
-                    )}
-                  </div>
-                </fieldset>
-              </>
-            )}
-          </section>
-        )}
-        {step === 3 && (
-          <>
-            <h2>
-              {draft.type === "TOUR" ? "Day-by-day itinerary" : "Route stops"}
-            </h2>
-            {draft.type === "TOUR" ? (
-              <>
-                <p className="muted">
-                  Optional. Add each place with its arrival, departure, and stay
-                  notes.
-                </p>
-                {stops.map((stop, index) => (
-                  <div className="trip-stop-card" key={index}>
-                    <div className="trip-stop-heading">
-                      <strong>
-                        Stop {index + 1}
-                        {stop.arrivalTime && draft.departureTime
-                          ? ` · Day ${dayNumber(draft.departureTime, stop.arrivalTime)}`
-                          : ""}
-                        {stop.arrivalTime && stop.departureTime
-                          ? ` · ${stayDays(stop.arrivalTime, stop.departureTime)} day(s)`
-                          : ""}
-                      </strong>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setStops((rows) => rows.filter((_, i) => i !== index))
-                        }
-                      >
-                        Remove
-                      </button>
-                    </div>
-                    <div className="record-form-grid">
-                      <label>
-                        <span className="field-caption">
-                          Place
-                          <RequiredMark required />
-                        </span>
-                        <input
-                          required
-                          value={stop.place}
-                          onChange={(e) =>
-                            setStops((rows) =>
-                              rows.map((r, i) =>
-                                i === index
-                                  ? { ...r, place: e.target.value }
-                                  : r,
-                              ),
-                            )
-                          }
-                        />
-                      </label>
-                      <label>
-                        <span className="field-caption">
-                          Arrival
-                          <RequiredMark required />
-                        </span>
-                        <input
-                          required
-                          type="datetime-local"
-                          value={stop.arrivalTime}
-                          onChange={(e) =>
-                            setStops((rows) =>
-                              rows.map((r, i) =>
-                                i === index
-                                  ? { ...r, arrivalTime: e.target.value }
-                                  : r,
-                              ),
-                            )
-                          }
-                        />
-                      </label>
-                      <label>
-                        <span className="field-caption">
-                          Departure
-                          <RequiredMark required />
-                        </span>
-                        <input
-                          required
-                          type="datetime-local"
-                          value={stop.departureTime}
-                          onChange={(e) =>
-                            setStops((rows) =>
-                              rows.map((r, i) =>
-                                i === index
-                                  ? { ...r, departureTime: e.target.value }
-                                  : r,
-                              ),
-                            )
-                          }
-                        />
-                      </label>
-                      <label>
-                        Stay notes
-                        <input
-                          value={stop.notes}
-                          onChange={(e) =>
-                            setStops((rows) =>
-                              rows.map((r, i) =>
-                                i === index
-                                  ? { ...r, notes: e.target.value }
-                                  : r,
-                              ),
-                            )
-                          }
-                          placeholder="Optional"
-                        />
-                      </label>
-                    </div>
-                  </div>
-                ))}
-                <Button
-                  type="button"
-                  onClick={() => setStops((rows) => [...rows, blankStop()])}
-                >
-                  Add itinerary stop
-                </Button>
-              </>
-            ) : (
-              <p className="muted">
-                Transport boarding and drop-off stops belong to the reusable
-                route. Manage them from the route record. A route created here
-                includes start and destination boarding points.
+                <label>
+                  <span className="field-caption">
+                    Departure
+                    <RequiredMark required />
+                  </span>
+                  <input
+                    required
+                    type="datetime-local"
+                    name="departureTime"
+                    aria-invalid={Boolean(fieldErrors.departureTime)}
+                    aria-describedby={
+                      fieldErrors.departureTime
+                        ? "trip-error-departureTime"
+                        : undefined
+                    }
+                    value={draft.departureTime}
+                    onChange={(e) => set("departureTime", e.target.value)}
+                  />
+                  {fieldError("departureTime")}
+                </label>
+                <label>
+                  <span className="field-caption">
+                    Destination arrival <small>Optional</small>
+                  </span>
+                  <input
+                    type="datetime-local"
+                    min={draft.departureTime}
+                    name="arrivalTime"
+                    aria-invalid={Boolean(fieldErrors.arrivalTime)}
+                    aria-describedby={
+                      fieldErrors.arrivalTime
+                        ? "trip-error-arrivalTime"
+                        : undefined
+                    }
+                    value={draft.arrivalTime}
+                    onChange={(e) => set("arrivalTime", e.target.value)}
+                  />
+                  {fieldError("arrivalTime")}
+                </label>
+                {draft.type === "TOUR" && (
+                  <label>
+                    <span className="field-caption">
+                      Traveller capacity
+                      <RequiredMark required />
+                    </span>
+                    <input
+                      required
+                      type="number"
+                      min="1"
+                      step="1"
+                      name="capacity"
+                      aria-invalid={Boolean(fieldErrors.capacity)}
+                      aria-describedby={
+                        fieldErrors.capacity ? "trip-error-capacity" : undefined
+                      }
+                      value={draft.capacity}
+                      onChange={(e) => set("capacity", e.target.value)}
+                    />
+                    {fieldError("capacity")}
+                  </label>
+                )}
+                <label>
+                  <span className="field-caption">
+                    Bus <small>Optional</small>
+                  </span>
+                  <select
+                    name="busId"
+                    aria-invalid={Boolean(fieldErrors.busId)}
+                    aria-describedby={
+                      fieldErrors.busId ? "trip-error-busId" : undefined
+                    }
+                    value={draft.busId}
+                    onChange={(e) => set("busId", e.target.value)}
+                  >
+                    <option value="">Assign a bus later</option>
+                    {buses
+                      .filter(
+                        (b) =>
+                          !draft.branchId || b.branch.id === draft.branchId,
+                      )
+                      .map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.busNumber} · {b.registrationNumber}
+                        </option>
+                      ))}
+                  </select>
+                  {fieldError("busId")}
+                </label>
+                <label>
+                  <span className="field-caption">
+                    Driver <small>Optional</small>
+                  </span>
+                  <select
+                    name="driverId"
+                    aria-invalid={Boolean(fieldErrors.driverId)}
+                    aria-describedby={
+                      fieldErrors.driverId ? "trip-error-driverId" : undefined
+                    }
+                    value={draft.driverId}
+                    onChange={(e) => set("driverId", e.target.value)}
+                  >
+                    <option value="">Assign a driver later</option>
+                    {drivers
+                      .filter(
+                        (d) =>
+                          !draft.branchId || d.branch.id === draft.branchId,
+                      )
+                      .map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.firstName} {d.lastName}
+                        </option>
+                      ))}
+                  </select>
+                  {fieldError("driverId")}
+                </label>
+                {tripId && (
+                  <label>
+                    Status
+                    <select
+                      value={draft.status}
+                      onChange={(e) => set("status", e.target.value)}
+                    >
+                      {[
+                        "SCHEDULED",
+                        "IN_PROGRESS",
+                        "COMPLETED",
+                        "CANCELLED",
+                      ].map((s) => (
+                        <option key={s}>{s}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+            </>
+          )}
+          {step === 2 &&
+            !draft.arrivalTime &&
+            (draft.busId || draft.driverId) && (
+              <p className="trip-warning">
+                An assigned bus or driver stays reserved until an arrival time
+                is added or the trip is completed. Add arrival times to reuse
+                the same assignment across weekly trips.
               </p>
             )}
-          </>
-        )}
-        {step === 4 && (
-          <>
-            <h2>Review trip</h2>
-            <dl className="trip-review">
+          {step === 2 && draft.type === "TRANSPORT" && !tripId && (
+            <section className="trip-recurrence trip-repeat-summary">
+              <span className="trip-icon">
+                <CalendarDays size={22} />
+              </span>
               <div>
-                <dt>Type</dt>
-                <dd>{draft.type === "TOUR" ? "Whole tour" : "Transport"}</dd>
+                <strong>
+                  {repeatWeekly
+                    ? "Weekly schedule"
+                    : "Run this trip every week"}
+                </strong>
+                <p>
+                  {repeatWeekly
+                    ? `${weekdays.map((day) => weekDays[day].slice(0, 3)).join(", ")} / ${repeatEndDate ? `Until ${repeatEndDate}` : "Next 4 weeks"}`
+                    : "Choose service days and optional times in the weekly schedule."}
+                </p>
+                {fieldError("weekly")}
               </div>
-              <div>
-                <dt>Route</dt>
-                <dd>
-                  {draft.routeMode === "new"
-                    ? draft.routeName
-                    : selectedRoute?.name}{" "}
-                  · {source} → {destination}
-                </dd>
-              </div>
-              <div>
-                <dt>Schedule</dt>
-                <dd>
-                  {draft.departureTime} → {draft.arrivalTime}
-                </dd>
-              </div>
-              <div>
-                <dt>Fare</dt>
-                <dd>₹{draft.fare} per person</dd>
-              </div>
-              {draft.type === "TOUR" && (
+              <Button
+                name="weekly"
+                variant="secondary"
+                onClick={() => setWeeklyOpen(true)}
+              >
+                {repeatWeekly ? "Edit schedule" : "Repeat weekly"}
+              </Button>
+              {repeatWeekly && (
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setRepeatWeekly(false);
+                    setRecurrencePreview([]);
+                  }}
+                >
+                  Remove
+                </Button>
+              )}
+            </section>
+          )}
+          {step === 3 && (
+            <>
+              <h2>
+                {draft.type === "TOUR" ? "Day-by-day itinerary" : "Route stops"}
+              </h2>
+              {draft.type === "TOUR" ? (
                 <>
+                  <p className="muted">
+                    Optional. Add each place with its arrival, departure, and
+                    stay notes.
+                  </p>
+                  {stops.map((stop, index) => (
+                    <div className="trip-stop-card" key={index}>
+                      <div tabIndex={-1} data-stop-error={index}>
+                        {fieldError(`stop-${index}`)}
+                      </div>
+                      <div className="trip-stop-heading">
+                        <strong>
+                          Stop {index + 1}
+                          {stop.arrivalTime && draft.departureTime
+                            ? ` · Day ${dayNumber(draft.departureTime, stop.arrivalTime)}`
+                            : ""}
+                          {stop.arrivalTime && stop.departureTime
+                            ? ` · ${stayDays(stop.arrivalTime, stop.departureTime)} day(s)`
+                            : ""}
+                        </strong>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setStops((rows) =>
+                              rows.filter((_, i) => i !== index),
+                            )
+                          }
+                        >
+                          Remove
+                        </button>
+                      </div>
+                      <div className="record-form-grid">
+                        <label>
+                          <span className="field-caption">
+                            Place
+                            <RequiredMark required />
+                          </span>
+                          <input
+                            required
+                            value={stop.place}
+                            onChange={(e) =>
+                              setStops((rows) =>
+                                rows.map((r, i) =>
+                                  i === index
+                                    ? { ...r, place: e.target.value }
+                                    : r,
+                                ),
+                              )
+                            }
+                          />
+                        </label>
+                        <label>
+                          <span className="field-caption">
+                            Arrival
+                            <RequiredMark required />
+                          </span>
+                          <input
+                            required
+                            type="datetime-local"
+                            value={stop.arrivalTime}
+                            onChange={(e) =>
+                              setStops((rows) =>
+                                rows.map((r, i) =>
+                                  i === index
+                                    ? { ...r, arrivalTime: e.target.value }
+                                    : r,
+                                ),
+                              )
+                            }
+                          />
+                        </label>
+                        <label>
+                          <span className="field-caption">
+                            Departure
+                            <RequiredMark required />
+                          </span>
+                          <input
+                            required
+                            type="datetime-local"
+                            value={stop.departureTime}
+                            onChange={(e) =>
+                              setStops((rows) =>
+                                rows.map((r, i) =>
+                                  i === index
+                                    ? { ...r, departureTime: e.target.value }
+                                    : r,
+                                ),
+                              )
+                            }
+                          />
+                        </label>
+                        <label>
+                          Stay notes
+                          <input
+                            value={stop.notes}
+                            onChange={(e) =>
+                              setStops((rows) =>
+                                rows.map((r, i) =>
+                                  i === index
+                                    ? { ...r, notes: e.target.value }
+                                    : r,
+                                ),
+                              )
+                            }
+                            placeholder="Optional"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  ))}
+                  <Button
+                    type="button"
+                    onClick={() => setStops((rows) => [...rows, blankStop()])}
+                  >
+                    Add itinerary stop
+                  </Button>
+                </>
+              ) : (
+                <p className="muted">
+                  Transport boarding and drop-off stops belong to the reusable
+                  route. Manage them from the route record. A route created here
+                  includes start and destination boarding points.
+                </p>
+              )}
+            </>
+          )}
+          {step === 4 && (
+            <>
+              <h2>Review trip</h2>
+              <p className="trip-section-description">
+                Check the details below. Use the steps above or Back to make
+                changes.
+              </p>
+              <dl className="trip-review">
+                <div>
+                  <dt>Trip code</dt>
+                  <dd>{draft.tripCode}</dd>
+                </div>
+                <div>
+                  <dt>Assignments</dt>
+                  <dd>
+                    {buses.find((bus) => bus.id === draft.busId)?.busNumber ??
+                      "Bus not assigned"}{" "}
+                    /{" "}
+                    {drivers.find((driver) => driver.id === draft.driverId)
+                      ?.firstName ?? "Driver not assigned"}
+                  </dd>
+                </div>
+                {repeatingTransport && (
                   <div>
-                    <dt>Capacity</dt>
-                    <dd>{draft.capacity} travellers</dd>
-                  </div>
-                  <div>
-                    <dt>Itinerary</dt>
+                    <dt>Weekly schedule</dt>
                     <dd>
-                      {stops.length
-                        ? `${stops.length} stops`
-                        : "No stops added"}
+                      {weekdays
+                        .map((day) => weekDays[day].slice(0, 3))
+                        .join(", ")}{" "}
+                      /{" "}
+                      {repeatEndDate
+                        ? `Until ${repeatEndDate}`
+                        : "Next 4 weeks"}
+                      {weekly.dayTimings
+                        .filter((day) => day.departureTime || day.arrivalTime)
+                        .map((day) => (
+                          <p key={day.weekday}>
+                            {weekDays[day.weekday]}:{" "}
+                            {day.departureTime || draft.departureTime.slice(11)}{" "}
+                            to{" "}
+                            {day.arrivalTime ||
+                              draft.arrivalTime.slice(11) ||
+                              "Arrival not set"}
+                          </p>
+                        ))}
                     </dd>
                   </div>
-                </>
-              )}
-            </dl>
-            {draft.type === "TOUR" &&
-              stops.map((s, i) => (
-                <p key={i}>
-                  Day {dayNumber(draft.departureTime, s.arrivalTime)} ·{" "}
-                  {s.place} · {s.arrivalTime} → {s.departureTime} ·{" "}
-                  {stayDays(s.arrivalTime, s.departureTime)} day(s)
+                )}
+                <div>
+                  <dt>Type</dt>
+                  <dd>{draft.type === "TOUR" ? "Whole tour" : "Transport"}</dd>
+                </div>
+                <div>
+                  <dt>Route</dt>
+                  <dd>
+                    {draft.routeMode === "new"
+                      ? draft.routeName
+                      : selectedRoute?.name}{" "}
+                    · {source} → {destination}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Schedule</dt>
+                  <dd>
+                    {draft.departureTime.replace("T", " at ")} →{" "}
+                    {draft.arrivalTime
+                      ? draft.arrivalTime.replace("T", " at ")
+                      : "Arrival not set"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Fare</dt>
+                  <dd>₹{draft.fare} per person</dd>
+                </div>
+                {draft.type === "TOUR" && (
+                  <>
+                    <div>
+                      <dt>Capacity</dt>
+                      <dd>{draft.capacity} travellers</dd>
+                    </div>
+                    <div>
+                      <dt>Itinerary</dt>
+                      <dd>
+                        {stops.length
+                          ? `${stops.length} stops`
+                          : "No stops added"}
+                      </dd>
+                    </div>
+                  </>
+                )}
+              </dl>
+              {draft.type === "TOUR" &&
+                stops.map((s, i) => (
+                  <p key={i}>
+                    Day {dayNumber(draft.departureTime, s.arrivalTime)} ·{" "}
+                    {s.place} · {s.arrivalTime} → {s.departureTime} ·{" "}
+                    {stayDays(s.arrivalTime, s.departureTime)} day(s)
+                  </p>
+                ))}
+              {Boolean(tripId && bookingCount && draft.type === "TOUR") && (
+                <p className="trip-warning">
+                  This tour has {bookingCount} booking(s). Travellers may be
+                  affected by schedule or itinerary changes.
                 </p>
-              ))}
-            {Boolean(tripId && bookingCount && draft.type === "TOUR") && (
-              <p className="trip-warning">
-                This tour has {bookingCount} booking(s). Travellers may be
-                affected by schedule or itinerary changes.
-              </p>
-            )}
-          </>
-        )}
-        {step === 4 && repeatingTransport && recurrencePreview.length > 0 && (
-          <div className="trip-recurrence">
-            <strong>
-              {recurrencePreview.filter((x) => x.create).length} trips can be
-              created; {recurrencePreview.filter((x) => !x.create).length}{" "}
-              skipped
-            </strong>
-            <ol>
-              {recurrencePreview.map((x) => (
-                <li key={x.date}>
-                  {x.date} · {x.tripCode}
-                  {x.reason ? ` · ${x.reason}` : ""}
-                </li>
-              ))}
-            </ol>
-          </div>
-        )}
-        <div className="trip-wizard-actions">
-          <Link
-            className="button button-secondary"
-            href={tripId ? `/dashboard/trips/${tripId}` : "/dashboard/trips"}
-          >
-            Cancel
-          </Link>
-          {step > 0 && (
-            <Button
-              type="button"
-              onClick={() => {
-                setError("");
-                setStep((s) => s - 1);
-              }}
+              )}
+            </>
+          )}
+          {step === 4 && repeatingTransport && recurrencePreview.length > 0 && (
+            <div className="trip-recurrence">
+              <strong>
+                {recurrencePreview.filter((x) => x.create).length} trips can be
+                created; {recurrencePreview.filter((x) => !x.create).length}{" "}
+                skipped
+              </strong>
+              <ol>
+                {recurrencePreview.map((x) => (
+                  <li key={x.date}>
+                    {x.date} · {x.tripCode}
+                    {x.reason ? ` · ${x.reason}` : ""}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          <div className="trip-wizard-actions">
+            <Link
+              className="button button-secondary"
+              href={tripId ? `/dashboard/trips/${tripId}` : "/dashboard/trips"}
             >
-              Back
-            </Button>
-          )}
-          {step < 4 ? (
-            <Button type="button" onClick={next}>
-              Continue
-            </Button>
-          ) : (
-            <Button type="button" onClick={() => void save()} disabled={saving}>
-              {saving
-                ? "Saving…"
-                : tripId
-                  ? "Save changes"
-                  : repeatingTransport
-                    ? recurrencePreview.length
-                      ? "Create valid trips"
-                      : "Preview weekly trips"
-                    : "Create trip"}
-            </Button>
-          )}
-        </div>
+              Cancel
+            </Link>
+            {step > 0 && (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={saving}
+                onClick={() => {
+                  setError("");
+                  setStep((s) => s - 1);
+                }}
+              >
+                Back
+              </Button>
+            )}
+            {step < 4 ? (
+              <Button type="submit">
+                Continue <ChevronRight size={16} aria-hidden="true" />
+              </Button>
+            ) : (
+              <Button
+                type="submit"
+                loading={saving}
+                loadingLabel="Saving trip..."
+              >
+                {saving
+                  ? "Saving…"
+                  : tripId
+                    ? "Save changes"
+                    : repeatingTransport
+                      ? recurrencePreview.length
+                        ? "Create valid trips"
+                        : "Preview weekly trips"
+                      : "Create trip"}
+              </Button>
+            )}
+          </div>
+        </form>
       </Card>
+      {weeklyOpen && (
+        <WeeklyScheduleModal
+          value={weekly}
+          startDate={draft.travelDate}
+          departureTime={draft.departureTime}
+          arrivalTime={draft.arrivalTime}
+          onClose={() => setWeeklyOpen(false)}
+          onSave={(value) => {
+            setWeekly(value);
+            setRepeatWeekly(true);
+            setWeeklyOpen(false);
+            setRecurrencePreview([]);
+            setError("");
+            setFieldErrors({});
+          }}
+        />
+      )}
     </div>
   );
 }

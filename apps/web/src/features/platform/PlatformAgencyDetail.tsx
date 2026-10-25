@@ -115,7 +115,10 @@ export function PlatformAgencyDetail({ agencyId }: { agencyId: string }) {
   if (!agency)
     return (
       <>
-        <Link className="platform-back-link" href="/platform/agencies">
+        <Link
+          className="platform-back-link"
+          href="/super-admin/dashboard/agencies"
+        >
           <ArrowLeft size={16} /> Agencies
         </Link>
         <p className="platform-alert" role="alert">
@@ -125,7 +128,10 @@ export function PlatformAgencyDetail({ agencyId }: { agencyId: string }) {
     );
   return (
     <>
-      <Link className="platform-back-link" href="/platform/agencies">
+      <Link
+        className="platform-back-link"
+        href="/super-admin/dashboard/agencies"
+      >
         <ArrowLeft size={16} /> All agencies
       </Link>
       <div className="platform-page-heading">
@@ -142,7 +148,7 @@ export function PlatformAgencyDetail({ agencyId }: { agencyId: string }) {
         <div className="platform-heading-actions">
           <Link
             className="button button-secondary"
-            href={`/platform/billing?agencyId=${encodeURIComponent(agencyId)}`}
+            href={`/super-admin/dashboard/billing?agencyId=${encodeURIComponent(agencyId)}`}
           >
             <CreditCard size={17} /> Billing
           </Link>

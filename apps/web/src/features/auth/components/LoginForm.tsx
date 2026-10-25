@@ -54,7 +54,7 @@ export function LoginForm() {
               ? "/billing"
               : result.user.onboardingCompleted
                 ? result.user.role === "SUPER_ADMIN"
-                  ? "/platform"
+                  ? "/super-admin/dashboard"
                   : "/dashboard/home"
                 : "/onboaridng/",
       );

@@ -8,6 +8,8 @@ import { useRouter } from "next/navigation";
 import { z } from "zod";
 import { ArrowRight, Check } from "lucide-react";
 import { register } from "../services/api-client";
+import { FormError } from "../../../ui/FormError";
+import { ValidatedForm } from "../../../ui/ValidatedForm";
 import { Button } from "../../../ui/Button";
 import { Input } from "../../../ui/Input";
 import { Card } from "../../../ui/Card";
@@ -106,7 +108,7 @@ export function RegisterForm({
     );
   return (
     <Card className={cn("login-card")}>
-      <form onSubmit={submit} noValidate>
+      <ValidatedForm onSubmit={submit}>
         <p className="auth-hint">
           Selected plan: {selectedPlan.name} ·{" "}
           {money(selectedPrice.amountPaise)}{" "}
@@ -115,6 +117,7 @@ export function RegisterForm({
           <button
             className="auth-plan-change"
             type="button"
+            disabled={loading}
             onClick={onChangePlan}
           >
             Change plan
@@ -124,6 +127,7 @@ export function RegisterForm({
           <Input
             label="First name"
             id="firstName"
+            minLength={2}
             autoComplete="given-name"
             value={form.firstName}
             onChange={(e) => update("firstName", e.target.value)}
@@ -133,6 +137,7 @@ export function RegisterForm({
           <Input
             label="Last name"
             id="lastName"
+            minLength={2}
             autoComplete="family-name"
             value={form.lastName}
             onChange={(e) => update("lastName", e.target.value)}
@@ -154,6 +159,7 @@ export function RegisterForm({
         <PasswordInput
           label="Password"
           id="password"
+          minLength={8}
           autoComplete="new-password"
           value={form.password}
           onChange={(e) => update("password", e.target.value)}
@@ -163,6 +169,7 @@ export function RegisterForm({
         <PasswordInput
           label="Confirm password"
           id="confirmPassword"
+          minLength={8}
           autoComplete="new-password"
           value={form.confirmPassword}
           onChange={(e) => update("confirmPassword", e.target.value)}
@@ -179,11 +186,7 @@ export function RegisterForm({
             text={"At least 8 characters. Your business details come next."}
           />
         </p>
-        {error && (
-          <p className={cn("form-error")} role="alert">
-            {error}
-          </p>
-        )}
+        <FormError message={error} />
         <Button
           type="submit"
           loading={loading}
@@ -192,7 +195,7 @@ export function RegisterForm({
           <Translate text={"Create account"} />
           <ArrowRight size={16} />
         </Button>
-      </form>
+      </ValidatedForm>
     </Card>
   );
 }

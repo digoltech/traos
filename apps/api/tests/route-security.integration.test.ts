@@ -30,6 +30,11 @@ afterAll(async () => {
 describe("effective API authentication boundary", () => {
   test("all public routes have an explicit test and public forms reject missing fields", async () => {
     const cases: Record<string, number> = {
+      "POST /api/super-admin/auth/login": 403,
+      "POST /api/super-admin/auth/mfa/verify": 403,
+      "POST /api/super-admin/auth/forgot-password": 403,
+      "POST /api/super-admin/auth/forgot-password/verify": 403,
+      "POST /api/super-admin/auth/forgot-password/reset": 403,
       "POST /api/auth/login": 400,
       "POST /api/auth/register": 400,
       "POST /api/auth/forgot-password": 400,
@@ -97,7 +102,13 @@ describe("effective API authentication boundary", () => {
         method: route.method,
         redirect: "manual",
       });
-      if (response.status !== 401)
+      if (
+        response.status !==
+        (route.path.startsWith("/api/super-admin/auth/") &&
+        route.method !== "GET"
+          ? 403
+          : 401)
+      )
         throw new Error(
           `${route.method} ${route.path} returned ${response.status}; expected 401`,
         );

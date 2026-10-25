@@ -111,7 +111,6 @@ describe("frontend security boundary", () => {
     const fetch = backend(user);
     for (const path of [
       "/dashboard/home",
-      "/platform/agencies",
       "/bookings",
       "/finance",
       "/profile",
@@ -144,7 +143,7 @@ describe("frontend security boundary", () => {
         "/dashboard/home",
         "/auth/verify-email",
       ],
-      [user, 200, "/platform/agencies", "/dashboard/home"],
+      [user, 200, "/platform/agencies", "/super-admin/dashboard/agencies"],
       [{ ...user, billingAccess: "RESTRICTED" }, 200, "/bookings", "/billing"],
     ] as const) {
       const mock = backend(data, status);

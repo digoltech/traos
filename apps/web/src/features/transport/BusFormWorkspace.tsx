@@ -8,16 +8,18 @@ import "../../styles/transport.css";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { StepProgress } from "../../ui/StepProgress";
+import { FormError } from "../../ui/FormError";
+import { ValidatedForm } from "../../ui/ValidatedForm";
+import { useStepFocus } from "../../ui/useStepFocus";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
   BusFront,
-  Check,
   CheckCircle2,
   ClipboardList,
   ImagePlus,
-  Info,
   LayoutGrid,
   LoaderCircle,
   Plus,
@@ -139,7 +141,8 @@ export function BusFormWorkspace({
   const [layout, setLayout] = useState<SeatLayoutData>(() =>
     createDefaultSeatLayout(40),
   );
-  const [step, setStep] = useState(initialStep);
+  const [step, setStep] = useState(Math.max(0, Math.min(3, initialStep)));
+  const panelRef = useStepFocus(step);
   const [loading, setLoading] = useState(editing);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -163,7 +166,12 @@ export function BusFormWorkspace({
           if (active) setBranches(rows as Branch[]);
         }
       } catch {
-        if (active) setBranches([]);
+        if (active) {
+          setBranches([]);
+          setError(
+            "Unable to load branch options. Refresh the page to try again.",
+          );
+        }
       }
     }
     void loadOptions();
@@ -222,8 +230,10 @@ export function BusFormWorkspace({
       ),
     [branches, selectedAgencyId, user?.role],
   );
-  const setField = <K extends keyof BusForm>(key: K, value: BusForm[K]) =>
+  const setField = <K extends keyof BusForm>(key: K, value: BusForm[K]) => {
+    setError("");
     setForm((current) => ({ ...current, [key]: value }));
+  };
 
   function validateDetails() {
     const missing = [
@@ -244,6 +254,11 @@ export function BusFormWorkspace({
       setError(localizeText("Enter a seat count from 1 to 1,000."));
       return false;
     }
+    setError("");
+    return true;
+  }
+
+  function validateFeatures() {
     if (
       form.year &&
       (!Number.isInteger(Number(form.year)) ||
@@ -253,12 +268,12 @@ export function BusFormWorkspace({
       setError(localizeText("Enter a valid manufacturing year."));
       return false;
     }
-    setError("");
     return true;
   }
 
   function nextStep() {
     if (step === 0 && !validateDetails()) return;
+    if (step === 1 && !validateFeatures()) return;
     setError("");
     setStep((current) => Math.min(steps.length - 1, current + 1));
   }
@@ -301,6 +316,10 @@ export function BusFormWorkspace({
       return;
     if (!validateDetails()) {
       setStep(0);
+      return;
+    }
+    if (!validateFeatures()) {
+      setStep(1);
       return;
     }
     if (
@@ -384,646 +403,632 @@ export function BusFormWorkspace({
       backLabel={busId ? "Back to details" : "Back to list"}
       eyebrow={editing ? "Edit vehicle" : "New vehicle"}
     >
-      <Card className="bus-form-style-218">
-        <nav aria-label="Bus setup steps" className="bus-form-style-219">
-          {steps.map(({ title, description, icon: Icon }, index) => (
-            <button
-              key={title}
-              type="button"
-              disabled={index > step}
-              onClick={() => setStep(index)}
-              aria-current={step === index ? "step" : undefined}
-              className={cn(
-                "bus-form-style-227",
-                step === index
-                  ? "bus-form-style-227-2"
-                  : index < step
-                    ? "bus-form-style-227-3"
-                    : "bus-form-style-227-4",
-              )}
-            >
-              <span
-                className={cn(
-                  "bus-form-style-229",
-                  step === index
-                    ? "bus-form-style-229-2"
-                    : index < step
-                      ? "bus-form-style-229-3"
-                      : "bus-form-style-229-4",
-                )}
+      <Card className="bus-form-style-218 bus-form-workspace">
+        <StepProgress
+          steps={steps}
+          current={step}
+          label="Bus setup steps"
+          busy={saving}
+          onStepChange={(index) => {
+            setError("");
+            setStep(index);
+          }}
+        />
+        <div ref={panelRef} className="bus-form-style-237 step-form-panel">
+          <ValidatedForm
+            key={step}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (step < 3) nextStep();
+              else void save();
+            }}
+          >
+            <FormError message={error} />
+            {step === 0 && (
+              <section
+                className="bus-form-style-241"
+                aria-labelledby="bus-details-heading"
               >
-                {index < step ? <Check size={17} /> : <Icon size={17} />}
-              </span>
-              <span className="bus-form-style-232">
-                <strong className="bus-form-style-232-2">{title}</strong>
-                <small className="bus-form-style-232-3">{description}</small>
-              </span>
-            </button>
-          ))}
-        </nav>
-
-        <div className="bus-form-style-237">
-          {error && (
-            <div role="alert" className="bus-form-style-238">
-              <Info className="bus-form-style-238-2" size={17} /> {error}
-            </div>
-          )}
-
-          {step === 0 && (
-            <section
-              className="bus-form-style-241"
-              aria-labelledby="bus-details-heading"
-            >
-              <div>
-                <h2 id="bus-details-heading" className="bus-form-style-242">
-                  <Translate text={"Vehicle and assignment"} />
-                </h2>
-                <p className="bus-form-style-242-2">
-                  <Translate
-                    text={
-                      "Enter the identifiers needed to add a vehicle to the fleet."
-                    }
-                  />
-                </p>
-              </div>
-              {user?.role === "SUPER_ADMIN" && (
-                <label className={labelClass}>
-                  <Translate text={"Agency"} />{" "}
-                  <span className="bus-form-style-243">*</span>
-                  <select
-                    required
-                    className={inputClass}
-                    value={selectedAgencyId}
-                    onChange={(event) => {
-                      setSelectedAgencyId(event.target.value);
-                      setField("branchId", "");
-                    }}
-                  >
-                    <option value="">
-                      <Translate text={"Select agency"} />
-                    </option>
-                    {agencies.map((agency) => (
-                      <option key={agency.id} value={agency.id}>
-                        {agency.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <div className="bus-form-style-244">
-                <label className={labelClass}>
-                  <Translate text={"Bus number"} />{" "}
-                  <span className="bus-form-style-245">*</span>
-                  <input
-                    required
-                    className={inputClass}
-                    value={form.busNumber}
-                    onChange={(event) =>
-                      setField("busNumber", event.target.value)
-                    }
-                    placeholder="e.g. AT-204"
-                    autoComplete="off"
-                  />
-                </label>
-                <label className={labelClass}>
-                  <Translate text={"Registration number"} />{" "}
-                  <span className="bus-form-style-246">*</span>
-                  <input
-                    required
-                    className={inputClass}
-                    value={form.registrationNumber}
-                    onChange={(event) =>
-                      setField(
-                        "registrationNumber",
-                        event.target.value.toUpperCase(),
-                      )
-                    }
-                    placeholder="e.g. KA 01 AB 1234"
-                    autoComplete="off"
-                  />
-                </label>
-                <label className={labelClass}>
-                  <Translate text={"Operator name"} />{" "}
-                  <span className="bus-form-style-247">
-                    {" "}
-                    (<Translate text={"Optional"} />)
-                  </span>
-                  <input
-                    aria-label={`${t("Operator name")} (${t("Optional")})`}
-                    className={inputClass}
-                    value={form.operatorName}
-                    onChange={(event) =>
-                      setField("operatorName", event.target.value)
-                    }
-                    placeholder="Company or owner"
-                  />
-                </label>
-                <label className={labelClass}>
-                  <Translate text={"Bus type"} />{" "}
-                  <span className="bus-form-style-248">*</span>
-                  <select
-                    required
-                    className={inputClass}
-                    value={form.busType}
-                    onChange={(event) =>
-                      setField(
-                        "busType",
-                        event.target.value as BusForm["busType"],
-                      )
-                    }
-                  >
-                    <option value="SEATER">
-                      <Translate text={"Seater"} />
-                    </option>
-                    <option value="SLEEPER">
-                      <Translate text={"Sleeper"} />
-                    </option>
-                    <option value="SEATER_SLEEPER">
-                      <Translate text={"Seater + sleeper"} />
-                    </option>
-                  </select>
-                </label>
-                <label className={labelClass}>
-                  <Translate text={"Total seats / berths"} />{" "}
-                  <span className="bus-form-style-249">*</span>
-                  <input
-                    required
-                    className={inputClass}
-                    type="number"
-                    min="1"
-                    max="1000"
-                    value={form.totalSeats}
-                    onChange={(event) =>
-                      setField("totalSeats", event.target.value)
-                    }
-                  />
-                </label>
-                <label className={labelClass}>
-                  <Translate text={"Branch"} />{" "}
-                  <span className="bus-form-style-250">*</span>
-                  <select
-                    required
-                    className={inputClass}
-                    value={form.branchId}
-                    onChange={(event) =>
-                      setField("branchId", event.target.value)
-                    }
-                  >
-                    <option value="">
-                      <Translate text={"Select branch"} />
-                    </option>
-                    {availableBranches.map((branch) => (
-                      <option key={branch.id} value={branch.id}>
-                        {branch.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {editing && (
-                  <label className={labelClass}>
-                    <Translate text={"Status"} />
-                    <select
-                      className={inputClass}
-                      value={form.status}
-                      onChange={(event) =>
-                        setField("status", event.target.value)
+                <div>
+                  <h2 id="bus-details-heading" className="bus-form-style-242">
+                    <Translate text={"Vehicle and assignment"} />
+                  </h2>
+                  <p className="bus-form-style-242-2">
+                    <Translate
+                      text={
+                        "Enter the identifiers needed to add a vehicle to the fleet."
                       }
+                    />
+                  </p>
+                </div>
+                {user?.role === "SUPER_ADMIN" && (
+                  <label className={labelClass}>
+                    <Translate text={"Agency"} />{" "}
+                    <span className="bus-form-style-243">*</span>
+                    <select
+                      required
+                      className={inputClass}
+                      value={selectedAgencyId}
+                      onChange={(event) => {
+                        setSelectedAgencyId(event.target.value);
+                        setField("branchId", "");
+                      }}
                     >
-                      <option value="ACTIVE">
-                        <Translate text={"Active"} />
+                      <option value="">
+                        <Translate text={"Select agency"} />
                       </option>
-                      <option value="INACTIVE">
-                        <Translate text={"Inactive"} />
-                      </option>
+                      {agencies.map((agency) => (
+                        <option key={agency.id} value={agency.id}>
+                          {agency.name}
+                        </option>
+                      ))}
                     </select>
                   </label>
                 )}
-              </div>
-            </section>
-          )}
+                <div className="bus-form-style-244">
+                  <label className={labelClass}>
+                    <Translate text={"Bus number"} />{" "}
+                    <span className="bus-form-style-245">*</span>
+                    <input
+                      required
+                      className={inputClass}
+                      value={form.busNumber}
+                      onChange={(event) =>
+                        setField("busNumber", event.target.value)
+                      }
+                      placeholder="e.g. AT-204"
+                      autoComplete="off"
+                    />
+                  </label>
+                  <label className={labelClass}>
+                    <Translate text={"Registration number"} />{" "}
+                    <span className="bus-form-style-246">*</span>
+                    <input
+                      required
+                      className={inputClass}
+                      value={form.registrationNumber}
+                      onChange={(event) =>
+                        setField(
+                          "registrationNumber",
+                          event.target.value.toUpperCase(),
+                        )
+                      }
+                      placeholder="e.g. KA 01 AB 1234"
+                      autoComplete="off"
+                    />
+                  </label>
+                  <label className={labelClass}>
+                    <Translate text={"Operator name"} />{" "}
+                    <span className="bus-form-style-247">
+                      {" "}
+                      (<Translate text={"Optional"} />)
+                    </span>
+                    <input
+                      aria-label={`${t("Operator name")} (${t("Optional")})`}
+                      className={inputClass}
+                      value={form.operatorName}
+                      onChange={(event) =>
+                        setField("operatorName", event.target.value)
+                      }
+                      placeholder="Company or owner"
+                    />
+                  </label>
+                  <label className={labelClass}>
+                    <Translate text={"Bus type"} />{" "}
+                    <span className="bus-form-style-248">*</span>
+                    <select
+                      required
+                      className={inputClass}
+                      value={form.busType}
+                      onChange={(event) =>
+                        setField(
+                          "busType",
+                          event.target.value as BusForm["busType"],
+                        )
+                      }
+                    >
+                      <option value="SEATER">
+                        <Translate text={"Seater"} />
+                      </option>
+                      <option value="SLEEPER">
+                        <Translate text={"Sleeper"} />
+                      </option>
+                      <option value="SEATER_SLEEPER">
+                        <Translate text={"Seater + sleeper"} />
+                      </option>
+                    </select>
+                  </label>
+                  <label className={labelClass}>
+                    <Translate text={"Total seats / berths"} />{" "}
+                    <span className="bus-form-style-249">*</span>
+                    <input
+                      required
+                      className={inputClass}
+                      type="number"
+                      min="1"
+                      max="1000"
+                      value={form.totalSeats}
+                      onChange={(event) =>
+                        setField("totalSeats", event.target.value)
+                      }
+                    />
+                  </label>
+                  <label className={labelClass}>
+                    <Translate text={"Branch"} />{" "}
+                    <span className="bus-form-style-250">*</span>
+                    <select
+                      required
+                      className={inputClass}
+                      value={form.branchId}
+                      onChange={(event) =>
+                        setField("branchId", event.target.value)
+                      }
+                    >
+                      <option value="">
+                        <Translate text={"Select branch"} />
+                      </option>
+                      {availableBranches.map((branch) => (
+                        <option key={branch.id} value={branch.id}>
+                          {branch.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {editing && (
+                    <label className={labelClass}>
+                      <Translate text={"Status"} />
+                      <select
+                        className={inputClass}
+                        value={form.status}
+                        onChange={(event) =>
+                          setField("status", event.target.value)
+                        }
+                      >
+                        <option value="ACTIVE">
+                          <Translate text={"Active"} />
+                        </option>
+                        <option value="INACTIVE">
+                          <Translate text={"Inactive"} />
+                        </option>
+                      </select>
+                    </label>
+                  )}
+                </div>
+              </section>
+            )}
 
-          {step === 1 && (
-            <section
-              className="bus-form-style-257"
-              aria-labelledby="bus-features-heading"
-            >
-              <div>
-                <h2 id="bus-features-heading" className="bus-form-style-258">
-                  <Translate text={"Fleet details and photos"} />
-                </h2>
-                <p className="bus-form-style-258-2">
-                  <Translate
-                    text={
-                      "Everything on this step is optional. Add useful specifications and public image links."
-                    }
-                  />
-                </p>
-              </div>
-              <div className="bus-form-style-259">
+            {step === 1 && (
+              <section
+                className="bus-form-style-257"
+                aria-labelledby="bus-features-heading"
+              >
+                <div>
+                  <h2 id="bus-features-heading" className="bus-form-style-258">
+                    <Translate text={"Fleet details and photos"} />
+                  </h2>
+                  <p className="bus-form-style-258-2">
+                    <Translate
+                      text={
+                        "Everything on this step is optional. Add useful specifications and public image links."
+                      }
+                    />
+                  </p>
+                </div>
+                <div className="bus-form-style-259">
+                  <label className={labelClass}>
+                    <Translate text={"Manufacturer"} />
+                    <input
+                      className={inputClass}
+                      value={form.make}
+                      onChange={(event) => setField("make", event.target.value)}
+                      placeholder="Volvo"
+                    />
+                  </label>
+                  <label className={labelClass}>
+                    <Translate text={"Model"} />
+                    <input
+                      className={inputClass}
+                      value={form.model}
+                      onChange={(event) =>
+                        setField("model", event.target.value)
+                      }
+                      placeholder="9400 B8R"
+                    />
+                  </label>
+                  <label className={labelClass}>
+                    <Translate text={"Year"} />
+                    <input
+                      className={inputClass}
+                      type="number"
+                      min="1950"
+                      max="2100"
+                      value={form.year}
+                      onChange={(event) => setField("year", event.target.value)}
+                      placeholder="2025"
+                    />
+                  </label>
+                  <label className={labelClass}>
+                    <Translate text={"Color"} />
+                    <input
+                      className={inputClass}
+                      value={form.color}
+                      onChange={(event) =>
+                        setField("color", event.target.value)
+                      }
+                      placeholder="White / blue"
+                    />
+                  </label>
+                </div>
                 <label className={labelClass}>
-                  <Translate text={"Manufacturer"} />
-                  <input
-                    className={inputClass}
-                    value={form.make}
-                    onChange={(event) => setField("make", event.target.value)}
-                    placeholder="Volvo"
-                  />
-                </label>
-                <label className={labelClass}>
-                  <Translate text={"Model"} />
-                  <input
-                    className={inputClass}
-                    value={form.model}
-                    onChange={(event) => setField("model", event.target.value)}
-                    placeholder="9400 B8R"
-                  />
-                </label>
-                <label className={labelClass}>
-                  <Translate text={"Year"} />
-                  <input
-                    className={inputClass}
-                    type="number"
-                    min="1950"
-                    max="2100"
-                    value={form.year}
-                    onChange={(event) => setField("year", event.target.value)}
-                    placeholder="2025"
-                  />
-                </label>
-                <label className={labelClass}>
-                  <Translate text={"Color"} />
-                  <input
-                    className={inputClass}
-                    value={form.color}
-                    onChange={(event) => setField("color", event.target.value)}
-                    placeholder="White / blue"
-                  />
-                </label>
-              </div>
-              <label className={labelClass}>
-                <Translate text={"Description"} />{" "}
-                <span className="bus-form-style-265">
-                  <Translate text={"Optional"} />
-                </span>
-                <textarea
-                  aria-label={`${t("Description")} (${t("Optional")})`}
-                  className={cn(inputClass, "bus-form-style-265-2")}
-                  maxLength={2000}
-                  value={form.description}
-                  onChange={(event) =>
-                    setField("description", event.target.value)
-                  }
-                  placeholder="Notes about the vehicle, configuration, or service class"
-                />
-              </label>
-              <fieldset>
-                <legend className="bus-form-style-267">
-                  <Translate text={"Amenities"} />{" "}
-                  <span className="bus-form-style-267-2">
+                  <Translate text={"Description"} />{" "}
+                  <span className="bus-form-style-265">
                     <Translate text={"Optional"} />
                   </span>
-                </legend>
-                <div className="bus-form-style-268">
-                  {amenitiesOptions.map((amenity) => (
-                    <label
-                      key={amenity}
-                      className={cn(
-                        "bus-form-style-269",
-                        form.amenities.includes(amenity)
-                          ? "bus-form-style-269-2"
-                          : "bus-form-style-269-3",
-                      )}
-                    >
-                      <input
-                        type="checkbox"
-                        className="bus-form-style-269-4"
-                        checked={form.amenities.includes(amenity)}
-                        onChange={(event) =>
-                          setField(
-                            "amenities",
-                            event.target.checked
-                              ? [...form.amenities, amenity]
-                              : form.amenities.filter(
-                                  (item) => item !== amenity,
-                                ),
-                          )
-                        }
-                      />
-                      {amenity}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              <div className="bus-form-style-272">
-                <label htmlFor="bus-photo-url" className={labelClass}>
-                  <Translate text={"Bus image URL"} />{" "}
-                  <span className="bus-form-style-273">
-                    <Translate text={"Optional · up to 12"} />
-                  </span>
-                </label>
-                <div className="bus-form-style-274">
-                  <input
-                    id="bus-photo-url"
-                    className={inputClass + "bus-form-style-274-2"}
-                    type="url"
-                    value={photoDraft}
-                    onChange={(event) => setPhotoDraft(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") {
-                        event.preventDefault();
-                        addPhoto();
-                      }
-                    }}
-                    placeholder="https://example.com/bus-front.jpg"
+                  <textarea
+                    aria-label={`${t("Description")} (${t("Optional")})`}
+                    className={cn(inputClass, "bus-form-style-265-2")}
+                    maxLength={2000}
+                    value={form.description}
+                    onChange={(event) =>
+                      setField("description", event.target.value)
+                    }
+                    placeholder="Notes about the vehicle, configuration, or service class"
                   />
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={addPhoto}
-                    disabled={!photoDraft.trim()}
-                  >
-                    <Plus size={16} /> <Translate text={"Add image"} />
-                  </Button>
-                </div>
-                {form.photos.length > 0 ? (
-                  <div className="bus-form-style-275">
-                    {form.photos.map((photo, index) => (
-                      <figure
-                        key={photo}
-                        className="group bus-form-style-275-2"
+                </label>
+                <fieldset>
+                  <legend className="bus-form-style-267">
+                    <Translate text={"Amenities"} />{" "}
+                    <span className="bus-form-style-267-2">
+                      <Translate text={"Optional"} />
+                    </span>
+                  </legend>
+                  <div className="bus-form-style-268">
+                    {amenitiesOptions.map((amenity) => (
+                      <label
+                        key={amenity}
+                        className={cn(
+                          "bus-form-style-269",
+                          form.amenities.includes(amenity)
+                            ? "bus-form-style-269-2"
+                            : "bus-form-style-269-3",
+                        )}
                       >
-                        <img
-                          loading="lazy"
-                          decoding="async"
-                          src={photo}
-                          alt={`Bus photo ${index + 1}`}
-                          className="bus-form-style-275-3"
-                        />
-                        <figcaption className="bus-form-style-275-4">
-                          <Translate text={"Photo"} /> {index + 1}
-                        </figcaption>
-                        <button
-                          type="button"
-                          aria-label={`Remove bus photo ${index + 1}`}
-                          onClick={async () => {
-                            if (
-                              await confirm({
-                                title: "Remove photo?",
-                                description: `Remove photo ${index + 1} from this bus? Save the bus to apply this change.`,
-                                confirmLabel: "Remove",
-                              })
+                        <input
+                          type="checkbox"
+                          className="bus-form-style-269-4"
+                          checked={form.amenities.includes(amenity)}
+                          onChange={(event) =>
+                            setField(
+                              "amenities",
+                              event.target.checked
+                                ? [...form.amenities, amenity]
+                                : form.amenities.filter(
+                                    (item) => item !== amenity,
+                                  ),
                             )
-                              setField(
-                                "photos",
-                                form.photos.filter((value) => value !== photo),
-                              );
-                          }}
-                          className="bus-form-style-275-5"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </figure>
+                          }
+                        />
+                        {amenity}
+                      </label>
                     ))}
                   </div>
-                ) : (
-                  <div className="bus-form-style-275-6">
-                    <ImagePlus size={18} />{" "}
-                    <Translate text={"No bus photos added"} />
+                </fieldset>
+                <div className="bus-form-style-272">
+                  <label htmlFor="bus-photo-url" className={labelClass}>
+                    <Translate text={"Bus image URL"} />{" "}
+                    <span className="bus-form-style-273">
+                      <Translate text={"Optional · up to 12"} />
+                    </span>
+                  </label>
+                  <div className="bus-form-style-274">
+                    <input
+                      id="bus-photo-url"
+                      className={inputClass + "bus-form-style-274-2"}
+                      type="url"
+                      value={photoDraft}
+                      onChange={(event) => setPhotoDraft(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          addPhoto();
+                        }
+                      }}
+                      placeholder="https://example.com/bus-front.jpg"
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={addPhoto}
+                      disabled={!photoDraft.trim()}
+                    >
+                      <Plus size={16} /> <Translate text={"Add image"} />
+                    </Button>
+                  </div>
+                  {form.photos.length > 0 ? (
+                    <div className="bus-form-style-275">
+                      {form.photos.map((photo, index) => (
+                        <figure
+                          key={photo}
+                          className="group bus-form-style-275-2"
+                        >
+                          <img
+                            loading="lazy"
+                            decoding="async"
+                            src={photo}
+                            alt={`Bus photo ${index + 1}`}
+                            className="bus-form-style-275-3"
+                          />
+                          <figcaption className="bus-form-style-275-4">
+                            <Translate text={"Photo"} /> {index + 1}
+                          </figcaption>
+                          <button
+                            type="button"
+                            aria-label={`Remove bus photo ${index + 1}`}
+                            onClick={async () => {
+                              if (
+                                await confirm({
+                                  title: "Remove photo?",
+                                  description: `Remove photo ${index + 1} from this bus? Save the bus to apply this change.`,
+                                  confirmLabel: "Remove",
+                                })
+                              )
+                                setField(
+                                  "photos",
+                                  form.photos.filter(
+                                    (value) => value !== photo,
+                                  ),
+                                );
+                            }}
+                            className="bus-form-style-275-5"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </figure>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="bus-form-style-275-6">
+                      <ImagePlus size={18} />{" "}
+                      <Translate text={"No bus photos added"} />
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {step === 2 && (
+              <section
+                className="bus-form-style-280"
+                aria-labelledby="seat-layout-heading"
+              >
+                <div>
+                  <h2 id="seat-layout-heading" className="bus-form-style-280-2">
+                    <Translate text={"Seat layout"} />
+                  </h2>
+                  <p className="bus-form-style-280-3">
+                    <Translate
+                      text={
+                        "Map each seat or berth. This layout will be saved with the bus."
+                      }
+                    />
+                  </p>
+                </div>
+                <SeatLayoutEditor
+                  totalSeats={Number(form.totalSeats) || 40}
+                  value={layout}
+                  onChange={setLayout}
+                />
+              </section>
+            )}
+
+            {step === 3 && (
+              <section
+                className="bus-form-style-283"
+                aria-labelledby="bus-review-heading"
+              >
+                <div>
+                  <h2 id="bus-review-heading" className="bus-form-style-284">
+                    <Translate text={"Review bus setup"} />
+                  </h2>
+                  <p className="bus-form-style-284-2">
+                    <Translate
+                      text={
+                        "Confirm the required details and the seat plan before saving."
+                      }
+                    />
+                  </p>
+                </div>
+                <div className="bus-form-style-285">
+                  <div className="bus-form-style-286">
+                    <div className="bus-form-style-286-2">
+                      <div>
+                        <p className="bus-form-style-286-3">
+                          <Translate text={"Vehicle"} />
+                        </p>
+                        <h3 className="bus-form-style-286-4">
+                          {form.busNumber || "Bus number not set"}
+                        </h3>
+                      </div>
+                      <Badge>{form.status}</Badge>
+                    </div>
+                    <dl className="bus-form-style-286-5">
+                      <div>
+                        <dt className="bus-form-style-286-6">
+                          <Translate text={"Registration"} />
+                        </dt>
+                        <dd className="bus-form-style-286-7">
+                          {form.registrationNumber || "—"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="bus-form-style-286-8">
+                          <Translate text={"Type"} />
+                        </dt>
+                        <dd className="bus-form-style-286-9">
+                          {form.busType.replaceAll("_", " + ")}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="bus-form-style-286-10">
+                          <Translate text={"Seats"} />
+                        </dt>
+                        <dd className="bus-form-style-286-11">
+                          {form.totalSeats}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="bus-form-style-286-12">
+                          <Translate text={"Branch"} />
+                        </dt>
+                        <dd className="bus-form-style-286-13">
+                          {availableBranches.find(
+                            (branch) => branch.id === form.branchId,
+                          )?.name ?? "—"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="bus-form-style-286-14">
+                          <Translate text={"Make / model"} />
+                        </dt>
+                        <dd className="bus-form-style-286-15">
+                          {[form.make, form.model].filter(Boolean).join(" ") ||
+                            "—"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="bus-form-style-286-16">
+                          <Translate text={"Year / color"} />
+                        </dt>
+                        <dd className="bus-form-style-286-17">
+                          {[form.year, form.color]
+                            .filter(Boolean)
+                            .join(" · ") || "—"}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+                  <div className="bus-form-style-287">
+                    <p className="bus-form-style-287-2">
+                      <Translate text={"Seat plan"} />
+                    </p>
+                    <div className="bus-form-style-287-3">
+                      <strong className="bus-form-style-287-4">
+                        {form.totalSeats}
+                      </strong>
+                      <span className="bus-form-style-287-5">
+                        <Translate text={"seats / berths"} />
+                      </span>
+                    </div>
+                    <p className="bus-form-style-287-6">
+                      {layout.rows} <Translate text={"rows ·"} />{" "}
+                      {layout.columns}{" "}
+                      <Translate text={"positions per row ·"} />{" "}
+                      {form.totalSeats
+                        ? Number(form.totalSeats) - layout.disabledSeats.length
+                        : 0}{" "}
+                      <Translate text={"available"} />
+                    </p>
+                    <p className="bus-form-style-287-7">
+                      <LocalizedValue
+                        value={
+                          form.amenities.length
+                            ? form.amenities.join(" · ")
+                            : "No optional amenities added"
+                        }
+                      />
+                    </p>
+                    <p className="bus-form-style-287-8">
+                      {form.photos.length}{" "}
+                      <LocalizedValue
+                        value={
+                          form.photos.length === 1 ? "bus photo" : "bus photos"
+                        }
+                      />
+                    </p>
+                  </div>
+                </div>
+                {form.photos.length > 0 && (
+                  <div className="bus-form-style-289">
+                    {form.photos.map((photo, index) => (
+                      <img
+                        loading="lazy"
+                        decoding="async"
+                        key={photo}
+                        src={photo}
+                        alt={`Bus photo ${index + 1}`}
+                        className="bus-form-style-289-2"
+                      />
+                    ))}
                   </div>
                 )}
-              </div>
-            </section>
-          )}
-
-          {step === 2 && (
-            <section
-              className="bus-form-style-280"
-              aria-labelledby="seat-layout-heading"
-            >
-              <div>
-                <h2 id="seat-layout-heading" className="bus-form-style-280-2">
-                  <Translate text={"Seat layout"} />
-                </h2>
-                <p className="bus-form-style-280-3">
-                  <Translate
-                    text={
-                      "Map each seat or berth. This layout will be saved with the bus."
-                    }
-                  />
-                </p>
-              </div>
-              <SeatLayoutEditor
-                totalSeats={Number(form.totalSeats) || 40}
-                value={layout}
-                onChange={setLayout}
-              />
-            </section>
-          )}
-
-          {step === 3 && (
-            <section
-              className="bus-form-style-283"
-              aria-labelledby="bus-review-heading"
-            >
-              <div>
-                <h2 id="bus-review-heading" className="bus-form-style-284">
-                  <Translate text={"Review bus setup"} />
-                </h2>
-                <p className="bus-form-style-284-2">
-                  <Translate
-                    text={
-                      "Confirm the required details and the seat plan before saving."
-                    }
-                  />
-                </p>
-              </div>
-              <div className="bus-form-style-285">
-                <div className="bus-form-style-286">
-                  <div className="bus-form-style-286-2">
-                    <div>
-                      <p className="bus-form-style-286-3">
-                        <Translate text={"Vehicle"} />
-                      </p>
-                      <h3 className="bus-form-style-286-4">
-                        {form.busNumber || "Bus number not set"}
-                      </h3>
-                    </div>
-                    <Badge>{form.status}</Badge>
-                  </div>
-                  <dl className="bus-form-style-286-5">
-                    <div>
-                      <dt className="bus-form-style-286-6">
-                        <Translate text={"Registration"} />
-                      </dt>
-                      <dd className="bus-form-style-286-7">
-                        {form.registrationNumber || "—"}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="bus-form-style-286-8">
-                        <Translate text={"Type"} />
-                      </dt>
-                      <dd className="bus-form-style-286-9">
-                        {form.busType.replaceAll("_", " + ")}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="bus-form-style-286-10">
-                        <Translate text={"Seats"} />
-                      </dt>
-                      <dd className="bus-form-style-286-11">
-                        {form.totalSeats}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="bus-form-style-286-12">
-                        <Translate text={"Branch"} />
-                      </dt>
-                      <dd className="bus-form-style-286-13">
-                        {availableBranches.find(
-                          (branch) => branch.id === form.branchId,
-                        )?.name ?? "—"}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="bus-form-style-286-14">
-                        <Translate text={"Make / model"} />
-                      </dt>
-                      <dd className="bus-form-style-286-15">
-                        {[form.make, form.model].filter(Boolean).join(" ") ||
-                          "—"}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="bus-form-style-286-16">
-                        <Translate text={"Year / color"} />
-                      </dt>
-                      <dd className="bus-form-style-286-17">
-                        {[form.year, form.color].filter(Boolean).join(" · ") ||
-                          "—"}
-                      </dd>
-                    </div>
-                  </dl>
-                </div>
-                <div className="bus-form-style-287">
-                  <p className="bus-form-style-287-2">
-                    <Translate text={"Seat plan"} />
-                  </p>
-                  <div className="bus-form-style-287-3">
-                    <strong className="bus-form-style-287-4">
-                      {form.totalSeats}
-                    </strong>
-                    <span className="bus-form-style-287-5">
-                      <Translate text={"seats / berths"} />
-                    </span>
-                  </div>
-                  <p className="bus-form-style-287-6">
-                    {layout.rows} <Translate text={"rows ·"} /> {layout.columns}{" "}
-                    <Translate text={"positions per row ·"} />{" "}
-                    {form.totalSeats
-                      ? Number(form.totalSeats) - layout.disabledSeats.length
-                      : 0}{" "}
-                    <Translate text={"available"} />
-                  </p>
-                  <p className="bus-form-style-287-7">
-                    <LocalizedValue
-                      value={
-                        form.amenities.length
-                          ? form.amenities.join(" · ")
-                          : "No optional amenities added"
-                      }
-                    />
-                  </p>
-                  <p className="bus-form-style-287-8">
-                    {form.photos.length}{" "}
-                    <LocalizedValue
-                      value={
-                        form.photos.length === 1 ? "bus photo" : "bus photos"
-                      }
-                    />
-                  </p>
-                </div>
-              </div>
-              {form.photos.length > 0 && (
-                <div className="bus-form-style-289">
-                  {form.photos.map((photo, index) => (
-                    <img
-                      loading="lazy"
-                      decoding="async"
-                      key={photo}
-                      src={photo}
-                      alt={`Bus photo ${index + 1}`}
-                      className="bus-form-style-289-2"
-                    />
-                  ))}
-                </div>
-              )}
-              <div className="bus-form-style-290">
-                <CheckCircle2 size={17} />{" "}
-                <LocalizedValue
-                  value={
-                    editing
-                      ? "Changes will update this bus record."
-                      : "The bus and its seat map will be saved together."
-                  }
-                />
-              </div>
-            </section>
-          )}
-
-          <div className="bus-form-style-294">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() =>
-                step === 0
-                  ? router.push(
-                      busId ? `/dashboard/buses/${busId}` : "/dashboard/buses",
-                    )
-                  : setStep((current) => current - 1)
-              }
-              disabled={saving}
-            >
-              <ArrowLeft size={16} />{" "}
-              <LocalizedValue value={step === 0 ? "Cancel" : "Back"} />
-            </Button>
-            <div className="bus-form-style-296">
-              {step < steps.length - 1 ? (
-                <Button type="button" onClick={nextStep}>
+                <div className="bus-form-style-290">
+                  <CheckCircle2 size={17} />{" "}
                   <LocalizedValue
                     value={
-                      step === 0
-                        ? "Continue to features"
-                        : step === 1
-                          ? "Continue to seat layout"
-                          : "Review bus"
+                      editing
+                        ? "Changes will update this bus record."
+                        : "The bus and its seat map will be saved together."
                     }
-                  />{" "}
-                  <ArrowRight size={16} />
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  onClick={() => void save()}
-                  disabled={saving}
-                >
-                  {saving ? (
-                    <>
-                      <LoaderCircle className="bus-form-style-297" size={16} />{" "}
-                      <Translate text={"Saving bus…"} />
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 size={16} />{" "}
-                      <LocalizedValue
-                        value={editing ? "Save bus changes" : "Save bus"}
-                      />
-                    </>
-                  )}
-                </Button>
-              )}
+                  />
+                </div>
+              </section>
+            )}
+
+            <div className="bus-form-style-294">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() =>
+                  step === 0
+                    ? router.push(
+                        busId
+                          ? `/dashboard/buses/${busId}`
+                          : "/dashboard/buses",
+                      )
+                    : setStep((current) => current - 1)
+                }
+                disabled={saving}
+              >
+                <ArrowLeft size={16} />{" "}
+                <LocalizedValue value={step === 0 ? "Cancel" : "Back"} />
+              </Button>
+              <div className="bus-form-style-296">
+                {step < steps.length - 1 ? (
+                  <Button type="submit">
+                    <LocalizedValue
+                      value={
+                        step === 0
+                          ? "Continue to features"
+                          : step === 1
+                            ? "Continue to seat layout"
+                            : "Review bus"
+                      }
+                    />{" "}
+                    <ArrowRight size={16} />
+                  </Button>
+                ) : (
+                  <Button type="submit" disabled={saving}>
+                    {saving ? (
+                      <>
+                        <LoaderCircle
+                          className="bus-form-style-297"
+                          size={16}
+                        />{" "}
+                        <Translate text={"Saving bus…"} />
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 size={16} />{" "}
+                        <LocalizedValue
+                          value={editing ? "Save bus changes" : "Save bus"}
+                        />
+                      </>
+                    )}
+                  </Button>
+                )}
+              </div>
             </div>
-          </div>
+          </ValidatedForm>
         </div>
       </Card>
     </RecordPage>

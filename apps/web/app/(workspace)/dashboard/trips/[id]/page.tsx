@@ -208,13 +208,15 @@ export default function TripDetailPage() {
                   <Translate text="Arrival" />
                 </span>
                 <strong>
-                  {new Date(trip.arrivalTime).toLocaleString(locale, {
-                    day: "numeric",
-                    month: "short",
-                    hour: "numeric",
-                    minute: "2-digit",
-                    timeZone: "Asia/Kolkata",
-                  })}
+                  {trip.arrivalTime
+                    ? new Date(trip.arrivalTime).toLocaleString(locale, {
+                        day: "numeric",
+                        month: "short",
+                        hour: "numeric",
+                        minute: "2-digit",
+                        timeZone: "Asia/Kolkata",
+                      })
+                    : "Not set"}
                 </strong>
               </div>
               <div>

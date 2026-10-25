@@ -708,7 +708,7 @@ async function validateTripResources(
     type?: TripType;
     capacity?: number;
     departureTime: string;
-    arrivalTime: string;
+    arrivalTime?: string | null;
     fare?: number;
   },
   excludeId?: string,
@@ -771,8 +771,6 @@ async function validateTripResources(
     (!Number.isInteger(input.capacity) || (input.capacity ?? 0) < 1)
   )
     fail(400, "INVALID_REQUEST", "Tour capacity must be positive");
-  if (input.type !== "TOUR" && (!input.busId || !input.driverId))
-    fail(400, "INVALID_REQUEST", "Transport trips require a bus and driver");
   if (
     input.busId &&
     (!bus ||
@@ -798,23 +796,23 @@ async function validateTripResources(
       "Driver must be active and assigned to the selected branch",
     );
   const departure = new Date(input.departureTime);
-  const arrival = new Date(input.arrivalTime);
+  const arrival = input.arrivalTime ? new Date(input.arrivalTime) : null;
   if (
     !Number.isFinite(departure.getTime()) ||
-    !Number.isFinite(arrival.getTime()) ||
-    departure >= arrival
+    (arrival !== null &&
+      (!Number.isFinite(arrival.getTime()) || departure >= arrival))
   )
     fail(400, "INVALID_REQUEST", "Departure and arrival times are invalid");
   const overlap = {
-    departureTime: { lt: arrival },
-    arrivalTime: { gt: departure },
+    ...(arrival ? { departureTime: { lt: arrival } } : {}),
+    OR: [{ arrivalTime: { gt: departure } }, { arrivalTime: null }],
   };
   const [busConflict, driverConflict] = await Promise.all([
     input.busId
       ? prisma.trip.findFirst({
           where: {
             busId: input.busId,
-            status: { not: "CANCELLED" },
+            status: { notIn: ["CANCELLED", "COMPLETED"] },
             ...overlap,
             ...(excludeId ? { id: { not: excludeId } } : {}),
           },
@@ -824,7 +822,7 @@ async function validateTripResources(
       ? prisma.trip.findFirst({
           where: {
             driverId: input.driverId,
-            status: { not: "CANCELLED" },
+            status: { notIn: ["CANCELLED", "COMPLETED"] },
             ...overlap,
             ...(excludeId ? { id: { not: excludeId } } : {}),
           },
@@ -840,6 +838,18 @@ async function validateTripResources(
       "The driver is already assigned to an overlapping trip",
     );
   return { agencyId, departure, arrival };
+}
+export function tripPageSlices(
+  offset: number,
+  limit: number,
+  upcomingCount: number,
+) {
+  const upcomingTake = Math.min(limit, Math.max(0, upcomingCount - offset));
+  return {
+    upcomingTake,
+    pastTake: limit - upcomingTake,
+    pastSkip: Math.max(0, offset - upcomingCount),
+  };
 }
 export async function listTrips(context: AuthContext, query: ListQuery) {
   const { page, limit } = paging(query);
@@ -870,22 +880,74 @@ export async function listTrips(context: AuthContext, query: ListQuery) {
         }
       : {}),
   };
-  const [total, data] = await Promise.all([
-    prisma.trip.count({ where }),
-    prisma.trip.findMany({
-      where,
-      include: {
-        route: true,
-        bus: true,
-        driver: true,
-        branch: true,
-        itinerary: { orderBy: { sequence: "asc" } },
+  // Split before pagination so past records cannot fill the first pages.
+  const now = new Date();
+  const todayIST = new Date(now.getTime() + 330 * 60000)
+    .toISOString()
+    .slice(0, 10);
+  const active: Prisma.TripWhereInput = {
+    status: { notIn: ["COMPLETED", "CANCELLED"] },
+    OR: [
+      { arrivalTime: { gt: now } },
+      {
+        arrivalTime: null,
+        travelDate: { gte: new Date(`${todayIST}T00:00:00Z`) },
       },
-      orderBy: { departureTime: "asc" },
-      skip: (page - 1) * limit,
-      take: limit,
-    }),
+    ],
+  };
+  const upcomingWhere: Prisma.TripWhereInput = { AND: [where, active] };
+  const pastWhere: Prisma.TripWhereInput = {
+    AND: [
+      where,
+      {
+        OR: [
+          { status: { in: ["COMPLETED", "CANCELLED"] } },
+          { arrivalTime: { lte: now } },
+          {
+            arrivalTime: null,
+            travelDate: { lt: new Date(`${todayIST}T00:00:00Z`) },
+          },
+        ],
+      },
+    ],
+  };
+  const [total, upcomingCount] = await Promise.all([
+    prisma.trip.count({ where }),
+    prisma.trip.count({ where: upcomingWhere }),
   ]);
+  const { upcomingTake, pastTake, pastSkip } = tripPageSlices(
+    (page - 1) * limit,
+    limit,
+    upcomingCount,
+  );
+  const include = {
+    route: true,
+    bus: true,
+    driver: true,
+    branch: true,
+    itinerary: { orderBy: { sequence: "asc" } },
+  } satisfies Prisma.TripInclude;
+  const [upcoming, past] = await Promise.all([
+    upcomingTake
+      ? prisma.trip.findMany({
+          where: upcomingWhere,
+          include,
+          orderBy: [{ departureTime: "asc" }, { id: "asc" }],
+          skip: (page - 1) * limit,
+          take: upcomingTake,
+        })
+      : [],
+    pastTake
+      ? prisma.trip.findMany({
+          where: pastWhere,
+          include,
+          orderBy: [{ departureTime: "desc" }, { id: "asc" }],
+          skip: pastSkip,
+          take: pastTake,
+        })
+      : [],
+  ]);
+  const data = [...upcoming, ...past];
   return pageResult(data, page, limit, total);
 }
 export async function getTrip(context: AuthContext, id: string) {
@@ -900,7 +962,7 @@ type ItineraryInput = {
 export function itineraryRows(
   rows: ItineraryInput[] | undefined,
   departure: Date,
-  arrival: Date,
+  arrival: Date | null,
 ) {
   let previous = departure;
   return (rows ?? []).map((row, index) => {
@@ -912,7 +974,7 @@ export function itineraryRows(
       !Number.isFinite(end.getTime()) ||
       start < previous ||
       end <= start ||
-      end > arrival
+      (arrival !== null && end > arrival)
     )
       fail(
         400,
@@ -950,7 +1012,7 @@ export async function createTrip(
     tripCode: string;
     travelDate: string;
     departureTime: string;
-    arrivalTime: string;
+    arrivalTime?: string | null;
     fare?: number;
     status?: TripStatus;
   },
@@ -1042,14 +1104,19 @@ export type RecurringTripInput = {
   agencyId?: string;
   branchId: string;
   routeId: string;
-  busId: string;
-  driverId: string;
+  busId?: string | null;
+  driverId?: string | null;
   tripCode: string;
   startDate: string;
-  endDate: string;
+  endDate?: string;
   weekdays: number[];
   departureTime: string;
-  arrivalTime: string;
+  arrivalTime?: string | null;
+  dayTimings?: {
+    weekday: number;
+    departureTime?: string;
+    arrivalTime?: string;
+  }[];
   fare?: number;
 };
 
@@ -1092,32 +1159,63 @@ export function recurrenceDates(
   return dates;
 }
 
+export function weeklyOccurrences(input: RecurringTripInput) {
+  const start = new Date(`${input.startDate}T00:00:00.000Z`);
+  if (!Number.isFinite(start.getTime()))
+    fail(400, "INVALID_REQUEST", "The start date is invalid");
+  const defaultEnd = new Date(start.getTime() + 27 * 86400000);
+  const dates = recurrenceDates(
+    input.startDate,
+    input.endDate ?? defaultEnd.toISOString().slice(0, 10),
+    input.weekdays,
+  );
+  const baseDeparture = new Date(input.departureTime);
+  const baseArrival = input.arrivalTime ? new Date(input.arrivalTime) : null;
+  if (
+    !Number.isFinite(baseDeparture.getTime()) ||
+    (baseArrival &&
+      (!Number.isFinite(baseArrival.getTime()) || baseArrival <= baseDeparture))
+  )
+    fail(400, "INVALID_REQUEST", "Departure and arrival times are invalid");
+  return dates.map((date) => {
+    const day = date.toISOString().slice(0, 10);
+    const delta = date.getTime() - start.getTime();
+    const departureTime = new Date(baseDeparture.getTime() + delta);
+    let arrivalTime = baseArrival
+      ? new Date(baseArrival.getTime() + delta)
+      : null;
+    const timing = input.dayTimings?.find(
+      (row) => row.weekday === date.getUTCDay(),
+    );
+    if (timing?.departureTime)
+      departureTime.setTime(
+        new Date(`${day}T${timing.departureTime}:00+05:30`).getTime(),
+      );
+    if (timing?.arrivalTime)
+      arrivalTime = new Date(`${day}T${timing.arrivalTime}:00+05:30`);
+    if (arrivalTime && arrivalTime <= departureTime)
+      arrivalTime = new Date(arrivalTime.getTime() + 86400000);
+    return {
+      date: day,
+      tripCode: `${input.tripCode.trim()}-${day.replaceAll("-", "")}`,
+      departureTime,
+      arrivalTime,
+    };
+  });
+}
+
 async function recurringCandidates(
   context: AuthContext,
   input: RecurringTripInput,
 ) {
-  const dates = recurrenceDates(input.startDate, input.endDate, input.weekdays);
-  const start = new Date(`${input.startDate}T00:00:00.000Z`);
-  const baseDeparture = new Date(input.departureTime);
-  const baseArrival = new Date(input.arrivalTime);
   const agencyId = scopedAgency(context, input.agencyId);
-  const candidates = [] as {
-    date: string;
-    tripCode: string;
-    departureTime: Date;
-    arrivalTime: Date;
+  const candidates: (ReturnType<typeof weeklyOccurrences>[number] & {
     create: boolean;
     reason?: string;
-  }[];
-  const planned: { departureTime: Date; arrivalTime: Date }[] = [];
-  for (const date of dates) {
-    const offset = Math.floor((date.getTime() - start.getTime()) / 86400000);
-    const day = date.toISOString().slice(0, 10);
-    const daySuffix = day.replaceAll("-", "");
-    const tripCode = `${input.tripCode.trim()}-${daySuffix}`;
-    const delta = offset * 86400000;
-    const departureTime = new Date(baseDeparture.getTime() + delta);
-    const arrivalTime = new Date(baseArrival.getTime() + delta);
+  })[] = [];
+  const planned: { departureTime: Date; arrivalTime: Date | null }[] = [];
+  for (const occurrence of weeklyOccurrences(input)) {
+    const { date: day, tripCode, departureTime, arrivalTime } = occurrence;
     const candidate = {
       date: day,
       tripCode,
@@ -1128,16 +1226,17 @@ async function recurringCandidates(
       date: string;
       tripCode: string;
       departureTime: Date;
-      arrivalTime: Date;
+      arrivalTime: Date | null;
       create: boolean;
       reason?: string;
     };
     try {
       if (
+        (input.busId || input.driverId) &&
         planned.some(
           (trip) =>
-            trip.departureTime < arrivalTime &&
-            trip.arrivalTime > departureTime,
+            (!arrivalTime || trip.departureTime < arrivalTime) &&
+            (!trip.arrivalTime || trip.arrivalTime > departureTime),
         )
       )
         throw new Error("Overlaps another generated trip in this series");
@@ -1149,7 +1248,7 @@ async function recurringCandidates(
         ...input,
         agencyId,
         departureTime: departureTime.toISOString(),
-        arrivalTime: arrivalTime.toISOString(),
+        arrivalTime: arrivalTime?.toISOString() ?? null,
       });
       planned.push({ departureTime, arrivalTime });
     } catch (error) {
@@ -1174,7 +1273,7 @@ export async function previewRecurringTrips(
       date,
       tripCode,
       departureTime: departureTime.toISOString(),
-      arrivalTime: arrivalTime.toISOString(),
+      arrivalTime: arrivalTime?.toISOString() ?? null,
       create,
       reason,
     }),
@@ -1205,7 +1304,7 @@ export async function createRecurringTrips(
           tripCode: candidate.tripCode,
           travelDate: `${candidate.date}T00:00:00.000Z`,
           departureTime: candidate.departureTime.toISOString(),
-          arrivalTime: candidate.arrivalTime.toISOString(),
+          arrivalTime: candidate.arrivalTime?.toISOString() ?? null,
           status: "SCHEDULED",
         }),
       );
@@ -1248,7 +1347,7 @@ export async function updateTrip(
     tripCode: string;
     travelDate: string;
     departureTime: string;
-    arrivalTime: string;
+    arrivalTime: string | null;
     fare: number;
     status: TripStatus;
   }>,
@@ -1263,7 +1362,10 @@ export async function updateTrip(
     type: input.type ?? current.type,
     capacity: input.capacity ?? current.capacity ?? undefined,
     departureTime: input.departureTime ?? current.departureTime.toISOString(),
-    arrivalTime: input.arrivalTime ?? current.arrivalTime.toISOString(),
+    arrivalTime:
+      input.arrivalTime === undefined
+        ? (current.arrivalTime?.toISOString() ?? null)
+        : input.arrivalTime,
     fare: input.fare ?? Number(current.fare),
   };
   const resources = await validateTripResources(

@@ -15,6 +15,9 @@ import "../../styles/booking.css";
 
 import { cn } from "../../lib/utils";
 import Link from "next/link";
+import { StepProgress } from "../../ui/StepProgress";
+import { FormError } from "../../ui/FormError";
+import { useStepFocus } from "../../ui/useStepFocus";
 import { useRouter } from "next/navigation";
 
 import { useCallback, useEffect, useState } from "react";
@@ -82,6 +85,7 @@ export function BookingWorkspace({
     user?.role === "SUPER_ADMIN" ||
     user?.permissions.includes("finance:payment");
   const [step, setStep] = useState(0);
+  const panelRef = useStepFocus(step);
   const [paymentMode, setPaymentMode] = useState<"LATER" | "FULL" | "PARTIAL">(
     "LATER",
   );
@@ -91,7 +95,21 @@ export function BookingWorkspace({
   >("CASH");
   const [paymentReference, setPaymentReference] = useState("");
   const [searched, setSearched] = useState(false);
-  const steps = ["Journey", "Bus & timing", "Seats", "Passengers", "Payment"];
+  const steps = [
+    "Journey",
+    "Bus & timing",
+    "Seats",
+    "Passengers",
+    "Review & payment",
+  ];
+  const panelTitle =
+    step === 0
+      ? "Where are your passengers travelling?"
+      : "Passenger & boarding details";
+  const panelDescription =
+    step === 0
+      ? "Choose the cities and travel date to find available services."
+      : "Enter each passenger’s details and confirm their boarding and drop-off points.";
   function goToStep(next: number) {
     setStep(next);
     setError("");
@@ -218,6 +236,13 @@ export function BookingWorkspace({
     return () => window.clearInterval(timer);
   }, [hold]);
   async function search() {
+    if (
+      source.trim().toLocaleLowerCase() ===
+      destination.trim().toLocaleLowerCase()
+    ) {
+      setError("Choose different departure and destination cities.");
+      return;
+    }
     setError("");
     setLoading(true);
     if (hold) await releaseSeatHold(hold.holdToken).catch(() => undefined);
@@ -361,6 +386,16 @@ export function BookingWorkspace({
   async function submit() {
     if (!availability || !hold || saving) return;
     if (
+      discountValue < 0 ||
+      discount > baseFare ||
+      discountValue > (cap?.type === discountType ? cap.value : 0)
+    ) {
+      setError(
+        "Enter a discount within the allowed limit and no more than the base fare.",
+      );
+      return;
+    }
+    if (
       !(await confirm({
         title: "Confirm booking?",
         description: `${availability.trip.route.source} → ${availability.trip.route.destination} · ${date} · Seats ${selectedSeats.join(", ")} · ${passengers.map((p) => `${p.firstName} ${p.lastName}`).join(", ")}. Confirm to reserve these seats and issue the ticket. Payment: ${paymentMode === "LATER" ? "record later" : paymentMode === "FULL" ? "full amount received" : `₹${paymentAmount} received`} ${paymentMode !== "LATER" ? paymentMethod : ""}.`,
@@ -471,16 +506,12 @@ export function BookingWorkspace({
         title="New trip booking"
         description="Search scheduled transport and whole tours, then book travellers."
       />
-      {error && (
-        <div className={cn("state-message state-error")} role="alert">
-          {error}
-        </div>
-      )}
-      <div className="booking-flow">
+      <FormError message={error} />
+      <div ref={panelRef} className="booking-flow step-form-panel">
         <div className="booking-flow-heading">
           <SectionHeader
             className="booking-flow-header"
-            level={1}
+            level={2}
             eyebrow={t("BOOKING DESK")}
             title={t("Book a trip")}
             description={t("Choose transport seats or places on a whole tour.")}
@@ -494,24 +525,12 @@ export function BookingWorkspace({
             }
           />
         </div>
-        <nav className="booking-steps" aria-label={t("Booking steps")}>
-          {steps.map((label, index) => (
-            <div
-              key={label}
-              className={
-                index === step
-                  ? "booking-step current"
-                  : index < step
-                    ? "booking-step complete"
-                    : "booking-step"
-              }
-              aria-current={index === step ? "step" : undefined}
-            >
-              <span>{index < step ? "✓" : index + 1}</span>
-              <strong>{t(label)}</strong>
-            </div>
-          ))}
-        </nav>
+        <StepProgress
+          steps={steps}
+          current={step}
+          label="Booking steps"
+          busy={saving || loading}
+        />
         {step > 0 && (
           <div className="booking-journey-bar">
             <div>
@@ -556,7 +575,12 @@ export function BookingWorkspace({
         )}
         {step === 0 && (
           <Card className={cn("management-form")}>
+            <div className="form-step-intro">
+              <h2 data-step-heading>{panelTitle}</h2>
+              <p>{panelDescription}</p>
+            </div>
             <ValidatedForm
+              key={step}
               onSubmit={(event) => {
                 event.preventDefault();
                 void search();
@@ -612,7 +636,8 @@ export function BookingWorkspace({
               </datalist>
               <Button
                 type="submit"
-                disabled={loading || !source.trim() || !destination.trim()}
+                loading={loading}
+                loadingLabel="Searching trips…"
               >
                 <Search size={16} />{" "}
                 <LocalizedValue
@@ -655,14 +680,16 @@ export function BookingWorkspace({
                           },
                         )}{" "}
                         →{" "}
-                        {new Date(trip.arrivalTime).toLocaleTimeString(
-                          getFormattingLocale(),
-                          {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                            timeZone: "Asia/Kolkata",
-                          },
-                        )}
+                        {trip.arrivalTime
+                          ? new Date(trip.arrivalTime).toLocaleTimeString(
+                              getFormattingLocale(),
+                              {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                                timeZone: "Asia/Kolkata",
+                              },
+                            )
+                          : "Arrival not set"}
                         ·{" "}
                         {trip.type === "TOUR"
                           ? "Complete tour"
@@ -713,6 +740,7 @@ export function BookingWorkspace({
             </div>
             <div
               className={cn("seat-grid")}
+              data-columns={availability.columns}
               role="group"
               aria-label={"Seat selection for " + availability.trip.tripCode}
               style={{
@@ -818,7 +846,12 @@ export function BookingWorkspace({
         )}
         {step === 3 && hold && availability && (
           <Card className={cn("management-form")}>
+            <div className="form-step-intro">
+              <h2 data-step-heading>{panelTitle}</h2>
+              <p>{panelDescription}</p>
+            </div>
             <ValidatedForm
+              key={step}
               onSubmit={(event) => {
                 event.preventDefault();
                 const invalid = passengers.some(
@@ -944,6 +977,7 @@ export function BookingWorkspace({
               {passengers.map((passenger, index) => (
                 <div
                   className={cn("form-grid passenger-form")}
+                  data-form-group={`Seat ${passenger.seatName}`}
                   key={passenger.seatName}
                 >
                   <strong>
@@ -1113,7 +1147,13 @@ export function BookingWorkspace({
         )}
         {step === 4 && hold && availability && (
           <Card className="management-form">
-            <h2>{t("Review & payment")}</h2>
+            <div className="form-step-intro">
+              <h2 data-step-heading>{t("Review & payment")}</h2>
+              <p>
+                Check the passengers, fare, and payment details before
+                confirming the booking.
+              </p>
+            </div>
             <ValidatedForm
               onSubmit={(event) => {
                 event.preventDefault();
@@ -1276,12 +1316,8 @@ export function BookingWorkspace({
               </div>
               <Button
                 type="submit"
-                disabled={
-                  saving ||
-                  discountValue < 0 ||
-                  discount > baseFare ||
-                  discountValue > (cap?.type === discountType ? cap.value : 0)
-                }
+                loading={saving}
+                loadingLabel="Confirming booking…"
               >
                 <LocalizedValue
                   value={
