@@ -1,4 +1,5 @@
 "use client";
+import { LocationInput } from "../../../ui/LocationInput";
 import { ValidatedForm } from "../../../ui/ValidatedForm";
 import { LocalizedValue } from "../../../i18n/LocalizedValue";
 import { getFormattingLocale } from "../../../i18n/format-client";
@@ -403,20 +404,23 @@ export function ProfileWorkspace({
                     />
                   </div>
                   <div className="profile-grid three">
-                    <Input
-                      containerClassName="profile-field"
-                      label="City"
-                      value={values.city}
-                      onChange={(event) => change("city")(event.target.value)}
-                      disabled={!canEditAgency}
-                    />
-                    <Input
-                      containerClassName="profile-field"
-                      label="State"
-                      value={values.state}
-                      onChange={(event) => change("state")(event.target.value)}
-                      disabled={!canEditAgency}
-                    />
+                    <label className="field-label profile-field">
+                      <span>City</span>
+                      <LocationInput
+                        value={values.city}
+                        onValueChange={change("city")}
+                        disabled={!canEditAgency}
+                      />
+                    </label>
+                    <label className="field-label profile-field">
+                      <span>State</span>
+                      <LocationInput
+                        kind="state"
+                        value={values.state}
+                        onValueChange={change("state")}
+                        disabled={!canEditAgency}
+                      />
+                    </label>
                     <Input
                       containerClassName="profile-field"
                       label="Country"

@@ -1,4 +1,5 @@
 "use client";
+import { SortableTable } from "../../ui/SortableTable";
 
 import { useEffect, useMemo, useState } from "react";
 import { BarChart3, Download } from "lucide-react";
@@ -495,7 +496,7 @@ export function PlatformReports() {
               <small>{number.format(report.meta.total)} rows</small>
             </div>
             <div className="platform-table-wrap">
-              <table className="platform-table platform-report-table">
+              <SortableTable className="platform-table platform-report-table">
                 <thead>
                   <tr>
                     <th>Name</th>
@@ -526,12 +527,12 @@ export function PlatformReports() {
                           {row.status}
                         </span>
                       </td>
-                      <td>
+                      <td data-sort-value={row.bookings}>
                         {number.format(row.bookings)}{" "}
                         <small>{row.cancellations} cancelled</small>
                       </td>
                       <td>{number.format(row.trips)}</td>
-                      <td>
+                      <td data-sort-value={row.occupancyPercent ?? ""}>
                         {row.occupancyPercent === null
                           ? "—"
                           : `${row.occupancyPercent}%`}{" "}
@@ -548,7 +549,7 @@ export function PlatformReports() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </SortableTable>
             </div>
             {!report.rows.length ? (
               <p className="platform-empty">No matching records.</p>

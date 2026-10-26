@@ -21,6 +21,7 @@ import { useConfirmation } from "../../../../../src/ui/ConfirmationModal";
 import { Button } from "../../../../../src/ui/Button";
 import { Card } from "../../../../../src/ui/Card";
 import { RecordPage, EditRecordLink } from "../../../../../src/ui/RecordPage";
+import { DeleteRecordButton } from "../../../../../src/ui/DeleteRecordButton";
 import { SectionHeader } from "../../../../../src/ui/SectionHeader";
 import { useAuth } from "../../../../../src/features/auth/components/AuthProvider";
 import {
@@ -105,7 +106,14 @@ export default function TripDetailPage() {
                 value: trip.type === "TOUR" ? "Whole tour" : "Transport",
               },
               ...(trip.type === "TOUR"
-                ? [{ label: "Capacity", value: String(trip.capacity ?? "—") }]
+                ? [
+                    {
+                      label: "Capacity",
+                      value: String(
+                        trip.capacity ?? "No fixed traveller limit",
+                      ),
+                    },
+                  ]
                 : []),
               {
                 label: "Bus",
@@ -119,10 +127,21 @@ export default function TripDetailPage() {
           : undefined
       }
       actions={
-        (user?.role === "SUPER_ADMIN" ||
-          user?.permissions.includes("trip:update")) && (
-          <EditRecordLink href={`/dashboard/trips/${id}/edit`} />
-        )
+        <>
+          {(user?.role === "SUPER_ADMIN" ||
+            user?.permissions.includes("trip:update")) && (
+            <EditRecordLink href={`/dashboard/trips/${id}/edit`} />
+          )}
+          {trip &&
+            (user?.role === "SUPER_ADMIN" ||
+              user?.permissions.includes("trip:cancel")) && (
+              <DeleteRecordButton
+                resource="trips"
+                id={id}
+                returnHref="/dashboard/trips"
+              />
+            )}
+        </>
       }
     >
       {error && (
@@ -169,7 +188,7 @@ export default function TripDetailPage() {
               </span>
               <span>
                 <MapPin size={18} />
-                {trip.route.destination}
+                {trip.route.destination || "Multiple locations"}
               </span>
             </div>
             <div className="trip-profile-main">

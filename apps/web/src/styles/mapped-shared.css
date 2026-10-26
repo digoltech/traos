@@ -1140,7 +1140,9 @@
     background: #19394a;
   }
   .button-destructive {
-    background: #111;
+    background: #dc2626;
+    border-color: #b91c1c;
+    color: #fff;
   }
   .preview-dot {
     background: #c4d4d4;

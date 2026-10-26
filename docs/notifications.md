@@ -65,7 +65,7 @@ unrelated whole-tours migration remains untouched.
 Booking and cancellation transactions persist a notification event in the
 existing durable job table. The worker resolves recipients, records inbox items,
 and queues email/device deliveries with stable deduplication keys. Billing
-messages use the same pipeline, preserving old Resend idempotency keys.
+messages use the same pipeline, preserving existing queue keys. Reloop SDK sends do not support provider idempotency; ambiguous failures may cause duplicates when retried. The 15-second local deadline does not cancel an in-flight send.
 
 Keep the API worker running continuously. It wakes every five seconds. Delivery
 failures retry with backoff, stopping after eight provider attempts; expired
@@ -88,7 +88,7 @@ ORDER BY "createdAt" DESC;
 ```
 
 Do not log push encryption keys, endpoints, email bodies, or provider error
-payloads. Use the existing Resend key and verified sender for real email delivery.
+payloads. Use the existing Reloop key and verified sender for real email delivery.
 
 ## Verification
 

@@ -337,7 +337,7 @@ export function AccessRecordPage({
             {kind === "role" && allowed && role && (
               <RecordSection title="Record actions">
                 <Button
-                  variant="secondary"
+                  variant="destructive"
                   disabled={role.userCount > 0 || saving}
                   onClick={async () => {
                     if (

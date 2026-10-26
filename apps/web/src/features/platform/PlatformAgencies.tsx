@@ -1,4 +1,5 @@
 "use client";
+import { SortableTable } from "../../ui/SortableTable";
 import { RequiredMark } from "../../ui/RequiredMark";
 import { ValidatedForm } from "../../ui/ValidatedForm";
 
@@ -77,9 +78,6 @@ export function PlatformAgencies() {
             platform access.
           </span>
         </div>
-        <Button onClick={() => setShowCreate((value) => !value)}>
-          <Plus size={17} /> New agency
-        </Button>
       </div>
       {showCreate ? (
         <section className="platform-panel platform-create-panel">
@@ -189,6 +187,9 @@ export function PlatformAgencies() {
               <option value="INACTIVE">Suspended</option>
             </select>
           </label>
+          <Button onClick={() => setShowCreate((value) => !value)}>
+            <Plus size={17} /> New agency
+          </Button>
         </div>
         {loading ? (
           <div className="platform-loading" aria-live="polite">
@@ -196,7 +197,7 @@ export function PlatformAgencies() {
           </div>
         ) : agencies.length ? (
           <div className="platform-table-wrap">
-            <table className="platform-table">
+            <SortableTable className="platform-table">
               <thead>
                 <tr>
                   <th>Agency</th>
@@ -231,7 +232,9 @@ export function PlatformAgencies() {
                     </td>
                     <td>{agency.branchCount}</td>
                     <td>{agency.agentCount}</td>
-                    <td>{new Date(agency.updatedAt).toLocaleDateString()}</td>
+                    <td data-sort-value={new Date(agency.updatedAt).getTime()}>
+                      {new Date(agency.updatedAt).toLocaleDateString()}
+                    </td>
                     <td>
                       <Link
                         className="platform-row-link"
@@ -244,7 +247,7 @@ export function PlatformAgencies() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortableTable>
           </div>
         ) : (
           <p className="platform-empty">No agencies match these filters.</p>

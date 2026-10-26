@@ -1,4 +1,5 @@
 "use client";
+import { SortableTable } from "../../ui/SortableTable";
 
 import { PlanAdministration } from "../billing/PlanAdministration";
 import { useEffect, useState } from "react";
@@ -322,7 +323,7 @@ export function PlatformBilling({
             </div>
             {invoices.length ? (
               <div className="platform-table-wrap">
-                <table className="platform-table">
+                <SortableTable className="platform-table">
                   <thead>
                     <tr>
                       <th>Number</th>
@@ -346,7 +347,13 @@ export function PlatformBilling({
                             {invoice.status}
                           </em>
                         </td>
-                        <td>
+                        <td
+                          data-sort-value={
+                            invoice.dueAt
+                              ? new Date(invoice.dueAt).getTime()
+                              : ""
+                          }
+                        >
                           {invoice.dueAt
                             ? new Date(invoice.dueAt).toLocaleDateString()
                             : "—"}
@@ -355,7 +362,7 @@ export function PlatformBilling({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </SortableTable>
               </div>
             ) : (
               <p className="platform-empty">No invoices for this agency.</p>

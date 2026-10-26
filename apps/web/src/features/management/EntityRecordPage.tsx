@@ -1,5 +1,7 @@
 "use client";
+import { LocationInput } from "../../ui/LocationInput";
 import { RequiredMark } from "../../ui/RequiredMark";
+import { DeleteRecordButton } from "../../ui/DeleteRecordButton";
 import { ValidatedForm } from "../../ui/ValidatedForm";
 
 import { useEffect, useState, type FormEvent } from "react";
@@ -564,6 +566,22 @@ export function EntityRecordPage({
           <>
             <Badge>{record.status}</Badge>
             {can("update") && <EditRecordLink href={`${detailHref}/edit`} />}
+            {can("delete") &&
+              id &&
+              (resource === "buses" ||
+                resource === "drivers" ||
+                resource === "routes" ||
+                resource === "stops") && (
+                <DeleteRecordButton
+                  resource={resource}
+                  id={id}
+                  returnHref={
+                    resource === "stops"
+                      ? `/dashboard/routes/${String(record.routeId)}`
+                      : base
+                  }
+                />
+              )}
           </>
         ) : undefined
       }
@@ -812,7 +830,17 @@ export function EntityRecordPage({
                       <span className="record-required"> *</span>
                     )}
                   </span>
-                  {field.type === "textarea" ? (
+                  {["city", "state", "source", "destination"].includes(
+                    field.key,
+                  ) ||
+                  (resource === "stops" && field.key === "name") ? (
+                    <LocationInput
+                      value={form[field.key] ?? ""}
+                      kind={field.key === "state" ? "state" : "city"}
+                      required={field.required}
+                      onValueChange={(value) => update(field.key, value)}
+                    />
+                  ) : field.type === "textarea" ? (
                     <textarea
                       value={form[field.key] ?? ""}
                       onChange={(event) =>

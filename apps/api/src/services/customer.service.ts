@@ -1,137 +1,194 @@
 import { Prisma } from "@prisma/client";
+import { z } from "zod";
 import { prisma } from "../config/prisma.js";
 import type { AuthContext } from "../types/auth.js";
 import { isBranchScoped } from "../middleware/tenant-policy.js";
 
+export const customerInput = z.object({
+  firstName: z.string().trim().min(1).max(80),
+  lastName: z.string().trim().max(80).default(""),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^[+0-9() .-]{7,25}$/)
+    .refine((value) => value.replace(/\D/g, "").length >= 7),
+  email: z.union([z.email(), z.literal("")]).optional(),
+  leadSource: z.enum([
+    "WEBSITE",
+    "REFERRAL",
+    "WALK_IN",
+    "PHONE",
+    "SOCIAL_MEDIA",
+    "OTHER",
+  ]),
+  leadDetails: z.string().trim().max(250).optional(),
+  address: z.string().trim().max(500).optional(),
+  notes: z.string().trim().max(2000).optional(),
+  tripId: z.string().trim().min(1).optional(),
+});
+function fail(statusCode: number, message: string): never {
+  throw Object.assign(new Error(message), {
+    statusCode,
+    code: statusCode === 409 ? "CONFLICT" : "INVALID_REQUEST",
+  });
+}
+export async function createCustomer(context: AuthContext, body: unknown) {
+  const input = customerInput.parse(body);
+  if (!context.agencyId || (isBranchScoped(context) && !context.branchId))
+    fail(403, "An agency and valid branch scope are required to add customers");
+  let branchId = context.branchId;
+  if (input.tripId) {
+    if (!context.permissions.includes("trip:read"))
+      fail(403, "You do not have permission to link a trip");
+    const trip = await prisma.trip.findFirst({
+      where: {
+        id: input.tripId,
+        agencyId: context.agencyId,
+        ...(isBranchScoped(context) ? { branchId: context.branchId! } : {}),
+      },
+      select: { branchId: true },
+    });
+    if (!trip)
+      fail(404, "The selected trip is not available in your workspace");
+    branchId = trip.branchId;
+  }
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const customer = await tx.customer.create({
+        data: {
+          ...input,
+          email: input.email || null,
+          tripId: input.tripId || null,
+          agencyId: context.agencyId!,
+          branchId,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          agencyId: context.agencyId!,
+          branchId,
+          actorId: context.userId,
+          action: "CUSTOMER_CREATED",
+          entityType: "Customer",
+          entityId: customer.id,
+        },
+      });
+      return customer;
+    });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    )
+      fail(
+        409,
+        "A customer with this name and phone number already exists in your agency",
+      );
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2003"
+    )
+      fail(
+        409,
+        "The selected trip or branch is no longer available. Refresh and try again.",
+      );
+    throw error;
+  }
+}
+
+type CustomerRow = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email: string | null;
+  leadSource: string;
+  leadDetails: string | null;
+  address: string | null;
+  notes: string | null;
+  bookings: number;
+  latestBooking: {
+    pnr: string;
+    status: string;
+    createdAt: string;
+    route: string;
+  } | null;
+  trip: {
+    id: string;
+    tripCode: string;
+    route: string;
+    travelDate: string;
+  } | null;
+};
+export type CustomerQuery = {
+  search?: string;
+  page?: number;
+  limit?: number;
+  id?: string;
+  sortBy?: string;
+  sortDirection?: "asc" | "desc";
+};
 export async function listCustomers(
   context: AuthContext,
-  query: { search?: string; page?: number; limit?: number },
+  query: CustomerQuery,
+  db: Pick<Prisma.TransactionClient, "$queryRaw"> = prisma,
 ) {
   const page = Math.max(1, query.page ?? 1);
   const limit = Math.min(50, Math.max(1, query.limit ?? 20));
-  const search = query.search?.trim() ?? "";
-  const escapedSearch = search.replace(/[\\%_]/g, "\\$&");
-  const scope =
+  const bookingScope =
     context.role === "SUPER_ADMIN"
-      ? {}
-      : {
-          agencyId: context.agencyId ?? "__missing__",
-          ...(isBranchScoped(context)
-            ? { branchId: context.branchId ?? "__missing__" }
-            : {}),
-        };
-  const where = {
-    booking: scope,
-    ...(search
-      ? {
-          OR: [
-            {
-              firstName: {
-                contains: escapedSearch,
-                mode: "insensitive" as const,
-              },
-            },
-            {
-              lastName: {
-                contains: escapedSearch,
-                mode: "insensitive" as const,
-              },
-            },
-            {
-              phone: { contains: escapedSearch, mode: "insensitive" as const },
-            },
-            {
-              email: { contains: escapedSearch, mode: "insensitive" as const },
-            },
-          ],
-        }
-      : {}),
-  };
-  // Keep grouping/pagination in Postgres; fetch the latest booking for the page
-  // in one statement instead of loading every customer and issuing N queries.
+      ? Prisma.sql`TRUE`
+      : Prisma.sql`b."agencyId" = ${context.agencyId ?? "__missing__"} ${isBranchScoped(context) ? Prisma.sql`AND b."branchId" = ${context.branchId ?? "__missing__"}` : Prisma.empty}`;
+  const customerScope =
+    context.role === "SUPER_ADMIN"
+      ? Prisma.sql`TRUE`
+      : Prisma.sql`c."agencyId" = ${context.agencyId ?? "__missing__"} ${isBranchScoped(context) ? Prisma.sql`AND c."branchId" = ${context.branchId ?? "__missing__"}` : Prisma.empty}`;
+  const cte = Prisma.sql`WITH passengers AS (
+    SELECT b."agencyId", p."firstName", p."lastName", p.phone, COUNT(*)::int AS bookings,
+      (array_agg(p.email ORDER BY b."createdAt" DESC, b.id DESC, p.id DESC))[1] AS email,
+      (jsonb_agg(jsonb_build_object('pnr', b.pnr, 'status', b.status, 'createdAt', b."createdAt", 'route', r.source || ' → ' || r.destination) ORDER BY b."createdAt" DESC, b.id DESC, p.id DESC))->0 AS "latestBooking"
+    FROM "BookingPassenger" p JOIN "Booking" b ON b.id = p."bookingId"
+    JOIN "Trip" t ON t.id = b."tripId" JOIN "Route" r ON r.id = t."routeId"
+    WHERE ${bookingScope} GROUP BY b."agencyId", p."firstName", p."lastName", p.phone
+  ), profiles AS (
+    SELECT c.*, CASE WHEN t.id IS NULL THEN NULL ELSE jsonb_build_object('id',t.id,'tripCode',t."tripCode",'route',r.source || ' → ' || r.destination,'travelDate',t."travelDate") END AS trip
+    FROM "Customer" c LEFT JOIN "Trip" t ON t.id = c."tripId" LEFT JOIN "Route" r ON r.id = t."routeId" WHERE ${customerScope}
+  ), combined AS (
+    SELECT c.id, c."firstName", c."lastName", c.phone, COALESCE(c.email,p.email) AS email, c."leadSource", c."leadDetails", c.address, c.notes, COALESCE(p.bookings,0)::int AS bookings, p."latestBooking", c.trip
+    FROM profiles c LEFT JOIN passengers p ON p."agencyId"=c."agencyId" AND p."firstName"=c."firstName" AND p."lastName"=c."lastName" AND p.phone=c.phone
+    UNION ALL
+    SELECT p.phone || ':' || p."firstName" || ':' || p."lastName" AS id, p."firstName", p."lastName", p.phone, p.email, 'BOOKING' AS "leadSource", NULL, NULL, NULL, p.bookings, p."latestBooking", NULL
+    FROM passengers p WHERE NOT EXISTS(SELECT 1 FROM profiles c WHERE c."agencyId"=p."agencyId" AND c."firstName"=p."firstName" AND c."lastName"=p."lastName" AND c.phone=p.phone)
+  )`;
   const conditions = [Prisma.sql`TRUE`];
-  if (context.role !== "SUPER_ADMIN") {
+  if (query.id) conditions.push(Prisma.sql`c.id = ${query.id}`);
+  if (query.search?.trim()) {
+    const pattern = `%${query.search.trim().replace(/[\\%_]/g, "\\$&")}%`;
     conditions.push(
-      Prisma.sql`b."agencyId" = ${context.agencyId ?? "__missing__"}`,
-    );
-    if (isBranchScoped(context))
-      conditions.push(
-        Prisma.sql`b."branchId" = ${context.branchId ?? "__missing__"}`,
-      );
-  }
-  if (search) {
-    const pattern = `%${escapedSearch}%`;
-    conditions.push(
-      Prisma.sql`(p."firstName" ILIKE ${pattern} OR p."lastName" ILIKE ${pattern} OR p.phone ILIKE ${pattern} OR p.email ILIKE ${pattern})`,
+      Prisma.sql`(c."firstName" ILIKE ${pattern} OR c."lastName" ILIKE ${pattern} OR c.phone ILIKE ${pattern} OR c.email ILIKE ${pattern})`,
     );
   }
-  const sqlWhere = Prisma.join(conditions, " AND ");
-  const [groups, totals] = await Promise.all([
-    prisma.bookingPassenger.groupBy({
-      by: ["firstName", "lastName", "phone"],
-      where,
-      _count: { _all: true },
-      orderBy: [{ firstName: "asc" }, { lastName: "asc" }, { phone: "asc" }],
-      skip: (page - 1) * limit,
-      take: limit,
-    }),
-    prisma.$queryRaw<{ total: bigint }[]>(Prisma.sql`
-      SELECT COUNT(*) AS total FROM (
-        SELECT p."firstName", p."lastName", p.phone
-        FROM "BookingPassenger" p JOIN "Booking" b ON b.id = p."bookingId"
-        WHERE ${sqlWhere} GROUP BY p."firstName", p."lastName", p.phone
-      ) customers`),
-  ]);
-  type Latest = {
-    firstName: string;
-    lastName: string;
-    phone: string;
-    email: string | null;
-    pnr: string;
-    status: string;
-    createdAt: Date;
-    source: string;
-    destination: string;
+  const where = Prisma.join(conditions, " AND ");
+  const sorting: Record<string, Prisma.Sql> = {
+    name: Prisma.sql`lower(c."firstName" || ' ' || c."lastName")`,
+    phone: Prisma.sql`c.phone`,
+    email: Prisma.sql`c.email`,
+    bookings: Prisma.sql`c.bookings`,
+    latest: Prisma.sql`c."latestBooking"->>'createdAt'`,
+    leadSource: Prisma.sql`c."leadSource"`,
   };
-  const latest = groups.length
-    ? await prisma.$queryRaw<Latest[]>(Prisma.sql`
-    SELECT g.*, latest.* FROM (VALUES ${Prisma.join(groups.map((g) => Prisma.sql`(${g.firstName}, ${g.lastName}, ${g.phone})`))}) AS g("firstName", "lastName", phone)
-    JOIN LATERAL (
-      SELECT p.email, b.pnr, b.status, b."createdAt", r.source, r.destination
-      FROM "BookingPassenger" p JOIN "Booking" b ON b.id = p."bookingId"
-      JOIN "Trip" t ON t.id = b."tripId" JOIN "Route" r ON r.id = t."routeId"
-      WHERE ${sqlWhere} AND p."firstName" = g."firstName" AND p."lastName" = g."lastName" AND p.phone = g.phone
-      ORDER BY b."createdAt" DESC, b.id DESC, p.id DESC LIMIT 1
-    ) latest ON TRUE`)
-    : [];
-  const latestByCustomer = new Map(
-    latest.map((row) => [
-      JSON.stringify([row.firstName, row.lastName, row.phone]),
-      row,
-    ]),
-  );
+  const order = sorting[query.sortBy ?? "name"] ?? sorting.name;
+  const direction =
+    query.sortDirection === "desc" ? Prisma.sql`DESC` : Prisma.sql`ASC`;
+  const [data, totals] = await Promise.all([
+    db.$queryRaw<CustomerRow[]>(
+      Prisma.sql`${cte} SELECT c.* FROM combined c WHERE ${where} ORDER BY ${order} ${direction} NULLS LAST, c.id ASC LIMIT ${limit} OFFSET ${(page - 1) * limit}`,
+    ),
+    db.$queryRaw<{ total: bigint }[]>(
+      Prisma.sql`${cte} SELECT COUNT(*) AS total FROM combined c WHERE ${where}`,
+    ),
+  ]);
   const total = Number(totals[0]?.total ?? 0);
-  const data = groups.map((group) => {
-    const row = latestByCustomer.get(
-      JSON.stringify([group.firstName, group.lastName, group.phone]),
-    );
-    return {
-      id: `${group.phone}:${group.firstName}:${group.lastName}`,
-      firstName: group.firstName,
-      lastName: group.lastName,
-      phone: group.phone,
-      email: row?.email ?? null,
-      bookings: group._count._all,
-      latestBooking: row
-        ? {
-            pnr: row.pnr,
-            status: row.status,
-            createdAt: row.createdAt,
-            route: `${row.source} → ${row.destination}`,
-          }
-        : null,
-    };
-  });
   return {
     data,
     meta: {
@@ -141,4 +198,9 @@ export async function listCustomers(
       totalPages: Math.max(1, Math.ceil(total / limit)),
     },
   };
+}
+export async function getCustomer(context: AuthContext, id: string) {
+  const result = await listCustomers(context, { id, limit: 1 });
+  if (!result.data[0]) fail(404, "Customer not found");
+  return result.data[0];
 }

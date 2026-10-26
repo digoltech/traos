@@ -1,0 +1,218 @@
+.billing-setup {
+  color-scheme: light;
+  --ink: #102a36;
+  --muted: #526572;
+  --line: #dce5e8;
+  --surface: #fff;
+  --surface-subtle: #f8fafb;
+  --brand: #b42329;
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 32px;
+  color: var(--ink, #102a36);
+  background: var(--surface, #fff);
+  border-radius: 22px;
+}
+.billing-setup-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.billing-setup-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  color: #b42329;
+  background: #fff0ef;
+}
+.billing-setup h1 {
+  margin: 6px 0 10px;
+  font-size: clamp(24px, 3vw, 34px);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+.billing-setup h2 {
+  font-size: 20px;
+  line-height: 1.35;
+}
+.billing-setup p {
+  line-height: 1.65;
+  color: #526572;
+}
+.billing-setup .eyebrow {
+  color: #a52128;
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+}
+.billing-setup-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  list-style: none;
+  padding: 18px 0;
+  margin: 22px 0 28px;
+  border-block: 1px solid #dce5e8;
+  gap: 12px;
+}
+.billing-setup-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #526572;
+  font-size: 13px;
+  font-weight: 650;
+}
+.billing-setup-steps li > span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  background: #edf1f3;
+  border-radius: 50%;
+}
+.billing-setup-steps [aria-current="step"] {
+  color: #a52128;
+}
+.billing-setup-steps [aria-current="step"] > span {
+  color: white;
+  background: #b42329;
+}
+.billing-setup-steps [data-complete="true"] > span {
+  background: #e5f5ed;
+  color: #176548;
+}
+.billing-setup-plan-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.billing-setup .billing-plan-grid {
+  gap: 14px;
+}
+.billing-setup .billing-plan-card {
+  padding: 22px;
+}
+.billing-setup .billing-price {
+  font-size: 32px;
+}
+.billing-setup .billing-plan-card h2 {
+  font-size: 22px;
+}
+.billing-setup-review {
+  background: #f8fafb;
+}
+.billing-setup-instructions {
+  list-style: decimal;
+  padding-left: 22px;
+  color: #526572;
+  line-height: 1.75;
+}
+.billing-setup-instructions li + li {
+  margin-top: 10px;
+}
+.billing-setup-error {
+  background: #fff0ef;
+  border: 1px solid #eeb7b7;
+  border-radius: 12px;
+  padding: 14px 18px;
+  color: #962025 !important;
+}
+.billing-setup-error button {
+  margin-left: 8px;
+  text-decoration: underline;
+}
+.billing-setup-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-top: 1px solid #dce5e8;
+  padding-top: 20px;
+  margin-top: 28px;
+}
+.billing-setup-footer > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #526572;
+}
+.billing-setup button:focus-visible,
+.billing-setup a:focus-visible {
+  outline: 3px solid #246fba;
+  outline-offset: 3px;
+}
+.billing-setup-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: rgb(10 25 35 / 68%);
+  backdrop-filter: blur(5px);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.billing-setup-modal {
+  width: min(1140px, 100%);
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 22px;
+  box-shadow: 0 30px 100px rgb(0 0 0 / 28%);
+  background: #fff;
+}
+.billing-setup-modal:focus {
+  outline: none;
+}
+.billing-setup-reminder {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  width: min(540px, calc(100% - 32px));
+  padding: 14px 20px;
+  border: 1px solid #eeb7b7;
+  border-radius: 12px;
+  background: #fff4f2;
+  color: #962025;
+  font-size: 14px;
+  box-shadow: 0 8px 28px #102a361a;
+}
+@media (max-width: 640px) {
+  .billing-setup {
+    padding: 22px 16px;
+    border-radius: 16px;
+  }
+  .billing-setup-icon {
+    display: none;
+  }
+  .billing-setup-steps {
+    gap: 8px;
+  }
+  .billing-setup-steps li {
+    flex-direction: column;
+    align-items: flex-start;
+    font-size: 11px;
+  }
+  .billing-setup-backdrop {
+    padding: 10px;
+  }
+  .billing-setup-modal {
+    max-height: calc(100dvh - 20px);
+    border-radius: 16px;
+  }
+  .billing-setup-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .billing-setup .billing-actions > button {
+    width: 100%;
+  }
+}

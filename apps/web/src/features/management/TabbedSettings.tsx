@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import {
   Bell,
   Building2,
@@ -26,6 +25,8 @@ import { PageHeader } from "../../ui/PageHeader";
 import { Card } from "../../ui/Card";
 import { SettingsHero } from "../../ui/SettingsHero";
 import { SectionHeader } from "../../ui/SectionHeader";
+import { AccessSettings } from "./AccessSettings";
+import "../../styles/settings-billing-access.css";
 
 type Tab =
   | "profile"
@@ -308,38 +309,7 @@ export function SettingsWorkspace({
               title="Advanced access"
               description="Manage custom roles and review who can use your workspace."
             />
-            <Card className="preferences-card">
-              <SectionHeader
-                eyebrow={t("ACCESS CONTROL")}
-                title={t("Advanced access settings")}
-                description={t(
-                  "Use custom roles only when the standard owner, branch admin, and employee roles do not meet your needs.",
-                )}
-              />
-              <div className="access-role-grid">
-                <div>
-                  <strong>Agency owner</strong>
-                  <span>Agency wide administration and billing.</span>
-                </div>
-                <div>
-                  <strong>Branch admin</strong>
-                  <span>Manage assigned branch operations and team.</span>
-                </div>
-                <div>
-                  <strong>Employee</strong>
-                  <span>Access granted by their assigned role.</span>
-                </div>
-              </div>
-              <Link
-                className="button button-secondary"
-                href="/dashboard/team/roles"
-              >
-                {t("Manage custom roles")}
-              </Link>
-              <Link className="button button-secondary" href="/dashboard/team">
-                Review team access
-              </Link>
-            </Card>
+            <AccessSettings />
           </div>
         )}
         {visibleActive === "ui" && (

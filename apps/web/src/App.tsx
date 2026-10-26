@@ -84,6 +84,12 @@ const navGroups = [
         permission: "booking:read",
       },
       {
+        label: "Finance",
+        path: "/dashboard/finance",
+        icon: CircleDollarSign,
+        permission: "finance:read",
+      },
+      {
         label: "Trips",
         path: "/dashboard/trips",
         icon: CalendarDays,
@@ -126,12 +132,6 @@ const navGroups = [
         permission: "agency:read",
       },
       { label: "Extra", path: "/dashboard/extra", icon: PanelsTopLeft },
-      {
-        label: "Finance",
-        path: "/dashboard/finance",
-        icon: CircleDollarSign,
-        permission: "finance:read",
-      },
     ],
   },
 ];
@@ -592,6 +592,8 @@ export function Shell({ children }: { children: ReactNode }) {
   }, [user?.agencyId]);
   const pageLabels: Record<string, string> = {
     dashboard: "Dashboard",
+    billing: "Billing",
+    setup: "Subscription setup",
     home: "Home",
     superadmin: "Super Admin",
     bookings: "Bookings",

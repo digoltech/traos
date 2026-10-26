@@ -784,7 +784,8 @@ export function TripPage({
               header: "Route",
               render: (trip) => (
                 <>
-                  {trip.route.source} → {trip.route.destination}
+                  {trip.route.source} →{" "}
+                  {trip.route.destination || "Multiple locations"}
                   <br />
                   <small>{trip.route.name}</small>
                 </>
@@ -835,7 +836,7 @@ export function TripPage({
               id: "fare",
               header: "Fare",
               render: (trip) =>
-                `₹${Number(trip.fare).toLocaleString(formattingLocale)} / person${trip.type === "TOUR" ? ` · ${trip.capacity} places` : ""}`,
+                `₹${Number(trip.fare).toLocaleString(formattingLocale)} / person${trip.type === "TOUR" ? (trip.capacity == null ? " · No fixed traveller limit" : ` · ${trip.capacity} places`) : ""}`,
             },
             {
               id: "status",

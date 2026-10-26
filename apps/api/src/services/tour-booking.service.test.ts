@@ -32,7 +32,7 @@ const trip = {
   branchId: "branch-1",
   status: "SCHEDULED",
   departureTime: new Date("2099-06-01T04:00:00Z"),
-  capacity: 2,
+  capacity: 2 as number | null,
   fare: 100,
   route: { source: "Delhi", destination: "Jaipur" },
   itinerary: [],
@@ -168,12 +168,36 @@ const agent = {
   permissions: ["booking:create"],
 } as Parameters<typeof service.hold>[0];
 beforeEach(() => {
+  trip.capacity = 2;
   state.holds = [];
   state.bookings = [];
   state.serial = Promise.resolve();
 });
 
 describe("whole-tour booking", () => {
+  test("tours with no fixed capacity accept holds and confirmation", async () => {
+    trip.capacity = null;
+    expect(
+      (await service.availability(agent, trip.id)).availablePlaces,
+    ).toBeNull();
+    const held = await service.hold(agent, { tripId: trip.id, quantity: 3 });
+    const booking = await service.confirm(agent, {
+      tripId: trip.id,
+      holdToken: held.holdToken,
+      idempotencyKey: "uncapped",
+      passengers: Array.from({ length: 3 }, (_, index) => ({
+        firstName: `Traveller ${index}`,
+        lastName: "Shah",
+        age: 30,
+        gender: "Female",
+        phone: "9876543210",
+      })),
+    });
+    expect(booking.passengers).toHaveLength(3);
+    expect(
+      (await service.availability(agent, trip.id)).availablePlaces,
+    ).toBeNull();
+  });
   test("confirmation document shows itinerary and travellers without seats", () => {
     const document = createTicketDocument({
       pnr: "TOUR123",

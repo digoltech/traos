@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { getCustomers, type CustomerRecord } from "../auth/services/api-client";
+import { getCustomer, type CustomerRecord } from "../auth/services/api-client";
 import { RecordFields, RecordPage, RecordSection } from "../../ui/RecordPage";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { RecordSkeleton } from "../../ui/Skeleton";
 
 export function CustomerRecordPage({ id }: { id: string }) {
-  const customerId = decodeURIComponent(id);
+  const customerId = id;
   const t = useTranslations();
   const [customer, setCustomer] = useState<CustomerRecord | null>(null);
   const [loading, setLoading] = useState(true);
@@ -16,22 +16,8 @@ export function CustomerRecordPage({ id }: { id: string }) {
   useEffect(() => {
     let active = true;
     async function load() {
-      let page = 1;
-      while (active) {
-        const result = await getCustomers({
-          search: customerId.split(":")[0],
-          limit: 50,
-          page,
-        });
-        const found = result.data.find((row) => row.id === customerId);
-        if (found) {
-          if (active) setCustomer(found);
-          return;
-        }
-        if (page >= result.meta.totalPages)
-          throw new Error("Customer not found.");
-        page += 1;
-      }
+      const result = await getCustomer(customerId);
+      if (active) setCustomer(result);
     }
     void load()
       .catch((cause) => {
@@ -54,7 +40,7 @@ export function CustomerRecordPage({ id }: { id: string }) {
           ? `${customer.firstName} ${customer.lastName}`
           : "Customer details"
       }
-      description="Passenger information from your bookings."
+      description="Customer contact details, lead information and booking history."
       backHref="/dashboard/customers"
       backLabel="Back to list"
       eyebrow="Customer profile"
@@ -99,6 +85,39 @@ export function CustomerRecordPage({ id }: { id: string }) {
                 ]}
               />
             </RecordSection>
+            <RecordSection title="Lead information">
+              <RecordFields
+                fields={[
+                  {
+                    label: "Lead source",
+                    value:
+                      customer.leadSource?.replaceAll("_", " ").toLowerCase() ??
+                      "Booking",
+                  },
+                  { label: "Lead details", value: customer.leadDetails },
+                  { label: "Address", value: customer.address },
+                  { label: "Notes", value: customer.notes },
+                ]}
+              />
+            </RecordSection>
+            {customer.trip && (
+              <RecordSection title="Interested trip">
+                <Link
+                  className="record-related-link"
+                  href={`/dashboard/trips/${customer.trip.id}`}
+                >
+                  {customer.trip.tripCode}
+                </Link>
+                <p className="record-help">
+                  {customer.trip.route} ·{" "}
+                  {customer.trip.travelDate.slice(0, 10)}
+                </p>
+                <p className="record-help">
+                  Trip interest only; this does not reserve seats or create a
+                  booking.
+                </p>
+              </RecordSection>
+            )}
             <RecordSection title="Latest booking">
               {customer.latestBooking ? (
                 <>

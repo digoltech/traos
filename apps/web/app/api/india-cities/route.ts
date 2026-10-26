@@ -1,24 +1,48 @@
-import { City } from "country-state-city";
-
-const cities = [
-  ...new Set(
-    City.getCitiesOfCountry("IN")
-      ?.map((city) => city.name.trim())
-      .filter(Boolean) ?? [],
-  ),
-].sort((a, b) => a.localeCompare(b));
+import {
+  postalLocations,
+  searchLocalLocations,
+} from "../../../src/lib/india-locations";
 
 export async function GET(request: Request) {
-  const query =
-    new URL(request.url).searchParams.get("q")?.trim().toLocaleLowerCase() ??
-    "";
-  const matches = query
-    ? cities
-        .filter((city) => city.toLocaleLowerCase().includes(query))
-        .slice(0, 80)
-    : cities;
+  const params = new URL(request.url).searchParams;
+  const query = params.get("q")?.trim().slice(0, 100) ?? "";
+  const stateOnly = params.get("kind") === "state";
+  let locations = searchLocalLocations(query, stateOnly);
+  let unavailable = false;
+  const numeric = /^\d+$/.test(query);
+  if (
+    !stateOnly &&
+    (/^[1-9]\d{5}$/.test(query) ||
+      (!numeric && query.length >= 3 && !locations.length))
+  ) {
+    try {
+      const url = numeric
+        ? `https://api.postalpincode.in/pincode/${query}`
+        : `https://api.postalpincode.in/postoffice/${encodeURIComponent(query)}`;
+      const response = await fetch(url, {
+        signal: AbortSignal.timeout(5000),
+        next: { revalidate: 86400 },
+      });
+      if (!response.ok) throw new Error("Location lookup unavailable");
+      locations = postalLocations(await response.json());
+    } catch {
+      unavailable = true;
+    }
+  }
   return Response.json(
-    { cities: matches },
-    { headers: { "Cache-Control": "public, max-age=86400" } },
+    {
+      cities: [
+        ...new Set(
+          locations.map((location) => location.city || location.state),
+        ),
+      ],
+      locations,
+      unavailable,
+    },
+    {
+      headers: {
+        "Cache-Control": unavailable ? "no-store" : "public, max-age=86400",
+      },
+    },
   );
 }

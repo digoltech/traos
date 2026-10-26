@@ -157,7 +157,6 @@ export function TicketLookup() {
             data={matches}
             rowKey={(booking) => booking.id}
             hideSearch
-            hideSorting
             pagination={{
               page,
               pageSize,

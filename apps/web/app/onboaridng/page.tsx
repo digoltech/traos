@@ -47,7 +47,7 @@ export default function OnboardingPage() {
     phone: "",
   });
   const [error, setError] = useState("");
-  const [destination, setDestination] = useState("/billing");
+  const destination = "/dashboard/home";
   const [saving, setSaving] = useState(false);
   const [phase, setPhase] = useState<"form" | "loading" | "celebrate">("form");
   const [loadingStep, setLoadingStep] = useState(0);
@@ -68,13 +68,8 @@ export default function OnboardingPage() {
     setSaving(true);
     setError("");
     try {
-      const { user } = await completeOnboarding(form);
-      const nextPath = ["SETUP_REQUIRED", "RESTRICTED"].includes(
-        user.billingAccess ?? "",
-      )
-        ? "/billing"
-        : "/dashboard/home";
-      setDestination(nextPath);
+      await completeOnboarding(form);
+      const nextPath = destination;
       setPhase("loading");
       [700, 1500, 2300].forEach((delay, index) =>
         timers.current.push(
@@ -182,9 +177,7 @@ export default function OnboardingPage() {
           <p>
             {t(
               phase === "celebrate"
-                ? destination === "/billing"
-                  ? "Your business setup is saved. Review your subscription to start your free month."
-                  : "Your Digol TravelOS dashboard is ready. Let’s take a look."
+                ? "Your Digol TravelOS dashboard is ready. Let’s take a look."
                 : "We’re putting the final pieces in place.",
             )}
           </p>
@@ -220,13 +213,7 @@ export default function OnboardingPage() {
                 router.refresh();
               }}
             >
-              <LocalizedValue
-                value={
-                  destination === "/billing"
-                    ? "Review subscription"
-                    : "Open dashboard"
-                }
-              />{" "}
+              <LocalizedValue value={"Open dashboard"} />{" "}
               <ArrowRight size={16} />
             </button>
           )}

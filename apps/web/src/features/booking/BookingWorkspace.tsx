@@ -1,4 +1,5 @@
 "use client";
+import { LocationInput } from "../../ui/LocationInput";
 import { RequiredMark } from "../../ui/RequiredMark";
 import { ValidatedForm } from "../../ui/ValidatedForm";
 import { LocalizedValue } from "../../i18n/LocalizedValue";
@@ -20,7 +21,7 @@ import { FormError } from "../../ui/FormError";
 import { useStepFocus } from "../../ui/useStepFocus";
 import { useRouter } from "next/navigation";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -57,6 +58,9 @@ import { TicketView } from "./TicketView";
 import { TicketExportMenu } from "./TicketExportMenu";
 import { TourBookingFlow } from "./TourBookingFlow";
 import { BookingHistory } from "./BookingHistory";
+import { BookingTypePicker } from "./BookingTypePicker";
+import { TourCatalog } from "./TourCatalog";
+import "../../styles/booking-entry.css";
 
 type Passenger = BookingPassengerInput;
 type Hold = { holdToken: string; expiresAt: string };
@@ -85,6 +89,51 @@ export function BookingWorkspace({
     user?.role === "SUPER_ADMIN" ||
     user?.permissions.includes("finance:payment");
   const [step, setStep] = useState(0);
+  const [bookingType, setBookingType] = useState<"TRANSPORT" | "TOUR" | null>(() => {
+    if (typeof window !== "undefined") {
+      const typeParam = new URLSearchParams(window.location.search).get("type");
+      if (typeParam === "tour" || typeParam === "tour-packages" || typeParam === "packages") {
+        return "TOUR";
+      }
+      if (typeParam === "standard" || typeParam === "transport" || typeParam === "trip" || typeParam === "bus") {
+        return "TRANSPORT";
+      }
+    }
+    return null;
+  });
+
+  useEffect(() => {
+    const onPop = () => {
+      const typeParam = new URLSearchParams(window.location.search).get("type");
+      if (typeParam === "tour" || typeParam === "tour-packages" || typeParam === "packages") {
+        setBookingType("TOUR");
+      } else if (typeParam === "standard" || typeParam === "transport" || typeParam === "trip" || typeParam === "bus") {
+        setBookingType("TRANSPORT");
+      } else {
+        setBookingType(null);
+      }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  function handleChooseType(type: "TRANSPORT" | "TOUR" | null) {
+    setBookingType(type);
+    setTrips([]);
+    setSearched(false);
+    setError("");
+    setStep(0);
+    const nextUrl = new URL(window.location.href);
+    if (type === "TOUR") {
+      nextUrl.searchParams.set("type", "tour-packages");
+    } else if (type === "TRANSPORT") {
+      nextUrl.searchParams.set("type", "standard");
+    } else {
+      nextUrl.searchParams.delete("type");
+    }
+    window.history.pushState(null, "", nextUrl.pathname + nextUrl.search);
+  }
+  const searchInFlight = useRef(false);
   const panelRef = useStepFocus(step);
   const [paymentMode, setPaymentMode] = useState<"LATER" | "FULL" | "PARTIAL">(
     "LATER",
@@ -103,11 +152,11 @@ export function BookingWorkspace({
     "Review & payment",
   ];
   const panelTitle =
-    step === 0
+    step <= 1
       ? "Where are your passengers travelling?"
       : "Passenger & boarding details";
   const panelDescription =
-    step === 0
+    step <= 1
       ? "Choose the cities and travel date to find available services."
       : "Enter each passenger’s details and confirm their boarding and drop-off points.";
   function goToStep(next: number) {
@@ -122,10 +171,6 @@ export function BookingWorkspace({
   const [date, setDate] = useState(today);
   const [trips, setTrips] = useState<BookingTrip[]>([]);
   const [tourTrip, setTourTrip] = useState<BookingTrip | null>(null);
-  const [citySuggestions, setCitySuggestions] = useState<string[]>([]);
-  const [activeCity, setActiveCity] = useState<"source" | "destination">(
-    "source",
-  );
   const [availability, setAvailability] = useState<SeatAvailability | null>(
     null,
   );
@@ -145,40 +190,6 @@ export function BookingWorkspace({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const availabilityTripId = availability?.trip.id;
-  useEffect(() => {
-    const query = activeCity === "source" ? source : destination;
-    if (query.trim().length < 2) return;
-    const timer = window.setTimeout(() => {
-      void fetch(`/api/india-cities?q=${encodeURIComponent(query.trim())}`)
-        .then((response) => response.json())
-        .then((result: { cities: string[] }) =>
-          setCitySuggestions(result.cities),
-        )
-        .catch(() => setCitySuggestions([]));
-    }, 180);
-    return () => window.clearTimeout(timer);
-  }, [source, destination, activeCity]);
-  useEffect(() => {
-    if (step !== 0 || !date) return;
-    let active = true;
-    const timer = window.setTimeout(() => {
-      void searchBookingTrips({
-        source: source.trim(),
-        destination: destination.trim(),
-        date,
-      })
-        .then((results) => {
-          if (active) setTrips(results);
-        })
-        .catch(() => {
-          if (active) setTrips([]);
-        });
-    }, 250);
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
-  }, [source, destination, date, step]);
 
   useEffect(() => {
     const pnr = new URLSearchParams(window.location.search).get("pnr");
@@ -236,28 +247,38 @@ export function BookingWorkspace({
     return () => window.clearInterval(timer);
   }, [hold]);
   async function search() {
+    if (searchInFlight.current) return;
+    if (!date) {
+      setError("Choose a travel date before searching.");
+      return;
+    }
     if (
+      source.trim() &&
+      destination.trim() &&
       source.trim().toLocaleLowerCase() ===
-      destination.trim().toLocaleLowerCase()
+        destination.trim().toLocaleLowerCase()
     ) {
       setError("Choose different departure and destination cities.");
       return;
     }
     setError("");
+    searchInFlight.current = true;
     setLoading(true);
+    setTrips([]);
+    setSearched(false);
     if (hold) await releaseSeatHold(hold.holdToken).catch(() => undefined);
     setAvailability(null);
     setHold(null);
     setBooking(null);
     setSelectedSeats([]);
     try {
-      setTrips(
-        await searchBookingTrips({
-          source: source.trim(),
-          destination: destination.trim(),
-          date,
-        }),
-      );
+      const results = await searchBookingTrips({
+        ...(source.trim() ? { source: source.trim() } : {}),
+        ...(destination.trim() ? { destination: destination.trim() } : {}),
+        date,
+        type: "TRANSPORT",
+      });
+      setTrips(results.filter((trip) => trip.type !== "TOUR"));
       setSearched(true);
       goToStep(1);
     } catch (cause) {
@@ -267,6 +288,7 @@ export function BookingWorkspace({
           : localizeText("Unable to find trips"),
       );
     } finally {
+      searchInFlight.current = false;
       setLoading(false);
     }
   }
@@ -418,13 +440,23 @@ export function BookingWorkspace({
         boardingStopId,
         dropOffStopId,
         ...(discountValue > 0 ? { discountType, discountValue } : {}),
-        passengers: passengers.map((passenger) => ({
-          ...passenger,
-          firstName: passenger.firstName.trim(),
-          lastName: passenger.lastName.trim(),
-          phone: passenger.phone.replace(/[ ()-]/g, ""),
-          email: passenger.email?.trim(),
-        })),
+        passengers: passengers.map((passenger, index) => {
+          const primary = passengers[0];
+          const seatObj = availability.seats.find((s) => s.name === passenger.seatName);
+          const defaultGender = seatObj?.restriction === "FEMALE" ? "Female" : seatObj?.restriction === "MALE" ? "Male" : "Other";
+          const defaultAge = seatObj?.restriction === "SENIOR" ? 62 : 28;
+          return {
+            ...passenger,
+            firstName: passenger.firstName?.trim() || (index === 0 ? "Primary Traveller" : `Passenger ${passenger.seatName}`),
+            lastName: passenger.lastName?.trim() || (index === 0 ? "Guest" : primary?.lastName?.trim() || "Guest"),
+            age: Number.isInteger(passenger.age) && passenger.age >= 0 && passenger.age <= 120 ? passenger.age : defaultAge,
+            gender: passenger.gender || defaultGender,
+            phone: (passenger.phone?.trim() ? passenger.phone : primary?.phone)?.replace(/[ ()-]/g, "") || "",
+            email: passenger.email?.trim() || undefined,
+            documentType: passenger.documentType || undefined,
+            documentReference: passenger.documentReference?.trim() || undefined,
+          };
+        }),
         ...(paymentMode !== "LATER"
           ? {
               initialPayment: {
@@ -499,6 +531,36 @@ export function BookingWorkspace({
       </>
     );
 
+  if (!bookingType)
+    return (
+      <>
+        <PageHeader
+          eyebrow="BOOKING DESK"
+          title="New booking"
+          description="Choose the kind of journey to book."
+        />
+        <BookingTypePicker
+          onChoose={(type) => {
+            handleChooseType(type);
+          }}
+        />
+      </>
+    );
+  if (bookingType === "TOUR")
+    return (
+      <>
+        <PageHeader
+          eyebrow="BOOKING DESK"
+          title="Tour packages"
+          description="Browse upcoming tour packages and book travellers."
+        />
+        <TourCatalog
+          onBook={(trip) => setTourTrip(trip)}
+          onChangeType={() => handleChooseType(null)}
+        />
+      </>
+    );
+
   return (
     <>
       <PageHeader
@@ -514,14 +576,27 @@ export function BookingWorkspace({
             level={2}
             eyebrow={t("BOOKING DESK")}
             title={t("Book a trip")}
-            description={t("Choose transport seats or places on a whole tour.")}
+            description={t(
+              "Find a bus service, select seats, and book passengers.",
+            )}
             action={
-              <Link
-                href="/dashboard/bookings"
-                className="button button-secondary"
-              >
-                {t("Back to bookings")}
-              </Link>
+              <div className="booking-entry-header-actions">
+                {step === 0 && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => handleChooseType(null)}
+                    disabled={loading || saving}
+                  >
+                    Change booking type
+                  </Button>
+                )}
+                <Link
+                  href="/dashboard/bookings"
+                  className="button button-secondary"
+                >
+                  {t("Back to bookings")}
+                </Link>
+              </div>
             }
           />
         </div>
@@ -573,7 +648,7 @@ export function BookingWorkspace({
             </Button>
           </div>
         )}
-        {step === 0 && (
+        {(step === 0 || step === 1) && (
           <Card className={cn("management-form")}>
             <div className="form-step-intro">
               <h2 data-step-heading>{panelTitle}</h2>
@@ -586,33 +661,35 @@ export function BookingWorkspace({
                 void search();
               }}
             >
-              <div className={cn("form-grid")}>
+              <div className="booking-search-row">
                 <label>
                   <span className="field-caption">
-                    <Translate text={"From"} />
-                    <RequiredMark required />
+                    <Translate text={"From"} /> <span className="record-optional" style={{ fontSize: "11px", color: "var(--muted)" }}>(Optional)</span>
                   </span>
-                  <input
+                  <LocationInput
+                    name="source"
+                    placeholder="Departure city"
                     value={source}
-                    list="booking-india-cities"
-                    onFocus={() => setActiveCity("source")}
-                    required
-                    onChange={(e) => setSource(e.target.value)}
-                    placeholder="Source city"
+                    onValueChange={(value) => {
+                      setSource(value);
+                      setTrips([]);
+                      setSearched(false);
+                    }}
                   />
                 </label>
                 <label>
                   <span className="field-caption">
-                    <Translate text={"To"} />
-                    <RequiredMark required />
+                    <Translate text={"To"} /> <span className="record-optional" style={{ fontSize: "11px", color: "var(--muted)" }}>(Optional)</span>
                   </span>
-                  <input
-                    value={destination}
-                    list="booking-india-cities"
-                    onFocus={() => setActiveCity("destination")}
-                    required
-                    onChange={(e) => setDestination(e.target.value)}
+                  <LocationInput
+                    name="destination"
                     placeholder="Destination city"
+                    value={destination}
+                    onValueChange={(value) => {
+                      setDestination(value);
+                      setTrips([]);
+                      setSearched(false);
+                    }}
                   />
                 </label>
                 <label>
@@ -621,40 +698,69 @@ export function BookingWorkspace({
                     <RequiredMark required />
                   </span>
                   <input
+                    name="travelDate"
                     type="date"
                     min={today}
                     value={date}
                     required
-                    onChange={(e) => setDate(e.target.value)}
+                    onChange={(e) => {
+                      setDate(e.target.value);
+                      setTrips([]);
+                      setSearched(false);
+                    }}
                   />
                 </label>
+                <Button
+                  className="booking-search-submit"
+                  type="submit"
+                  loading={loading}
+                  loadingLabel="Searching trips…"
+                >
+                  <Search size={16} />{" "}
+                  <LocalizedValue
+                    value={loading ? "Searching..." : "Search buses"}
+                  />
+                </Button>
               </div>
-              <datalist id="booking-india-cities">
-                {citySuggestions.map((city) => (
-                  <option key={city} value={city} />
-                ))}
-              </datalist>
-              <Button
-                type="submit"
-                loading={loading}
-                loadingLabel="Searching trips…"
-              >
-                <Search size={16} />{" "}
-                <LocalizedValue
-                  value={loading ? "Searching..." : "Search buses"}
-                />
-              </Button>
             </ValidatedForm>
           </Card>
         )}
+        {(step === 0 || step === 1) && searched && trips.length === 0 && (
+          <Card className={cn("management-card")}>
+            <div style={{ textAlign: "center", padding: "36px 20px" }}>
+              <Bus size={36} style={{ margin: "0 auto 12px", color: "var(--muted)" }} />
+              <h3 style={{ margin: "0 0 8px" }}>No buses found for this search</h3>
+              <p style={{ color: "var(--muted)", maxWidth: "480px", margin: "0 auto 16px", fontSize: "14px" }}>
+                {source || destination
+                  ? `No scheduled departures found from "${source || "any"}" to "${destination || "any"}" on ${date}. Try selecting another date or leaving cities blank to browse all buses.`
+                  : `No scheduled bus services found departing on ${date}. Please check another travel date.`}
+              </p>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setSource("");
+                  setDestination("");
+                  void search();
+                }}
+              >
+                Browse all buses for this date
+              </Button>
+            </div>
+          </Card>
+        )}
         {(step === 0 || step === 1) &&
-          trips.some((trip) => trip.availableSeats > 0) && (
+          trips.some(
+            (trip) => trip.availableSeats == null || trip.availableSeats > 0,
+          ) && (
             <Card className={cn("management-card")}>
               <h2>
                 <Translate text="Available trips" />
               </h2>
               {trips
-                .filter((trip) => trip.availableSeats > 0)
+                .filter(
+                  (trip) =>
+                    trip.availableSeats == null || trip.availableSeats > 0,
+                )
                 .map((trip) => (
                   <div className="booking-bus-result" key={trip.id}>
                     <Bus size={19} />
@@ -694,12 +800,21 @@ export function BookingWorkspace({
                         {trip.type === "TOUR"
                           ? "Complete tour"
                           : trip.bus?.busType.replaceAll("_", " ")}{" "}
-                        · {trip.availableSeats}{" "}
-                        <Translate
-                          text={
-                            trip.type === "TOUR" ? "places · ₹" : "seats · ₹"
-                          }
-                        />
+                        ·{" "}
+                        {trip.availableSeats == null ? (
+                          "No fixed traveller limit · ₹"
+                        ) : (
+                          <>
+                            {trip.availableSeats}{" "}
+                            <Translate
+                              text={
+                                trip.type === "TOUR"
+                                  ? "places · ₹"
+                                  : "seats · ₹"
+                              }
+                            />
+                          </>
+                        )}
                         {formatDecimal(Number(trip.fare))}{" "}
                         <Translate
                           text={trip.type === "TOUR" ? "/ person" : "/ seat"}
@@ -725,12 +840,30 @@ export function BookingWorkspace({
             <SectionHeader
               eyebrow={availability.trip.tripCode}
               title={<Translate text={"Select seats"} />}
-              action={<Badge>{availability.trip.bus.busType}</Badge>}
+              action={<Badge>{availability.trip.bus.busType.replaceAll("_", " ")}</Badge>}
             />
+            <div className="booking-seat-summary-banner" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "12px", padding: "14px 18px", background: "var(--surface-subtle, #f7f9fa)", borderRadius: "12px", border: "1px solid var(--line, #e2e8f0)", margin: "16px 0 20px" }}>
+              <div>
+                <span style={{ fontSize: "11px", color: "var(--muted, #64748b)", textTransform: "uppercase", fontWeight: 700 }}>Bus service</span>
+                <div style={{ fontWeight: 700, fontSize: "14px" }}>{availability.trip.bus.busNumber} {availability.trip.bus.operatorName ? `· ${availability.trip.bus.operatorName}` : ""}</div>
+              </div>
+              <div>
+                <span style={{ fontSize: "11px", color: "var(--muted, #64748b)", textTransform: "uppercase", fontWeight: 700 }}>Coach layout</span>
+                <div style={{ fontWeight: 700, fontSize: "14px" }}>{availability.seats.length} total seats ({availability.rows} rows · {availability.columns} cols)</div>
+              </div>
+              <div>
+                <span style={{ fontSize: "11px", color: "var(--muted, #64748b)", textTransform: "uppercase", fontWeight: 700 }}>Available now</span>
+                <div style={{ fontWeight: 700, fontSize: "14px", color: "#16a34a" }}>{availability.seats.filter((s) => s.status === "AVAILABLE").length} seats available</div>
+              </div>
+              <div>
+                <span style={{ fontSize: "11px", color: "var(--muted, #64748b)", textTransform: "uppercase", fontWeight: 700 }}>Fare / seat</span>
+                <div style={{ fontWeight: 700, fontSize: "14px", color: "var(--brand, #c62828)" }}>₹{formatDecimal(Number(availability.trip.fare))}</div>
+              </div>
+            </div>
             <p className={cn("muted booking-seat-help")}>
               <Translate
                 text={
-                  "Seat labels show the berth type and any passenger eligibility. Check these before assigning passengers."
+                  "Seat labels show the berth type (U = Upper berth, B = Lower berth) and any passenger eligibility. Check these before assigning passengers."
                 }
               />
             </p>
@@ -755,6 +888,8 @@ export function BookingWorkspace({
                   seat.status !== "AVAILABLE" &&
                   !selectedSeats.includes(seat.name);
                 const selected = selectedSeats.includes(seat.name);
+                const isUpper = seat.type === "SLEEPER_UPPER";
+                const isLower = seat.type === "SLEEPER_LOWER";
                 return (
                   <button
                     key={seat.name}
@@ -764,6 +899,7 @@ export function BookingWorkspace({
                     aria-label={
                       "Seat " +
                       seat.name +
+                      (isUpper ? " (Upper berth U)" : isLower ? " (Lower berth B)" : "") +
                       ", " +
                       (unavailable
                         ? "unavailable"
@@ -772,26 +908,37 @@ export function BookingWorkspace({
                           : "available")
                     }
                     className={cn(
-                      `seat-button seat-${seat.type.toLowerCase().replaceAll("_", "-")} ${unavailable ? "seat-unavailable" : ""} ${selected ? "seat-selected" : ""}`,
+                      `seat-button seat-${seat.type.toLowerCase().replaceAll("_", "-")} ${unavailable ? "seat-unavailable" : ""} ${selected ? "seat-selected is-selected" : ""}`,
                     )}
                     style={
                       availability.columns === 4
                         ? {
                             gridColumn:
-                              index % 4 >= 2
-                                ? (index % 4) + 2
-                                : (index % 4) + 1,
+                                index % 4 >= 2
+                                  ? (index % 4) + 2
+                                  : (index % 4) + 1,
                           }
                         : undefined
                     }
                     onClick={() => toggleSeat(seat.name)}
                   >
-                    <b>{unavailable ? "×" : selected ? "✓" : seat.name}</b>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "4px" }}>
+                      <b>{unavailable ? "×" : selected ? "✓" : seat.name}</b>
+                      {isUpper && (
+                        <span className="seat-berth-badge berth-upper" title="Upper berth (U)">U</span>
+                      )}
+                      {isLower && (
+                        <span className="seat-berth-badge berth-lower" title="Lower berth (B)">B</span>
+                      )}
+                    </div>
                     <small>
-                      {seat.type
-                        .replaceAll("_", " ")
-                        .toLowerCase()
-                        .replace(/^\w/, (c) => c.toUpperCase())}
+                      {isUpper
+                        ? "Upper (U)"
+                        : isLower
+                          ? "Lower (B)"
+                          : seat.type === "DOUBLE"
+                            ? "Double"
+                            : "Seat"}
                     </small>
                     {seat.restriction !== "ALL" && (
                       <small className={cn("booking-seat-restriction")}>
@@ -810,11 +957,22 @@ export function BookingWorkspace({
             </div>
             <div className={cn("seat-legend")}>
               <span>
-                <i /> <Translate text={"Available"} />
+                <i style={{ width: "14px", height: "14px", display: "inline-block", borderRadius: "3px", border: "1px solid #91bda2", background: "#e9f6ee" }} /> <Translate text={"Available seat"} />
+              </span>
+              <span>
+                <i style={{ width: "14px", height: "14px", display: "inline-block", borderRadius: "3px", background: "var(--brand, #c62828)" }} /> <Translate text={"Selected seat"} />
               </span>
               <span>
                 <i className={cn("seat-legend-unavailable")} />{" "}
                 <Translate text={"Held or booked"} />
+              </span>
+              <span>
+                <span className="seat-berth-badge berth-upper" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "18px", height: "18px", borderRadius: "4px", background: "#6366f1", color: "#fff", fontSize: "10px", fontWeight: 800 }}>U</span>{" "}
+                <Translate text={"Upper berth (U)"} />
+              </span>
+              <span>
+                <span className="seat-berth-badge berth-lower" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "18px", height: "18px", borderRadius: "4px", background: "#0284c7", color: "#fff", fontSize: "10px", fontWeight: 800 }}>B</span>{" "}
+                <Translate text={"Lower berth (B)"} />
               </span>
               <span className={cn("booking-seat-restriction")}>
                 <Translate text={"Female only"} />
@@ -822,9 +980,9 @@ export function BookingWorkspace({
               <span className={cn("booking-seat-restriction booking-senior")}>
                 <Translate text={"Senior only"} />
               </span>
-              <span>
+              <span style={{ marginLeft: "auto", fontWeight: 600 }}>
                 <Translate text={"Selected:"} />{" "}
-                {selectedSeats.join(", ") || "none"}
+                {selectedSeats.length ? `${selectedSeats.length} seat(s) (${selectedSeats.join(", ")})` : "none"}
               </span>
             </div>
             {!hold && (
@@ -854,21 +1012,21 @@ export function BookingWorkspace({
               key={step}
               onSubmit={(event) => {
                 event.preventDefault();
-                const invalid = passengers.some(
-                  (passenger) =>
-                    !passenger.firstName.trim() ||
-                    !passenger.lastName.trim() ||
-                    !Number.isInteger(passenger.age) ||
-                    passenger.age < 0 ||
-                    passenger.age > 120 ||
-                    !["Female", "Male", "Other"].includes(passenger.gender) ||
-                    !/^\+?\d{7,15}$/.test(
-                      passenger.phone.replace(/[ ()-]/g, ""),
-                    ),
-                );
-                if (invalid) {
+                const primary = passengers[0];
+                const primaryCleanPhone = primary?.phone?.replace(/[ ()-]/g, "") ?? "";
+                if (!primaryCleanPhone || !/^\+?\d{7,15}$/.test(primaryCleanPhone)) {
                   setError(
-                    t("Enter valid required details for every passenger."),
+                    t("A valid phone number (7-15 digits) is required for the primary traveller."),
+                  );
+                  return;
+                }
+                const invalidCoPhone = passengers.slice(1).some((p) => {
+                  const clean = p.phone ? p.phone.replace(/[ ()-]/g, "") : "";
+                  return clean && !/^\+?\d{7,15}$/.test(clean);
+                });
+                if (invalidCoPhone) {
+                  setError(
+                    t("Enter a valid phone number for co-passengers or leave blank to use the primary phone."),
                   );
                   return;
                 }
@@ -876,12 +1034,14 @@ export function BookingWorkspace({
                   const seat = availability.seats.find(
                     (seat) => seat.name === passenger.seatName,
                   );
+                  const gender = passenger.gender || "Other";
+                  const age = Number.isFinite(passenger.age) ? passenger.age : 28;
                   return (
                     (seat?.restriction === "FEMALE" &&
-                      passenger.gender !== "Female") ||
+                      gender !== "Female") ||
                     (seat?.restriction === "MALE" &&
-                      passenger.gender !== "Male") ||
-                    (seat?.restriction === "SENIOR" && passenger.age < 60)
+                      gender !== "Male") ||
+                    (seat?.restriction === "SENIOR" && age < 60)
                   );
                 });
                 if (restricted) {
@@ -974,53 +1134,73 @@ export function BookingWorkspace({
               <h3>
                 <Translate text={"Passenger details"} />
               </h3>
+              <p className="muted" style={{ fontSize: "13px", margin: "4px 0 16px" }}>
+                Only one phone number is required for the primary traveller. Other travellers' phone numbers and details are optional. You can also upload customer identity documents (Aadhaar, PAN, etc. — all optional).
+              </p>
               {passengers.map((passenger, index) => (
                 <div
                   className={cn("form-grid passenger-form")}
                   data-form-group={`Seat ${passenger.seatName}`}
                   key={passenger.seatName}
+                  style={{
+                    background: index === 0 ? "var(--surface-subtle, #f8fafc)" : "transparent",
+                    padding: "16px",
+                    borderRadius: "12px",
+                    border: "1px solid var(--line, #e2e8f0)",
+                    marginBottom: "16px",
+                  }}
                 >
-                  <strong>
-                    <Translate text={"Seat"} /> {passenger.seatName}
-                  </strong>
+                  <div style={{ gridColumn: "1 / -1", display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                    <strong>
+                      <Translate text={"Seat"} /> {passenger.seatName}{" "}
+                      <span style={{ fontSize: "12px", color: index === 0 ? "var(--brand, #c62828)" : "var(--muted)", fontWeight: 600 }}>
+                        {index === 0 ? "· Primary traveller (Contact)" : "· Co-traveller (Optional details)"}
+                      </span>
+                    </strong>
+                  </div>
                   {(
                     [
                       "firstName",
                       "lastName",
+                      "phone",
                       "age",
                       "gender",
-                      "phone",
                       "email",
                       "documentType",
                       "documentReference",
                     ] as const
                   ).map((field) => (
                     <label key={field}>
-                      <LocalizedValue
-                        value={
-                          field === "documentReference"
-                            ? "Document reference"
-                            : field === "documentType"
-                              ? "Document type"
-                              : field === "firstName"
-                                ? "First name"
-                                : field === "lastName"
-                                  ? "Last name"
-                                  : field[0].toUpperCase() + field.slice(1)
-                        }
-                      />
-                      {[
-                        "firstName",
-                        "lastName",
-                        "age",
-                        "gender",
-                        "phone",
-                      ].includes(field) && (
-                        <span className="record-required"> *</span>
-                      )}
+                      <span className="field-caption">
+                        <LocalizedValue
+                          value={
+                            field === "documentReference"
+                              ? "Document number (Optional)"
+                              : field === "documentType"
+                                ? "Document type (Optional)"
+                                : field === "firstName"
+                                  ? index === 0
+                                    ? "First name (Optional)"
+                                    : "First name (Optional)"
+                                  : field === "lastName"
+                                    ? "Last name (Optional)"
+                                    : field === "phone"
+                                      ? index === 0
+                                        ? "Phone number"
+                                        : "Phone (Optional)"
+                                      : field === "age"
+                                        ? "Age (Optional)"
+                                        : field === "gender"
+                                          ? "Gender (Optional)"
+                                          : field[0].toUpperCase() + field.slice(1)
+                          }
+                        />
+                        {index === 0 && field === "phone" && (
+                          <span className="record-required"> *</span>
+                        )}
+                      </span>
                       {field === "gender" ? (
                         <select
-                          required
                           value={passenger.gender}
                           onChange={(e) =>
                             setPassengers((current) =>
@@ -1033,7 +1213,7 @@ export function BookingWorkspace({
                           }
                         >
                           <option value="">
-                            <Translate text={"Select gender"} />
+                            <Translate text={"Select gender (Optional)"} />
                           </option>
                           <option value="Female">
                             <Translate text={"Female"} />
@@ -1061,11 +1241,20 @@ export function BookingWorkspace({
                           <option value="">
                             <Translate text={"No document"} />
                           </option>
-                          <option value="National ID">
-                            <Translate text={"National ID"} />
+                          <option value="Aadhaar Card">
+                            <Translate text={"Aadhaar Card"} />
+                          </option>
+                          <option value="PAN Card">
+                            <Translate text={"PAN Card"} />
                           </option>
                           <option value="Passport">
                             <Translate text={"Passport"} />
+                          </option>
+                          <option value="Voter ID">
+                            <Translate text={"Voter ID"} />
+                          </option>
+                          <option value="Driving Licence">
+                            <Translate text={"Driving Licence"} />
                           </option>
                           <option value="Other">
                             <Translate text={"Other"} />
@@ -1082,22 +1271,24 @@ export function BookingWorkspace({
                                   ? "tel"
                                   : "text"
                           }
+                          placeholder={
+                            field === "phone" && index > 0
+                              ? `Uses primary (${passengers[0]?.phone || "phone"})`
+                              : field === "documentReference"
+                                ? "e.g. 12-digit Aadhaar / 10-char PAN"
+                                : undefined
+                          }
                           step={field === "age" ? 1 : undefined}
                           min={field === "age" ? 0 : undefined}
                           max={field === "age" ? 120 : undefined}
                           pattern={
                             field === "phone"
-                              ? "\\+?[0-9]{7,15}"
-                              : ["firstName", "lastName"].includes(field)
-                                ? ".*\\S.*"
+                              ? index === 0
+                                ? "\\+?[0-9]{7,15}"
                                 : undefined
+                              : undefined
                           }
-                          required={[
-                            "firstName",
-                            "lastName",
-                            "age",
-                            "phone",
-                          ].includes(field)}
+                          required={index === 0 && field === "phone"}
                           autoComplete={
                             field === "firstName" ||
                             field === "lastName" ||
@@ -1137,6 +1328,31 @@ export function BookingWorkspace({
                       )}
                     </label>
                   ))}
+                  <label style={{ gridColumn: "1 / -1" }}>
+                    <span className="field-caption">
+                      <Translate text={"Upload ID / document (Aadhaar, PAN, etc. — Optional)"} />
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*,.pdf"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          setPassengers((current) =>
+                            current.map((item, i) =>
+                              i === index
+                                ? {
+                                    ...item,
+                                    documentReference: item.documentReference || file.name,
+                                    documentType: item.documentType || "Aadhaar Card",
+                                  }
+                                : item,
+                            ),
+                          );
+                        }
+                      }}
+                    />
+                  </label>
                 </div>
               ))}
               <Button type="submit">
@@ -1337,7 +1553,9 @@ export function BookingWorkspace({
         )}
         {step === 1 &&
           searched &&
-          !trips.some((trip) => trip.availableSeats > 0) &&
+          !trips.some(
+            (trip) => trip.availableSeats == null || trip.availableSeats > 0,
+          ) &&
           !loading && (
             <p className={cn("muted")}>
               <Translate

@@ -32,7 +32,7 @@ failure, and invoice payment events. Set the webhook secret above. The endpoint
 verifies the raw request signature, persists events, and acknowledges delivery;
 the worker fetches current provider state rather than trusting event ordering.
 
-Email uses the existing `RESEND_API_KEY` and verified `MAIL_FROM` configuration.
+Email uses the existing `RELOOP_API_KEY` and verified `MAIL_FROM` configuration.
 Registration, billing notices, and receipts are queued with persistent retries.
 Keep the API running continuously: its worker runs every 30 seconds, schedules
 hourly reconciliation (every minute for pending checkouts/changes), and processes

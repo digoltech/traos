@@ -11,6 +11,8 @@ import {
 import { useTranslations } from "../i18n/LocaleProvider";
 import { SkeletonTableRows } from "./Skeleton";
 import "../styles/data-table.css";
+import { SortHeader } from "./SortableTable";
+import { compareSortValues, tableText } from "./table-sort";
 
 export type TableColumn<T> = {
   id: string;
@@ -59,6 +61,8 @@ type DataTableProps<T> = {
   initialPageSize?: number;
   hideSearch?: boolean;
   hideSorting?: boolean;
+  sort?: { id: string; direction: "asc" | "desc" };
+  onSortChange?: (sort: { id: string; direction: "asc" | "desc" }) => void;
 };
 
 const emptyTableFilters: TableFilter<unknown>[] = [];
@@ -83,6 +87,8 @@ export function DataTable<T>({
   initialPageSize = 20,
   hideSearch = false,
   hideSorting = false,
+  sort,
+  onSortChange,
 }: DataTableProps<T>) {
   const t = useTranslations();
   const [localSearch, setLocalSearch] = useState("");
@@ -101,8 +107,26 @@ export function DataTable<T>({
       window.removeEventListener("digol-table-size", onChange);
     };
   }, []);
-  const [sortId, setSortId] = useState("");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
+  const [localSortId, setLocalSortId] = useState("");
+  const [localSortDirection, setLocalSortDirection] = useState<"asc" | "desc">(
+    "asc",
+  );
+  const sortId = sort?.id ?? localSortId;
+  const sortDirection = sort?.direction ?? localSortDirection;
+  function setSortId(id: string) {
+    setLocalSortId(id);
+    onSortChange?.({ id, direction: sortDirection });
+  }
+  function setSortDirection(direction: "asc" | "desc") {
+    setLocalSortDirection(direction);
+    onSortChange?.({ id: sortId, direction });
+  }
+  function toggleSort(id: string) {
+    const direction = id === sortId && sortDirection === "asc" ? "desc" : "asc";
+    setLocalSortId(id);
+    setLocalSortDirection(direction);
+    onSortChange?.({ id, direction });
+  }
   const search = searchValue ?? localSearch;
   const columnValue = (row: T, column: TableColumn<T>) => {
     const value =
@@ -114,7 +138,7 @@ export function DataTable<T>({
       typeof value === "number" ||
       value instanceof Date
       ? value
-      : "";
+      : tableText(value as ReactNode);
   };
   const sortableColumns = hideSorting
     ? []
@@ -122,7 +146,7 @@ export function DataTable<T>({
         (column) =>
           column.sortable !== false &&
           column.id !== "actions" &&
-          data.some((row) => columnValue(row, column) !== ""),
+          !/^(actions|open)$/i.test(column.header),
       );
   const autoFilters: TableFilter<T>[] = columns
     .filter((column) => {
@@ -198,22 +222,17 @@ export function DataTable<T>({
   const page =
     pagination?.page ??
     Math.min(position.scope === scope ? position.page : 1, pages);
-  const sorted = sortId
-    ? [...filtered].sort((a, b) => {
-        const column = columns.find((item) => item.id === sortId);
-        if (!column) return 0;
-        const left = columnValue(a, column);
-        const right = columnValue(b, column);
-        const comparison =
-          typeof left === "number" && typeof right === "number"
-            ? left - right
-            : String(left).localeCompare(String(right), undefined, {
-                numeric: true,
-                sensitivity: "base",
-              });
-        return sortDirection === "asc" ? comparison : -comparison;
-      })
-    : filtered;
+  const sorted =
+    sortId && !onSortChange
+      ? [...filtered].sort((a, b) => {
+          const column = columns.find((item) => item.id === sortId);
+          if (!column) return 0;
+          const left = columnValue(a, column);
+          const right = columnValue(b, column);
+          const comparison = compareSortValues(left, right);
+          return sortDirection === "asc" ? comparison : -comparison;
+        })
+      : filtered;
   const visible = pagination
     ? sorted
     : sorted.slice((page - 1) * size, page * size);
@@ -282,7 +301,13 @@ export function DataTable<T>({
             </span>
             {sortableColumns.length > 0 && (
               <label>
-                <span>{t(pagination ? "Sort current page" : "Sort by")}</span>
+                <span>
+                  {t(
+                    pagination && !onSortChange
+                      ? "Sort current page"
+                      : "Sort by",
+                  )}
+                </span>
                 <select
                   value={sortId}
                   onChange={(event) => setSortId(event.target.value)}
@@ -399,8 +424,31 @@ export function DataTable<T>({
           <thead>
             <tr>
               {columns.map((column) => (
-                <th scope="col" key={column.id}>
-                  {t(column.header)}
+                <th
+                  scope="col"
+                  key={column.id}
+                  aria-sort={
+                    sortableColumns.some((item) => item.id === column.id)
+                      ? sortId === column.id
+                        ? sortDirection === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : "none"
+                      : undefined
+                  }
+                >
+                  {sortableColumns.some((item) => item.id === column.id) ? (
+                    <SortHeader
+                      direction={
+                        sortId === column.id ? sortDirection : undefined
+                      }
+                      onClick={() => toggleSort(column.id)}
+                    >
+                      {t(column.header)}
+                    </SortHeader>
+                  ) : (
+                    t(column.header)
+                  )}
                 </th>
               ))}
             </tr>

@@ -1,4 +1,5 @@
 "use client";
+import { LocationInput } from "../../ui/LocationInput";
 import { RequiredMark } from "../../ui/RequiredMark";
 import { ValidatedForm } from "../../ui/ValidatedForm";
 
@@ -107,14 +108,24 @@ function AgencySettingsContent() {
           <span>{label}</span>
           <RequiredMark required={key === "name"} />
         </span>
-        <input
-          type={type}
-          value={values[key]}
-          onChange={(event) => change(key, event.target.value)}
-          disabled={!editable || !!busy}
-          required={key === "name"}
-          maxLength={key === "address" ? 500 : 160}
-        />
+        {key === "city" || key === "state" ? (
+          <LocationInput
+            value={values[key]}
+            kind={key}
+            onValueChange={(value) => change(key, value)}
+            disabled={!editable || !!busy}
+            maxLength={160}
+          />
+        ) : (
+          <input
+            type={type}
+            value={values[key]}
+            onChange={(event) => change(key, event.target.value)}
+            disabled={!editable || !!busy}
+            required={key === "name"}
+            maxLength={key === "address" ? 500 : 160}
+          />
+        )}
       </label>
     );
   }

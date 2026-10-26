@@ -15,8 +15,9 @@ const environmentSchema = z
       .regex(/^[a-fA-F0-9]{64}$/)
       .optional(),
     WEB_URL: z.string().url().default("http://localhost:3000"),
-    RESEND_API_KEY: z.string().optional(),
-    MAIL_FROM: z.string().min(3).default("onboarding@resend.dev"),
+    RELOOP_API_KEY: z.string().trim().optional(),
+    MAIL_FROM: z.string().trim().min(3).optional(),
+    AUTH_MAIL_FROM: z.string().trim().min(3).optional(),
     CONTACT_EMAIL: z.email().optional(),
     SUPABASE_URL: z.url().optional(),
     SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
@@ -43,7 +44,9 @@ const environmentSchema = z
     for (const [key, candidate] of [
       ["DATABASE_URL", value.DATABASE_URL],
       ["ADMIN_MFA_ENCRYPTION_KEY", value.ADMIN_MFA_ENCRYPTION_KEY],
-      ["RESEND_API_KEY", value.RESEND_API_KEY],
+      ["RELOOP_API_KEY", value.RELOOP_API_KEY],
+      ["MAIL_FROM", value.MAIL_FROM],
+      ["AUTH_MAIL_FROM", value.AUTH_MAIL_FROM],
     ] as const) {
       if (!candidate)
         context.addIssue({
@@ -73,15 +76,22 @@ const environmentSchema = z
           message: `${key} must use sslmode=verify-full and sslrootcert in production`,
         });
     }
-    if (
-      value.MAIL_FROM.includes("resend.dev") ||
-      value.MAIL_FROM.includes("your-verified-domain")
-    )
-      context.addIssue({
-        code: "custom",
-        path: ["MAIL_FROM"],
-        message: "MAIL_FROM must use a verified production sender domain",
-      });
+    for (const [key, sender] of [
+      ["MAIL_FROM", value.MAIL_FROM],
+      ["AUTH_MAIL_FROM", value.AUTH_MAIL_FROM],
+    ] as const) {
+      if (
+        sender &&
+        (sender.includes("reloop.email") ||
+          sender.includes("reloop.sh") ||
+          sender.includes("your-verified-domain"))
+      )
+        context.addIssue({
+          code: "custom",
+          path: [key],
+          message: `${key} must use a verified production sender domain`,
+        });
+    }
     if (Boolean(value.SMS_PROVIDER_URL) !== Boolean(value.SMS_PROVIDER_TOKEN))
       context.addIssue({
         code: "custom",
@@ -108,6 +118,12 @@ const environmentSchema = z
           message: `${key} must use HTTPS in production`,
         });
     }
-  });
+  })
+  .transform((value) => ({
+    ...value,
+    MAIL_FROM: value.MAIL_FROM ?? "DigolTech <no-reply@mail.digoltech.com>",
+    AUTH_MAIL_FROM:
+      value.AUTH_MAIL_FROM ?? "DigolTech <auth@mail.digoltech.com>",
+  }));
 
 export const environment = environmentSchema.parse(process.env);

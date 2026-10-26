@@ -745,6 +745,20 @@
   },
   {
     "method": "GET",
+    "path": "/api/customers/:id",
+    "access": "authenticated",
+    "authorization": "service-policy",
+    "tenantScope": "agency-and-branch",
+    "dataClass": "personal",
+    "changesState": false,
+    "rateLimit": "general:300/5m",
+    "requestBodyLimit": "none",
+    "source": "apps/api/src/routes/booking.routes.ts",
+    "middleware": ["authenticate", "requirePermission(\"booking:read\")"],
+    "implicitMethods": ["HEAD"]
+  },
+  {
+    "method": "GET",
     "path": "/api/dashboard/summary",
     "access": "authenticated",
     "authorization": "service-policy",
@@ -1167,6 +1181,20 @@
       "requirePermission(\"branch:read\")",
       "requireTenantAccess((request) => ({ agencyId: param(request.params.agencyId), branchId: param(request.params.branchId), }))"
     ],
+    "implicitMethods": ["HEAD"]
+  },
+  {
+    "method": "GET",
+    "path": "/api/transport/:resource/:id/deletion-preview",
+    "access": "authenticated",
+    "authorization": "service-policy",
+    "tenantScope": "agency-and-branch",
+    "dataClass": "operations",
+    "changesState": false,
+    "rateLimit": "general:300/5m",
+    "requestBodyLimit": "none",
+    "source": "apps/api/src/routes/transport.routes.ts",
+    "middleware": ["authenticate"],
     "implicitMethods": ["HEAD"]
   },
   {
@@ -1920,6 +1948,24 @@
   },
   {
     "method": "POST",
+    "path": "/api/customers",
+    "access": "authenticated",
+    "authorization": "service-policy",
+    "tenantScope": "agency-and-branch",
+    "dataClass": "personal",
+    "changesState": true,
+    "rateLimit": "general:300/5m",
+    "requestBodyLimit": "2mb",
+    "source": "apps/api/src/routes/booking.routes.ts",
+    "middleware": [
+      "authenticate",
+      "requirePermission(\"booking:read\")",
+      "requirePermission(\"booking:create\")"
+    ],
+    "implicitMethods": []
+  },
+  {
+    "method": "POST",
     "path": "/api/drivers",
     "access": "authenticated",
     "authorization": "service-policy",
@@ -2318,6 +2364,20 @@
       "requireRole(\"SUPER_ADMIN\")",
       "adminLimit(\"all\")"
     ],
+    "implicitMethods": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/transport/:resource/:id/delete",
+    "access": "authenticated",
+    "authorization": "service-policy",
+    "tenantScope": "agency-and-branch",
+    "dataClass": "operations",
+    "changesState": true,
+    "rateLimit": "general:300/5m",
+    "requestBodyLimit": "2mb",
+    "source": "apps/api/src/routes/transport.routes.ts",
+    "middleware": ["authenticate"],
     "implicitMethods": []
   },
   {

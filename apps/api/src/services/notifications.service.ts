@@ -283,7 +283,7 @@ export async function dispatchBillingNotice(
       select: { id: true },
     });
     for (const user of owners) {
-      // Preserve the pre-existing Resend idempotency key when old jobs are retried.
+      // Preserve legacy queue keys when old jobs are retried; provider deduplication is unavailable.
       const account = await tx.user.findUnique({
         where: { id: user.id },
         select: { email: true },

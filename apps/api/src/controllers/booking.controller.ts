@@ -2,7 +2,11 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 import * as service from "../services/booking.service.js";
 import * as tours from "../services/tour-booking.service.js";
-import { listCustomers } from "../services/customer.service.js";
+import {
+  listCustomers,
+  createCustomer,
+  getCustomer,
+} from "../services/customer.service.js";
 import { sendError } from "../utils/api-response.js";
 
 async function run(
@@ -32,6 +36,10 @@ async function run(
   }
 }
 const id = z.string().min(1);
+export const addCustomer = (r: Request, s: Response) =>
+  run(s, () => createCustomer(r.auth!, r.body), 201);
+export const customer = (r: Request, s: Response) =>
+  run(s, () => getCustomer(r.auth!, id.parse(r.params.id)));
 export const customers = (r: Request, s: Response) =>
   run(s, () =>
     listCustomers(
@@ -39,6 +47,17 @@ export const customers = (r: Request, s: Response) =>
       z
         .object({
           search: z.string().optional(),
+          sortBy: z
+            .enum([
+              "name",
+              "phone",
+              "email",
+              "bookings",
+              "latest",
+              "leadSource",
+            ])
+            .optional(),
+          sortDirection: z.enum(["asc", "desc"]).optional(),
           page: z.coerce.number().int().positive().optional(),
           limit: z.coerce.number().int().positive().optional(),
         })
@@ -53,7 +72,8 @@ export const searchTrips = (r: Request, s: Response) =>
         .object({
           source: z.string().optional(),
           destination: z.string().optional(),
-          date: z.string(),
+          date: z.iso.date().optional(),
+          type: z.enum(["TRANSPORT", "TOUR"]).optional(),
         })
         .parse(r.query),
     ),
@@ -98,6 +118,27 @@ export const hold = (r: Request, s: Response) =>
   );
 export const release = (r: Request, s: Response) =>
   run(s, () => service.releaseHold(r.auth!, id.parse(r.params.token)));
+const passengerInputSchema = z.object({
+  seatName: z.string().min(1),
+  firstName: z.string().trim().max(100).optional().default("Passenger"),
+  lastName: z.string().trim().max(100).optional().default("Guest"),
+  age: z.number().int().min(0).max(120).optional().default(28),
+  gender: z.enum(["Female", "Male", "Other"]).optional().default("Other"),
+  phone: z
+    .string()
+    .trim()
+    .optional()
+    .default("")
+    .refine((value) => {
+      if (!value) return true;
+      const digits = value.replace(/\D/g, "");
+      return digits.length >= 7 && digits.length <= 15;
+    }, "Enter a valid phone number"),
+  email: z.string().email().optional().or(z.literal("")),
+  documentType: z.string().optional(),
+  documentReference: z.string().optional(),
+});
+
 const bookingPayload = z.object({
   tripId: id,
   holdToken: z.string().uuid(),
@@ -114,33 +155,12 @@ const bookingPayload = z.object({
       reference: z.string().trim().max(200).optional(),
     })
     .optional(),
-  passengers: z
-    .array(
-      z.object({
-        seatName: z.string().min(1),
-        firstName: z.string().trim().min(1).max(100),
-        lastName: z.string().trim().min(1).max(100),
-        age: z.number().int().min(0).max(120),
-        gender: z.enum(["Female", "Male", "Other"]),
-        phone: z
-          .string()
-          .trim()
-          .regex(/^\+?[0-9 ()-]+$/)
-          .refine((value) => {
-            const digits = value.replace(/\D/g, "");
-            return digits.length >= 7 && digits.length <= 15;
-          }, "Enter a valid phone number"),
-        email: z.string().email().optional().or(z.literal("")),
-        documentType: z.string().optional(),
-        documentReference: z.string().optional(),
-      }),
-    )
-    .min(1),
+  passengers: z.array(passengerInputSchema).min(1),
 });
 const tourBookingPayload = bookingPayload
   .omit({ boardingStopId: true, dropOffStopId: true })
   .extend({
-    passengers: bookingPayload.shape.passengers.element
+    passengers: passengerInputSchema
       .omit({ seatName: true })
       .array()
       .min(1),

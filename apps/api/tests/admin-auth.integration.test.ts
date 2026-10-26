@@ -18,7 +18,7 @@ process.env.ADMIN_MFA_ENCRYPTION_KEY = "11".repeat(32);
 process.env.WEB_URL = "http://localhost:3000";
 process.env.NODE_ENV = "test";
 for (const name of [
-  "RESEND_API_KEY",
+  "RELOOP_API_KEY",
   "RAZORPAY_KEY_ID",
   "RAZORPAY_KEY_SECRET",
   "RAZORPAY_WEBHOOK_SECRET",

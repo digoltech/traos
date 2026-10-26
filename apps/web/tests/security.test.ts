@@ -39,6 +39,44 @@ function request(path: string, token?: string) {
 }
 
 describe("frontend security boundary", () => {
+  test("dashboard validates the login cookie against the API service, not the web origin", async () => {
+    const previousService = process.env.API_SERVICE_URL;
+    const previousInternal = process.env.API_INTERNAL_URL;
+    cleanups.push(() => {
+      if (previousService === undefined) delete process.env.API_SERVICE_URL;
+      else process.env.API_SERVICE_URL = previousService;
+      if (previousInternal === undefined) delete process.env.API_INTERNAL_URL;
+      else process.env.API_INTERNAL_URL = previousInternal;
+    });
+    const mock = backend(user);
+    for (const [service, internal, expected] of [
+      [undefined, undefined, "http://127.0.0.1:4000"],
+      [
+        undefined,
+        "http://internal.invalid:4000",
+        "http://internal.invalid:4000",
+      ],
+      [
+        "https://api.invalid",
+        "http://internal.invalid:4000",
+        "https://api.invalid",
+      ],
+    ]) {
+      if (service === undefined) delete process.env.API_SERVICE_URL;
+      else process.env.API_SERVICE_URL = service;
+      if (internal === undefined) delete process.env.API_INTERNAL_URL;
+      else process.env.API_INTERNAL_URL = internal;
+      mock.mockClear();
+      const response = await proxy(request("/dashboard/home", "login-session"));
+      expect(response.headers.get("location")).toBeNull();
+      expect(String(mock.mock.calls[0]?.[0])).toBe(`${expected}/api/auth/me`);
+      expect(mock.mock.calls[0]?.[1]).toMatchObject({
+        headers: { Cookie: "aone_session=login-session" },
+        cache: "no-store",
+      });
+    }
+  });
+
   test("new verified owners finish setup before checkout without redirect loops", async () => {
     backend({
       ...user,
@@ -56,17 +94,24 @@ describe("frontend security boundary", () => {
     ).toContain('"onboardingCompleted":false');
   });
 
-  test("completed setup requires authorization before workspace access", async () => {
+  test("completed setup can preview dashboard and open billing while operations remain gated", async () => {
     backend({ ...user, billingAccess: "SETUP_REQUIRED" });
-    for (const path of ["/onboaridng/", "/dashboard/home", "/bookings"]) {
+    for (const path of ["/onboaridng/", "/bookings"]) {
       const response = await proxy(request(path, "synthetic-session"));
-      expect(response.headers.get("location")).toContain("/billing");
+      expect(response.headers.get("location")).toContain("/dashboard/home");
     }
     expect(
       (await proxy(request("/billing", "synthetic-session"))).headers.get(
         "location",
       ),
     ).toBeNull();
+    for (const path of ["/dashboard/home", "/dashboard/billing/setup"]) {
+      const response = await proxy(request(path, "synthetic-session"));
+      expect(response.headers.get("location")).toBeNull();
+      expect(
+        response.headers.get("x-middleware-request-x-aone-auth-user"),
+      ).toContain("SETUP_REQUIRED");
+    }
   });
 
   test("unverified owners cannot skip verification to setup or billing", async () => {
@@ -144,7 +189,12 @@ describe("frontend security boundary", () => {
         "/auth/verify-email",
       ],
       [user, 200, "/platform/agencies", "/super-admin/dashboard/agencies"],
-      [{ ...user, billingAccess: "RESTRICTED" }, 200, "/bookings", "/billing"],
+      [
+        { ...user, billingAccess: "RESTRICTED" },
+        200,
+        "/bookings",
+        "/dashboard/home",
+      ],
     ] as const) {
       const mock = backend(data, status);
       const response = await proxy(request(path, "synthetic-session"));

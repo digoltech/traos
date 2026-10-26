@@ -29,12 +29,24 @@ import {
   updateStopController,
   updateTripController,
   upsertPointController,
+  previewDeletionController,
+  permanentDeletionController,
 } from "../controllers/transport.controller.js";
 
 export const transportRouter = Router();
 transportRouter.use(
-  ["/buses", "/drivers", "/routes", "/stops", "/trips"],
+  ["/buses", "/drivers", "/routes", "/stops", "/trips", "/transport"],
   authenticate,
+);
+
+// Resource-specific permissions and tenant scope are checked by the deletion service.
+transportRouter.get(
+  "/transport/:resource/:id/deletion-preview",
+  previewDeletionController,
+);
+transportRouter.post(
+  "/transport/:resource/:id/delete",
+  permanentDeletionController,
 );
 
 transportRouter.get(

@@ -23,8 +23,26 @@ const protectedPaths = [
 
 const userHeader = "x-aone-auth-user";
 
-function publicApiUrl(request: NextRequest, path: string) {
-  return new URL(path, request.url);
+function sessionApiUrl(path: string) {
+  // next dev has no /api rewrite; use the same backend as serverApiRequest.
+  const apiBaseUrl =
+    process.env.API_SERVICE_URL ??
+    process.env.API_INTERNAL_URL ??
+    "http://127.0.0.1:4000";
+  return new URL(path, apiBaseUrl);
+}
+
+async function sessionRequest(path: string, cookie: string) {
+  const response = await fetch(sessionApiUrl(path), {
+    headers: { Cookie: cookie },
+    cache: "no-store",
+  });
+  if (!response.ok && response.status !== 401 && response.status !== 403)
+    console.error("Session validation failed", {
+      path,
+      status: response.status,
+    });
+  return response;
 }
 
 async function resolveProxy(request: NextRequest) {
@@ -47,18 +65,17 @@ async function resolveProxy(request: NextRequest) {
     let user: Record<string, unknown> | undefined;
     if (token) {
       try {
-        const response = await fetch(
-          publicApiUrl(request, "/api/super-admin/auth/me"),
-          {
-            headers: { Cookie: `aone_admin_session=${token}` },
-            cache: "no-store",
-          },
+        const response = await sessionRequest(
+          "/api/super-admin/auth/me",
+          `aone_admin_session=${token}`,
         );
         if (response.ok)
           user = ((await response.json()) as { data?: Record<string, unknown> })
             .data;
       } catch {
-        /* API failure must never grant access. */
+        console.error(
+          "Admin session validation could not reach or read the API",
+        );
       }
     }
     const authPath = path.startsWith("/super-admin/auth/");
@@ -97,9 +114,9 @@ async function resolveProxy(request: NextRequest) {
   let authenticated = false;
   if (token) {
     try {
-      const response = await fetch(
-        publicApiUrl(request, "/api/auth/me"),
-        { headers: { Cookie: `aone_session=${token}` }, cache: "no-store" },
+      const response = await sessionRequest(
+        "/api/auth/me",
+        `aone_session=${token}`,
       );
       if (response.ok) {
         const payload = (await response.json()) as {
@@ -116,6 +133,9 @@ async function resolveProxy(request: NextRequest) {
           );
         const recoveryPage = [
           "/billing",
+          "/dashboard/billing/setup",
+          "/dashboard/billing",
+          "/dashboard/home",
           "/profile",
           "/settings",
           "/dashboard/settings",
@@ -133,7 +153,12 @@ async function resolveProxy(request: NextRequest) {
           ownerNeedsSetup &&
           !isOnboarding &&
           (!recoveryPage ||
-            request.nextUrl.pathname.replace(/\/$/, "") === "/billing")
+            [
+              "/billing",
+              "/dashboard/home",
+              "/dashboard/billing",
+              "/dashboard/billing/setup",
+            ].includes(request.nextUrl.pathname.replace(/\/$/, "")))
         )
           return NextResponse.redirect(new URL("/onboaridng/", request.url));
         if (
@@ -142,7 +167,7 @@ async function resolveProxy(request: NextRequest) {
           !recoveryPage &&
           !(ownerNeedsSetup && isOnboarding)
         )
-          return NextResponse.redirect(new URL("/billing", request.url));
+          return NextResponse.redirect(new URL("/dashboard/home", request.url));
         const onboardingDone = payload.data?.onboardingCompleted === true;
         const isPlatformPath =
           request.nextUrl.pathname === "/platform" ||
@@ -175,6 +200,9 @@ async function resolveProxy(request: NextRequest) {
         }
       }
     } catch {
+      console.error(
+        "Customer session validation could not reach or read the API",
+      );
       authenticated = false;
     }
   }

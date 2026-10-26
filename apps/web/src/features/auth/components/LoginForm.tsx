@@ -51,7 +51,7 @@ export function LoginForm() {
             : ["SETUP_REQUIRED", "RESTRICTED"].includes(
                   result.user.billingAccess ?? "",
                 )
-              ? "/billing"
+              ? "/dashboard/home"
               : result.user.onboardingCompleted
                 ? result.user.role === "SUPER_ADMIN"
                   ? "/super-admin/dashboard"

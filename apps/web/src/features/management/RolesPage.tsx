@@ -119,18 +119,6 @@ export function RolesPage() {
               eyebrow={t("ACCESS CONTROL")}
               title={t("Agency roles")}
               description={t("Choose a role to review its permissions.")}
-              action={
-                admin ? (
-                  <Link
-                    prefetch={false}
-                    className="button button-primary"
-                    href={`/dashboard/team/roles/new${query}`}
-                  >
-                    <Plus size={16} />
-                    {t("Create role")}
-                  </Link>
-                ) : undefined
-              }
             />
             {loading ? (
               <SkeletonCards count={3} />
@@ -187,6 +175,18 @@ export function RolesPage() {
               data={members}
               rowKey={(member) => member.id}
               loading={loading}
+              toolbarActions={
+                admin ? (
+                  <Link
+                    prefetch={false}
+                    className="button button-primary"
+                    href={`/dashboard/team/roles/new${query}`}
+                  >
+                    <Plus size={16} />
+                    {t("Create role")}
+                  </Link>
+                ) : undefined
+              }
               searchPlaceholder="Search team members"
               searchText={(member) =>
                 `${member.firstName} ${member.lastName} ${member.email} ${member.branchName ?? ""}`

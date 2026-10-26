@@ -1,4 +1,5 @@
 "use client";
+import { SortableTable } from "../../ui/SortableTable";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -273,7 +274,7 @@ export function PlatformAgencyDetail({ agencyId }: { agencyId: string }) {
         </div>
         {members.length ? (
           <div className="platform-table-wrap">
-            <table className="platform-table">
+            <SortableTable className="platform-table">
               <thead>
                 <tr>
                   <th>Name</th>
@@ -304,7 +305,7 @@ export function PlatformAgencyDetail({ agencyId }: { agencyId: string }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortableTable>
           </div>
         ) : (
           <p className="platform-empty">No team members.</p>

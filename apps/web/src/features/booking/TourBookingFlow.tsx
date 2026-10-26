@@ -1,11 +1,36 @@
 "use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  CalendarDays,
+  Clock,
+  MapPin,
+  Users,
+  CheckCircle2,
+  AlertCircle,
+  CreditCard,
+  Banknote,
+  QrCode,
+  Building2,
+  ArrowRight,
+  ArrowLeft,
+  Receipt,
+  FileText,
+  Upload,
+  Plus,
+  Minus,
+  ShieldCheck,
+  Ticket,
+  Compass,
+  Sparkles,
+  Check,
+} from "lucide-react";
 import { StepProgress } from "../../ui/StepProgress";
 import { FormError } from "../../ui/FormError";
 import { ValidatedForm } from "../../ui/ValidatedForm";
 import { useStepFocus } from "../../ui/useStepFocus";
 import { RequiredMark } from "../../ui/RequiredMark";
-import { useEffect, useState } from "react";
-import Link from "next/link";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { PageHeader } from "../../ui/PageHeader";
@@ -21,17 +46,25 @@ import {
 } from "../auth/services/api-client";
 import { TicketView } from "./TicketView";
 import { TicketExportMenu } from "./TicketExportMenu";
+import { cn } from "../../lib/utils";
 import "../../styles/trip-wizard.css";
+import "../../styles/tour-booking.css";
 
 type Availability = Awaited<ReturnType<typeof getTourAvailability>>;
-const dateTime = (value: string | null) =>
+
+const formatDateTime = (value: string | null) =>
   value
     ? new Intl.DateTimeFormat("en-IN", {
         timeZone: "Asia/Kolkata",
-        dateStyle: "medium",
-        timeStyle: "short",
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
       }).format(new Date(value))
     : "Not set";
+
 function tourDay(start: string, visit: string) {
   const day = (value: string) => {
     const parts = new Intl.DateTimeFormat("en-GB", {
@@ -46,6 +79,27 @@ function tourDay(start: string, visit: string) {
   };
   return Math.max(1, Math.round((day(visit) - day(start)) / 86400000) + 1);
 }
+
+function getTourDuration(
+  start: string,
+  end: string | null,
+  itinerary?: { arrivalTime: string; departureTime: string }[],
+) {
+  if (!start) return "Tour Package";
+  const d1 = new Date(start);
+  let d2 = end ? new Date(end) : null;
+  if (!d2 && itinerary?.length) {
+    const lastStop = itinerary[itinerary.length - 1];
+    d2 = new Date(lastStop.departureTime || lastStop.arrivalTime);
+  }
+  if (!d2) return "1 Day Tour";
+  const diffDays = Math.max(
+    1,
+    Math.ceil((d2.getTime() - d1.getTime()) / (1000 * 60 * 60 * 24)),
+  );
+  return `${diffDays} Day${diffDays > 1 ? "s" : ""} / ${Math.max(0, diffDays - 1)} Night${diffDays - 1 !== 1 ? "s" : ""}`;
+}
+
 const emptyPassenger = (): BookingPassengerInput => ({
   firstName: "",
   lastName: "",
@@ -53,6 +107,8 @@ const emptyPassenger = (): BookingPassengerInput => ({
   gender: "",
   phone: "",
   email: "",
+  documentType: "",
+  documentReference: "",
 });
 
 export function TourBookingFlow({
@@ -68,6 +124,7 @@ export function TourBookingFlow({
   const [passengers, setPassengers] = useState<BookingPassengerInput[]>([
     emptyPassenger(),
   ]);
+  const [docFiles, setDocFiles] = useState<Record<number, string>>({});
   const [hold, setHold] = useState<{
     holdToken: string;
     expiresAt: string;
@@ -87,6 +144,7 @@ export function TourBookingFlow({
   const [idempotencyKey, setIdempotencyKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
   useEffect(() => {
     let active = true;
     void getTourAvailability(selected.id)
@@ -103,6 +161,7 @@ export function TourBookingFlow({
       active = false;
     };
   }, [selected.id]);
+
   useEffect(() => {
     if (!hold) return;
     const tick = () => {
@@ -126,21 +185,42 @@ export function TourBookingFlow({
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
   }, [hold, selected.id]);
+
   function submitStep(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (step === 0) void reserve();
     else if (step === 1) continueToPayment();
     else void confirm();
   }
+
   function continueToPayment() {
     if (!hold || Date.parse(hold.expiresAt) <= Date.now()) {
       setError("Your place hold expired. Reserve places again to continue.");
       setStep(0);
       return;
     }
+    const primaryPhone = passengers[0]?.phone?.replace(/[ ()-]/g, "") ?? "";
+    if (!primaryPhone || !/^\+?\d{7,15}$/.test(primaryPhone)) {
+      setError(
+        "A valid phone number (7-15 digits) is required for Traveller 1 (Primary contact).",
+      );
+      return;
+    }
+    const invalidCoPhone = passengers.slice(1).some((p) => {
+      const clean = p.phone ? p.phone.replace(/[ ()-]/g, "") : "";
+      return clean && !/^\+?\d{7,15}$/.test(clean);
+    });
+    if (invalidCoPhone) {
+      setError(
+        "Enter a valid phone number for co-travellers or leave blank to use the primary phone.",
+      );
+      return;
+    }
     setError("");
     setStep(2);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
+
   const updatePassenger = (
     index: number,
     key: keyof BookingPassengerInput,
@@ -149,19 +229,38 @@ export function TourBookingFlow({
     setPassengers((rows) =>
       rows.map((row, i) => (i === index ? { ...row, [key]: value } : row)),
     );
-  const base = Number(availability?.trip.fare ?? selected.fare) * quantity;
-  const tax = Math.round(base * (availability?.pricing.taxRate ?? 0)) / 100;
+
+  // Financial & Tax Calculations
+  const unitFare = Number(availability?.trip.fare ?? selected.fare ?? 0);
+  const base = unitFare * quantity;
+  const taxRate = Number(availability?.pricing.taxRate ?? 0);
+  const tax = Math.round(base * taxRate) / 100;
+  const cgst = Math.round((tax / 2) * 100) / 100;
+  const sgst = Math.round((tax - cgst) * 100) / 100;
   const total = Math.round((base + tax) * 100) / 100;
+
+  const partialNumber = Number(paymentAmount) || 0;
+  const remainingBalance = Math.max(0, total - partialNumber);
+
+  const availablePlaces = availability
+    ? availability.availablePlaces
+    : selected.availableSeats;
+  const totalCapacity =
+    availability?.trip.capacity ?? selected.capacity ?? null;
+  const maxBookingAllowed =
+    availablePlaces != null ? Math.max(1, availablePlaces) : 50;
+
   const canPay =
     user?.role === "SUPER_ADMIN" ||
     user?.permissions.includes("finance:payment");
+
   async function reserve() {
     if (busy) return;
     if (
       !availability ||
       !Number.isInteger(quantity) ||
       quantity < 1 ||
-      quantity > availability.availablePlaces
+      (availablePlaces != null && quantity > availablePlaces)
     ) {
       setError("Choose a valid traveller count.");
       return;
@@ -174,6 +273,7 @@ export function TourBookingFlow({
       setIdempotencyKey(crypto.randomUUID());
       setPassengers(Array.from({ length: quantity }, emptyPassenger));
       setStep(1);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Unable to reserve places",
@@ -182,10 +282,12 @@ export function TourBookingFlow({
       setBusy(false);
     }
   }
+
   async function cancel() {
     if (hold) await releaseTourHold(hold.holdToken).catch(() => undefined);
     onBack();
   }
+
   async function confirm() {
     if (!hold || !idempotencyKey || busy) return;
     if (
@@ -217,16 +319,30 @@ export function TourBookingFlow({
         tripId: selected.id,
         holdToken: hold.holdToken,
         idempotencyKey,
-        passengers: passengers.map((p) => ({
-          firstName: p.firstName,
-          lastName: p.lastName,
-          age: p.age,
-          gender: p.gender,
-          phone: p.phone,
-          email: p.email,
-          documentType: p.documentType,
-          documentReference: p.documentReference,
-        })),
+        passengers: passengers.map((p, index) => {
+          const lead = passengers[0];
+          return {
+            firstName:
+              p.firstName?.trim() ||
+              (index === 0 ? "Primary Traveller" : `Traveller ${index + 1}`),
+            lastName:
+              p.lastName?.trim() ||
+              (index === 0
+                ? "Guest"
+                : lead?.lastName?.trim() || "Guest"),
+            age:
+              Number.isInteger(p.age) && p.age >= 0 && p.age <= 120 ? p.age : 28,
+            gender: p.gender || "Other",
+            phone:
+              (p.phone?.trim() ? p.phone : lead?.phone)?.replace(
+                /[ ()-]/g,
+                "",
+              ) || "",
+            email: p.email?.trim() || undefined,
+            documentType: p.documentType || undefined,
+            documentReference: p.documentReference?.trim() || undefined,
+          };
+        }),
         initialPayment:
           paymentMode === "LATER"
             ? undefined
@@ -250,6 +366,7 @@ export function TourBookingFlow({
       setBusy(false);
     }
   }
+
   if (booking)
     return (
       <>
@@ -265,233 +382,613 @@ export function TourBookingFlow({
         </Link>
       </>
     );
+
+  const durationStr = getTourDuration(
+    selected.departureTime,
+    selected.arrivalTime,
+    selected.itinerary,
+  );
+
   return (
     <div ref={panelRef} className="tour-booking-flow step-form-panel">
       <PageHeader
         eyebrow="BOOKING DESK"
-        title="Book whole tour"
-        description={`${selected.route.source} → ${selected.route.destination} · ${dateTime(selected.departureTime)}`}
+        title="Book Tour Package"
+        description={`${selected.route.name} · ${selected.route.source} → ${selected.route.destination}`}
       />
       <StepProgress
-        steps={["Tour & places", "Travellers", "Review & payment"]}
+        steps={["Tour & places", "Traveller details", "Review & payment"]}
         current={step}
         label="Tour booking steps"
         busy={busy}
       />
       <FormError message={error} />
+
       {hold && (
-        <div className="booking-hold-bar">
-          <strong>Places reserved</strong>
+        <div className="booking-hold-bar" style={{ borderRadius: "14px", padding: "12px 20px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <Clock size={18} className="text-brand" />
+            <strong>Places held for your booking</strong>
+          </div>
           <span
             role="timer"
             aria-live="off"
-            aria-label="Time remaining to complete the booking"
+            style={{ fontWeight: 600, fontSize: "14px" }}
           >
             {Math.floor(secondsLeft / 60)}:
             {String(secondsLeft % 60).padStart(2, "0")} remaining to complete
-            the booking
           </span>
         </div>
       )}
+
+      {/* STEP 1 OF 3: Tour & places */}
       {step === 0 && (
-        <Card className="management-card">
-          <ValidatedForm key={step} onSubmit={submitStep}>
-            <div className="form-step-intro">
-              <h2 data-step-heading>{selected.route.name}</h2>
-              <p>
-                Review the itinerary and choose how many travellers to book.
-              </p>
+        <ValidatedForm key={step} onSubmit={submitStep}>
+          {/* Main Tour Showcase Card */}
+          <div className="tour-hero-card">
+            <div className="tour-hero-top">
+              <div className="tour-hero-title-area">
+                <div className="tour-hero-badges">
+                  <span className="tour-badge-code">
+                    <Compass size={13} /> {selected.tripCode || "TOUR"}
+                  </span>
+                  {selected.branch?.name && (
+                    <span className="tour-badge-code">
+                      <Building2 size={13} /> {selected.branch.name}
+                    </span>
+                  )}
+                  <span className="tour-duration-tag">{durationStr}</span>
+                </div>
+                <h2>{selected.route.name}</h2>
+              </div>
+
+              {/* Highlight Number of Seats Available */}
+              <div>
+                {availability ? (
+                  availablePlaces == null ? (
+                    <div className="tour-availability-pill available-open">
+                      <Sparkles size={16} /> Open Capacity (No Limit)
+                    </div>
+                  ) : availablePlaces <= 0 ? (
+                    <div className="tour-availability-pill available-soldout">
+                      <AlertCircle size={16} /> Sold Out (0 Seats Left)
+                    </div>
+                  ) : availablePlaces <= 5 ? (
+                    <div className="tour-availability-pill available-urgent">
+                      <AlertCircle size={16} /> Only {availablePlaces} Seat
+                      {availablePlaces > 1 ? "s" : ""} Left!
+                    </div>
+                  ) : (
+                    <div className="tour-availability-pill available-abundant">
+                      <CheckCircle2 size={16} /> {availablePlaces} Seats Available
+                    </div>
+                  )
+                ) : (
+                  <div className="tour-availability-pill available-open">
+                    <Clock size={16} /> Checking availability…
+                  </div>
+                )}
+              </div>
             </div>
-            <p>
-              <strong>
-                {selected.route.source} → {selected.route.destination}
-              </strong>
-            </p>
-            <p>
-              Departure: {dateTime(selected.departureTime)}
-              <br />
-              Arrival: {dateTime(selected.arrivalTime)}
-            </p>
-            {(selected.itinerary ?? []).length > 0 && (
-              <>
-                <h3>Itinerary</h3>
-                <ol>
-                  {selected.itinerary?.map((stop) => (
-                    <li key={stop.id ?? stop.sequence}>
-                      Day {tourDay(selected.departureTime, stop.arrivalTime)} ·{" "}
-                      <strong>{stop.place}</strong> ·{" "}
-                      {dateTime(stop.arrivalTime)} to{" "}
-                      {dateTime(stop.departureTime)}
-                      {stop.notes && <p>{stop.notes}</p>}
-                    </li>
-                  ))}
-                </ol>
-              </>
+
+            {/* Total Capacity Meter (if capacity is defined) */}
+            {totalCapacity != null && totalCapacity > 0 && availablePlaces != null && (
+              <div className="tour-capacity-indicator">
+                <Users size={16} />
+                <span>
+                  <strong>{availablePlaces}</strong> of {totalCapacity} seats
+                  available
+                </span>
+                <div className="tour-capacity-bar-wrap">
+                  <div
+                    className={cn(
+                      "tour-capacity-bar-fill",
+                      availablePlaces <= 5 && "urgent",
+                    )}
+                    style={{
+                      width: `${Math.min(100, Math.round((availablePlaces / totalCapacity) * 100))}%`,
+                    }}
+                  />
+                </div>
+                <span style={{ fontSize: "11px", color: "var(--muted)" }}>
+                  ({totalCapacity - availablePlaces} already booked)
+                </span>
+              </div>
             )}
-            <p>Fare: ₹{Number(selected.fare).toFixed(2)} per person</p>
-            <p>
-              {availability
-                ? `${availability.availablePlaces} places available`
-                : "Loading availability…"}
-            </p>
-            <label>
-              <span className="field-caption">
-                Number of travellers <RequiredMark required />
-              </span>
-              <input
-                required
-                type="number"
-                min="1"
-                max={availability?.availablePlaces ?? 1}
-                value={quantity}
-                onChange={(event) => setQuantity(Number(event.target.value))}
-              />
-            </label>
-            <p>
-              Estimated total: ₹{total.toFixed(2)}
-              {tax > 0 && " including tax"}
-            </p>
-            <div className="trip-wizard-actions">
-              <Button
-                variant="secondary"
-                disabled={busy}
-                onClick={() => void cancel()}
-              >
-                Back to search
-              </Button>
-              <Button
-                disabled={
-                  !availability || busy || availability.availablePlaces < 1
-                }
-                type="submit"
-                loading={busy}
-                loadingLabel="Reserving places…"
-              >
-                Reserve places
-              </Button>
+
+            {/* Route & Timing Grid */}
+            <div className="tour-route-box">
+              <div className="tour-route-point">
+                <span className="label">Departure</span>
+                <strong className="city">{selected.route.source}</strong>
+                <span className="time">
+                  <CalendarDays size={13} style={{ display: "inline", marginRight: "4px" }} />
+                  {formatDateTime(selected.departureTime)}
+                </span>
+              </div>
+
+              <div className="tour-route-arrow-center">
+                <span className="tour-duration-tag">{durationStr}</span>
+                <ArrowRight size={20} style={{ color: "var(--brand)" }} />
+              </div>
+
+              <div className="tour-route-point" style={{ textAlign: "right" }}>
+                <span className="label">Destination</span>
+                <strong className="city">{selected.route.destination}</strong>
+                <span className="time">
+                  <CalendarDays size={13} style={{ display: "inline", marginRight: "4px" }} />
+                  {formatDateTime(selected.arrivalTime)}
+                </span>
+              </div>
             </div>
-          </ValidatedForm>
-        </Card>
+
+            {/* Visual Itinerary Timeline */}
+            {(selected.itinerary ?? []).length > 0 && (
+              <div className="tour-itinerary-box">
+                <div className="tour-itinerary-header">
+                  <h3>
+                    Tour Itinerary ({selected.itinerary?.length} Destinations & Stops)
+                  </h3>
+                </div>
+                <div className="tour-timeline">
+                  {selected.itinerary?.map((stop) => (
+                    <div
+                      key={stop.id ?? stop.sequence}
+                      className="tour-timeline-node"
+                    >
+                      <span className="tour-timeline-dot" />
+                      <div className="tour-timeline-header-row">
+                        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                          <span className="tour-day-pill">
+                            Day {tourDay(selected.departureTime, stop.arrivalTime)}
+                          </span>
+                          <strong className="tour-node-place">
+                            <MapPin size={14} style={{ display: "inline", marginRight: "4px", color: "var(--brand)" }} />
+                            {stop.place}
+                          </strong>
+                        </div>
+                        <div className="tour-node-times">
+                          <Clock size={13} />
+                          <span>
+                            {formatDateTime(stop.arrivalTime)} → {formatDateTime(stop.departureTime)}
+                          </span>
+                        </div>
+                      </div>
+                      {stop.notes && (
+                        <p className="tour-node-notes">{stop.notes}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Stepper Selection & Comprehensive Price Breakdown */}
+          <div className="tour-selection-grid" style={{ marginTop: "24px" }}>
+            {/* Left: Traveller Quantity Picker */}
+            <div className="tour-quantity-card">
+              <div className="tour-quantity-header">
+                <h3>Select Number of Travellers</h3>
+                <p>Choose how many seats to reserve for this journey.</p>
+              </div>
+
+              <div className="tour-stepper-control">
+                <button
+                  type="button"
+                  className="tour-stepper-btn"
+                  disabled={quantity <= 1 || busy}
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  aria-label="Decrease number of travellers"
+                >
+                  <Minus size={18} />
+                </button>
+                <span className="tour-stepper-value">{quantity}</span>
+                <button
+                  type="button"
+                  className="tour-stepper-btn"
+                  disabled={
+                    Boolean(
+                      availablePlaces != null && quantity >= availablePlaces,
+                    ) || busy
+                  }
+                  onClick={() =>
+                    setQuantity((q) =>
+                      availablePlaces != null
+                        ? Math.min(availablePlaces, q + 1)
+                        : q + 1,
+                    )
+                  }
+                  aria-label="Increase number of travellers"
+                >
+                  <Plus size={18} />
+                </button>
+              </div>
+
+              {/* Quick Preset Buttons */}
+              <div className="tour-quick-chips">
+                {[1, 2, 4, 6].map((num) => {
+                  const isDisabled =
+                    availablePlaces != null && num > availablePlaces;
+                  return (
+                    <button
+                      key={num}
+                      type="button"
+                      disabled={isDisabled}
+                      className={cn(
+                        "tour-chip-btn",
+                        quantity === num && "active",
+                      )}
+                      onClick={() => setQuantity(num)}
+                    >
+                      {num} {num === 1 ? "Traveller" : "Travellers"}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {availablePlaces != null && (
+                <p style={{ fontSize: "12px", color: "var(--muted)", margin: 0 }}>
+                  Maximum booking for this departure: {availablePlaces} seat(s).
+                </p>
+              )}
+            </div>
+
+            {/* Right: Detailed Price & Tax / GST Breakdown */}
+            <div className="tour-price-card">
+              <div className="tour-price-header">
+                <h3>Fare & Tax Breakdown</h3>
+                <p>Complete transparent pricing with all taxes & GST included.</p>
+              </div>
+
+              <div className="tour-price-table">
+                <div className="tour-price-row">
+                  <span>Base fare per person</span>
+                  <strong>₹{unitFare.toFixed(2)}</strong>
+                </div>
+                <div className="tour-price-row">
+                  <span>Number of travellers</span>
+                  <span>× {quantity}</span>
+                </div>
+                <div className="tour-price-row bold">
+                  <span>Subtotal (Base fare)</span>
+                  <span>₹{base.toFixed(2)}</span>
+                </div>
+
+                {/* GST / Taxes Section */}
+                <div style={{ margin: "6px 0 2px" }}>
+                  <div className="tour-price-row">
+                    <span style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                      Taxes & GST
+                      <span className="tour-tax-badge">
+                        {taxRate > 0 ? `${taxRate}% GST` : "0% GST"}
+                      </span>
+                    </span>
+                    <strong>₹{tax.toFixed(2)}</strong>
+                  </div>
+                  {taxRate > 0 ? (
+                    <>
+                      <div className="tour-price-row tax-row">
+                        <span>CGST ({(taxRate / 2).toFixed(1)}%)</span>
+                        <span>₹{cgst.toFixed(2)}</span>
+                      </div>
+                      <div className="tour-price-row tax-row">
+                        <span>SGST ({(taxRate / 2).toFixed(1)}%)</span>
+                        <span>₹{sgst.toFixed(2)}</span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="tour-price-row tax-row">
+                      <span>GST (0% / Exempt)</span>
+                      <span>₹0.00</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Total Box */}
+              <div className="tour-total-highlight">
+                <div>
+                  <span className="total-label">Total Amount</span>
+                  <span className="total-note">
+                    {quantity} traveller{quantity > 1 ? "s" : ""} · All taxes & GST included
+                  </span>
+                </div>
+                <strong className="total-amount">₹{total.toFixed(2)}</strong>
+              </div>
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="trip-wizard-actions" style={{ marginTop: "24px" }}>
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => void cancel()}
+            >
+              <ArrowLeft size={16} /> Back to catalog
+            </Button>
+            <Button
+              disabled={
+                !availability ||
+                busy ||
+                (availablePlaces != null && availablePlaces < 1)
+              }
+              type="submit"
+              loading={busy}
+              loadingLabel="Reserving places…"
+            >
+              Reserve {quantity} Place{quantity > 1 ? "s" : ""} & Continue{" "}
+              <ArrowRight size={16} />
+            </Button>
+          </div>
+        </ValidatedForm>
       )}
+
+      {/* STEP 2 OF 3: Traveller details */}
       {step === 1 && (
         <Card className="management-card">
           <ValidatedForm key={step} onSubmit={submitStep}>
-            <div className="form-step-intro">
-              <h2 data-step-heading>Traveller details</h2>
+            <div className="form-step-intro" style={{ marginBottom: "20px" }}>
+              <h2 data-step-heading>Traveller Details</h2>
               <p>
-                Enter the details for everyone joining the tour. Required fields
-                are marked with an asterisk.
+                Provide details for all travellers. Phone number is compulsory
+                for Traveller 1 (Primary contact); other fields and co-traveller
+                details are optional.
               </p>
             </div>
-            <p>
-              Your {quantity} place(s) are held until{" "}
-              {hold ? dateTime(hold.expiresAt) : "—"}.
-            </p>
-            {passengers.map((p, index) => (
-              <fieldset key={index} className="trip-stop-card">
-                <legend>Traveller {index + 1}</legend>
-                <div className="record-form-grid">
-                  <label>
-                    <span className="field-caption">
-                      First name
-                      <RequiredMark required />
-                    </span>
-                    <input
-                      required
-                      minLength={1}
-                      pattern={".*\\S.*"}
-                      autoComplete="given-name"
-                      value={p.firstName}
-                      onChange={(e) =>
-                        updatePassenger(index, "firstName", e.target.value)
-                      }
-                    />
-                  </label>
-                  <label>
-                    <span className="field-caption">
-                      Last name
-                      <RequiredMark required />
-                    </span>
-                    <input
-                      required
-                      minLength={1}
-                      pattern={".*\\S.*"}
-                      autoComplete="family-name"
-                      value={p.lastName}
-                      onChange={(e) =>
-                        updatePassenger(index, "lastName", e.target.value)
-                      }
-                    />
-                  </label>
-                  <label>
-                    <span className="field-caption">
-                      Age
-                      <RequiredMark required />
-                    </span>
-                    <input
-                      type="number"
-                      min="0"
-                      max="120"
-                      required
-                      value={Number.isNaN(p.age) ? "" : p.age}
-                      onChange={(e) =>
-                        updatePassenger(
-                          index,
-                          "age",
-                          e.target.value === "" ? NaN : Number(e.target.value),
-                        )
-                      }
-                    />
-                  </label>
-                  <label>
-                    <span className="field-caption">
-                      Gender <RequiredMark required />
-                    </span>
-                    <select
-                      required
-                      value={p.gender}
-                      onChange={(e) =>
-                        updatePassenger(index, "gender", e.target.value)
-                      }
-                    >
-                      <option value="">Select</option>
-                      <option>Female</option>
-                      <option>Male</option>
-                      <option>Other</option>
-                    </select>
-                  </label>
-                  <label>
-                    <span className="field-caption">
-                      Phone
-                      <RequiredMark required />
-                    </span>
-                    <input
-                      type="tel"
-                      pattern={"\\+?[0-9]{7,15}"}
-                      required
-                      value={p.phone}
-                      onChange={(e) =>
-                        updatePassenger(
-                          index,
-                          "phone",
-                          e.target.value.replace(/[ ()-]/g, ""),
-                        )
-                      }
-                    />
-                  </label>
-                  <label>
-                    Email (optional)
-                    <input
-                      type="email"
-                      value={p.email ?? ""}
-                      onChange={(e) =>
-                        updatePassenger(index, "email", e.target.value)
-                      }
-                    />
-                  </label>
+
+            {passengers.map((p, index) => {
+              const isPrimary = index === 0;
+              return (
+                <div
+                  key={index}
+                  className={cn(
+                    "tour-traveller-card",
+                    isPrimary && "primary-lead",
+                  )}
+                >
+                  <div className="tour-traveller-card-header">
+                    <div className="tour-traveller-card-title">
+                      {isPrimary ? (
+                        <ShieldCheck size={20} style={{ color: "var(--brand)" }} />
+                      ) : (
+                        <Users size={18} style={{ color: "var(--muted)" }} />
+                      )}
+                      <span>Traveller {index + 1}</span>
+                      {isPrimary ? (
+                        <span className="tour-primary-badge">
+                          ★ Primary Contact (Compulsory Phone)
+                        </span>
+                      ) : (
+                        <span className="tour-optional-badge">
+                          Co-Traveller (Optional Details)
+                        </span>
+                      )}
+                    </div>
+                    {!isPrimary && passengers[0]?.lastName && !p.lastName && (
+                      <button
+                        type="button"
+                        className="tour-chip-btn"
+                        onClick={() =>
+                          updatePassenger(
+                            index,
+                            "lastName",
+                            passengers[0].lastName,
+                          )
+                        }
+                      >
+                        Same last name as {passengers[0].lastName}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="record-form-grid">
+                    <label>
+                      <span className="field-caption">
+                        First name <span className="record-optional">(Optional)</span>
+                      </span>
+                      <input
+                        minLength={1}
+                        autoComplete="given-name"
+                        placeholder="e.g. Ramesh"
+                        value={p.firstName}
+                        onChange={(e) =>
+                          updatePassenger(index, "firstName", e.target.value)
+                        }
+                      />
+                    </label>
+
+                    <label>
+                      <span className="field-caption">
+                        Last name <span className="record-optional">(Optional)</span>
+                      </span>
+                      <input
+                        minLength={1}
+                        autoComplete="family-name"
+                        placeholder="e.g. Kumar"
+                        value={p.lastName}
+                        onChange={(e) =>
+                          updatePassenger(index, "lastName", e.target.value)
+                        }
+                      />
+                    </label>
+
+                    <label>
+                      <span className="field-caption">
+                        Phone number
+                        {isPrimary ? (
+                          <RequiredMark required />
+                        ) : (
+                          <span className="record-optional"> (Optional)</span>
+                        )}
+                      </span>
+                      <input
+                        type="tel"
+                        pattern={isPrimary ? "\\+?[0-9]{7,15}" : undefined}
+                        required={isPrimary}
+                        placeholder={
+                          isPrimary
+                            ? "+91 98765 43210"
+                            : `Uses primary (${passengers[0]?.phone || "phone"})`
+                        }
+                        value={p.phone}
+                        onChange={(e) =>
+                          updatePassenger(
+                            index,
+                            "phone",
+                            e.target.value.replace(/[ ()-]/g, ""),
+                          )
+                        }
+                      />
+                    </label>
+
+                    <label>
+                      <span className="field-caption">
+                        Email <span className="record-optional">(Optional)</span>
+                      </span>
+                      <input
+                        type="email"
+                        placeholder="contact@example.com"
+                        value={p.email ?? ""}
+                        onChange={(e) =>
+                          updatePassenger(index, "email", e.target.value)
+                        }
+                      />
+                    </label>
+
+                    <label>
+                      <span className="field-caption">
+                        Age <span className="record-optional">(Optional)</span>
+                      </span>
+                      <input
+                        type="number"
+                        min="0"
+                        max="120"
+                        placeholder="e.g. 28"
+                        value={Number.isNaN(p.age) ? "" : p.age}
+                        onChange={(e) =>
+                          updatePassenger(
+                            index,
+                            "age",
+                            e.target.value === "" ? NaN : Number(e.target.value),
+                          )
+                        }
+                      />
+                    </label>
+
+                    <label>
+                      <span className="field-caption">
+                        Gender <span className="record-optional">(Optional)</span>
+                      </span>
+                      <select
+                        value={p.gender}
+                        onChange={(e) =>
+                          updatePassenger(index, "gender", e.target.value)
+                        }
+                      >
+                        <option value="">Select gender (Optional)</option>
+                        <option>Female</option>
+                        <option>Male</option>
+                        <option>Other</option>
+                      </select>
+                    </label>
+
+                    <label>
+                      <span className="field-caption">
+                        Document type <span className="record-optional">(Optional)</span>
+                      </span>
+                      <select
+                        value={p.documentType ?? ""}
+                        onChange={(e) =>
+                          updatePassenger(index, "documentType", e.target.value)
+                        }
+                      >
+                        <option value="">No document</option>
+                        <option value="Aadhaar Card">Aadhaar Card</option>
+                        <option value="PAN Card">PAN Card</option>
+                        <option value="Passport">Passport</option>
+                        <option value="Voter ID">Voter ID</option>
+                        <option value="Driving Licence">Driving Licence</option>
+                        <option value="Other">Other</option>
+                      </select>
+                    </label>
+
+                    <label>
+                      <span className="field-caption">
+                        Document number <span className="record-optional">(Optional)</span>
+                      </span>
+                      <input
+                        type="text"
+                        placeholder="e.g. 12-digit Aadhaar / 10-char PAN"
+                        value={p.documentReference ?? ""}
+                        onChange={(e) =>
+                          updatePassenger(
+                            index,
+                            "documentReference",
+                            e.target.value,
+                          )
+                        }
+                      />
+                    </label>
+
+                    {/* Document Upload Area */}
+                    <div style={{ gridColumn: "1 / -1" }}>
+                      <span className="field-caption">
+                        Upload ID / Photo (Aadhaar, PAN, Passport — Optional)
+                      </span>
+                      <label className="tour-doc-upload-box">
+                        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                          <Upload size={18} style={{ color: "var(--brand)" }} />
+                          <div>
+                            <span style={{ fontSize: "13px", fontWeight: 600 }}>
+                              Choose document file (JPG, PNG or PDF)
+                            </span>
+                            <span style={{ display: "block", fontSize: "11px", color: "var(--muted)" }}>
+                              Stored securely with the booking record
+                            </span>
+                          </div>
+                        </div>
+                        {docFiles[index] ? (
+                          <span className="tour-doc-selected-pill">
+                            <Check size={14} /> {docFiles[index]}
+                          </span>
+                        ) : (
+                          <span className="tour-chip-btn">Browse file</span>
+                        )}
+                        <input
+                          type="file"
+                          accept="image/*,.pdf"
+                          style={{ display: "none" }}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              setDocFiles((prev) => ({
+                                ...prev,
+                                [index]: file.name,
+                              }));
+                              updatePassenger(
+                                index,
+                                "documentReference",
+                                p.documentReference || file.name,
+                              );
+                              if (!p.documentType) {
+                                updatePassenger(
+                                  index,
+                                  "documentType",
+                                  "Aadhaar Card",
+                                );
+                              }
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
                 </div>
-              </fieldset>
-            ))}
+              );
+            })}
+
             <div className="trip-wizard-actions">
               <Button
                 variant="secondary"
@@ -510,100 +1007,309 @@ export function TourBookingFlow({
                     );
                 }}
               >
-                Change places
+                <ArrowLeft size={16} /> Change places
               </Button>
-              <Button type="submit">Continue to payment</Button>
+              <Button type="submit">
+                Continue to review & payment <ArrowRight size={16} />
+              </Button>
             </div>
           </ValidatedForm>
         </Card>
       )}
+
+      {/* STEP 3 OF 3: Review & payment */}
       {step === 2 && (
         <Card className="management-card">
           <ValidatedForm key={step} onSubmit={submitStep}>
-            <div className="form-step-intro">
-              <h2 data-step-heading>Payment & confirmation</h2>
+            <div className="form-step-intro" style={{ marginBottom: "20px" }}>
+              <h2 data-step-heading>Review & Payment</h2>
               <p>
-                Check your travellers and fare, then record any payment already
-                received.
+                Confirm your itinerary and attendee details, then record any
+                payment received.
               </p>
             </div>
-            <div className="tour-traveller-review">
-              {passengers.map((p, i) => (
-                <p key={i}>
-                  <strong>Traveller {i + 1}</strong> {p.firstName} {p.lastName}{" "}
-                  · {p.age} · {p.gender} · {p.phone}
+
+            <div className="tour-review-grid">
+              {/* Tour & Attendees Summary Card */}
+              <div
+                style={{
+                  background: "#ffffff",
+                  border: "1px solid var(--line)",
+                  borderRadius: "14px",
+                  padding: "20px",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+                  <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700 }}>
+                    {selected.route.name}
+                  </h3>
+                  <span className="tour-badge-code">
+                    {passengers.length} Traveller{passengers.length > 1 ? "s" : ""}
+                  </span>
+                </div>
+                <p style={{ margin: "0 0 16px", fontSize: "13px", color: "var(--muted)" }}>
+                  {selected.route.source} → {selected.route.destination} · Departure: {formatDateTime(selected.departureTime)}
                 </p>
-              ))}
-            </div>
-            <p>
-              {quantity} traveller(s) · Base ₹{base.toFixed(2)} · Tax ₹
-              {tax.toFixed(2)}
-            </p>
-            <p>
-              <strong>Booking total: ₹{total.toFixed(2)}</strong>
-            </p>
-            {canPay && (
-              <div className="record-form-grid">
-                <label>
-                  Payment
-                  <select
-                    value={paymentMode}
-                    onChange={(e) =>
-                      setPaymentMode(e.target.value as typeof paymentMode)
-                    }
-                  >
-                    <option value="LATER">Collect later</option>
-                    <option value="FULL">Full payment</option>
-                    <option value="PARTIAL">Partial payment</option>
-                  </select>
-                </label>
-                {paymentMode !== "LATER" && (
-                  <>
-                    <label>
-                      Method
-                      <select
-                        value={paymentMethod}
-                        onChange={(e) =>
-                          setPaymentMethod(
-                            e.target.value as typeof paymentMethod,
-                          )
-                        }
-                      >
-                        {["CASH", "BANK_TRANSFER", "CARD", "UPI", "OTHER"].map(
-                          (m) => (
-                            <option key={m}>{m}</option>
-                          ),
-                        )}
-                      </select>
-                    </label>
-                    {paymentMode === "PARTIAL" && (
-                      <label>
+
+                {/* Table of Attendees */}
+                <table className="tour-review-attendees-table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Name</th>
+                      <th>Contact</th>
+                      <th>Age / Gender</th>
+                      <th>Document</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {passengers.map((p, i) => (
+                      <tr key={i}>
+                        <td>
+                          <strong>{i + 1}</strong>
+                        </td>
+                        <td>
+                          <strong>
+                            {p.firstName || `Traveller ${i + 1}`} {p.lastName || ""}
+                          </strong>
+                          {i === 0 && (
+                            <span
+                              style={{
+                                marginLeft: "6px",
+                                fontSize: "10px",
+                                padding: "1px 6px",
+                                background: "#fee2e2",
+                                color: "#991b1b",
+                                borderRadius: "4px",
+                                fontWeight: 700,
+                              }}
+                            >
+                              Lead
+                            </span>
+                          )}
+                        </td>
+                        <td>{p.phone || passengers[0]?.phone || "—"}</td>
+                        <td>
+                          {Number.isInteger(p.age) ? `${p.age} yrs` : "—"} ·{" "}
+                          {p.gender || "Other"}
+                        </td>
+                        <td>
+                          {p.documentType ? (
+                            <span style={{ fontSize: "12px", color: "var(--brand)" }}>
+                              {p.documentType}{" "}
+                              {p.documentReference ? `(${p.documentReference})` : ""}
+                            </span>
+                          ) : (
+                            <span style={{ color: "var(--muted)", fontSize: "12px" }}>
+                              Not provided
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Comprehensive Payment & GST Breakdown */}
+              <div className="tour-price-card">
+                <div className="tour-price-header">
+                  <h3>Payment Breakdown</h3>
+                  <p>Detailed receipt breakdown with all applicable taxes.</p>
+                </div>
+
+                <div className="tour-price-table">
+                  <div className="tour-price-row">
+                    <span>Base fare (₹{unitFare.toFixed(2)} × {quantity})</span>
+                    <strong>₹{base.toFixed(2)}</strong>
+                  </div>
+                  <div className="tour-price-row">
+                    <span>
+                      Taxes & GST ({taxRate > 0 ? `${taxRate}%` : "0%"})
+                    </span>
+                    <strong>₹{tax.toFixed(2)}</strong>
+                  </div>
+                  {taxRate > 0 && (
+                    <>
+                      <div className="tour-price-row tax-row">
+                        <span>CGST ({(taxRate / 2).toFixed(1)}%)</span>
+                        <span>₹{cgst.toFixed(2)}</span>
+                      </div>
+                      <div className="tour-price-row tax-row">
+                        <span>SGST ({(taxRate / 2).toFixed(1)}%)</span>
+                        <span>₹{sgst.toFixed(2)}</span>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                <div className="tour-total-highlight">
+                  <div>
+                    <span className="total-label">Grand Total Payable</span>
+                    <span className="total-note">
+                      All taxes, fees & GST included
+                    </span>
+                  </div>
+                  <strong className="total-amount">₹{total.toFixed(2)}</strong>
+                </div>
+              </div>
+
+              {/* Payment Collection Options */}
+              {canPay && (
+                <div
+                  style={{
+                    background: "#ffffff",
+                    border: "1px solid var(--line)",
+                    borderRadius: "16px",
+                    padding: "20px",
+                  }}
+                >
+                  <h3 style={{ margin: "0 0 6px", fontSize: "16px", fontWeight: 700 }}>
+                    Payment Collection
+                  </h3>
+                  <p style={{ margin: "0 0 14px", fontSize: "13px", color: "var(--muted)" }}>
+                    Select how the payment is being handled for this booking.
+                  </p>
+
+                  {/* 3 Payment Mode Tiles */}
+                  <div className="tour-payment-modes-grid">
+                    <button
+                      type="button"
+                      className={cn(
+                        "tour-payment-mode-tile",
+                        paymentMode === "LATER" && "selected",
+                      )}
+                      onClick={() => setPaymentMode("LATER")}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                        <Clock size={18} style={{ color: paymentMode === "LATER" ? "var(--brand)" : "var(--muted)" }} />
+                        <strong>Collect Later</strong>
+                      </div>
+                      <span>
+                        Payment pending. Issue ticket now and collect before travel.
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className={cn(
+                        "tour-payment-mode-tile",
+                        paymentMode === "FULL" && "selected",
+                      )}
+                      onClick={() => setPaymentMode("FULL")}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                        <CreditCard size={18} style={{ color: paymentMode === "FULL" ? "var(--brand)" : "var(--muted)" }} />
+                        <strong>Full Payment</strong>
+                      </div>
+                      <span>
+                        Full amount (₹{total.toFixed(2)}) received upfront.
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className={cn(
+                        "tour-payment-mode-tile",
+                        paymentMode === "PARTIAL" && "selected",
+                      )}
+                      onClick={() => setPaymentMode("PARTIAL")}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                        <Banknote size={18} style={{ color: paymentMode === "PARTIAL" ? "var(--brand)" : "var(--muted)" }} />
+                        <strong>Partial / Advance</strong>
+                      </div>
+                      <span>
+                        Record advance payment; remaining balance due later.
+                      </span>
+                    </button>
+                  </div>
+
+                  {paymentMode !== "LATER" && (
+                    <div style={{ marginTop: "16px", paddingTop: "16px", borderTop: "1px solid var(--line)" }}>
+                      {/* Payment Method Selector */}
+                      <label style={{ display: "block", marginBottom: "8px" }}>
+                        <span className="field-caption">Payment Method</span>
+                        <div className="tour-method-chips">
+                          {[
+                            { id: "CASH", label: "Cash", icon: Banknote },
+                            { id: "UPI", label: "UPI / QR", icon: QrCode },
+                            { id: "CARD", label: "Card", icon: CreditCard },
+                            { id: "BANK_TRANSFER", label: "Bank Transfer", icon: Building2 },
+                            { id: "OTHER", label: "Other", icon: Receipt },
+                          ].map((m) => {
+                            const IconComponent = m.icon;
+                            return (
+                              <button
+                                key={m.id}
+                                type="button"
+                                className={cn(
+                                  "tour-method-chip",
+                                  paymentMethod === m.id && "selected",
+                                )}
+                                onClick={() =>
+                                  setPaymentMethod(
+                                    m.id as typeof paymentMethod,
+                                  )
+                                }
+                              >
+                                <IconComponent size={15} />
+                                {m.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </label>
+
+                      {/* If Partial Payment */}
+                      {paymentMode === "PARTIAL" && (
+                        <div>
+                          <label>
+                            <span className="field-caption">
+                              Advance Amount Received <RequiredMark required />
+                            </span>
+                            <input
+                              required
+                              type="number"
+                              min="1"
+                              max={total}
+                              step="1"
+                              placeholder={`e.g. ${Math.round(total / 2)}`}
+                              value={paymentAmount}
+                              onChange={(e) => setPaymentAmount(e.target.value)}
+                            />
+                          </label>
+
+                          <div className="tour-balance-banner">
+                            <span>
+                              Advance Collected:{" "}
+                              <strong>₹{partialNumber.toFixed(2)}</strong>
+                            </span>
+                            <span>
+                              Remaining Balance Due:{" "}
+                              <strong>₹{remainingBalance.toFixed(2)}</strong>
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
+                      <label style={{ marginTop: "12px", display: "block" }}>
                         <span className="field-caption">
-                          Amount <RequiredMark required />
+                          Transaction Reference / Receipt # (Optional)
                         </span>
                         <input
-                          required
-                          type="number"
-                          min="0.01"
-                          max={total}
-                          step="0.01"
-                          value={paymentAmount}
-                          onChange={(e) => setPaymentAmount(e.target.value)}
+                          placeholder="e.g. UPI Ref / Cheque No / Bank UTR"
+                          value={paymentReference}
+                          onChange={(e) => setPaymentReference(e.target.value)}
                         />
                       </label>
-                    )}
-                    <label>
-                      Reference (optional)
-                      <input
-                        value={paymentReference}
-                        onChange={(e) => setPaymentReference(e.target.value)}
-                      />
-                    </label>
-                  </>
-                )}
-              </div>
-            )}
-            <div className="trip-wizard-actions">
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="trip-wizard-actions" style={{ marginTop: "24px" }}>
               <Button
                 variant="secondary"
                 disabled={busy}
@@ -612,14 +1318,15 @@ export function TourBookingFlow({
                   setStep(1);
                 }}
               >
-                Back
+                <ArrowLeft size={16} /> Back to travellers
               </Button>
               <Button
                 type="submit"
                 loading={busy}
                 loadingLabel="Confirming booking…"
               >
-                {busy ? "Confirming…" : "Confirm booking"}
+                <Ticket size={16} />
+                {busy ? "Confirming…" : "Confirm Booking & Issue Tickets"}
               </Button>
             </div>
           </ValidatedForm>

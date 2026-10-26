@@ -2,10 +2,77 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 import { TripStatus } from "@prisma/client";
 import * as service from "../services/transport.service.js";
+import {
+  previewTransportDeletion,
+  deleteTransportRecord,
+} from "../services/transport-deletion.service.js";
 import { sendError } from "../utils/api-response.js";
 
 type Controller = (request: Request, response: Response) => Promise<unknown>;
 const id = z.string().min(1);
+const deletionResource = z.enum([
+  "buses",
+  "drivers",
+  "routes",
+  "stops",
+  "trips",
+  "operators",
+]);
+export const previewDeletionController: Controller = async (
+  request,
+  response,
+) => {
+  try {
+    return response.json({
+      success: true,
+      data: await previewTransportDeletion(
+        request.auth!,
+        deletionResource.parse(param(request.params.resource)),
+        id.parse(param(request.params.id)),
+      ),
+    });
+  } catch (error) {
+    if (error instanceof z.ZodError)
+      return sendError(
+        response,
+        400,
+        "INVALID_REQUEST",
+        "Invalid deletion request",
+      );
+    return errors(response, error);
+  }
+};
+export const permanentDeletionController: Controller = async (
+  request,
+  response,
+) => {
+  try {
+    const confirmation = z
+      .object({
+        version: z.string().regex(/^[a-f0-9]{64}$/),
+        acknowledged: z.literal(true),
+      })
+      .parse(request.body);
+    return response.json({
+      success: true,
+      data: await deleteTransportRecord(
+        request.auth!,
+        deletionResource.parse(param(request.params.resource)),
+        id.parse(param(request.params.id)),
+        confirmation,
+      ),
+    });
+  } catch (error) {
+    if (error instanceof z.ZodError)
+      return sendError(
+        response,
+        400,
+        "CONFIRMATION_REQUIRED",
+        "Review and confirm the deletion before continuing",
+      );
+    return errors(response, error);
+  }
+};
 const list = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -224,11 +291,14 @@ const tripPayload = z.object({
   agencyId: agency,
   branchId: id,
   routeId: id.optional(),
-  newRoute: routePayload.omit({ agencyId: true }).optional(),
+  newRoute: routePayload
+    .omit({ agencyId: true })
+    .extend({ destination: z.string().trim().default("") })
+    .optional(),
   busId: id.nullish(),
   driverId: id.nullish(),
   type: z.enum(["TRANSPORT", "TOUR"]).default("TRANSPORT"),
-  capacity: z.coerce.number().int().positive().optional(),
+  capacity: z.coerce.number().int().positive().nullish(),
   itinerary: z
     .array(
       z.object({

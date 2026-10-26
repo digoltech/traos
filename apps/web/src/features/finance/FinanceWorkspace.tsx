@@ -23,14 +23,21 @@ import {
   ArrowUpRight,
   Banknote,
   Ban,
+  BarChart3,
+  Building2,
   CalendarDays,
+  CreditCard,
   Download,
   FileSpreadsheet,
   FilterX,
+  LayoutDashboard,
+  PieChart,
   RefreshCw,
   Save,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
+  TrendingUp,
   Users,
   Wallet,
 } from "lucide-react";
@@ -109,11 +116,52 @@ const localDate = (date: Date) => {
   return new Date(date.getTime() - offset).toISOString().slice(0, 10);
 };
 
-export function FinanceWorkspace() {
+const validTabs = [
+  "overview",
+  "reports",
+  "payments",
+  "ledger",
+  "cancellations",
+  "policy",
+];
+
+export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
   const tablePageSize = useTablePageSize();
   const { user } = useAuth();
   const confirm = useConfirmation();
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState(() => {
+    if (typeof window !== "undefined") {
+      const urlTab = new URLSearchParams(window.location.search).get("tab");
+      if (urlTab && validTabs.includes(urlTab)) return urlTab;
+    }
+    return initialTab && validTabs.includes(initialTab) ? initialTab : "overview";
+  });
+
+  useEffect(() => {
+    const current = new URL(window.location.href);
+    const param = current.searchParams.get("tab");
+    if (param && validTabs.includes(param)) {
+      setTab(param);
+    } else if (!current.searchParams.has("tab")) {
+      current.searchParams.set("tab", tab);
+      window.history.replaceState(null, "", current.pathname + current.search);
+    }
+    const onPop = () => {
+      const popTab = new URLSearchParams(window.location.search).get("tab");
+      if (popTab && validTabs.includes(popTab)) {
+        setTab(popTab);
+      }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  function handleTabChange(nextTab: string) {
+    setTab(nextTab);
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.set("tab", nextTab);
+    window.history.pushState(null, "", nextUrl.pathname + nextUrl.search);
+  }
   const reportRequest = useRef(0);
   const reportController = useRef<AbortController | null>(null);
   const [reportSearch, setReportSearch] = useState("");
@@ -349,11 +397,50 @@ export function FinanceWorkspace() {
     [reports],
   );
   const chartMax = Math.max(1, ...dailySales.map(([, value]) => value.value));
+  const maxDailyCount = Math.max(1, ...dailySales.map(([, value]) => value.count));
   const bookingCount = reports?.totals.bookings ?? 0;
   const cancelledCount = reports?.totals.cancellations ?? 0;
   const cancelledPercent = bookingCount
     ? (cancelledCount / bookingCount) * 100
     : 0;
+
+  const branchComparativeData = useMemo(() => {
+    const list = branches
+      .filter((branch) => !branchId || branch.id === branchId)
+      .map((branch) => {
+        const summary = reports?.branches.find(
+          (row) => row.branchId === branch.id,
+        );
+        return {
+          id: branch.id,
+          name: branch.name,
+          value: Number(summary?.value ?? 0),
+          refunds: Number(summary?.refunds ?? 0),
+          bookings: Number(summary?.count ?? 0),
+          cancellations: Number(summary?.cancellations ?? 0),
+        };
+      })
+      .filter((b) => b.value > 0 || b.refunds > 0 || b.bookings > 0);
+    const maxVal = Math.max(1, ...list.map((b) => Math.max(b.value, b.refunds)));
+    return { list, maxVal };
+  }, [branches, branchId, reports?.branches]);
+
+  const financialRealization = useMemo(() => {
+    const revenue = Number(reports?.totals.revenue ?? 0);
+    const refunds = Number(reports?.totals.refunds ?? 0);
+    const commission = Number(reports?.totals.commission ?? 0);
+    const netRetained = Math.max(0, revenue - refunds - commission);
+    const grossBase = Math.max(1, revenue);
+    return {
+      revenue,
+      refunds,
+      commission,
+      netRetained,
+      refundsPct: Math.round((refunds / grossBase) * 100),
+      commissionPct: Math.round((commission / grossBase) * 100),
+      netRetainedPct: Math.round((netRetained / grossBase) * 100),
+    };
+  }, [reports?.totals]);
 
   function setDateRange(days: number) {
     const today = new Date();
@@ -615,35 +702,76 @@ export function FinanceWorkspace() {
           )}
         </span>
       </div>
-      <nav className="finance-workspace-tabs" aria-label="Finance sections">
+      <div className="workspace-tabs" role="tablist" aria-label="Finance sections">
         {[
-          { id: "overview", label: "Overview" },
-          { id: "reports", label: "Reports & bookings" },
-          { id: "payments", label: "Payments & settlements" },
-          { id: "ledger", label: "Ledger" },
+          { id: "overview", label: "Overview", icon: LayoutDashboard },
+          { id: "reports", label: "Reports & bookings", icon: FileSpreadsheet },
+          { id: "payments", label: "Payments & settlements", icon: Banknote },
+          { id: "ledger", label: "Ledger", icon: Wallet },
           ...(user?.permissions.includes("finance:cancel")
-            ? [{ id: "cancellations", label: "Cancellations" }]
+            ? [{ id: "cancellations", label: "Cancellations", icon: Ban }]
             : []),
-          ...(canSettings ? [{ id: "policy", label: "Agency policy" }] : []),
-        ].map((item) => (
-          <button
-            type="button"
-            key={item.id}
-            aria-current={tab === item.id ? "page" : undefined}
-            onClick={() => setTab(item.id)}
-          >
-            <Translate text={item.label} />
-          </button>
-        ))}
-      </nav>
+          ...(canSettings
+            ? [{ id: "policy", label: "Agency policy", icon: SlidersHorizontal }]
+            : []),
+        ].map((item) => {
+          const Icon = item.icon;
+          const isActive = tab === item.id;
+          return (
+            <button
+              type="button"
+              role="tab"
+              key={item.id}
+              aria-selected={isActive}
+              aria-current={isActive ? "page" : undefined}
+              tabIndex={isActive ? 0 : -1}
+              onClick={() => handleTabChange(item.id)}
+            >
+              <Icon size={16} />
+              <Translate text={item.label} />
+            </button>
+          );
+        })}
+      </div>
+
+      {tab === "overview" && (
+        <div className={cn("dashboard-stats finance-stat-grid finance-stat-single-row")}>
+          {stats.map(({ label, value, detail, icon: Icon, color }) => (
+            <Card className={cn("finance-stat-card")} key={label}>
+              <div className={cn(`finance-stat-icon ${color}`)}>
+                <Icon size={18} />
+              </div>
+              <div className={cn("finance-stat-copy")}>
+                <span>{label}</span>
+                <strong>
+                  {loading ? <Skeleton className="skeleton-value" /> : value}
+                </strong>
+                <small>{detail}</small>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+
       {tab === "cancellations" &&
         user?.permissions.includes("finance:cancel") && (
           <CancellationRequests filters={{ ...filters, from, to }} />
         )}
-      <div className={cn("finance-toolbar-card")}>
+      {["overview", "reports", "payments", "ledger"].includes(tab) && (
+        <div className={cn("finance-toolbar-card")}>
         <SectionHeader
           eyebrow={<Translate text={"REPORT PERIOD"} />}
-          title={<Translate text={"Filter your overview"} />}
+          title={
+            tab === "overview" ? (
+              <Translate text={"Filter your overview"} />
+            ) : tab === "reports" ? (
+              <Translate text={"Filter reports & bookings"} />
+            ) : tab === "payments" ? (
+              <Translate text={"Filter payments & settlements"} />
+            ) : (
+              <Translate text={"Filter ledger"} />
+            )
+          }
           action={
             <>
               <div className={cn("finance-presets")} aria-label="Date presets">
@@ -680,7 +808,7 @@ export function FinanceWorkspace() {
             </>
           }
         />
-        <div className={cn("finance-filters")}>
+        <div className={cn("finance-filters finance-filters-single-row")}>
           <label>
             <Translate text={"Date from"} />
             <input
@@ -824,6 +952,7 @@ export function FinanceWorkspace() {
           </a>
         </div>
       </div>
+      )}
 
       {error && (
         <div className={cn("state-message state-error")} role="alert">
@@ -835,23 +964,6 @@ export function FinanceWorkspace() {
           <LocalizedValue value={message} />
         </div>
       )}
-
-      <div className={cn("dashboard-stats finance-stat-grid")}>
-        {stats.map(({ label, value, detail, icon: Icon, color }) => (
-          <Card className={cn("finance-stat-card")} key={label}>
-            <div className={cn(`finance-stat-icon ${color}`)}>
-              <Icon size={18} />
-            </div>
-            <div className={cn("finance-stat-copy")}>
-              <span>{label}</span>
-              <strong>
-                {loading ? <Skeleton className="skeleton-value" /> : value}
-              </strong>
-              <small>{detail}</small>
-            </div>
-          </Card>
-        ))}
-      </div>
 
       <div
         hidden={tab !== "overview"}
@@ -983,6 +1095,105 @@ export function FinanceWorkspace() {
           </div>
         </Card>
 
+        <Card className={cn("finance-panel finance-volume-panel")}>
+          <SectionHeader
+            eyebrow={<Translate text={"ACTIVITY"} />}
+            title={<Translate text={"Daily booking volume"} />}
+            description={
+              <Translate
+                text={"Daily passenger ticket transaction volume for the selected filters."}
+              />
+            }
+            action={
+              <span className={cn("finance-panel-mark")}>
+                <BarChart3 size={17} />
+              </span>
+            }
+          />
+          {dailySales.length ? (
+            <div className={cn("finance-line-chart-wrap")}>
+              <svg
+                className={cn("finance-line-chart")}
+                viewBox="0 0 720 230"
+                role="img"
+                aria-label="Daily booking volume"
+              >
+                {[0, 1, 2, 3].map((line) => (
+                  <line
+                    key={line}
+                    x1="42"
+                    x2="704"
+                    y1={24 + line * 54}
+                    y2={24 + line * 54}
+                    className={cn("finance-chart-gridline")}
+                  />
+                ))}
+                {dailySales.map(([day, value], index) => {
+                  const totalBars = dailySales.length;
+                  const availableWidth = 650;
+                  const slotWidth = totalBars === 1 ? availableWidth : availableWidth / totalBars;
+                  const barWidth = Math.max(6, Math.min(26, slotWidth * 0.7));
+                  const x = 48 + index * (totalBars === 1 ? 312 : (availableWidth - barWidth) / (totalBars - 1 || 1));
+                  const barHeight = Math.max(
+                    value.count > 0 ? 6 : 2,
+                    (value.count / maxDailyCount) * 150,
+                  );
+                  const y = 190 - barHeight;
+                  return (
+                    <rect
+                      key={day}
+                      x={x}
+                      y={y}
+                      width={barWidth}
+                      height={barHeight}
+                      className={cn("finance-volume-bar")}
+                    >
+                      <title>
+                        {day}: {value.count} bookings ({money(value.value)})
+                      </title>
+                    </rect>
+                  );
+                })}
+              </svg>
+              <div className={cn("finance-chart-labels")}>
+                {dailySales
+                  .filter(
+                    (_, index) =>
+                      index === 0 ||
+                      index === dailySales.length - 1 ||
+                      index % Math.max(1, Math.ceil(dailySales.length / 5)) === 0,
+                  )
+                  .map(([day]) => (
+                    <span key={day}>
+                      {new Date(`${day}T00:00:00`).toLocaleDateString(undefined, {
+                        month: "short",
+                        day: "numeric",
+                      })}
+                    </span>
+                  ))}
+              </div>
+            </div>
+          ) : (
+            <div className={cn("finance-chart-empty")}>
+              {loading ? (
+                <Skeleton className="skeleton-title" />
+              ) : (
+                <LocalizedValue value="No booking activity recorded for this period." />
+              )}
+            </div>
+          )}
+          <div className={cn("finance-chart-footnote")}>
+            <span>
+              <i className={cn("finance-legend-dot")} style={{ background: "#2563eb" }} />{" "}
+              <Translate text={"Bookings count"} />
+            </span>
+            <span>
+              <Translate text={"Peak day:"} />{" "}
+              {maxDailyCount} <Translate text={"bookings"} />
+            </span>
+          </div>
+        </Card>
+
         <Card className={cn("finance-panel finance-mix-panel")}>
           <SectionHeader
             eyebrow={<Translate text={"CASH FLOW"} />}
@@ -1063,6 +1274,209 @@ export function FinanceWorkspace() {
                 {bookingCount} <Translate text={"bookings"} />
               </span>
             </div>
+          </div>
+        </Card>
+
+        <Card className={cn("finance-panel finance-margin-panel")}>
+          <SectionHeader
+            eyebrow={<Translate text={"REALIZATION"} />}
+            title={<Translate text={"Revenue allocation & net realization"} />}
+            description={
+              <Translate
+                text={"Distribution of gross booking intake across commissions, refunds, and retained earnings."}
+              />
+            }
+            action={
+              <span className={cn("finance-panel-mark")}>
+                <TrendingUp size={17} />
+              </span>
+            }
+          />
+          <div className="finance-realization-breakdown">
+            <div className="finance-mix-total">
+              <span>
+                <Translate text={"Retained net margin"} />
+              </span>
+              <strong style={{ color: "var(--brand, #059669)" }}>
+                {money(financialRealization.netRetained)}
+              </strong>
+            </div>
+            <div
+              className="finance-realization-track"
+              title={`Retained: ${financialRealization.netRetainedPct}%, Commission: ${financialRealization.commissionPct}%, Refunds: ${financialRealization.refundsPct}%`}
+            >
+              <div
+                style={{
+                  width: `${Math.max(financialRealization.netRetained > 0 ? 5 : 0, financialRealization.netRetainedPct)}%`,
+                  background: "#059669",
+                }}
+              />
+              <div
+                style={{
+                  width: `${Math.max(financialRealization.commission > 0 ? 3 : 0, financialRealization.commissionPct)}%`,
+                  background: "#f59e0b",
+                }}
+              />
+              <div
+                style={{
+                  width: `${Math.max(financialRealization.refunds > 0 ? 3 : 0, financialRealization.refundsPct)}%`,
+                  background: "#dc2626",
+                }}
+              />
+            </div>
+            <div className="finance-realization-pills">
+              <div className="finance-realization-pill">
+                <span
+                  style={{
+                    width: "8px",
+                    height: "8px",
+                    borderRadius: "50%",
+                    background: "#059669",
+                  }}
+                />
+                <div>
+                  <small style={{ color: "var(--muted)", display: "block" }}>
+                    Retained Earnings
+                  </small>
+                  <strong>{money(financialRealization.netRetained)}</strong>{" "}
+                  <span style={{ fontSize: "11px", color: "var(--muted)" }}>
+                    ({financialRealization.netRetainedPct}%)
+                  </span>
+                </div>
+              </div>
+              <div className="finance-realization-pill">
+                <span
+                  style={{
+                    width: "8px",
+                    height: "8px",
+                    borderRadius: "50%",
+                    background: "#f59e0b",
+                  }}
+                />
+                <div>
+                  <small style={{ color: "var(--muted)", display: "block" }}>
+                    Commissions Paid
+                  </small>
+                  <strong>{money(financialRealization.commission)}</strong>{" "}
+                  <span style={{ fontSize: "11px", color: "var(--muted)" }}>
+                    ({financialRealization.commissionPct}%)
+                  </span>
+                </div>
+              </div>
+              <div className="finance-realization-pill">
+                <span
+                  style={{
+                    width: "8px",
+                    height: "8px",
+                    borderRadius: "50%",
+                    background: "#dc2626",
+                  }}
+                />
+                <div>
+                  <small style={{ color: "var(--muted)", display: "block" }}>
+                    Refunds Processed
+                  </small>
+                  <strong>{money(financialRealization.refunds)}</strong>{" "}
+                  <span style={{ fontSize: "11px", color: "var(--muted)" }}>
+                    ({financialRealization.refundsPct}%)
+                  </span>
+                </div>
+              </div>
+              <div className="finance-realization-pill">
+                <span
+                  style={{
+                    width: "8px",
+                    height: "8px",
+                    borderRadius: "50%",
+                    background: "#2563eb",
+                  }}
+                />
+                <div>
+                  <small style={{ color: "var(--muted)", display: "block" }}>
+                    Total Gross Inflow
+                  </small>
+                  <strong>{money(financialRealization.revenue)}</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className={cn("finance-chart-footnote")}>
+            <span>
+              <CreditCard size={13} style={{ display: "inline", verticalAlign: "middle" }} />{" "}
+              <Translate text={"Operating margin health"} />
+            </span>
+            <span>
+              {financialRealization.netRetainedPct}% <Translate text={"retained"} />
+            </span>
+          </div>
+        </Card>
+
+        <Card className={cn("finance-panel finance-branch-comp-panel")}>
+          <SectionHeader
+            eyebrow={<Translate text={"BRANCH PERFORMANCE"} />}
+            title={<Translate text={"Branch revenue & refund distribution"} />}
+            description={
+              <Translate
+                text={"Comparative gross collections vs refunds recorded by branch."}
+              />
+            }
+            action={
+              <span className={cn("finance-panel-mark")}>
+                <Building2 size={17} />
+              </span>
+            }
+          />
+          {branchComparativeData.list.length > 0 ? (
+            <div className="finance-branch-bars">
+              {branchComparativeData.list.slice(0, 6).map((item) => {
+                const revWidth = Math.max(item.value > 0 ? 4 : 0, (item.value / branchComparativeData.maxVal) * 100);
+                const refWidth = Math.max(item.refunds > 0 ? 4 : 0, (item.refunds / branchComparativeData.maxVal) * 100);
+                return (
+                  <div key={item.id} className="finance-branch-bar-item">
+                    <div className="finance-branch-bar-header">
+                      <strong>{item.name}</strong>
+                      <span style={{ fontSize: "12px", color: "var(--muted)" }}>
+                        {money(item.value)} · {item.bookings} bookings
+                      </span>
+                    </div>
+                    <div className="finance-branch-bar-dual">
+                      <div className="finance-branch-bar-track" title={`Collected: ${money(item.value)}`}>
+                        <div
+                          className="finance-branch-bar-fill-rev"
+                          style={{ width: `${revWidth}%` }}
+                        />
+                      </div>
+                      {item.refunds > 0 && (
+                        <div className="finance-branch-bar-track" title={`Refunded: ${money(item.refunds)}`}>
+                          <div
+                            className="finance-branch-bar-fill-ref"
+                            style={{ width: `${refWidth}%` }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className={cn("finance-chart-empty")}>
+              {loading ? (
+                <Skeleton className="skeleton-title" />
+              ) : (
+                <LocalizedValue value="No branch transactions found for the selected period." />
+              )}
+            </div>
+          )}
+          <div className={cn("finance-chart-footnote")}>
+            <span>
+              <i className={cn("finance-legend-dot")} style={{ background: "#059669" }} />{" "}
+              <Translate text={"Collected"} />
+            </span>
+            <span>
+              <i className={cn("finance-legend-dot")} style={{ background: "#dc2626" }} />{" "}
+              <Translate text={"Refunded"} />
+            </span>
           </div>
         </Card>
       </div>

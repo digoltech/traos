@@ -193,6 +193,7 @@ model ContactInquiry {
 }
 
 model Agency {
+  customers Customer[]
   id                   String                @id @default(cuid())
   name                 String
   slug                 String                @unique
@@ -298,6 +299,7 @@ model SecurityEvent {
 }
 
 model Branch {
+  customers Customer[]
   id          String       @id @default(cuid())
   agencyId    String
   name        String
@@ -470,6 +472,7 @@ model BoardingPoint {
 }
 
 model Trip {
+  interestedCustomers Customer[]
   id            String     @id @default(cuid())
   agencyId      String
   branchId      String
@@ -626,6 +629,29 @@ model Booking {
   @@index([bookedById])
   @@index([pnr(ops: raw("gin_trgm_ops"))], type: Gin, map: "Booking_pnr_trgm_idx")
 
+}
+
+model Customer {
+  id String @id @default(cuid())
+  agencyId String
+  branchId String?
+  firstName String
+  lastName String @default("")
+  phone String
+  email String?
+  leadSource String
+  leadDetails String?
+  address String?
+  notes String?
+  tripId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  branch Branch? @relation(fields: [branchId, agencyId], references: [id, agencyId], onDelete: Restrict, onUpdate: Restrict)
+  trip Trip? @relation(fields: [tripId, agencyId, branchId], references: [id, agencyId, branchId], onDelete: Restrict, onUpdate: Restrict)
+  @@unique([agencyId, firstName, lastName, phone])
+  @@index([agencyId, branchId, createdAt])
+  @@index([tripId, agencyId, branchId])
 }
 
 model BookingPassenger {

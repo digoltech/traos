@@ -257,7 +257,15 @@ export function SeatLayoutEditor({
                       aria-label={`${name}, ${typeNames[type]}`}
                       onClick={() => setSelectedSeat(name)}
                     >
-                      <b>{name}</b>
+                      <div className="seat-top-row" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "4px" }}>
+                        <b>{name}</b>
+                        {type === "SLEEPER_UPPER" && (
+                          <span className="seat-berth-badge berth-upper" title="Upper berth (U)">U</span>
+                        )}
+                        {type === "SLEEPER_LOWER" && (
+                          <span className="seat-berth-badge berth-lower" title="Lower berth (B)">B</span>
+                        )}
+                      </div>
                       <small>
                         <LocalizedValue
                           value={
@@ -267,8 +275,8 @@ export function SeatLayoutEditor({
                                 : `${detail.restriction.toLowerCase()} only`
                               : type.startsWith("SLEEPER")
                                 ? type.includes("LOWER")
-                                  ? "Lower berth"
-                                  : "Upper berth"
+                                  ? "Lower (B)"
+                                  : "Upper (U)"
                                 : type === "DOUBLE"
                                   ? "Double"
                                   : "Seat"
@@ -398,8 +406,12 @@ export function SeatLayoutEditor({
             <Translate text={"Unavailable"} />
           </span>
           <span>
-            <i className={cn("legend-seat-sleeper")} />{" "}
-            <Translate text={"Berths"} />
+            <span className="seat-berth-badge berth-upper" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "18px", height: "18px", borderRadius: "4px", background: "#6366f1", color: "#fff", fontSize: "10px", fontWeight: 800 }}>U</span>{" "}
+            <Translate text={"Upper berth (U)"} />
+          </span>
+          <span>
+            <span className="seat-berth-badge berth-lower" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "18px", height: "18px", borderRadius: "4px", background: "#0284c7", color: "#fff", fontSize: "10px", fontWeight: 800 }}>B</span>{" "}
+            <Translate text={"Lower berth (B)"} />
           </span>
           <span>
             <i className={cn("legend-seat-female")} />{" "}

@@ -1,4 +1,5 @@
 "use client";
+import { SortableTable } from "../../ui/SortableTable";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,7 +17,17 @@ import {
   type Interval,
 } from "./api";
 import { IntervalToggle } from "./Pricing";
+import { PlanCards } from "./PlanCards";
+import {
+  CalendarDays,
+  CreditCard,
+  ReceiptText,
+  RefreshCw,
+  ShieldCheck,
+} from "lucide-react";
+import { SectionHeader } from "../../ui/SectionHeader";
 import "../../styles/billing.css";
+import "../../styles/settings-billing-access.css";
 
 export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
   const router = useRouter();
@@ -129,6 +140,14 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
     ?.prices.find((price) => price.interval === interval);
   const access = summary?.access;
   const allowed = access && !["SETUP_REQUIRED", "RESTRICTED"].includes(access);
+  const accessLabels: Record<string, string> = {
+    ACTIVE: "Active",
+    TRIAL: "Free trial",
+    GRACE: "Payment needs attention",
+    LEGACY: "Legacy plan",
+    SETUP_REQUIRED: "Setup required",
+    RESTRICTED: "Access restricted",
+  };
   return (
     <div className={`billing-page${embedded ? " billing-embedded" : ""}`}>
       {!embedded && (
@@ -169,6 +188,12 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
         </p>
       )}
       {!user && !error && <p role="status">Loading your account…</p>}
+      {user?.role === "AGENCY_ADMIN" && !summary && !error && (
+        <div className="billing-card billing-loading" role="status">
+          <RefreshCw size={20} aria-hidden="true" /> Loading your subscription
+          and plans…
+        </div>
+      )}
       {user && user.role !== "AGENCY_ADMIN" && (
         <section className="billing-card">
           <h2>Your agency subscription needs attention</h2>
@@ -202,24 +227,70 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
               to continue working.
             </p>
           )}
-          <section className="billing-card">
-            <h2>{summary.subscription.planName}</h2>
-            <dl className="billing-details">
-              <div>
-                <dt>Workspace access</dt>
-                <dd>{access?.replaceAll("_", " ")}</dd>
+          <section className="billing-card billing-current-plan">
+            <div className="billing-section-heading">
+              <div className="billing-heading-copy">
+                <span className="billing-section-icon">
+                  <CreditCard size={21} aria-hidden="true" />
+                </span>
+                <div>
+                  <SectionHeader title="Current subscription" />
+                  <p>Your plan, access, and renewal at a glance.</p>
+                </div>
               </div>
+              <span
+                className="settings-status-pill"
+                data-tone={
+                  allowed && access !== "GRACE" ? "positive" : "attention"
+                }
+              >
+                {accessLabels[access ?? ""] ?? access}
+              </span>
+            </div>
+            <div className="billing-plan-overview">
               <div>
-                <dt>Agreed price</dt>
-                <dd>
-                  {money(Number(summary.subscription.price) * 100)} /{" "}
+                <span className="billing-field-label">Your plan</span>
+                <h3>{summary.subscription.planName}</h3>
+                <p>
+                  {summary.subscription.billingInterval === "yearly"
+                    ? "Annual billing"
+                    : "Monthly billing"}
+                </p>
+              </div>
+              <div className="billing-agreed-price">
+                <strong>
+                  {money(Number(summary.subscription.price) * 100)}
+                </strong>
+                <span>
+                  per{" "}
                   {summary.subscription.billingInterval === "yearly"
                     ? "year"
                     : "month"}
+                </span>
+              </div>
+            </div>
+            <dl className="billing-details">
+              <div>
+                <dt>
+                  <ShieldCheck size={15} aria-hidden="true" /> Workspace access
+                </dt>
+                <dd>{allowed ? "Available" : "Activation required"}</dd>
+              </div>
+              <div>
+                <dt>
+                  <RefreshCw size={15} aria-hidden="true" /> Automatic renewal
+                </dt>
+                <dd>
+                  {summary.subscription.cancelAt
+                    ? "Canceled"
+                    : summary.current
+                      ? "Enabled"
+                      : "Not set up"}
                 </dd>
               </div>
               <div>
                 <dt>
+                  <CalendarDays size={15} aria-hidden="true" />
                   {summary.subscription.cancelAt
                     ? "Access ends"
                     : access === "TRIAL"
@@ -262,18 +333,19 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
                   : "Workspace access will update after confirmed payment."}
               </p>
             )}
-            <div className="billing-actions">
+            <div className="billing-actions billing-subscription-actions">
               <button
                 disabled={busy || !summary.configured}
                 className="billing-secondary"
                 onClick={() => void refresh()}
               >
+                <RefreshCw size={16} aria-hidden="true" />
                 Refresh payment status
               </button>
               {summary.current && !summary.subscription.cancelAt && (
                 <button
                   disabled={busy}
-                  className="billing-secondary"
+                  className="billing-secondary billing-cancel-action"
                   onClick={() => void cancel(false)}
                 >
                   Cancel automatic renewal
@@ -288,7 +360,7 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
                   Cancel pending checkout / change
                 </button>
               )}
-              {allowed && (
+              {allowed && !embedded && (
                 <Link
                   className="billing-primary"
                   href={
@@ -303,10 +375,10 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
               )}
             </div>
           </section>
-          <section className="billing-card">
-            <h2>
-              {summary.current ? "Choose your next plan" : "Choose your plan"}
-            </h2>
+          <section className="billing-card billing-plan-options">
+            <SectionHeader
+              title={summary.current ? "Change your plan" : "Choose your plan"}
+            />
             <p>
               {summary.current && allowed
                 ? "Changes begin at the next renewal. Your current plan stays available through the current period."
@@ -320,134 +392,185 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
                 setAgreed(false);
               }}
             />
-            <div className="billing-form">
-              <label>
-                Plan
-                <select
-                  value={planSlug}
-                  disabled={busy}
-                  onChange={(event) => {
-                    setPlanSlug(event.target.value);
-                    setCheckout(null);
-                    setAgreed(false);
-                  }}
-                >
-                  <option value="" disabled>
-                    Select a plan
-                  </option>
-                  {!catalog?.plans.some((plan) => plan.slug === planSlug) && (
-                    <option value={planSlug}>
-                      Selected plan is not available yet
-                    </option>
-                  )}
-                  {catalog?.plans.map((plan) => (
-                    <option key={plan.id} value={plan.slug}>
-                      {plan.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <p>
-              {selectedPrice
-                ? `${money(selectedPrice.amountPaise)} ${interval === "yearly" ? "per year, billed annually" : "per month"}. Prices include the full amount charged.`
-                : "This billing option is not available yet."}
-            </p>
-            {!checkout ? (
-              <button
-                className="billing-primary"
-                disabled={
-                  busy ||
-                  !summary.configured ||
-                  !selectedPrice ||
-                  Boolean(summary.pending?.authorizedAt)
+            <fieldset
+              className="billing-plan-picker"
+              disabled={busy || Boolean(summary.pending?.authorizedAt)}
+            >
+              <legend className="visually-hidden">
+                Choose your subscription plan
+              </legend>
+              <PlanCards
+                catalog={catalog}
+                interval={interval}
+                selectedSlug={planSlug}
+                introductoryOffer={
+                  access === "SETUP_REQUIRED" &&
+                  summary.subscription.billingProvider !== "LEGACY"
                 }
-                onClick={() => void prepare()}
-              >
-                {busy ? "Preparing…" : "Review subscription"}
-              </button>
-            ) : (
-              <div className="billing-notice">
-                <h3>Review and authorize</h3>
-                <p>
-                  {checkout.planName}:{" "}
-                  <strong>
-                    {money(checkout.amountPaise)} /{" "}
-                    {checkout.interval === "yearly" ? "year" : "month"}
-                  </strong>
-                  .
-                </p>
-                <p>
-                  {checkout.trialEndsAt
-                    ? `Your free month ends ${dateLabel(checkout.trialEndsAt)}. The first subscription charge is on that date.`
-                    : `Billing starts ${dateLabel(checkout.startAt)}.`}{" "}
-                  Automatic renewal continues until you cancel.
-                </p>
-                <p>
-                  Razorpay may require an authorization transaction to set up
-                  your payment method. You can cancel renewal any time from this
-                  page.
-                </p>
-                {checkout.keyId.startsWith("rzp_test_") && (
-                  <p className="billing-mini">
-                    Razorpay test mode — no real subscription charges.
-                  </p>
-                )}
-                <label className="billing-agreement">
-                  <input
-                    type="checkbox"
-                    checked={agreed}
-                    disabled={busy}
-                    onChange={(event) => setAgreed(event.target.checked)}
-                  />
-                  <span>
-                    I agree to {money(checkout.amountPaise)}{" "}
-                    {checkout.interval === "yearly" ? "per year" : "per month"}
-                    {checkout.trialEndsAt
-                      ? ` after my free month ends on ${dateLabel(checkout.trialEndsAt)}`
-                      : ` starting ${dateLabel(checkout.startAt)}`}
-                    . Automatic renewal continues until I cancel. I can cancel
-                    anytime and keep access through my trial or paid-through
-                    date.
-                  </span>
-                </label>
+                onSelect={(slug) => {
+                  setPlanSlug(slug);
+                  setCheckout(null);
+                  setAgreed(false);
+                }}
+              />
+            </fieldset>
+            <div className="billing-selection-summary">
+              <p>
+                {selectedPrice
+                  ? `${catalog?.plans.find((plan) => plan.slug === planSlug)?.name}: ${money(selectedPrice.amountPaise)} ${interval === "yearly" ? "per year, billed annually" : "per month"}.`
+                  : "This billing option is not available yet. Choose an available plan."}
+              </p>
+              {!checkout ? (
                 <button
                   className="billing-primary"
-                  disabled={busy || !agreed}
-                  onClick={() => void authorize()}
+                  disabled={
+                    busy ||
+                    !summary.configured ||
+                    !selectedPrice ||
+                    Boolean(summary.pending?.authorizedAt)
+                  }
+                  onClick={() => void prepare()}
                 >
-                  {busy
-                    ? "Confirming…"
-                    : checkout.trialEndsAt
-                      ? "Authorize & start free month"
-                      : "Authorize subscription"}
+                  {busy ? "Preparing…" : "Review subscription"}
                 </button>
-              </div>
-            )}
-          </section>
-          <section className="billing-card">
-            <h2>Invoices</h2>
-            {!summary.invoices.length && (
-              <p>
-                No invoices yet. Mandate authorization is separate from your
-                subscription payments.
-              </p>
-            )}
-            {summary.invoices.map((invoice) => (
-              <div className="billing-invoice" key={invoice.id}>
-                <div>
-                  <strong>{invoice.number}</strong>
-                  <p className="billing-mini">
-                    {invoice.description} · {dateLabel(invoice.paidAt)}
+              ) : (
+                <div className="billing-notice">
+                  <h3>Review and authorize</h3>
+                  <p>
+                    {checkout.planName}:{" "}
+                    <strong>
+                      {money(checkout.amountPaise)} /{" "}
+                      {checkout.interval === "yearly" ? "year" : "month"}
+                    </strong>
+                    .
                   </p>
+                  <p>
+                    {checkout.trialEndsAt
+                      ? `Your free month ends ${dateLabel(checkout.trialEndsAt)}. The first subscription charge is on that date.`
+                      : `Billing starts ${dateLabel(checkout.startAt)}.`}{" "}
+                    Automatic renewal continues until you cancel.
+                  </p>
+                  <p>
+                    Razorpay may require an authorization transaction to set up
+                    your payment method. You can cancel renewal any time from
+                    this page.
+                  </p>
+                  {checkout.keyId.startsWith("rzp_test_") && (
+                    <p className="billing-mini">
+                      Razorpay test mode — no real subscription charges.
+                    </p>
+                  )}
+                  <label className="billing-agreement">
+                    <input
+                      type="checkbox"
+                      checked={agreed}
+                      disabled={busy}
+                      onChange={(event) => setAgreed(event.target.checked)}
+                    />
+                    <span>
+                      I agree to {money(checkout.amountPaise)}{" "}
+                      {checkout.interval === "yearly"
+                        ? "per year"
+                        : "per month"}
+                      {checkout.trialEndsAt
+                        ? ` after my free month ends on ${dateLabel(checkout.trialEndsAt)}`
+                        : ` starting ${dateLabel(checkout.startAt)}`}
+                      . Automatic renewal continues until I cancel. I can cancel
+                      anytime and keep access through my trial or paid-through
+                      date.
+                    </span>
+                  </label>
+                  <button
+                    className="billing-primary"
+                    disabled={busy || !agreed}
+                    onClick={() => void authorize()}
+                  >
+                    {busy
+                      ? "Confirming…"
+                      : checkout.trialEndsAt
+                        ? "Authorize & start free month"
+                        : "Authorize subscription"}
+                  </button>
                 </div>
+              )}
+            </div>
+          </section>
+          <section className="billing-card billing-invoices-panel">
+            <div className="billing-section-heading">
+              <div className="billing-heading-copy">
+                <span className="billing-section-icon">
+                  <ReceiptText size={21} aria-hidden="true" />
+                </span>
                 <div>
-                  <strong>{money(Number(invoice.amount) * 100)}</strong>
-                  <br />
-                  <span>{invoice.status}</span>
+                  <SectionHeader title="Invoices & payment history" />
+                  <p>A record of your subscription payments.</p>
                 </div>
               </div>
-            ))}
+              <span className="billing-invoice-count">
+                {summary.invoices.length}{" "}
+                {summary.invoices.length === 1 ? "invoice" : "invoices"}
+              </span>
+            </div>
+            {!summary.invoices.length && (
+              <div className="billing-invoice-empty">
+                <ReceiptText size={30} aria-hidden="true" />
+                <h3>No invoices yet</h3>
+                <p>
+                  Your subscription invoices will appear here after payment.
+                  Payment-method authorization is separate from subscription
+                  charges.
+                </p>
+              </div>
+            )}
+            {summary.invoices.length > 0 && (
+              <div
+                className="billing-invoice-table-wrap"
+                role="region"
+                aria-label="Subscription invoice history"
+                tabIndex={0}
+              >
+                <SortableTable className="billing-invoice-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Invoice</th>
+                      <th scope="col">Paid on</th>
+                      <th scope="col">Amount</th>
+                      <th scope="col">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {summary.invoices.map((invoice) => (
+                      <tr key={invoice.id}>
+                        <th scope="row">
+                          <strong>{invoice.number}</strong>
+                          <span>{invoice.description}</span>
+                        </th>
+                        <td
+                          data-sort-value={
+                            invoice.paidAt
+                              ? new Date(invoice.paidAt).getTime()
+                              : ""
+                          }
+                        >
+                          {dateLabel(invoice.paidAt)}
+                        </td>
+                        <td>{money(Number(invoice.amount) * 100)}</td>
+                        <td>
+                          <span
+                            className="settings-status-pill"
+                            data-tone={
+                              invoice.status === "PAID" ? "positive" : "neutral"
+                            }
+                          >
+                            {invoice.status.replaceAll("_", " ").toLowerCase()}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </SortableTable>
+              </div>
+            )}
           </section>
         </>
       )}

@@ -1,0 +1,34 @@
+.table-sort-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+.table-sort-button svg {
+  flex-shrink: 0;
+  opacity: 0.5;
+}
+th[aria-sort="ascending"] .table-sort-button svg,
+th[aria-sort="descending"] .table-sort-button svg {
+  opacity: 1;
+  color: var(--brand, #b4232b);
+}
+.table-sort-button:hover svg {
+  opacity: 1;
+}
+.table-sort-button:focus-visible {
+  outline: 2px solid var(--brand, #b4232b);
+  outline-offset: 3px;
+  border-radius: 3px;
+}

@@ -154,6 +154,7 @@ const tx = {
   },
 };
 const prisma = {
+  tourHold: { findMany: async () => [] },
   financeSettings: { findUnique: async () => null },
   trip: {
     findUnique: async () => trip,
@@ -286,6 +287,58 @@ beforeEach(() => {
   state.serial = Promise.resolve();
 });
 describe("booking service", () => {
+  test("whole tour browsing spans future dates and preserves branch scope", async () => {
+    prisma.trip.findMany.mockClear();
+    const tour = {
+      ...trip,
+      type: "TOUR",
+      capacity: null,
+      itinerary: [],
+      bus: null,
+    };
+    prisma.trip.findMany.mockImplementationOnce(
+      async () =>
+        [
+          tour,
+          {
+            ...tour,
+            id: "tour-later",
+            travelDate: new Date("2099-07-01T00:00:00Z"),
+          },
+        ] as unknown as (typeof trip)[],
+    );
+    const result = await searchTrips(agent, { type: "TOUR" });
+    expect(result).toHaveLength(2);
+    expect(result.every((row) => row.availableSeats == null)).toBe(true);
+    const query = prisma.trip.findMany.mock.calls[0][0] as {
+      where: Record<string, unknown>;
+    };
+    expect(query.where.type).toBe("TOUR");
+    expect(query.where.travelDate).toBeUndefined();
+    expect(query.where.agencyId).toBe(agent.agencyId);
+    expect(query.where.branchId).toBe(agent.branchId);
+    expect(query.where.status).toBe("SCHEDULED");
+  });
+  test("normal booking requires a date and restricts the search to transport", async () => {
+    await expect(
+      searchTrips(agent, { type: "TRANSPORT" }),
+    ).rejects.toMatchObject({ code: "INVALID_REQUEST" });
+    prisma.trip.findMany.mockClear();
+    await searchTrips(agent, {
+      type: "TRANSPORT",
+      source: "Origin",
+      destination: "Destination",
+      date: "2099-06-01",
+    });
+    const query = prisma.trip.findMany.mock.calls[0][0] as {
+      where: Record<string, unknown>;
+    };
+    expect(query.where.type).toBe("TRANSPORT");
+    expect(query.where.travelDate).toEqual({
+      gte: new Date("2099-06-01T00:00:00Z"),
+      lt: new Date("2099-06-02T00:00:00Z"),
+    });
+  });
   test("trip search batches seat counts, ignores expired holds, and keeps tenant scope", async () => {
     prisma.tripSeat.groupBy.mockClear();
     prisma.trip.findMany.mockClear();

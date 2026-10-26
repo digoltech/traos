@@ -11,10 +11,14 @@ export function PlanCards({
   catalog,
   interval,
   onSelect,
+  introductoryOffer = true,
+  selectedSlug,
 }: {
   catalog: Catalog | null;
   interval: Interval;
   onSelect?: (slug: string) => void;
+  introductoryOffer?: boolean;
+  selectedSlug?: string;
 }) {
   return (
     <div className="billing-plan-grid">
@@ -35,7 +39,7 @@ export function PlanCards({
         return (
           <article
             key={plan.slug}
-            className={`billing-card billing-plan-card ${plan.slug === "pro" ? "billing-featured" : ""}`}
+            className={`billing-card billing-plan-card ${plan.slug === "pro" ? "billing-featured" : ""}${selectedSlug === plan.slug ? " billing-plan-selected" : ""}`}
           >
             <h2>{plan.name}</h2>
             <div className="billing-price">
@@ -47,11 +51,15 @@ export function PlanCards({
               </small>
             </div>
             <div className="billing-offer">
-              <strong>1 month free. Cancel anytime.</strong>
+              <strong>
+                {introductoryOffer
+                  ? "1 month free. Cancel anytime."
+                  : "Cancel automatic renewal anytime."}
+              </strong>
               <span>
                 {interval === "yearly"
-                  ? `Then ${formatPrice(amountPaise)} yearly.${savingsPaise > 0 ? ` Save ${formatPrice(savingsPaise)} vs monthly.` : ""}`
-                  : `Then ${formatPrice(amountPaise)} every month.`}
+                  ? `${introductoryOffer ? "Then " : ""}${formatPrice(amountPaise)} yearly.${savingsPaise > 0 ? ` Save ${formatPrice(savingsPaise)} vs monthly.` : ""}`
+                  : `${introductoryOffer ? "Then " : ""}${formatPrice(amountPaise)} every month.`}
               </span>
             </div>
             <ul>
@@ -67,10 +75,16 @@ export function PlanCards({
                 type="button"
                 className="billing-primary"
                 disabled={!publishedPrice}
+                aria-pressed={
+                  selectedSlug ? selectedSlug === plan.slug : undefined
+                }
                 onClick={() => onSelect(plan.slug)}
                 aria-label={`Choose ${plan.name} ${interval} plan`}
               >
-                Choose {plan.name} <ArrowRight size={16} aria-hidden="true" />
+                {selectedSlug === plan.slug
+                  ? "Selected"
+                  : `Choose ${plan.name}`}{" "}
+                <ArrowRight size={16} aria-hidden="true" />
               </button>
             ) : (
               <Link

@@ -181,7 +181,7 @@
   "We use this data to run the platform, manage trips and bookings, contact passengers about their journeys, keep financial records, prevent misuse and respond to privacy requests. Agency staff access is restricted according to their role and agency.",
   "Booking details are supplied by the travel agency handling the journey. Please provide accurate information and tell the agency or our privacy contact if it needs correction. Optional messaging channels are used only when configured for the relevant service.",
   "Service providers and location",
-  "Our hosting and database providers include Hostinger and Supabase. We use Resend for transactional email. SMS and WhatsApp providers receive contact details only when those channels are configured and used. Authorized agency staff can access data for their agency. Contact us for current provider and transfer details.",
+  "Our hosting and database providers include Hostinger and Supabase. We use Reloop for transactional email and Razorpay for agency subscription payments. SMS and WhatsApp providers receive contact details only when those channels are configured and used. Authorized agency staff can access data for their agency. Contact us for current provider and transfer details.",
   "Retention and security",
   "We limit access by role, protect connections, keep audit records and review identity before handling an access or deletion request. Some booking or finance information may need to be retained where an operational or legal obligation applies.",
   "Your choices and requests",

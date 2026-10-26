@@ -706,7 +706,7 @@ async function validateTripResources(
     busId?: string | null;
     driverId?: string | null;
     type?: TripType;
-    capacity?: number;
+    capacity?: number | null;
     departureTime: string;
     arrivalTime?: string | null;
     fare?: number;
@@ -768,6 +768,7 @@ async function validateTripResources(
   }
   if (
     input.type === "TOUR" &&
+    input.capacity != null &&
     (!Number.isInteger(input.capacity) || (input.capacity ?? 0) < 1)
   )
     fail(400, "INVALID_REQUEST", "Tour capacity must be positive");
@@ -1001,13 +1002,13 @@ export async function createTrip(
       name: string;
       code: string;
       source: string;
-      destination: string;
+      destination?: string;
       description?: string;
     };
     busId?: string | null;
     driverId?: string | null;
     type?: TripType;
-    capacity?: number;
+    capacity?: number | null;
     itinerary?: ItineraryInput[];
     tripCode: string;
     travelDate: string;
@@ -1021,6 +1022,12 @@ export async function createTrip(
     fail(400, "INVALID_REQUEST", "Select a route or create a new one");
   if (input.newRoute && !isAgencyOwner(context.role))
     fail(403, "FORBIDDEN", "Only agency owners can create shared routes");
+  if (
+    input.newRoute &&
+    input.type !== "TOUR" &&
+    !input.newRoute.destination?.trim()
+  )
+    fail(400, "INVALID_REQUEST", "Enter the destination for a transport trip");
   if (input.type !== "TOUR" && input.itinerary?.length)
     fail(400, "INVALID_REQUEST", "Itinerary stops are for whole tours");
   const resources = await validateTripResources(context, input);
@@ -1037,6 +1044,7 @@ export async function createTrip(
           await tx.route.create({
             data: {
               ...input.newRoute!,
+              destination: input.newRoute!.destination?.trim() ?? "",
               agencyId: resources.agencyId,
               code: input.newRoute!.code.trim().toUpperCase(),
               ...(input.type !== "TOUR"
@@ -1050,8 +1058,8 @@ export async function createTrip(
                           points: { create: [{ pointType: "BOARDING" }] },
                         },
                         {
-                          name: input.newRoute!.destination.trim(),
-                          city: input.newRoute!.destination.trim(),
+                          name: input.newRoute!.destination!.trim(),
+                          city: input.newRoute!.destination!.trim(),
                           sequence: 2,
                           points: { create: [{ pointType: "DROP_OFF" }] },
                         },
@@ -1360,7 +1368,7 @@ export async function updateTrip(
     busId: input.busId === undefined ? current.busId : input.busId,
     driverId: input.driverId === undefined ? current.driverId : input.driverId,
     type: input.type ?? current.type,
-    capacity: input.capacity ?? current.capacity ?? undefined,
+    capacity: input.capacity === undefined ? current.capacity : input.capacity,
     departureTime: input.departureTime ?? current.departureTime.toISOString(),
     arrivalTime:
       input.arrivalTime === undefined
@@ -1407,7 +1415,10 @@ export async function updateTrip(
         _sum: { quantity: true },
       }),
     ]);
-    if (booked + (held._sum.quantity ?? 0) > (merged.capacity ?? 0))
+    if (
+      merged.capacity != null &&
+      booked + (held._sum.quantity ?? 0) > merged.capacity
+    )
       fail(
         409,
         "CONFLICT",
@@ -1427,7 +1438,10 @@ export async function updateTrip(
             _sum: { quantity: true },
           }),
         ]);
-        if (booked + (held._sum.quantity ?? 0) > (merged.capacity ?? 0))
+        if (
+          merged.capacity != null &&
+          booked + (held._sum.quantity ?? 0) > merged.capacity
+        )
           fail(
             409,
             "CONFLICT",

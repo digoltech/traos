@@ -727,9 +727,9 @@
     "hi": "सेवा प्रदाता और लोकेशन",
     "gu": "સેવા પ્રદાતાઓ અને સ્થળ"
   },
-  "Our hosting and database providers include Hostinger and Supabase. We use Resend for transactional email. SMS and WhatsApp providers receive contact details only when those channels are configured and used. Authorized agency staff can access data for their agency. Contact us for current provider and transfer details.": {
-    "hi": "हमारे मेज़बानी और डेटाबेस प्रोवाइडर में Hostinger और Supabase शामिल हैं। हम लेन - देन संबंधी ईमेल के लिए फिर से भेजें का इस्तेमाल करते हैं। एसएमएस और व्हाट्सएप प्रदाताओं को संपर्क विवरण केवल तभी प्राप्त होता है जब उन चैनलों को कॉन्फ़िगर और उपयोग किया जाता है। अधिकृत एजेंसी कर्मचारी अपनी एजेंसी के लिए डेटा एक्सेस कर सकते हैं। मौजूदा प्रोवाइडर और ट्रांसफ़र की जानकारी के लिए हमसे संपर्क करें।",
-    "gu": "અમારા હોસ્ટિંગ અને ડેટાબેસ પ્રદાતાઓમાં હોસ્ટિંગર અને સુપાબેસ شامل છે. અમે ટ્રાન્ઝેક્શનલ ઇમેઇલ માટે રીસેન્ડનો ઉપયોગ કરીએ છીએ. એસએમએસ અને વોટ્સએપ પ્રદાતાઓને સંપર્ક વિગતો ફક્ત ત્યારે મળે છે જ્યારે તે ચેનલ સેટઅપ કરવામાં આવે અને ઉપયોગ થાય. માન્ય એજન્સી સ્ટાફ તેમના એજન્સી માટે ડેટા ઍક્સેસ કરી શકે છે. હાલના પ્રદાતા અને ટ્રાન્સફર વિગતો માટે અમારો સંપર્ક કરો."
+  "Our hosting and database providers include Hostinger and Supabase. We use Reloop for transactional email and Razorpay for agency subscription payments. SMS and WhatsApp providers receive contact details only when those channels are configured and used. Authorized agency staff can access data for their agency. Contact us for current provider and transfer details.": {
+    "hi": "हमारे मेज़बानी और डेटाबेस प्रोवाइडर में Hostinger और Supabase शामिल हैं। हम लेन-देन संबंधी ईमेल के लिए Reloop और एजेंसी सदस्यता भुगतान के लिए Razorpay का इस्तेमाल करते हैं। एसएमएस और व्हाट्सएप प्रदाताओं को संपर्क विवरण केवल तभी प्राप्त होता है जब उन चैनलों को कॉन्फ़िगर और उपयोग किया जाता है। अधिकृत एजेंसी कर्मचारी अपनी एजेंसी के लिए डेटा एक्सेस कर सकते हैं। मौजूदा प्रोवाइडर और ट्रांसफ़र की जानकारी के लिए हमसे संपर्क करें।",
+    "gu": "અમારા હોસ્ટિંગ અને ડેટાબેસ પ્રદાતાઓમાં હોસ્ટિંગર અને સુપાબેસ شامل છે. અમે ટ્રાન્ઝેક્શનલ ઇમેઇલ માટે Reloop અને એજન્સીના સબ્સ્ક્રિપ્શન પેમેન્ટ માટે Razorpay નો ઉપયોગ કરીએ છીએ. એસએમએસ અને વોટ્સએપ પ્રદાતાઓને સંપર્ક વિગતો ફક્ત ત્યારે મળે છે જ્યારે તે ચેનલ સેટઅપ કરવામાં આવે અને ઉપયોગ થાય. માન્ય એજન્સી સ્ટાફ તેમના એજન્સી માટે ડેટા ઍક્સેસ કરી શકે છે. હાલના પ્રદાતા અને ટ્રાન્સફર વિગતો માટે અમારો સંપર્ક કરો."
   },
   "Retention and security": {
     "hi": "प्रतिधारण और सुरक्षा",

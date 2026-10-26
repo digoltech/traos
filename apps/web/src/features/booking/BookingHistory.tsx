@@ -11,6 +11,7 @@ import "../../styles/booking.css";
 import { cn } from "../../lib/utils";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { Plus } from "lucide-react";
 import { useAuth } from "../auth/components/AuthProvider";
 import { EditRecordLink, ViewRecordLink } from "../../ui/RecordPage";
 import { SectionHeader } from "../../ui/SectionHeader";
@@ -91,7 +92,6 @@ export function BookingHistory({
           )
         }
         id={compact ? "recent-bookings-title" : "booking-history-title"}
-        action={action}
       />
       {error && (
         <div className={cn("state-message state-error")} role="alert">
@@ -104,17 +104,21 @@ export function BookingHistory({
         rowKey={(row) => row.id}
         loading={loading}
         toolbarActions={
-          !compact &&
-          (user?.role === "SUPER_ADMIN" ||
-            user?.permissions.includes("booking:create")) && (
-            <Link
-              prefetch={false}
-              className="button button-primary"
-              href="/dashboard/bookings/new"
-            >
-              Add booking
-            </Link>
-          )
+          <>
+            {action}
+            {!compact &&
+              (user?.role === "SUPER_ADMIN" ||
+                user?.permissions.includes("booking:create")) && (
+                <Link
+                  prefetch={false}
+                  className="button button-primary"
+                  href="/dashboard/bookings/new"
+                >
+                  <Plus size={16} />
+                  <Translate text="Add booking" />
+                </Link>
+              )}
+          </>
         }
         searchValue={pnr}
         onSearchChange={setPnr}

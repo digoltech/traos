@@ -1,4 +1,5 @@
 "use client";
+import { LocationInput } from "../../ui/LocationInput";
 import { RequiredMark } from "../../ui/RequiredMark";
 import { ValidatedForm } from "../../ui/ValidatedForm";
 import { useEffect, useState, type FormEvent } from "react";
@@ -515,6 +516,17 @@ export function MemberProfile({
                             ),
                           )}
                         </select>
+                      ) : field === "city" || field === "state" ? (
+                        <LocationInput
+                          value={details[field] ?? ""}
+                          kind={field}
+                          onValueChange={(value) =>
+                            setDetails((current) => ({
+                              ...current,
+                              [field]: value || null,
+                            }))
+                          }
+                        />
                       ) : field === "address" ? (
                         <textarea
                           value={details[field] ?? ""}
@@ -813,7 +825,7 @@ export function MemberProfile({
                             </Button>
                             {canWrite && (
                               <Button
-                                variant="secondary"
+                                variant="destructive"
                                 disabled={saving}
                                 onClick={() => void remove(document)}
                                 aria-label={`${t("Delete document")}: ${document.label}`}

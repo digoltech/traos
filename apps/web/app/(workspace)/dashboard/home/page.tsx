@@ -10,6 +10,8 @@ export default async function DashboardRoute() {
   const user = await getRequestUser();
   if (!user) redirect("/auth/login?from=%2Fdashboard%2Fhome");
   if (user.role === "SUPER_ADMIN") redirect("/dashboard/superadmin");
+  if (["SETUP_REQUIRED", "RESTRICTED"].includes(user.billingAccess ?? ""))
+    return <WorkspaceDashboard summary={null} trips={[]} />;
 
   const [summaryResult, tripsResult] = await Promise.all([
     loadBookingDashboardSummary(),

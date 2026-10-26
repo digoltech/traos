@@ -23,12 +23,17 @@ import { Card } from "../../../src/ui/Card";
 export default function VerifyEmailPage() {
   const router = useRouter();
   const attempted = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
   const [status, setStatus] = useState<
     "pending" | "loading" | "success" | "error"
   >("pending");
   const [emailChanged, setEmailChanged] = useState(false);
   const [message, setMessage] = useState("");
   const [resending, setResending] = useState(false);
+
+  useEffect(() => {
+    if (status === "success") heading.current?.focus();
+  }, [status]);
 
   useEffect(() => {
     const token = new URLSearchParams(window.location.search).get("token");
@@ -49,7 +54,15 @@ export default function VerifyEmailPage() {
     setResending(true);
     setMessage("");
     try {
-      await resendEmailVerification();
+      const result = await resendEmailVerification();
+      if (result.alreadyVerified) {
+        setEmailChanged(false);
+        setStatus("success");
+        setMessage(
+          "Your email has already been confirmed. No new confirmation email was sent.",
+        );
+        return;
+      }
       setMessage(
         "A fresh confirmation link is on its way. Check your inbox and spam folder.",
       );
@@ -66,7 +79,7 @@ export default function VerifyEmailPage() {
 
   const title =
     status === "success"
-      ? "Email confirmed"
+      ? "Your email is confirmed"
       : status === "loading"
         ? "Checking your link"
         : status === "error"
@@ -76,7 +89,7 @@ export default function VerifyEmailPage() {
     status === "success"
       ? emailChanged
         ? "Your new address is active. Sign in again to continue."
-        : "Your email is confirmed. Next, complete your business setup, then review your subscription to start your free month."
+        : "Your account is confirmed and ready. Sign in to continue setting up your workspace."
       : status === "loading"
         ? "This takes just a moment."
         : status === "error"
@@ -89,7 +102,9 @@ export default function VerifyEmailPage() {
           <p className="eyebrow">
             <Translate text={"ACCOUNT CONFIRMATION"} />
           </p>
-          <h2>{title}</h2>
+          <h2 ref={heading} tabIndex={-1}>
+            {title}
+          </h2>
           <p>{description}</p>
         </div>
         {!emailChanged && (
@@ -101,12 +116,14 @@ export default function VerifyEmailPage() {
             label="Account setup steps"
           />
         )}
-        <Card className="login-card email-result">
+        <Card
+          className={`login-card email-result${status === "success" ? " email-result-confirmed" : ""}`}
+        >
           <div
             className={`auth-result-icon ${status === "success" ? "success" : ""}`}
           >
             {status === "success" ? (
-              <Check size={28} />
+              <Check size={28} aria-hidden="true" />
             ) : status === "loading" ? (
               <span className="auth-spinner" />
             ) : (
@@ -139,13 +156,25 @@ export default function VerifyEmailPage() {
             </p>
           )}
           {status === "success" && (
-            <p>
-              <Translate
-                text={
-                  "Thanks for confirming your address. Your next step is ready."
-                }
-              />
-            </p>
+            <div className="email-confirmed-content">
+              <span className="email-confirmed-badge">
+                <ShieldCheck size={14} aria-hidden="true" /> Account verified
+              </span>
+              <h3>You’re all set</h3>
+              <p>
+                {emailChanged
+                  ? "Your updated email address is verified. Use your new address when you sign in."
+                  : "Thank you for confirming your email address. You can now sign in to your Digol TravelOS account."}
+              </p>
+              <div className="email-confirmed-next">
+                <MailCheck size={20} aria-hidden="true" />
+                <div>
+                  <strong>Email verification complete</strong>
+                  <span>Next step: sign in to your account</span>
+                </div>
+                <Check size={17} aria-hidden="true" />
+              </div>
+            </div>
           )}
           {message && (
             <p role="status" className="auth-status-message">
@@ -155,9 +184,9 @@ export default function VerifyEmailPage() {
           {status === "success" ? (
             <Link
               className="button button-primary auth-result-action"
-              href={emailChanged ? "/auth/login" : "/onboaridng/"}
+              href="/auth/login"
             >
-              <LocalizedValue value={emailChanged ? "Sign in" : "Continue"} />
+              <LocalizedValue value="Continue to sign in" />
               <ArrowRight size={16} />
             </Link>
           ) : status !== "loading" ? (
@@ -174,6 +203,12 @@ export default function VerifyEmailPage() {
             </button>
           ) : null}
         </Card>
+        {status !== "success" && (
+          <p className="auth-bottom-link">
+            Already confirmed?{" "}
+            <Link href="/auth/login">Continue to sign in</Link>
+          </p>
+        )}
         <p className="auth-bottom-link">
           <Translate text={"Need help?"} />{" "}
           <Link href="/contact">

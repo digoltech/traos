@@ -43,9 +43,10 @@ async function tour(context: AuthContext, tripId: string) {
 async function remaining(
   tx: Prisma.TransactionClient,
   tripId: string,
-  capacity: number,
+  capacity: number | null,
   excludeToken?: string,
 ) {
+  if (capacity == null) return null;
   const [booked, held] = await Promise.all([
     tx.bookingPassenger.count({
       where: { booking: { tripId, status: "CONFIRMED" } },
@@ -64,12 +65,13 @@ async function remaining(
 export async function availability(context: AuthContext, tripId: string) {
   const trip = await tour(context, tripId);
   const [availablePlaces, settings] = await Promise.all([
-    prisma.$transaction((tx) => remaining(tx, tripId, trip.capacity ?? 0)),
+    prisma.$transaction((tx) => remaining(tx, tripId, trip.capacity)),
     prisma.financeSettings.findUnique({ where: { agencyId: trip.agencyId } }),
   ]);
   return {
     trip,
-    availablePlaces: Math.max(0, availablePlaces),
+    availablePlaces:
+      availablePlaces == null ? null : Math.max(0, availablePlaces),
     pricing: {
       taxRate: Number(settings?.gstRate ?? 0),
       gstAfterDiscount: settings?.gstAfterDiscount !== false,
@@ -110,12 +112,9 @@ export async function hold(
         )
           fail(403, "FORBIDDEN", "Hold belongs to another booking");
         if (
-          (await remaining(
-            tx,
-            trip.id,
-            current.capacity ?? 0,
-            existing?.token,
-          )) < input.quantity
+          current.capacity != null &&
+          (await remaining(tx, trip.id, current.capacity, existing?.token))! <
+            input.quantity
         )
           fail(409, "PLACES_UNAVAILABLE", "Not enough tour places remain");
         await tx.tourHold.upsert({
@@ -277,8 +276,9 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
         )
           fail(409, "HOLD_EXPIRED", "Tour place hold expired or changed");
         if (
-          (await remaining(tx, trip.id, current.capacity ?? 0, held.token)) <
-          held.quantity
+          current.capacity != null &&
+          (await remaining(tx, trip.id, current.capacity, held.token))! <
+            held.quantity
         )
           fail(
             409,

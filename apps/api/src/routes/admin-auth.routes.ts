@@ -501,7 +501,7 @@ adminAuthRouter.get(
         database: "Connected",
         checkedAt: new Date().toISOString(),
         integrations: [
-          { name: "Email", configured: Boolean(environment.RESEND_API_KEY) },
+          { name: "Email", configured: Boolean(environment.RELOOP_API_KEY) },
           {
             name: "Razorpay",
             configured: Boolean(

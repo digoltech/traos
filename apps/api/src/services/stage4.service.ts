@@ -710,7 +710,7 @@ export async function uploadAgencyAsset(
 }
 
 export async function sendTestEmailNotification(context: AuthContext) {
-  if (!environment.RESEND_API_KEY)
+  if (!environment.RELOOP_API_KEY)
     fail(503, "NOT_CONFIGURED", "Email delivery is not configured yet");
   const now = new Date();
   const cutoff = new Date(now.getTime() - 120_000);

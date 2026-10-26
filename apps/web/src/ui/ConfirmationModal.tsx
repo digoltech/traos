@@ -129,8 +129,12 @@ export function ConfirmationProvider({ children }: { children: ReactNode }) {
 
 export function useConfirmation() {
   const confirm = useContext(ConfirmationContext);
-  if (!confirm)
+  if (!confirm) {
+    if (typeof window === "undefined") {
+      return async () => true;
+    }
     throw new Error("useConfirmation must be used inside ConfirmationProvider");
+  }
   return confirm;
 }
 

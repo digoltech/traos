@@ -390,7 +390,10 @@ export async function resendVerification(request: Request, response: Response) {
       verificationUrl,
     });
   }
-  return response.json({ success: true, data: { sent: true } });
+  return response.json({
+    success: true,
+    data: { sent: Boolean(pending), alreadyVerified: !pending },
+  });
 }
 
 export async function logout(request: Request, response: Response) {

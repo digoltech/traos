@@ -213,9 +213,12 @@ export function verifyEmail(token: string) {
 }
 
 export function resendEmailVerification() {
-  return request<{ sent: boolean }>("/api/auth/verify-email/resend", {
-    method: "POST",
-  });
+  return request<{ sent: boolean; alreadyVerified: boolean }>(
+    "/api/auth/verify-email/resend",
+    {
+      method: "POST",
+    },
+  );
 }
 export function subscribeNewsletter(email: string) {
   return request<{ sent: boolean }>("/api/newsletter/subscribe", {
@@ -565,7 +568,10 @@ export function markSubscriptionInvoicePaid(
     { method: "POST", body: JSON.stringify({ method, reference }) },
   );
 }
-export function getAuditLogs(filters: Record<string, string> = {}) {
+export function getAuditLogs(
+  filters: Record<string, string> = {},
+  signal?: AbortSignal,
+) {
   const query = new URLSearchParams(filters).toString();
   return request<
     {
@@ -579,7 +585,7 @@ export function getAuditLogs(filters: Record<string, string> = {}) {
       createdAt: string;
       actor: { id: string; firstName: string; lastName: string } | null;
     }[]
-  >(`/api/audit-logs${query ? `?${query}` : ""}`);
+  >(`/api/audit-logs${query ? `?${query}` : ""}`, { signal });
 }
 export type WorkspaceRole = {
   id: string;
@@ -931,7 +937,7 @@ export type Trip = {
   branch: Branch;
 };
 
-export type BookingTrip = Trip & { availableSeats: number };
+export type BookingTrip = Trip & { availableSeats: number | null };
 export type SeatAvailability = {
   trip: Trip & { route: Route & { stops: Stop[] }; bus: Bus };
   rows: number;
@@ -958,9 +964,10 @@ export type BookingPassengerInput = {
   documentReference?: string;
 };
 export function searchBookingTrips(params: {
-  source: string;
-  destination: string;
-  date: string;
+  source?: string;
+  destination?: string;
+  date?: string;
+  type?: "TRANSPORT" | "TOUR";
 }) {
   return request<BookingTrip[]>(
     `/api/bookings/search?${transportQuery(params)}`,
@@ -972,7 +979,7 @@ export function getSeatAvailability(tripId: string) {
 export function getTourAvailability(tripId: string) {
   return request<{
     trip: Trip;
-    availablePlaces: number;
+    availablePlaces: number | null;
     pricing: { taxRate: number; gstAfterDiscount: boolean };
     discountCap: { type: "FIXED" | "PERCENTAGE"; value: number };
   }>(`/api/bookings/tours/${tripId}/availability`);
@@ -1293,6 +1300,16 @@ export type CustomerRecord = {
   phone: string;
   email: string | null;
   bookings: number;
+  leadSource?: string;
+  leadDetails?: string | null;
+  address?: string | null;
+  notes?: string | null;
+  trip?: {
+    id: string;
+    tripCode: string;
+    route: string;
+    travelDate: string;
+  } | null;
   latestBooking: {
     pnr: string;
     status: string;
@@ -1301,13 +1318,40 @@ export type CustomerRecord = {
   } | null;
 };
 export function getCustomers(
-  params: { search?: string; page?: number; limit?: number } = {},
+  params: {
+    search?: string;
+    page?: number;
+    limit?: number;
+    sortBy?: string;
+    sortDirection?: "asc" | "desc";
+  } = {},
 ) {
   const query = new URLSearchParams();
   if (params.search) query.set("search", params.search);
   if (params.page) query.set("page", String(params.page));
   if (params.limit) query.set("limit", String(params.limit));
+  if (params.sortBy) query.set("sortBy", params.sortBy);
+  if (params.sortDirection) query.set("sortDirection", params.sortDirection);
   return request<PageResult<CustomerRecord>>(`/api/customers?${query}`);
+}
+export function getCustomer(id: string) {
+  return request<CustomerRecord>(`/api/customers/${encodeURIComponent(id)}`);
+}
+export function addCustomer(data: {
+  firstName: string;
+  lastName?: string;
+  phone: string;
+  email?: string;
+  leadSource: string;
+  leadDetails?: string;
+  address?: string;
+  notes?: string;
+  tripId?: string;
+}) {
+  return request<{ id: string }>("/api/customers", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
 }
 export function getSeatLayout(busId: string) {
   return request<{
@@ -1363,6 +1407,35 @@ export function updateBus(id: string, data: Record<string, unknown>) {
 }
 export function deactivateBusById(id: string) {
   return request<Bus>(`/api/buses/${id}`, { method: "DELETE" });
+}
+export type DeletionResource =
+  "buses" | "drivers" | "routes" | "stops" | "trips" | "operators";
+export type DeletionPreview = {
+  resource: DeletionResource;
+  id: string;
+  name: string;
+  kind: string;
+  mode: "delete" | "archive" | "blocked";
+  message: string;
+  associations: { label: string; count: number; effect: string }[];
+  warnings: string[];
+  version: string;
+};
+export function getDeletionPreview(resource: DeletionResource, id: string) {
+  return request<DeletionPreview>(
+    `/api/transport/${resource}/${encodeURIComponent(id)}/deletion-preview`,
+    { cache: "no-store" },
+  );
+}
+export function deleteTransportRecord(
+  resource: DeletionResource,
+  id: string,
+  version: string,
+) {
+  return request<{ deleted: boolean; archived: boolean; name: string }>(
+    `/api/transport/${resource}/${encodeURIComponent(id)}/delete`,
+    { method: "POST", body: JSON.stringify({ version, acknowledged: true }) },
+  );
 }
 export function getDrivers(params: Record<string, string | undefined> = {}) {
   return request<PageResult<Driver>>(
@@ -1473,7 +1546,11 @@ export type RecurringTripInput = {
   weekdays: number[];
   departureTime: string;
   arrivalTime?: string | null;
-  dayTimings?: { weekday: number; departureTime?: string; arrivalTime?: string }[];
+  dayTimings?: {
+    weekday: number;
+    departureTime?: string;
+    arrivalTime?: string;
+  }[];
   fare?: number;
 };
 export function previewRecurringTrips(data: RecurringTripInput) {

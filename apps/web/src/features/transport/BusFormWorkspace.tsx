@@ -230,6 +230,11 @@ export function BusFormWorkspace({
       ),
     [branches, selectedAgencyId, user?.role],
   );
+  const defaultBranch =
+    availableBranches.find(
+      (branch) => branch.id === user?.branchId && branch.status !== "INACTIVE",
+    ) ?? availableBranches.find((branch) => branch.status !== "INACTIVE");
+  const effectiveBranchId = form.branchId || defaultBranch?.id || "";
   const setField = <K extends keyof BusForm>(key: K, value: BusForm[K]) => {
     setError("");
     setForm((current) => ({ ...current, [key]: value }));
@@ -239,11 +244,16 @@ export function BusFormWorkspace({
     const missing = [
       [form.busNumber, "Bus number"],
       [form.registrationNumber, "Registration number"],
-      [form.branchId, "Branch"],
       [form.totalSeats, "Seat count"],
     ].find(([value]) => !value.trim());
     if (missing) {
       setError(`${missing[1]} is required.`);
+      return false;
+    }
+    if (!effectiveBranchId) {
+      setError(
+        "No branch is available for this agency. Add an active branch before saving a bus.",
+      );
       return false;
     }
     if (
@@ -339,7 +349,7 @@ export function BusFormWorkspace({
       operatorName: form.operatorName.trim() || undefined,
       busType: form.busType,
       totalSeats: Number(form.totalSeats),
-      branchId: form.branchId,
+      branchId: effectiveBranchId,
       status: form.status,
       ...(user?.role === "SUPER_ADMIN" ? { agencyId: selectedAgencyId } : {}),
       make: form.make.trim() || null,
@@ -554,10 +564,10 @@ export function BusFormWorkspace({
                     />
                   </label>
                   <label className={labelClass}>
-                    <Translate text={"Branch"} />{" "}
-                    <span className="bus-form-style-250">*</span>
+                    <span className="field-caption">
+                      <Translate text={"Branch"} /> <span className="record-optional">(Optional)</span>
+                    </span>
                     <select
-                      required
                       className={inputClass}
                       value={form.branchId}
                       onChange={(event) =>
@@ -565,7 +575,9 @@ export function BusFormWorkspace({
                       }
                     >
                       <option value="">
-                        <Translate text={"Select branch"} />
+                        {defaultBranch
+                          ? `Optional · Default (${defaultBranch.name})`
+                          : "Optional · Default agency branch"}
                       </option>
                       {availableBranches.map((branch) => (
                         <option key={branch.id} value={branch.id}>
@@ -573,6 +585,10 @@ export function BusFormWorkspace({
                         </option>
                       ))}
                     </select>
+                    <small className="record-help">
+                      Branch assignment is optional. Leave blank to automatically use{" "}
+                      {defaultBranch?.name ? `"${defaultBranch.name}"` : "the default branch"}.
+                    </small>
                   </label>
                   {editing && (
                     <label className={labelClass}>
@@ -770,6 +786,7 @@ export function BusFormWorkspace({
                                   title: "Remove photo?",
                                   description: `Remove photo ${index + 1} from this bus? Save the bus to apply this change.`,
                                   confirmLabel: "Remove",
+                                  destructive: true,
                                 })
                               )
                                 setField(
@@ -779,7 +796,8 @@ export function BusFormWorkspace({
                                   ),
                                 );
                             }}
-                            className="bus-form-style-275-5"
+                            className="bus-form-style-275-5 button-destructive"
+                            style={{ background: "#dc2626", color: "#fff", borderColor: "#b91c1c" }}
                           >
                             <Trash2 size={16} />
                           </button>
@@ -882,7 +900,7 @@ export function BusFormWorkspace({
                         </dt>
                         <dd className="bus-form-style-286-13">
                           {availableBranches.find(
-                            (branch) => branch.id === form.branchId,
+                            (branch) => branch.id === effectiveBranchId,
                           )?.name ?? "—"}
                         </dd>
                       </div>

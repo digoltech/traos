@@ -41,7 +41,7 @@ export default function PrivacyPolicyPage() {
           <Translate text="Service providers and location" />
         </h2>
         <p>
-          <Translate text="Our hosting and database providers include Hostinger and Supabase. We use Resend for transactional email and Razorpay for agency subscription payments. SMS and WhatsApp providers receive contact details only when those channels are configured and used. Authorized agency staff can access data for their agency. Contact us for current provider and transfer details." />
+          <Translate text="Our hosting and database providers include Hostinger and Supabase. We use Reloop for transactional email and Razorpay for agency subscription payments. SMS and WhatsApp providers receive contact details only when those channels are configured and used. Authorized agency staff can access data for their agency. Contact us for current provider and transfer details." />
         </p>
         <h2>
           <Translate text="Retention and security" />

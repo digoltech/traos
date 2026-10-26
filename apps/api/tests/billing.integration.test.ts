@@ -101,6 +101,7 @@ for (const name of [
   "billingJob",
   "billingWebhookEvent",
   "user",
+  "emailVerificationToken",
   "notificationPreference",
   "session",
   "notification",
@@ -272,6 +273,8 @@ const { billingAccess } = await import("../src/services/billing-policy.js");
 const { razorpayWebhook } = await import("../src/routes/billing.routes.js");
 const { authenticate } = await import("../src/middleware/auth.js");
 const { registerUser } = await import("../src/services/auth.service.js");
+const { resendVerification } =
+  await import("../src/controllers/auth.controller.js");
 const { adminSubscription, markInvoicePaid, requestPlan } =
   await import("../src/services/stage4.service.js");
 const { runBillingJobs } =
@@ -396,6 +399,64 @@ beforeEach(() => {
         providerPlanId: `plan_${slug}_${interval}`,
       });
   }
+});
+
+describe("email verification resend", () => {
+  test("already confirmed accounts receive an accurate response without another token or email", async () => {
+    tables.user.push({
+      id: "verified-owner",
+      email: "verified@example.com",
+      emailVerifiedAt: new Date(),
+    });
+    let payload: any;
+    const response: any = {
+      json: (value: unknown) => {
+        payload = value;
+        return response;
+      },
+    };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await resendVerification(
+        { auth: { userId: "verified-owner" } } as any,
+        response,
+      );
+      expect(payload).toEqual({
+        success: true,
+        data: { sent: false, alreadyVerified: true },
+      });
+    }
+    expect(sentEmails).toHaveLength(0);
+    expect(tables.emailVerificationToken).toHaveLength(0);
+  });
+
+  test("an unconfirmed account receives a fresh confirmation link", async () => {
+    tables.user.push({
+      id: "unverified-owner",
+      firstName: "Test",
+      email: "pending@example.com",
+      emailVerifiedAt: null,
+    });
+    let payload: any;
+    const response: any = {
+      json: (value: unknown) => {
+        payload = value;
+        return response;
+      },
+    };
+    await resendVerification(
+      { auth: { userId: "unverified-owner" } } as any,
+      response,
+    );
+    expect(payload).toEqual({
+      success: true,
+      data: { sent: true, alreadyVerified: false },
+    });
+    expect(tables.emailVerificationToken).toHaveLength(1);
+    expect(sentEmails).toHaveLength(1);
+    expect(sentEmails[0].verificationUrl).toContain(
+      "/auth/verify-email?token=",
+    );
+  });
 });
 
 describe("Razorpay subscription lifecycle", () => {

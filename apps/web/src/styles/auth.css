@@ -164,6 +164,57 @@
   color: #3b6f56;
   font-weight: 750;
 }
+.email-result-confirmed {
+  border-color: #cce3d6;
+}
+.email-confirmed-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  margin: 0 0 16px;
+  border: 1px solid #cce3d6;
+  border-radius: 999px;
+  background: #edf8f1;
+  color: #246946;
+  font-size: 11px;
+  font-weight: 700;
+}
+.email-confirmed-content h3 {
+  font-size: 22px;
+  letter-spacing: -0.025em;
+}
+.email-confirmed-next {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  margin: 22px 0 12px;
+  border: 1px solid #dbe9e1;
+  border-radius: 12px;
+  background: #f6faf7;
+  color: #246946;
+  text-align: left;
+}
+.email-confirmed-next > svg {
+  flex-shrink: 0;
+}
+.email-confirmed-next > svg:last-child {
+  margin-left: auto;
+}
+.email-confirmed-next div {
+  display: grid;
+  gap: 5px;
+}
+.email-confirmed-next strong {
+  color: #284a3b;
+  font-size: 12px;
+}
+.email-confirmed-next span {
+  color: #5a6f67;
+  font-size: 11px;
+  line-height: 1.5;
+}
 .reset-card {
   position: relative;
 }

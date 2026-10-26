@@ -14,6 +14,12 @@ bookingRouter.use(
 );
 bookingRouter.get("/bookings/search", controller.searchTrips);
 bookingRouter.get("/customers", controller.customers);
+bookingRouter.get("/customers/:id", controller.customer);
+bookingRouter.post(
+  "/customers",
+  requirePermission("booking:create"),
+  controller.addCustomer,
+);
 bookingRouter.get("/bookings", controller.list);
 bookingRouter.get("/bookings/summary", controller.summary);
 bookingRouter.get("/bookings/trips/:tripId/seats", controller.availability);

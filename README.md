@@ -30,7 +30,7 @@ Use Bun 1.3.6 and Node.js 24 for dependency installation and CI. Have access to 
 3. Set `DATABASE_URL` and `DIRECT_URL` to the Supabase connection strings. Keep secrets local and never commit `.env` files.
 4. Set `JWT_SECRET` to at least 32 random characters and `WEB_URL` to the frontend origin.
 5. Copy `apps/web/.env.example` to `apps/web/.env.local` and set `NEXT_PUBLIC_API_URL`.
-6. Set `RESEND_API_KEY`, `MAIL_FROM`, and `CONTACT_EMAIL` to send account, newsletter, and contact emails in production.
+6. Set `RELOOP_API_KEY`, `MAIL_FROM`, `AUTH_MAIL_FROM`, and `CONTACT_EMAIL` to send account, newsletter, and contact emails in production.
 
 For production, serve web and API on one HTTPS origin and follow [the security deployment runbook](docs/security-deployment.md). The web build must set `NEXT_PUBLIC_API_URL` to an empty string; the API uses a CA-verified Supabase connection. Rate limits are local to each API process.
 

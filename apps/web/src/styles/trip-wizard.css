@@ -150,6 +150,121 @@
   font-weight: 400;
   line-height: 1.6;
 }
+.trip-itinerary-preview {
+  margin-top: 28px;
+  padding: 22px;
+  border: 1px solid var(--line, #ced9df);
+  border-radius: 12px;
+  background: var(--surface-subtle, #f3f6f8);
+}
+.trip-itinerary-preview h3 {
+  margin: 0 0 8px;
+}
+.trip-preview-days {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 18px;
+}
+.trip-preview-days > li {
+  border-left: 3px solid var(--brand, #c62828);
+  padding-left: 16px;
+}
+.trip-preview-days h4 {
+  margin: 0 0 10px;
+}
+.trip-preview-days h4 span {
+  margin-left: 8px;
+  font-weight: 400;
+  font-size: 13px;
+}
+.trip-preview-days ul {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.trip-preview-days p {
+  margin: 4px 0;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.trip-current-branch {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--text-secondary, #526570);
+  font-size: 12px;
+}
+.trip-current-branch-tag {
+  padding: 3px 9px;
+  border: 1px solid var(--line, #ced9df);
+  border-radius: 999px;
+  background: var(--surface-subtle, #f3f6f8);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.branch-capsule-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line, #cbd5e1);
+  background: var(--surface-subtle, #f8fafc);
+  color: var(--ink, #0f172a);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  line-height: 1.4;
+  outline: none;
+}
+
+.branch-capsule-badge:hover {
+  border-color: #94a3b8;
+  background: #f1f5f9;
+}
+
+.branch-capsule-badge.active {
+  border-color: #10b981;
+  background: #ecfdf5;
+  color: #065f46;
+  font-weight: 600;
+}
+
+.branch-capsule-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #94a3b8;
+  flex-shrink: 0;
+  transition: background 0.2s ease;
+}
+
+.branch-capsule-badge.active .branch-capsule-dot {
+  background: #10b981;
+}
+
+.branch-capsule-check {
+  font-size: 11px;
+  background: #059669;
+  color: #ffffff;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.branch-capsule-action {
+  font-size: 11px;
+  color: var(--muted, #64748b);
+  text-decoration: underline;
+}
 .trip-field-error {
   display: block;
   color: #b42318;

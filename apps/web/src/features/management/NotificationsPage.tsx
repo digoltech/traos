@@ -14,6 +14,7 @@ import {
 } from "../auth/services/api-client";
 import { NotificationSettings } from "./NotificationSettings";
 import { announceNotificationsChanged } from "./notification-client";
+import { useConfirmation } from "../../ui/ConfirmationModal";
 import "../../styles/notification-settings.css";
 type Notice = Awaited<ReturnType<typeof getNotifications>>["items"][number];
 export function NotificationsPage({
@@ -21,6 +22,7 @@ export function NotificationsPage({
 }: {
   preferencesOnly?: boolean;
 }) {
+  const confirm = useConfirmation();
   const [items, setItems] = useState<Notice[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -194,9 +196,20 @@ export function NotificationsPage({
                       {item.readAt ? "Mark unread" : "Mark read"}
                     </button>
                     <button
-                      className="button button-secondary"
+                      className="button button-destructive"
                       disabled={busy === item.id}
-                      onClick={() => void update(item, "delete")}
+                      onClick={async () => {
+                        if (
+                          !(await confirm({
+                            title: "Delete notification?",
+                            description: `Delete notification "${item.subject}"?`,
+                            confirmLabel: "Delete notification",
+                            destructive: true,
+                          }))
+                        )
+                          return;
+                        void update(item, "delete");
+                      }}
                     >
                       <Trash2 size={14} /> Delete
                     </button>

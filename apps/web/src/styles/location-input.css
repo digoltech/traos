@@ -1,0 +1,48 @@
+.location-input {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+.location-options {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  display: block;
+  max-height: 280px;
+  overflow-y: auto;
+  border: 1px solid var(--line, #ced9df);
+  border-radius: 9px;
+  background: hsl(var(--card));
+  color: var(--ink);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+}
+.location-option {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 11px 13px;
+  cursor: pointer;
+  white-space: normal;
+  text-align: left;
+}
+.location-option[aria-selected="true"] {
+  background: var(--surface-subtle, #edf2f4);
+}
+.location-option > strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.location-option > span,
+.location-empty {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--text-secondary, #526570);
+}
+.location-empty {
+  display: block;
+  padding: 12px;
+}

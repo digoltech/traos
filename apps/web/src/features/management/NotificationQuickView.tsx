@@ -11,10 +11,12 @@ import {
 } from "../auth/services/api-client";
 import "../../styles/notifications.css";
 import { announceNotificationsChanged } from "./notification-client";
+import { useConfirmation } from "../../ui/ConfirmationModal";
 
 type Notice = Awaited<ReturnType<typeof getNotifications>>["items"][number];
 
 export function NotificationQuickView() {
+  const confirm = useConfirmation();
   const [items, setItems] = useState<Notice[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [open, setOpen] = useState(false);
@@ -198,8 +200,21 @@ export function NotificationQuickView() {
                     </button>
                     <button
                       type="button"
+                      className="button-destructive"
+                      style={{ color: "#dc2626" }}
                       disabled={busyId === item.id}
-                      onClick={() => void update(item, "delete")}
+                      onClick={async () => {
+                        if (
+                          !(await confirm({
+                            title: "Delete notification?",
+                            description: `Delete notification "${item.subject}"?`,
+                            confirmLabel: "Delete notification",
+                            destructive: true,
+                          }))
+                        )
+                          return;
+                        void update(item, "delete");
+                      }}
                     >
                       <Trash2 size={14} />
                       Delete

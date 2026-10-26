@@ -12,9 +12,16 @@ import {
 import { PageHeader } from "../../../../src/ui/PageHeader";
 import { SectionHeader } from "../../../../src/ui/SectionHeader";
 import "../../../../src/styles/experience.css";
+import { Plus } from "lucide-react";
+import { useAuth } from "../../../../src/features/auth/components/AuthProvider";
 
 export default function CustomersPage() {
   const pageSize = useTablePageSize();
+  const { user } = useAuth();
+  const [sort, setSort] = useState<{ id: string; direction: "asc" | "desc" }>({
+    id: "name",
+    direction: "asc",
+  });
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [rows, setRows] = useState<CustomerRecord[]>([]);
@@ -26,7 +33,13 @@ export default function CustomersPage() {
     setLoading(true);
     setError("");
     try {
-      const result = await getCustomers({ search, page, limit: pageSize });
+      const result = await getCustomers({
+        search,
+        page,
+        limit: pageSize,
+        sortBy: sort.id,
+        sortDirection: sort.direction,
+      });
       setRows(result.data);
       setTotal(result.meta.total);
       setPages(result.meta.totalPages);
@@ -37,7 +50,7 @@ export default function CustomersPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, page, pageSize]);
+  }, [search, page, pageSize, sort]);
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 200);
     return () => window.clearTimeout(timer);
@@ -47,12 +60,12 @@ export default function CustomersPage() {
       <PageHeader
         eyebrow="CUSTOMERS"
         title="Customers"
-        description="Passengers and contact details from your bookings."
+        description="Manage customer contacts, enquiries and booking history."
       />
       <SectionHeader
         eyebrow="CUSTOMERS"
         title="All customers"
-        description="Passengers and contact details from your bookings."
+        description="Customer contacts, enquiries and passengers from your bookings."
       />
       {error && (
         <div className="state-message state-error" role="alert">
@@ -64,6 +77,21 @@ export default function CustomersPage() {
         data={rows}
         rowKey={(customer) => customer.id}
         loading={loading}
+        toolbarActions={
+          user?.agencyId && user.permissions.includes("booking:create") ? (
+            <Link
+              className="button button-primary"
+              href="/dashboard/customers/new"
+            >
+              <Plus size={16} aria-hidden="true" /> Add customer
+            </Link>
+          ) : undefined
+        }
+        sort={sort}
+        onSortChange={(next) => {
+          setSort(next);
+          setPage(1);
+        }}
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Search name, phone or email"
@@ -78,6 +106,8 @@ export default function CustomersPage() {
           {
             id: "name",
             header: "Customer",
+            sortValue: (customer) =>
+              `${customer.firstName} ${customer.lastName}`,
             render: (customer) => (
               <Link
                 className="text-link"
@@ -103,6 +133,14 @@ export default function CustomersPage() {
             render: (customer) => customer.bookings,
           },
           {
+            id: "leadSource",
+            header: "Lead source",
+            render: (customer) =>
+              (customer.leadSource ?? "BOOKING")
+                .replaceAll("_", " ")
+                .toLowerCase(),
+          },
+          {
             id: "actions",
             header: "Actions",
             render: (customer) => (
@@ -114,6 +152,7 @@ export default function CustomersPage() {
           {
             id: "latest",
             header: "Latest booking",
+            sortValue: (customer) => customer.latestBooking?.createdAt ?? "",
             render: (customer) =>
               customer.latestBooking ? (
                 <>

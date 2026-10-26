@@ -1,4 +1,5 @@
 "use client";
+import { SortableTable } from "../../ui/SortableTable";
 import { useEffect, useState } from "react";
 import { adminRequest } from "./admin-client";
 import { Button } from "../../ui/Button";
@@ -87,7 +88,7 @@ export function AdminServiceStatus() {
             </p>
             {data.jobs.length ? (
               <div className="platform-table-wrap">
-                <table className="platform-table">
+                <SortableTable className="platform-table">
                   <thead>
                     <tr>
                       <th>Job type</th>
@@ -100,11 +101,13 @@ export function AdminServiceStatus() {
                       <tr key={job.id}>
                         <td>{job.kind}</td>
                         <td>{job.attempts}</td>
-                        <td>{new Date(job.runAt).toLocaleString()}</td>
+                        <td data-sort-value={new Date(job.runAt).getTime()}>
+                          {new Date(job.runAt).toLocaleString()}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </SortableTable>
               </div>
             ) : (
               <p>No pending jobs with recorded failures.</p>

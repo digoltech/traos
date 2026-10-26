@@ -109,14 +109,20 @@ async function ensureInventory(
 
 export async function searchTrips(
   context: AuthContext,
-  query: { source?: string; destination?: string; date?: string },
+  query: {
+    source?: string;
+    destination?: string;
+    date?: string;
+    type?: "TRANSPORT" | "TOUR";
+  },
 ) {
-  if (!query.date) fail(400, "INVALID_REQUEST", "Travel date is required");
-  const date = new Date(`${query.date}T00:00:00.000Z`);
-  if (!Number.isFinite(date.getTime()))
+  if (!query.date && query.type !== "TOUR")
+    fail(400, "INVALID_REQUEST", "Travel date is required");
+  const date = query.date ? new Date(`${query.date}T00:00:00.000Z`) : null;
+  if (date && !Number.isFinite(date.getTime()))
     fail(400, "INVALID_REQUEST", "Travel date is invalid");
-  const nextDate = new Date(date);
-  nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+  const nextDate = date ? new Date(date) : null;
+  nextDate?.setUTCDate(nextDate.getUTCDate() + 1);
   const trips = await prisma.trip.findMany({
     where: {
       status: "SCHEDULED",
@@ -124,7 +130,8 @@ export async function searchTrips(
       OR: [{ type: "TOUR" }, { type: "TRANSPORT", bus: { status: "ACTIVE" } }],
       branch: { status: "ACTIVE" },
       agency: { status: "ACTIVE" },
-      travelDate: { gte: date, lt: nextDate },
+      ...(date && nextDate ? { travelDate: { gte: date, lt: nextDate } } : {}),
+      ...(query.type ? { type: query.type } : {}),
       ...(context.role === "SUPER_ADMIN"
         ? {}
         : {
@@ -165,7 +172,8 @@ export async function searchTrips(
       return (
         (!query.source || matches(trip.route.source, query.source)) &&
         (!query.destination ||
-          matches(trip.route.destination, query.destination))
+          matches(trip.route.destination, query.destination) ||
+          trip.itinerary.some((stop) => matches(stop.place, query.destination)))
       );
     const stops = trip.route.stops;
     const sourcePositions = [
@@ -257,16 +265,19 @@ export async function searchTrips(
   const heldCounts = new Map(held.map((row) => [row.tripId, row._count._all]));
   const available = availableTrips.map((trip) => ({
     ...trip,
-    availableSeats: Math.max(
-      0,
-      trip.type === "TOUR"
-        ? (trip.capacity ?? 0) -
-            (tourCounts.get(trip.id) ?? 0) -
-            (tourHoldCounts.get(trip.id) ?? 0)
-        : seatsFor(trip.bus!).names.length -
-            (bookedCounts.get(trip.id) ?? 0) -
-            (heldCounts.get(trip.id) ?? 0),
-    ),
+    availableSeats:
+      trip.type === "TOUR" && trip.capacity == null
+        ? null
+        : Math.max(
+            0,
+            trip.type === "TOUR"
+              ? (trip.capacity ?? 0) -
+                  (tourCounts.get(trip.id) ?? 0) -
+                  (tourHoldCounts.get(trip.id) ?? 0)
+              : seatsFor(trip.bus!).names.length -
+                  (bookedCounts.get(trip.id) ?? 0) -
+                  (heldCounts.get(trip.id) ?? 0),
+          ),
   }));
   return available;
 }
@@ -527,26 +538,107 @@ export async function confirmBooking(
       input.passengers.length
   )
     fail(400, "INVALID_REQUEST", "Each selected seat needs one passenger");
-  if (
-    input.passengers.some(
-      (passenger) =>
-        !passenger.firstName.trim() ||
-        !passenger.lastName.trim() ||
-        !Number.isInteger(passenger.age) ||
-        passenger.age < 0 ||
-        passenger.age > 120 ||
-        !["Female", "Male", "Other"].includes(passenger.gender) ||
-        !/^\+?\d{7,15}$/.test(passenger.phone.replace(/[ ()-]/g, "")),
-    )
-  )
+
+  const leadPhone =
+    input.passengers[0]?.phone?.replace(/[ ()-]/g, "") || "";
+  if (!leadPhone || !/^\+?\d{7,15}$/.test(leadPhone)) {
     fail(
       400,
       "INVALID_REQUEST",
       "Enter valid required details for every passenger",
     );
+  }
+
+  const normalizedPassengers = input.passengers.map((passenger, index) => {
+    const fn = passenger.firstName?.trim();
+    const ln = passenger.lastName?.trim();
+    const ph = passenger.phone
+      ? passenger.phone.replace(/[ ()-]/g, "")
+      : "";
+
+    if (index === 0 && (!fn || !ln)) {
+      fail(
+        400,
+        "INVALID_REQUEST",
+        "Enter valid required details for every passenger",
+      );
+    }
+    if (
+      passenger.firstName !== undefined &&
+      passenger.firstName !== null &&
+      passenger.firstName.length > 0 &&
+      !fn
+    ) {
+      fail(
+        400,
+        "INVALID_REQUEST",
+        "Enter valid required details for every passenger",
+      );
+    }
+    if (
+      passenger.lastName !== undefined &&
+      passenger.lastName !== null &&
+      passenger.lastName.length > 0 &&
+      !ln
+    ) {
+      fail(
+        400,
+        "INVALID_REQUEST",
+        "Enter valid required details for every passenger",
+      );
+    }
+    if (
+      passenger.age !== undefined &&
+      (!Number.isInteger(passenger.age) ||
+        passenger.age < 0 ||
+        passenger.age > 120)
+    ) {
+      fail(
+        400,
+        "INVALID_REQUEST",
+        "Enter valid required details for every passenger",
+      );
+    }
+    if (
+      passenger.gender !== undefined &&
+      !["Female", "Male", "Other"].includes(passenger.gender)
+    ) {
+      fail(
+        400,
+        "INVALID_REQUEST",
+        "Enter valid required details for every passenger",
+      );
+    }
+    if (ph && !/^\+?\d{7,15}$/.test(ph)) {
+      fail(
+        400,
+        "INVALID_REQUEST",
+        "Enter valid required details for every passenger",
+      );
+    }
+
+    return {
+      ...passenger,
+      firstName:
+        fn ||
+        (index === 0 ? "Passenger 1" : `Passenger ${passenger.seatName}`),
+      lastName:
+        ln ||
+        (index === 0
+          ? "Guest"
+          : input.passengers[0]?.lastName?.trim() || "Guest"),
+      age:
+        Number.isInteger(passenger.age) && passenger.age >= 0
+          ? passenger.age
+          : 28,
+      gender: passenger.gender || "Other",
+      phone: ph || leadPhone,
+    };
+  });
+
   const layout = seatsFor(trip.bus);
   if (
-    input.passengers.some((passenger) => {
+    normalizedPassengers.some((passenger) => {
       const restriction = layout.seatDetails[passenger.seatName]?.restriction;
       return (
         (restriction === "FEMALE" && passenger.gender !== "Female") ||
@@ -710,7 +802,7 @@ export async function confirmBooking(
             commissionRate,
             commissionAmount,
             passengers: {
-              create: input.passengers.map((passenger) => ({
+              create: normalizedPassengers.map((passenger) => ({
                 ...passenger,
                 firstName: passenger.firstName.trim(),
                 lastName: passenger.lastName.trim(),

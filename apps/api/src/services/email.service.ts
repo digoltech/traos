@@ -1,16 +1,19 @@
+import Reloop from "reloop-email";
 import { environment } from "../config/env.js";
 import { emailLayout, emailButton, escapeHtml } from "./email-templates.js";
 type EmailInput = {
   to: string;
   subject: string;
   text: string;
-  html: string;
+  html?: string;
+  purpose?: "auth" | "transactional";
+  // Retained for queue compatibility; Reloop's SDK has no idempotency option.
   idempotencyKey?: string;
   sensitive?: boolean;
 };
 
 export async function sendEmail(input: EmailInput) {
-  if (!environment.RESEND_API_KEY) {
+  if (!environment.RELOOP_API_KEY) {
     if (environment.NODE_ENV === "production" || input.sensitive)
       throw Object.assign(new Error("Email delivery is not configured"), {
         statusCode: 503,
@@ -18,31 +21,46 @@ export async function sendEmail(input: EmailInput) {
     console.info(`[email:${input.subject}] ${input.to}\n${input.text}`);
     return { accepted: false };
   }
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${environment.RESEND_API_KEY}`,
-      "Content-Type": "application/json",
-      ...(input.idempotencyKey
-        ? { "Idempotency-Key": input.idempotencyKey }
-        : {}),
-    },
-    body: JSON.stringify({
-      from: environment.MAIL_FROM,
-      to: [input.to],
-      subject: input.subject,
-      text: input.text,
-      html: input.html,
-    }),
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!response.ok) {
-    console.error("Email provider rejected delivery", {
-      status: response.status,
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const reloop = new Reloop({ apiKey: environment.RELOOP_API_KEY });
+    // A local deadline bounds waiting but cannot cancel an in-flight SDK send.
+    const { response, emailError } = await Promise.race([
+      reloop.mail.send({
+        from:
+          input.purpose === "auth"
+            ? environment.AUTH_MAIL_FROM
+            : environment.MAIL_FROM,
+        to: input.to,
+        subject: input.subject,
+        text: input.text,
+        ...(input.html !== undefined ? { html: input.html } : {}),
+      }),
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(
+          () => reject(new Error("Email delivery deadline exceeded")),
+          15000,
+        );
+      }),
+    ]);
+    if (emailError) throw emailError;
+    if (!response?.success || !response.id)
+      throw new Error("Email provider did not accept delivery");
+    return { accepted: true };
+  } catch (error) {
+    const status =
+      error && typeof error === "object" && "status" in error
+        ? error.status
+        : undefined;
+    console.error("Reloop email delivery failed", {
+      ...(typeof status === "number" ? { status } : {}),
     });
+    // Provider errors may contain message content; do not expose them as causes.
+    // eslint-disable-next-line preserve-caught-error
     throw new Error("Email delivery failed");
+  } finally {
+    clearTimeout(timeout);
   }
-  return { accepted: true };
 }
 
 export function sendPasswordResetOtp(
@@ -51,6 +69,7 @@ export function sendPasswordResetOtp(
   admin = false,
 ) {
   return sendEmail({
+    purpose: "auth",
     to: email,
     sensitive: admin,
     subject: admin
@@ -76,6 +95,7 @@ export function sendRegistrationConfirmation(input: {
   idempotencyKey?: string;
 }) {
   return sendEmail({
+    purpose: "auth",
     to: input.email,
     idempotencyKey: input.idempotencyKey,
     subject: "Confirm your Digol TravelOS account",
@@ -98,6 +118,7 @@ export function sendEmailChangeConfirmation(input: {
   verificationUrl: string;
 }) {
   return sendEmail({
+    purpose: "auth",
     to: input.email,
     subject: "Confirm your new Digol TravelOS email address",
     text: `Hi ${input.firstName}, confirm your new email address here: ${input.verificationUrl}. The link expires in 24 hours. After confirmation, sign in again with this address.`,
@@ -120,6 +141,7 @@ export function sendTeamInvitation(input: {
   invitationUrl: string;
 }) {
   return sendEmail({
+    purpose: "auth",
     to: input.email,
     subject: `${input.inviterName} invited you to ${input.agencyName}`,
     text: `Hi ${input.firstName}, ${input.inviterName} invited you to join ${input.agencyName} on Digol TravelOS. Accept here: ${input.invitationUrl}. This invitation expires in 7 days.`,
@@ -142,6 +164,7 @@ export function sendTeamWelcome(input: {
   loginUrl: string;
 }) {
   return sendEmail({
+    purpose: "auth",
     to: input.email,
     subject: `Your ${input.agencyName} team account is ready`,
     text: `Hi ${input.firstName}, ${input.inviterName} added you to ${input.agencyName}. Sign in here: ${input.loginUrl}. Use the password shared with you by your agency administrator.`,

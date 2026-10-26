@@ -6,6 +6,7 @@ import { ConfirmationProvider } from "../../src/ui/ConfirmationModal";
 import { Shell } from "../../src/App";
 import { AuthProvider } from "../../src/features/auth/components/AuthProvider";
 import { getRequestUser } from "../../src/features/auth/server";
+import { BillingGate } from "../../src/features/billing/BillingGate";
 
 export default async function WorkspaceLayout({
   children,
@@ -16,7 +17,9 @@ export default async function WorkspaceLayout({
   return (
     <AuthProvider initialUser={user}>
       <ConfirmationProvider>
-        <Shell>{children}</Shell>
+        <BillingGate>
+          <Shell>{children}</Shell>
+        </BillingGate>
       </ConfirmationProvider>
     </AuthProvider>
   );

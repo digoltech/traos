@@ -61,14 +61,6 @@ export function OperatorsPage() {
               text={"Operator details are maintained on each bus record."}
             />
           }
-          action={
-            <Link
-              className={cn("button button-secondary")}
-              href="/dashboard/buses"
-            >
-              <Bus size={15} /> <Translate text={"Manage buses"} />
-            </Link>
-          }
         />
       </Card>
       {error && (
@@ -81,6 +73,14 @@ export function OperatorsPage() {
         data={operators}
         rowKey={([name]) => name}
         loading={loading}
+        toolbarActions={
+          <Link
+            className={cn("button button-secondary")}
+            href="/dashboard/buses"
+          >
+            <Bus size={15} /> <Translate text={"Manage buses"} />
+          </Link>
+        }
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Search operators"
