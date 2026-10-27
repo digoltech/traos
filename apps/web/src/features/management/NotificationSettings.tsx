@@ -6,7 +6,7 @@ import {
   notificationCategoryLabels,
   type NotificationCategory,
   type NotificationPreferences,
-} from "@a-one-tours/shared";
+} from "@traos/shared";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
   getNotificationPreferences,

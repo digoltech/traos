@@ -13,7 +13,7 @@ export default function LoginRoute() {
             <Translate text={"WELCOME BACK"} />
           </p>
           <h2>
-            <Translate text={"Sign in to Digol TravelOS"} />
+            <Translate text={"Sign in to Traos by DigolTech"} />
           </h2>
           <p>
             <Translate text={"Pick up where your team left off."} />

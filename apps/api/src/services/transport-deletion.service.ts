@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
 import type { AuthContext } from "../types/auth.js";
 import { isBranchScoped } from "../middleware/tenant-policy.js";
-import { isAgencyOwner } from "@a-one-tours/shared/team-access";
+import { isAgencyOwner } from "@traos/shared/team-access";
 
 export type DeletionResource =
   "buses" | "drivers" | "routes" | "stops" | "trips" | "operators";

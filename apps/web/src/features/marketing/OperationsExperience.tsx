@@ -225,7 +225,7 @@ export function ProductWorkspace() {
         <div className="ops-product-screen">
           <div className="ops-screen-bar">
             <span>
-              <i /> DIGOL TRAVELOS
+              <i /> Traos by DigolTech
             </span>
             <span>
               AGENCY WORKSPACE <b> / </b> {view.name.toUpperCase()}
@@ -257,7 +257,7 @@ export function ProductWorkspace() {
               <Image
                 key={view.image}
                 src={view.image}
-                alt={`Actual Digol TravelOS ${view.name.toLowerCase()} demo screen`}
+                alt={`Actual Traos by DigolTech ${view.name.toLowerCase()} demo screen`}
                 width={view.width}
                 height={view.height}
                 sizes="(max-width: 760px) 95vw, 75vw"

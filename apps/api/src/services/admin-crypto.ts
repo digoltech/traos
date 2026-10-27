@@ -18,7 +18,7 @@ function key() {
 export function encryptSecret(value: string) {
   const iv = randomBytes(12),
     cipher = createCipheriv("aes-256-gcm", key(), iv);
-  cipher.setAAD(Buffer.from("travelos-admin-mfa-v1"));
+  cipher.setAAD(Buffer.from("Traos-admin-mfa-v1"));
   const body = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
   return [iv, cipher.getAuthTag(), body]
     .map((part) => part.toString("base64url"))
@@ -30,14 +30,14 @@ export function decryptSecret(value: string) {
     .map((part) => Buffer.from(part, "base64url"));
   if (!iv || !tag || !body) throw new Error("Invalid MFA credential");
   const cipher = createDecipheriv("aes-256-gcm", key(), iv);
-  cipher.setAAD(Buffer.from("travelos-admin-mfa-v1"));
+  cipher.setAAD(Buffer.from("Traos-admin-mfa-v1"));
   cipher.setAuthTag(tag);
   return Buffer.concat([cipher.update(body), cipher.final()]).toString("utf8");
 }
 export const newSecret = () => new Secret({ size: 20 }).base32;
 export const authenticator = (secret: string, email = "Super admin") =>
   new TOTP({
-    issuer: "Digol TravelOS Admin",
+    issuer: "Traos by DigolTech Admin",
     label: email,
     algorithm: "SHA1",
     digits: 6,

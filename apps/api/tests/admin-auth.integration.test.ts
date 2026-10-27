@@ -7,9 +7,9 @@ const connection = process.env.SECURITY_TEST_DATABASE_URL;
 if (
   !connection ||
   !["127.0.0.1", "localhost"].includes(new URL(connection).hostname) ||
-  new URL(connection).pathname !== "/travelos_security"
+  new URL(connection).pathname !== "/Traos_security"
 )
-  throw new Error("Use a disposable local travelos_security database");
+  throw new Error("Use a disposable local Traos_security database");
 process.env.DATABASE_URL = connection;
 process.env.DOTENV_CONFIG_PATH = ".security-tests-no-env";
 process.env.JWT_SECRET =

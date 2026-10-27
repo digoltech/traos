@@ -23,7 +23,7 @@ checkout without preventing signup, business setup, or existing-account sign-in.
 Configure an HTTPS webhook in Razorpay pointing to:
 
 ```text
-https://YOUR-API-HOST/api/webhooks/razorpay
+https://traos.digoltech.com/api/webhooks/razorpay
 ```
 
 Subscribe to subscription lifecycle events (authenticated, activated, charged,

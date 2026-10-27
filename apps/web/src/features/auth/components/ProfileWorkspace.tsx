@@ -221,7 +221,7 @@ export function ProfileWorkspace({
             <div className="profile-hero-foot">
               <span>
                 <Building2 size={15} />{" "}
-                {profile?.agency?.name ?? "Digol TravelOS"}
+                {profile?.agency?.name ?? "Traos by DigolTech"}
               </span>
               <span>
                 <LockKeyhole size={15} />{" "}

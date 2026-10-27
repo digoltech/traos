@@ -6,7 +6,7 @@ import {
   featureStory,
 } from "../src/features/marketing/feature-stories";
 import { FeatureStoryPage } from "../src/features/marketing/FeatureStoryPage";
-import { WhyTravelOS } from "../src/features/marketing/WhyTravelOS";
+import { WhyTraos } from "../src/features/marketing/WhyTraos";
 import { PlanCards } from "../src/features/billing/PlanCards";
 import { RegistrationFlow } from "../src/features/auth/components/RegistrationFlow";
 import type { Catalog } from "../src/features/billing/api";
@@ -39,11 +39,11 @@ describe("public feature coverage and signup selection", () => {
     }
   });
 
-  test("the Why TravelOS section uses its new anchor and links to implemented workflows", () => {
-    const html = renderToStaticMarkup(<WhyTravelOS />);
-    expect(html).toContain('id="why-travelos"');
+  test("the Why Traos section uses its new anchor and links to implemented workflows", () => {
+    const html = renderToStaticMarkup(<WhyTraos />);
+    expect(html).toContain('id="why-traos"');
     expect(html).not.toContain('id="problem"');
-    expect(html).toContain("WHY TRAVELOS BY DIGOL");
+    expect(html).toContain("WHY TRAOS BY DIGOLTECH");
     expect(html).toContain('href="/features/travel-finance-software"');
     expect(html).toContain('href="/features/travel-team-access-software"');
   });

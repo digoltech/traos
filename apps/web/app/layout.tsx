@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import {
   Manrope,
   Space_Grotesk,
+  Fraunces,
   IBM_Plex_Mono,
   Noto_Sans_Devanagari,
   Noto_Sans_Gujarati,
@@ -15,6 +16,12 @@ const displayFont = Space_Grotesk({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-display",
+});
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  display: "swap",
+  preload: false,
+  variable: "--font-fraunces",
 });
 const mono = IBM_Plex_Mono({
   subsets: ["latin"],
@@ -45,8 +52,8 @@ import { indexingEnabled, siteDescription, siteOrigin } from "../src/lib/seo";
 export const metadata: Metadata = {
   metadataBase: siteOrigin,
   title: {
-    default: "Bus Booking & Agency Management Software | Digol TravelOS",
-    template: "%s | Digol TravelOS",
+    default: "Bus Booking & Travel Agency Software | Traos by DigolTech",
+    template: "%s | Traos by DigolTech",
   },
   description: siteDescription,
   robots: { index: indexingEnabled, follow: true },
@@ -65,7 +72,7 @@ export default async function RootLayout({
   return (
     <html
       lang={locale}
-      className={`${manrope.variable} ${displayFont.variable} ${mono.variable} ${hindi.variable} ${gujarati.variable}`}
+      className={`${manrope.variable} ${displayFont.variable} ${fraunces.variable} ${mono.variable} ${hindi.variable} ${gujarati.variable}`}
     >
       <body>
         <LocaleProvider locale={locale}>

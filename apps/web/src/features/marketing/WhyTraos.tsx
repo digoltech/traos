@@ -35,16 +35,16 @@ const reasons = [
     text: "Manage whole tours with traveller capacity and a timed, multi-day itinerary.",
   },
 ];
-export function WhyTravelOS() {
+export function WhyTraos() {
   return (
     <section
-      className="why-travelos ops-container"
-      id="why-travelos"
-      aria-labelledby="why-travelos-title"
+      className="why-traos ops-container"
+      id="why-traos"
+      aria-labelledby="why-traos-title"
     >
       <div className="ops-section-head" data-reveal>
-        <span className="ops-eyebrow">WHY TRAVELOS BY DIGOL</span>
-        <h2 id="why-travelos-title">
+        <span className="ops-eyebrow">WHY TRAOS BY DIGOLTECH</span>
+        <h2 id="why-traos-title">
           The details connect.
           <br />
           <em>The day moves forward.</em>
@@ -54,10 +54,10 @@ export function WhyTravelOS() {
           to the branch review.
         </p>
       </div>
-      <div className="why-travelos-grid" data-reveal-stagger>
+      <div className="why-traos-grid" data-reveal-stagger>
         {reasons.map((reason) => (
           <Link
-            className="why-travelos-card"
+            className="why-traos-card"
             href={`/features/${reason.slug}`}
             key={reason.slug}
             data-reveal-item
@@ -67,7 +67,7 @@ export function WhyTravelOS() {
             </span>
             <h3>{reason.title}</h3>
             <p>{reason.text}</p>
-            <span className="why-travelos-link">
+            <span className="why-traos-link">
               See the workflow <ArrowRight size={16} aria-hidden="true" />
             </span>
           </Link>

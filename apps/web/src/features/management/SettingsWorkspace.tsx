@@ -5,7 +5,7 @@ import { ValidatedForm } from "../../ui/ValidatedForm";
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Building2, ImageUp, Save } from "lucide-react";
-import type { AgencyBranding } from "@a-one-tours/shared";
+import type { AgencyBranding } from "@traos/shared";
 import {
   getAgencySettings,
   saveAgencySettings,

@@ -5,7 +5,7 @@ import { publicMetadata } from "../../src/lib/seo";
 export const metadata = publicMetadata({
   title: "Bus & Travel Agency Management Software Features",
   description:
-    "Digol TravelOS features for bus operators and travel agencies: route planning, the booking desk, branch and role control, and collections and refunds in one workspace.",
+    "Traos by DigolTech features for bus operators and travel agencies: route planning, the booking desk, branch and role control, and collections and refunds in one workspace.",
   path: "/features",
 });
 export default function FeaturesPage() {

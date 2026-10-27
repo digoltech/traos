@@ -2,7 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { X, ShieldCheck } from "lucide-react";
-import { getCatalog, type Catalog, type Interval } from "../../billing/api";
+import {
+  getCatalogWithFallback,
+  type Catalog,
+  type Interval,
+} from "../../billing/api";
 import { IntervalToggle } from "../../billing/Pricing";
 import { PlanCards } from "../../billing/PlanCards";
 import { RegisterForm } from "./RegisterForm";
@@ -28,7 +32,7 @@ export function RegistrationFlow({
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let active = true;
-    getCatalog()
+    getCatalogWithFallback()
       .then((value) => {
         if (!active) return;
         setCatalog(value);

@@ -41,7 +41,7 @@ export function NotificationQuickView() {
     document.addEventListener("visibilitychange", loadWhenVisible);
     const channel =
       typeof BroadcastChannel !== "undefined"
-        ? new BroadcastChannel("travelos-notifications")
+        ? new BroadcastChannel("Traos-notifications")
         : null;
     if (channel) channel.onmessage = load;
     const worker = (event: MessageEvent) => {

@@ -1,61 +1,82 @@
-# Put the limit zones in the http context (for example /etc/nginx/conf.d/aone-limits.conf).
-limit_req_zone $binary_remote_addr zone=aone_api:10m rate=10r/s;
-limit_req_zone $binary_remote_addr zone=aone_auth:10m rate=2r/s;
-limit_conn_zone $binary_remote_addr zone=aone_conn:10m;
+# Install this whole file in sites-available/traos (included in http).
+# Obtain the certificate using nginx-http.conf.example BEFORE enabling this file.
+limit_req_zone $binary_remote_addr zone=traos_api:10m rate=10r/s;
+limit_req_zone $binary_remote_addr zone=traos_auth:10m rate=2r/s;
+limit_conn_zone $binary_remote_addr zone=traos_conn:10m;
 
-# Put this server block in the sites-enabled configuration after replacing the domain.
 server {
     listen 80;
-    server_name example.com;
-    return 301 https://$host$request_uri;
+    server_name traos.digoltech.com;
+    access_log off;
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+    }
+    location / {
+        return 301 https://traos.digoltech.com$request_uri;
+    }
 }
 
 server {
     listen 443 ssl http2;
-    server_name example.com;
-    ssl_certificate /etc/letsencrypt/live/example.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/example.com/privkey.pem;
+    server_name traos.digoltech.com;
+    ssl_certificate /etc/letsencrypt/live/traos.digoltech.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/traos.digoltech.com/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     client_max_body_size 2m;
-    limit_conn aone_conn 30;
+    limit_conn traos_conn 30;
     limit_req_status 429;
+    # Avoid logging verification tokens and passenger query strings.
+    access_log off;
+    proxy_http_version 1.1;
 
-    # This route is implemented by Next.js, not the Express API.
+    location = /api {
+        return 308 /api/;
+    }
+
+    # This route belongs to Next.js.
     location = /api/india-cities {
-        limit_req zone=aone_api burst=30 nodelay;
+        limit_req zone=traos_api burst=30 nodelay;
         proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Connection "";
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;
     }
 
     location /api/auth/ {
-        limit_req zone=aone_auth burst=10 nodelay;
+        limit_req zone=traos_auth burst=10 nodelay;
         proxy_pass http://127.0.0.1:4000;
+        proxy_set_header Connection "";
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 30s;
     }
 
     location /api/ {
-        limit_req zone=aone_api burst=30 nodelay;
+        limit_req zone=traos_api burst=30 nodelay;
+        # No trailing slash: Express routes already include /api.
         proxy_pass http://127.0.0.1:4000;
+        proxy_set_header Connection "";
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 30s;
     }
 
     location / {
         proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Connection "";
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;
+        proxy_read_timeout 60s;
     }
 }

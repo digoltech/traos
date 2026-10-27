@@ -12,15 +12,13 @@ export function Brand({
     <Link
       href="/"
       className={`digol-brand ${className}`}
-      aria-label="Digol TravelOS home"
+      aria-label="Traos by DigolTech home"
     >
       <Image src="/digol-mark.svg" width={42} height={42} alt="" priority />
       {!compact && (
         <span>
-          <strong>
-            Digol <em>TravelOS</em>
-          </strong>
-          <small>by Digol Tech</small>
+          <strong>Traos</strong>
+          <small>by DigolTech</small>
         </span>
       )}
     </Link>

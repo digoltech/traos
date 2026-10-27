@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
-export const siteName = "Digol TravelOS";
+export const siteName = "Traos by DigolTech";
 export const siteDescription =
-  "Bus booking and travel agency management software for trips, seat reservations, fleet, branch teams, payments, refunds and reports.";
+  "Traos by DigolTech is bus booking and travel agency management software for India. Manage trips, seat reservations, fleet, branches, teams, payment records, refunds and reports in one workspace.";
 
 function configuredOrigin() {
   const value = process.env.NEXT_PUBLIC_SITE_URL?.trim();
@@ -45,6 +45,19 @@ export function publicMetadata({
   return {
     title,
     description,
+    applicationName: siteName,
+    authors: [{ name: "DigolTech", url: "https://digoltech.com" }],
+    creator: "DigolTech",
+    publisher: "DigolTech",
+    keywords: [
+      "bus booking software",
+      "travel agency management software",
+      "bus operator software",
+      "fleet and trip management",
+      "India",
+      "Traos",
+      "DigolTech",
+    ],
     alternates: { canonical: absoluteUrl(path) },
     robots: {
       index: indexingEnabled,
@@ -69,7 +82,7 @@ export function publicMetadata({
           url: absoluteUrl("/opengraph-image"),
           width: 1200,
           height: 630,
-          alt: "Digol TravelOS — bus booking and travel agency management software",
+          alt: "Traos by DigolTech — bus booking and travel agency management software",
         },
       ],
     },
@@ -96,7 +109,8 @@ export const productGraph = {
     {
       "@type": "Organization",
       "@id": absoluteUrl("/#organization"),
-      name: "Digol Tours",
+      name: "DigolTech",
+      alternateName: "Traos by DigolTech",
       url: absoluteUrl("/"),
       logo: absoluteUrl("/digol-mark.svg"),
     },

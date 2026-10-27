@@ -11,10 +11,10 @@ if (!connection)
 const parsed = new URL(connection);
 if (
   !["127.0.0.1", "localhost"].includes(parsed.hostname) ||
-  parsed.pathname !== "/travelos_security"
+  parsed.pathname !== "/Traos_security"
 )
   throw new Error(
-    "Security fixtures require a local database named travelos_security",
+    "Security fixtures require a local database named Traos_security",
   );
 process.env.DATABASE_URL = connection;
 process.env.DOTENV_CONFIG_PATH = ".security-tests-no-env";

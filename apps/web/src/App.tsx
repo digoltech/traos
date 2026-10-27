@@ -63,7 +63,7 @@ import {
   getRoutes,
   getTrips,
 } from "./features/auth/services/api-client";
-import type { AgencyBranding } from "@a-one-tours/shared";
+import type { AgencyBranding } from "@traos/shared";
 import type { AuthUser } from "./features/auth/types";
 
 const navGroups = [
@@ -655,7 +655,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className={cn("tenant-switcher")}>
             <div>
               <strong>
-                {agencyBranding?.name ?? user?.agencyName ?? "Digol Tours"}
+                {agencyBranding?.name ?? user?.agencyName ?? "DigolTech"}
               </strong>
               <span>{t("Organization")}</span>
             </div>
@@ -995,7 +995,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className={cn("content")}>{children}</div>
           <footer className="dashboard-footer">
             <span>
-              © {new Date().getFullYear()} Digol Tours · Digol TravelOS
+              © {new Date().getFullYear()} DigolTech · Traos by DigolTech
             </span>
             <nav aria-label="Support and legal">
               <Link href="/contact">

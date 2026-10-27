@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { canManageTeam, isAgencyOwner } from "@a-one-tours/shared/team-access";
+import { canManageTeam, isAgencyOwner } from "@traos/shared/team-access";
 import { prisma } from "../config/prisma.js";
 import type { AuthContext } from "../types/auth.js";
 

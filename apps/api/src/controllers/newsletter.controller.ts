@@ -42,11 +42,11 @@ export async function subscribe(request: Request, response: Response) {
     const link = `${environment.WEB_URL}/newsletter/confirm?token=${encodeURIComponent(token)}`;
     await sendEmail({
       to: email,
-      subject: "Confirm your Digol TravelOS updates",
+      subject: "Confirm your Traos by DigolTech updates",
       text: `Confirm your newsletter subscription: ${link}\n\nIf you did not sign up, ignore this message.`,
       html: emailLayout(
         "Travel operations, made clearer",
-        `<p>Confirm your email to receive Digol TravelOS product updates and practical tips for your travel business.</p>${emailButton("Confirm subscription", link)}`,
+        `<p>Confirm your email to receive Traos by DigolTech product updates and practical tips for your travel business.</p>${emailButton("Confirm subscription", link)}`,
         {
           eyebrow: "STAY IN THE LOOP",
           footer:
@@ -96,14 +96,14 @@ export async function confirm(request: Request, response: Response) {
   if (!record.confirmedAt)
     void sendEmail({
       to: record.email,
-      subject: "You’re subscribed to Digol TravelOS",
+      subject: "You’re subscribed to Traos by DigolTech",
       text: `You’re subscribed. To unsubscribe at any time: ${unsubscribeUrl}`,
       html: emailLayout(
         "Welcome aboard",
-        `<p>Your subscription to Digol TravelOS updates is confirmed. Look out for product news and useful tips for smoother travel operations.</p><p>Thank you for joining us.</p>`,
+        `<p>Your subscription to Traos by DigolTech updates is confirmed. Look out for product news and useful tips for smoother travel operations.</p><p>Thank you for joining us.</p>`,
         {
           eyebrow: "SUBSCRIPTION CONFIRMED",
-          footer: `You subscribed to Digol TravelOS updates. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#c62828">Unsubscribe at any time</a>.`,
+          footer: `You subscribed to Traos by DigolTech updates. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#c62828">Unsubscribe at any time</a>.`,
         },
       ),
     }).catch((error) =>

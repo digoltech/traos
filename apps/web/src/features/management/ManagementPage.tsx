@@ -9,7 +9,7 @@ import { PageHeader } from "../../ui/PageHeader";
 import { SectionHeader } from "../../ui/SectionHeader";
 import { Translate } from "../../i18n/Translate";
 import { useAuth } from "../auth/components/AuthProvider";
-import { isAgencyOwner, canManageTeam } from "@a-one-tours/shared/team-access";
+import { isAgencyOwner, canManageTeam } from "@traos/shared/team-access";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import {
   getAgencies,

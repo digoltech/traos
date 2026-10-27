@@ -6,7 +6,7 @@ import {
   renderTicketMarkup,
   ticketFormats,
   type TicketFormat,
-} from "@a-one-tours/shared/ticket";
+} from "@traos/shared/ticket";
 import type { BookingRecord } from "../auth/services/api-client";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { useFormattingLocale } from "../../i18n/format-client";

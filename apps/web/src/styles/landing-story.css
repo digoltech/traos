@@ -1464,6 +1464,12 @@
 .ops-faq .ops-text-link {
   margin-top: 24px;
 }
+.ops-faq-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 24px;
+}
 .ops-faq-list details {
   border-bottom: 1px solid #ded6c9;
 }
@@ -1585,6 +1591,9 @@
   color: #8f1f21;
   border-color: #fff8ea;
 }
+.ops-cta .ops-button-cream::before {
+  background: #f2d9bd;
+}
 .ops-cta .ops-button-cream:hover,
 .ops-cta .ops-button-cream:focus-visible {
   transform: translateY(-2px);
@@ -1692,8 +1701,11 @@
 .ops-footer-pass:after {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(60% 120% at 92% 50%, #bd302e4d 0%, transparent 62%);
+  background: radial-gradient(
+    60% 120% at 92% 50%,
+    #bd302e4d 0%,
+    transparent 62%
+  );
   content: "";
   pointer-events: none;
 }

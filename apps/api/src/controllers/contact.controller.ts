@@ -31,7 +31,7 @@ export async function sendContactInquiry(request: Request, response: Response) {
   if (environment.CONTACT_EMAIL) {
     void sendEmail({
       to: environment.CONTACT_EMAIL,
-      subject: `Digol TravelOS contact: ${subject}`,
+      subject: `Traos by DigolTech contact: ${subject}`,
       text: `New contact inquiry ${inquiry.id}\nFrom: ${name} <${email}>\nSubject: ${subject}\n\n${message}`,
       html: emailLayout(
         "New contact inquiry",
@@ -39,7 +39,7 @@ export async function sendContactInquiry(request: Request, response: Response) {
         {
           eyebrow: "WEBSITE CONTACT",
           footer:
-            "This message was submitted through the Digol TravelOS contact form. Reply directly to the sender’s email address.",
+            "This message was submitted through the Traos by DigolTech contact form. Reply directly to the sender’s email address.",
         },
       ),
     }).catch((error) => console.error("Contact notification failed", error));

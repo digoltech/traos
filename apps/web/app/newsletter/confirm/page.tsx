@@ -40,7 +40,7 @@ export default function ConfirmNewsletterPage() {
         <p>
           {t(
             status === "success"
-              ? "Thanks for joining. Watch your inbox for Digol TravelOS updates."
+              ? "Thanks for joining. Watch your inbox for Traos by DigolTech updates."
               : status === "error"
                 ? "The link may be invalid. You can subscribe again from the home page."
                 : "One moment while we confirm your email.",

@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "a-one-tours-saas",
+      "name": "traos",
       "dependencies": {
         "@prisma/adapter-pg": "^7.10.1",
         "@prisma/client": "^7.10.1",
@@ -16,10 +16,10 @@
       },
     },
     "apps/api": {
-      "name": "@a-one-tours/api",
+      "name": "@traos/api",
       "version": "0.1.0",
       "dependencies": {
-        "@a-one-tours/shared": "workspace:*",
+        "@traos/shared": "workspace:*",
         "@prisma/client": "^7.0.0",
         "cors": "^2.8.5",
         "dotenv": "^16.6.1",
@@ -51,7 +51,7 @@
       "name": "web",
       "version": "0.0.0",
       "dependencies": {
-        "@a-one-tours/shared": "workspace:*",
+        "@traos/shared": "workspace:*",
         "@react-three/drei": "^10.7.9",
         "@react-three/fiber": "^9.8.2",
         "class-variance-authority": "^0.7.1",
@@ -82,7 +82,7 @@
       },
     },
     "packages/shared": {
-      "name": "@a-one-tours/shared",
+      "name": "@traos/shared",
       "version": "0.1.0",
     },
   },
@@ -90,9 +90,9 @@
     "source-map-js": "^1.2.2",
   },
   "packages": {
-    "@a-one-tours/api": ["@a-one-tours/api@workspace:apps/api"],
+    "@traos/api": ["@traos/api@workspace:apps/api"],
 
-    "@a-one-tours/shared": ["@a-one-tours/shared@workspace:packages/shared"],
+    "@traos/shared": ["@traos/shared@workspace:packages/shared"],
 
     "@babel/code-frame": ["@babel/code-frame@7.29.7", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.29.7", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw=="],
 

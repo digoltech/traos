@@ -70,7 +70,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
             <h1>{t("Every journey starts with a better plan.")}</h1>
             <p>
               {t(
-                "Keep your routes, seats, team, and bookings moving together with Digol TravelOS.",
+                "Keep your routes, seats, team, and bookings moving together with Traos by DigolTech.",
               )}
             </p>
             <div className={cn("auth-visual-proof")}>
@@ -97,7 +97,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
       </main>
 
       <footer className={cn("auth-footer")}>
-        <span>© {new Date().getFullYear()} Digol Tours</span>
+        <span>© {new Date().getFullYear()} DigolTech</span>
         <nav aria-label={t("Legal and support")}>
           <Link href="/privacy-policy">{t("Privacy Policy")}</Link>
           <Link href="/terms-and-conditions">{t("Terms")}</Link>

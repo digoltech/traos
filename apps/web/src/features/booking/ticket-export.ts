@@ -3,7 +3,7 @@ import {
   ticketFormats,
   type TicketDocument,
   type TicketFormat,
-} from "@a-one-tours/shared/ticket";
+} from "@traos/shared/ticket";
 const pxPerMm = 96 / 25.4;
 async function prepare(
   ticket: TicketDocument,

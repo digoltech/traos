@@ -3,7 +3,7 @@ import { SortableTable } from "../../ui/SortableTable";
 
 import { PlanAdministration } from "../billing/PlanAdministration";
 import { useEffect, useState } from "react";
-import type { SubscriptionContract } from "@a-one-tours/shared";
+import type { SubscriptionContract } from "@traos/shared";
 import { CreditCard, FilePlus2 } from "lucide-react";
 import { Button } from "../../ui/Button";
 import { useConfirmation } from "../../ui/ConfirmationModal";

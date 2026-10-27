@@ -30,7 +30,7 @@ export function BranchCTA() {
         <span className="branch-cta-tile tile-routes">ROUTES</span>
         <span className="branch-cta-tile tile-bookings">BOOKINGS</span>
         <div className="branch-cta-core">
-          Travel<span>OS</span>
+          Traos
         </div>
         <span className="branch-cta-tile tile-branches">BRANCHES</span>
         <span className="branch-cta-tile tile-finance">FINANCE</span>

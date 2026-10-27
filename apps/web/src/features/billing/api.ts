@@ -1,3 +1,5 @@
+import { signupPlanOffers } from "@traos/shared";
+
 export type Interval = "monthly" | "yearly";
 export type Plan = {
   id: string;
@@ -83,6 +85,31 @@ export async function billingRequest<T>(
   return result.data as T;
 }
 export const getCatalog = () => billingRequest<Catalog>("/billing/plans");
+export const signupFallbackCatalog: Catalog = {
+  configured: false,
+  plans: signupPlanOffers.map((offer, sortOrder) => ({
+    id: `signup-${offer.slug}`,
+    slug: offer.slug,
+    name: offer.name,
+    description: offer.features[0],
+    sortOrder,
+    enabled: true,
+    prices: (["monthly", "yearly"] as const).map((interval) => ({
+      id: `signup-${offer.slug}-${interval}`,
+      interval,
+      amountPaise:
+        interval === "monthly" ? offer.monthlyPaise : offer.yearlyPaise,
+    })),
+  })),
+};
+export async function getCatalogWithFallback(): Promise<Catalog> {
+  try {
+    const catalog = await getCatalog();
+    return catalog.plans.length > 0 ? catalog : signupFallbackCatalog;
+  } catch {
+    return signupFallbackCatalog;
+  }
+}
 const moneyFormatter = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
@@ -134,7 +161,7 @@ export async function authorizeCheckout(checkout: Checkout) {
     const instance = new window.Razorpay({
       key: checkout.keyId,
       subscription_id: checkout.subscriptionId,
-      name: "Digol TravelOS",
+      name: "Traos by DigolTech",
       description: `${checkout.planName} · ${checkout.interval}`,
       prefill: { name: checkout.name, email: checkout.email },
       theme: { color: "#c62828" },

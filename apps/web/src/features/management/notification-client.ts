@@ -1,7 +1,7 @@
 export type PushConfig = {
   configured: boolean;
   publicKey: string | null;
-  categories: import("@a-one-tours/shared").NotificationCategory[];
+  categories: import("@traos/shared").NotificationCategory[];
   subscriptions: { endpoint: string }[];
 };
 export async function pushRequest<T>(
@@ -54,7 +54,7 @@ export function applicationServerKey(value: string) {
 export function announceNotificationsChanged() {
   window.dispatchEvent(new Event("notifications-changed"));
   try {
-    const channel = new BroadcastChannel("travelos-notifications");
+    const channel = new BroadcastChannel("Traos-notifications");
     channel.postMessage("changed");
     channel.close();
   } catch {

@@ -177,7 +177,7 @@ export default function OnboardingPage() {
           <p>
             {t(
               phase === "celebrate"
-                ? "Your Digol TravelOS dashboard is ready. Let’s take a look."
+                ? "Your Traos by DigolTech dashboard is ready. Let’s take a look."
                 : "We’re putting the final pieces in place.",
             )}
           </p>

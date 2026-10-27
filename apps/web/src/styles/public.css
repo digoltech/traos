@@ -337,6 +337,43 @@
   color: #23764d;
   font-size: 12px;
 }
+.faq-full-section.ops-faq {
+  display: block;
+  padding: 8px 0 48px;
+}
+.faq-full-heading {
+  margin-bottom: 18px;
+}
+.faq-full-heading h2,
+.faq-contact-heading h2 {
+  margin: 0 0 12px;
+  color: #241c17;
+  font:
+    700 clamp(26px, 3vw, 36px) var(--font-display),
+    sans-serif;
+  letter-spacing: -0.035em;
+}
+.faq-contact-section {
+  padding-top: 42px;
+  border-top: 1px solid #e7e7df;
+}
+.faq-contact-heading {
+  margin-bottom: 30px;
+}
+.faq-contact-heading > span {
+  display: block;
+  margin-bottom: 12px;
+  color: #ae282e;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+.faq-contact-heading p {
+  margin: 0;
+  color: #6b6157;
+  font-size: 14px;
+  line-height: 1.7;
+}
 .simple-result {
   display: grid;
   justify-items: center;

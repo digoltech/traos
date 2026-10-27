@@ -53,7 +53,7 @@ export const translations = {
     hi: "हर यात्रा के पीछे खड़े लोगों के लिए बनाया गया।",
     gu: "દરેક પ્રવાસ પાછળ ઊભા થયેલા લોકો માટે બનાવેલું.",
   },
-  "The operating system for bus operators and travel agencies. Built by Digol Tech for the teams behind every departure.": {
+  "The operating system for bus operators and travel agencies. Built by DigolTech for the teams behind every departure.": {
     hi: "बस ऑपरेटरों और ट्रैवल एजेंसियों के लिए ऑपरेटिंग सिस्टम। हर यात्रा के पीछे खड़ी टीमों के लिए डिगोल टेक द्वारा निर्मित।",
     gu: "બસ ઓપરેટરો અને ટ્રાવેલ એજન્સીઓ માટે ઓપરેટિંગ સિસ્ટમ. દરેક પ્રવાસ પાછળ ઊભી ટીમો માટે ડિગોલ ટેક દ્વારા બનાવેલું.",
   },
@@ -406,14 +406,14 @@ export const translations = {
     gu: "આ સત્ર માટે પસંદગી લાગુ કરી. બ્રાઉઝર સંગ્રહ ઉપલબ્ધ નથી.",
   },
   Language: { hi: "भाषा", gu: "ભાષા" },
-  "Digol TravelOS home": { hi: "Digol TravelOS होम", gu: "Digol TravelOS હોમ" },
+  "Traos by DigolTech home": { hi: "Traos by DigolTech होम", gu: "Traos by DigolTech હોમ" },
   "Main navigation": { hi: "मुख्य नेविगेशन", gu: "મુખ્ય નેવિગેશન" },
   "Account navigation": { hi: "खाता नेविगेशन", gu: "ખાતા નેવિગેશન" },
   "Page navigation": { hi: "पृष्ठ नेविगेशन", gu: "પૃષ્ઠ નેવિગેશન" },
-  "Keep your routes, seats, team, and bookings moving together with Digol TravelOS.":
+  "Keep your routes, seats, team, and bookings moving together with Traos by DigolTech.":
     {
-      hi: "Digol TravelOS के साथ अपने मार्ग, सीटें, टीम और बुकिंग एक साथ सँभालें।",
-      gu: "Digol TravelOS સાથે તમારા રૂટ, બેઠકો, ટીમ અને બુકિંગને એકસાથે સંચાલિત કરો.",
+      hi: "Traos by DigolTech के साथ अपने मार्ग, सीटें, टीम और बुकिंग एक साथ सँभालें।",
+      gu: "Traos by DigolTech સાથે તમારા રૂટ, બેઠકો, ટીમ અને બુકિંગને એકસાથે સંચાલિત કરો.",
     },
   Explore: { hi: "देखें", gu: "જુઓ" },
   Information: { hi: "जानकारी", gu: "માહિતી" },
@@ -429,10 +429,10 @@ export const translations = {
   "One clear view.": { hi: "एक स्पष्ट नज़रिया।", gu: "એક સ્પષ્ટ દૃશ્ય." },
   "Less chasing.": { hi: "कम भागदौड़।", gu: "ઓછી દોડધામ." },
   "More moving.": { hi: "ज़्यादा प्रगति।", gu: "વધુ પ્રગતિ." },
-  "More clarity for every route, booking, and decision. Built by Digol Tech for travel teams on the move.":
+  "More clarity for every route, booking, and decision. Built by DigolTech for travel teams on the move.":
     {
-      hi: "हर मार्ग, बुकिंग और निर्णय में अधिक स्पष्टता। Digol Tours ने यात्रा टीमों के लिए बनाया है।",
-      gu: "દરેક રૂટ, બુકિંગ અને નિર્ણયમાં વધુ સ્પષ્ટતા. Digol Tours દ્વારા ટ્રાવેલ ટીમો માટે બનાવેલું.",
+      hi: "हर मार्ग, बुकिंग और निर्णय में अधिक स्पष्टता। DigolTech ने यात्रा टीमों के लिए बनाया है।",
+      gu: "દરેક રૂટ, બુકિંગ અને નિર્ણયમાં વધુ સ્પષ્ટતા. DigolTech દ્વારા ટ્રાવેલ ટીમો માટે બનાવેલું.",
     },
   "Product updates and useful travel operations ideas. Sent only when you opt in.":
     {
@@ -468,9 +468,9 @@ export const translations = {
     hi: "यह लिंक उपलब्ध नहीं है।",
     gu: "આ લિંક ઉપલબ્ધ નથી.",
   },
-  "Thanks for joining. Watch your inbox for Digol TravelOS updates.": {
-    hi: "जुड़ने के लिए धन्यवाद। Digol TravelOS की खबरों के लिए अपना इनबॉक्स देखें।",
-    gu: "જોડાવા બદલ આભાર. Digol TravelOSના સમાચાર માટે તમારું ઇનબૉક્સ તપાસો.",
+  "Thanks for joining. Watch your inbox for Traos by DigolTech updates.": {
+    hi: "जुड़ने के लिए धन्यवाद। Traos by DigolTech की खबरों के लिए अपना इनबॉक्स देखें।",
+    gu: "જોડાવા બદલ આભાર. Traos by DigolTechના સમાચાર માટે તમારું ઇનબૉક્સ તપાસો.",
   },
   "The link may be invalid. You can subscribe again from the home page.": {
     hi: "लिंक अमान्य हो सकता है। आप होम पेज से फिर सदस्यता ले सकते हैं।",
@@ -684,9 +684,9 @@ export const translations = {
   "Need help?": { hi: "मदद चाहिए?", gu: "મદદ જોઈએ છે?" },
   "Forgot password?": { hi: "पासवर्ड भूल गए?", gu: "પાસવર્ડ ભૂલી ગયા?" },
   "WELCOME BACK": { hi: "वापसी पर स्वागत है", gu: "પાછા આવવા બદલ સ્વાગત છે" },
-  "Sign in to Digol TravelOS": {
-    hi: "Digol TravelOS में साइन इन करें",
-    gu: "Digol TravelOSમાં સાઇન ઇન કરો",
+  "Sign in to Traos by DigolTech": {
+    hi: "Traos by DigolTech में साइन इन करें",
+    gu: "Traos by DigolTechમાં સાઇન ઇન કરો",
   },
   "Pick up where your team left off.": {
     hi: "अपनी टीम का काम वहीं से आगे बढ़ाएँ।",
@@ -1112,10 +1112,10 @@ export const translations = {
   Guides: { hi: "मार्गदर्शिकाएँ", gu: "માર્ગદર્શિકાઓ" },
   "Bus booking": { hi: "बस बुकिंग", gu: "બસ બુકિંગ" },
   "software.": { hi: "सॉफ़्टवेयर।", gu: "સોફ્ટવેર." },
-  "Digol TravelOS is bus booking and travel agency management software for trip schedules, seat reservations, fleet, branch teams and financial records.":
+  "Traos by DigolTech is bus booking and travel agency management software for trip schedules, seat reservations, fleet, branch teams and financial records.":
     {
-      hi: "Digol TravelOS बस बुकिंग और यात्रा एजेंसी प्रबंधन का सॉफ़्टवेयर है, जिसमें यात्रा समय-सारणी, सीट आरक्षण, वाहन, शाखा की टीम और वित्तीय रिकॉर्ड शामिल हैं।",
-      gu: "Digol TravelOS બસ બુકિંગ અને ટ્રાવેલ એજન્સી સંચાલનનું સોફ્ટવેર છે, જેમાં ટ્રિપ સમયપત્રક, સીટ આરક્ષણ, વાહનો, શાખાની ટીમ અને નાણાકીય રેકોર્ડ સામેલ છે.",
+      hi: "Traos by DigolTech बस बुकिंग और यात्रा एजेंसी प्रबंधन का सॉफ़्टवेयर है, जिसमें यात्रा समय-सारणी, सीट आरक्षण, वाहन, शाखा की टीम और वित्तीय रिकॉर्ड शामिल हैं।",
+      gu: "Traos by DigolTech બસ બુકિંગ અને ટ્રાવેલ એજન્સી સંચાલનનું સોફ્ટવેર છે, જેમાં ટ્રિપ સમયપત્રક, સીટ આરક્ષણ, વાહનો, શાખાની ટીમ અને નાણાકીય રેકોર્ડ સામેલ છે.",
     },
   "Give agency owners, branch admins and employees their own operational view, with data scoped to their work.":
     {

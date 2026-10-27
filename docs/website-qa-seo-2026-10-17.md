@@ -25,7 +25,7 @@ These are editorial targets, not measured volume, keyword difficulty or current 
 | `/features/bus-fleet-management-software`     | Bus fleet and trip management software; bus seat layout software                | Vehicle, operator, driver, route and seat-layout records; no GPS claim    |
 | `/guides/bus-booking-workflow`                | How an agency handles trip, seat, passenger and payment steps                   | Informational process guide that links to the booking feature             |
 | `/guides/branch-team-permissions`             | How travel agencies assign branch responsibilities                              | Informational access guide that links to agency management                |
-| `/pricing`                                    | Digol TravelOS plan availability                                                | Avoid a published-price claim while the catalog is empty                  |
+| `/pricing`                                    | Traos by DigolTech plan availability                                                | Avoid a published-price claim while the catalog is empty                  |
 
 Search-result review showed strong competition for broad India software terms. [BOS](https://bos.center/bus-booking-api-india) and [QwikBus](https://qwikbus.in/) emphasize OTA/operator distribution, while [TraviDesk](https://www.travidesk.com/) and [MoonTrip](https://moontrip.app/) address broader agency management. Digol's current, supportable distinction is its own branch-operated booking, fleet and finance workflow. These observations guided the India-specific wording added to the existing feature pages; they do not establish any keyword position.
 

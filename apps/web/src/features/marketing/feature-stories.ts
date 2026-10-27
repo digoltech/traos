@@ -31,7 +31,7 @@ export const featureStories: FeatureStory[] = [
       "Cancellation and refund records",
     ],
     limits:
-      "Staff record collections after checking funds through their own payment process. TravelOS does not charge a passenger’s card or transfer a refund.",
+      "Staff record collections after checking funds through their own payment process. Traos does not charge a passenger’s card or transfer a refund.",
     example: {
       title: "Two seats on a Surat–Ahmedabad departure",
       steps: [

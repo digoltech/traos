@@ -11,7 +11,7 @@ import { sendError } from "../utils/api-response.js";
 import {
   standardRoleNames,
   standardRoleDescriptions,
-} from "@a-one-tours/shared/team-access";
+} from "@traos/shared/team-access";
 import {
   createSession,
   findUserByEmail,

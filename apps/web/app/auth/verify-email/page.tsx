@@ -138,7 +138,7 @@ export default function VerifyEmailPage() {
               <p>
                 <Translate
                   text={
-                    "Look for an email from Digol TravelOS. The link is valid for 24 hours."
+                    "Look for an email from Traos by DigolTech. The link is valid for 24 hours."
                   }
                 />
               </p>
@@ -164,7 +164,7 @@ export default function VerifyEmailPage() {
               <p>
                 {emailChanged
                   ? "Your updated email address is verified. Use your new address when you sign in."
-                  : "Thank you for confirming your email address. You can now sign in to your Digol TravelOS account."}
+                  : "Thank you for confirming your email address. You can now sign in to your Traos by DigolTech account."}
               </p>
               <div className="email-confirmed-next">
                 <MailCheck size={20} aria-hidden="true" />

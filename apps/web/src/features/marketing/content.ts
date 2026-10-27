@@ -22,7 +22,7 @@ const coreFeaturePages: MarketingPage[] = [
       "One counter flow for trip search, seat holds, passenger details, PNR lookup and payment records — scoped to the branch doing the work.",
     heading: "Bus booking software for your branch teams",
     definition:
-      "Your counter should never need three places to confirm a seat. Digol TravelOS puts trip search, seat holds, passenger details, PNR and payment records in one guided flow that every branch runs the same way.",
+      "Your counter should never need three places to confirm a seat. Traos by DigolTech puts trip search, seat holds, passenger details, PNR and payment records in one guided flow that every branch runs the same way.",
     audience:
       "For travel agencies and bus operators in India that sell scheduled trips through their own staff and need a consistent process at every booking desk.",
     sections: [
@@ -83,7 +83,7 @@ const coreFeaturePages: MarketingPage[] = [
           "Yes. Staff can search ticket history using the customer email or phone number, in addition to the PNR. Results remain limited by the user’s agency and branch access.",
       },
       {
-        question: "Does Digol TravelOS collect online payments?",
+        question: "Does Traos by DigolTech collect online payments?",
         answer:
           "The current booking workflow supports manual payment recording. It does not provide an integrated online payment gateway. Record a payment only after verifying it through your actual collection process.",
       },
@@ -115,7 +115,7 @@ const coreFeaturePages: MarketingPage[] = [
       "Run several branches from one place: shared routes, local teams, branch-scoped access and agency-wide reporting.",
     heading: "Travel agency management software for connected branches",
     definition:
-      "Multi-branch agencies run on one shared definition of the business. Digol TravelOS gives the owner agency-wide control while every branch keeps its own team, records and daily workflow.",
+      "Multi-branch agencies run on one shared definition of the business. Traos by DigolTech gives the owner agency-wide control while every branch keeps its own team, records and daily workflow.",
     audience:
       "For a travel agency in India growing from one booking desk into several branches, with a need to keep responsibilities and operational records clear.",
     sections: [
@@ -208,7 +208,7 @@ const coreFeaturePages: MarketingPage[] = [
       "Keep buses, seat layouts, operators, drivers, routes and scheduled departures in records the booking desk can actually use.",
     heading: "Bus fleet management software for trip planning",
     definition:
-      "A departure is only sellable when the vehicle, seat map, driver and route behind it are correct. Digol TravelOS links fleet records to scheduled trips so your team always sells against the right bus.",
+      "A departure is only sellable when the vehicle, seat map, driver and route behind it are correct. Traos by DigolTech links fleet records to scheduled trips so your team always sells against the right bus.",
     audience:
       "For agencies and operators that need their fleet records and booking workspace to agree on the bus assigned to a departure.",
     sections: [
@@ -267,7 +267,7 @@ const coreFeaturePages: MarketingPage[] = [
       {
         question: "Does the fleet software provide live GPS tracking?",
         answer:
-          "No. The current Digol TravelOS fleet workspace organizes vehicle, operator, driver, seat-layout and trip records. Live GPS or telematics tracking is not part of the functionality described here.",
+          "No. The current Traos by DigolTech fleet workspace organizes vehicle, operator, driver, seat-layout and trip records. Live GPS or telematics tracking is not part of the functionality described here.",
       },
       {
         question: "Can I create a seat layout for a bus?",
@@ -404,10 +404,10 @@ export const guidePages: MarketingPage[] = [
     slug: "branch-team-permissions",
     title: "Agency Owner, Branch Admin and Employee Permissions Guide",
     description:
-      "Who manages branches, staff, bookings and money in TravelOS — including owner-only actions and branch-scoped employee access.",
+      "Who manages branches, staff, bookings and money in Traos — including owner-only actions and branch-scoped employee access.",
     heading: "How agency and branch team permissions work",
     definition:
-      "Clear access is what makes a multi-branch agency safe to grow. Digol TravelOS uses three standard roles — Agency owner, Branch admin and Employee — so authority for branches, staff and money always sits with the right person.",
+      "Clear access is what makes a multi-branch agency safe to grow. Traos by DigolTech uses three standard roles — Agency owner, Branch admin and Employee — so authority for branches, staff and money always sits with the right person.",
     audience:
       "A product-authored reference for agency owners assigning responsibilities and branch admins onboarding employees.",
     sections: [

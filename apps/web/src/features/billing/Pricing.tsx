@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { getCatalog, type Catalog, type Interval } from "./api";
+import { getCatalogWithFallback, type Catalog, type Interval } from "./api";
 import "../../styles/billing.css";
 import { PlanCards } from "./PlanCards";
 
@@ -27,12 +27,12 @@ export function IntervalToggle({
     </div>
   );
 }
-export function Pricing() {
+export function Pricing({ embedded = false }: { embedded?: boolean }) {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [interval, setInterval] = useState<Interval>("monthly");
   useEffect(() => {
     let active = true;
-    getCatalog()
+    getCatalogWithFallback()
       .then((data) => {
         if (active) setCatalog(data);
       })
@@ -43,12 +43,18 @@ export function Pricing() {
       active = false;
     };
   }, []);
-  return (
-    <main className="billing-public">
+  const pricingContent = (
+    <>
       <section className="billing-intro" data-intro-root>
-        <h1 data-intro="line">
-          <span>Plans that grow with your operation.</span>
-        </h1>
+        {embedded ? (
+          <h2 data-intro="line">
+            <span>Plans that grow with your operation.</span>
+          </h2>
+        ) : (
+          <h1 data-intro="line">
+            <span>Plans that grow with your operation.</span>
+          </h1>
+        )}
         <p>
           1 month free. Cancel anytime. Choose monthly or yearly billing;
           subscription charges begin after your introductory free month.
@@ -65,6 +71,17 @@ export function Pricing() {
         <h2>Contact sales</h2>
         <Link href="/contact">Book a demo</Link>
       </section>
-    </main>
+    </>
   );
+  if (embedded) {
+    return (
+      <section
+        className="billing-public billing-home ops-container"
+        aria-label="Pricing plans"
+      >
+        {pricingContent}
+      </section>
+    );
+  }
+  return <main className="billing-public">{pricingContent}</main>;
 }

@@ -5,7 +5,7 @@ import { publicMetadata } from "../../src/lib/seo";
 export const metadata = publicMetadata({
   title: "Guides for Bus & Travel Agency Operations",
   description:
-    "Practical Digol TravelOS guides for the bus booking workflow, agency roles, branch permissions and day-end reporting.",
+    "Practical Traos by DigolTech guides for the bus booking workflow, agency roles, branch permissions and day-end reporting.",
   path: "/guides",
 });
 export default function GuidesPage() {

@@ -7,7 +7,7 @@ import {
 } from "./auth.service.js";
 import { sendEmailChangeConfirmation } from "./email.service.js";
 import { environment } from "../config/env.js";
-import { standardRoleNames } from "@a-one-tours/shared/team-access";
+import { standardRoleNames } from "@traos/shared/team-access";
 
 function fail(statusCode: number, code: string, message: string): never {
   throw Object.assign(new Error(message), { statusCode, code });

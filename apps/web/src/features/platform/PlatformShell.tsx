@@ -105,7 +105,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
           <ShieldCheck size={17} />
           <span>
             <strong>Super admin</strong>
-            <small>Digol TravelOS administration</small>
+            <small>Traos by DigolTech administration</small>
           </span>
         </div>
         <nav aria-label="Platform navigation">

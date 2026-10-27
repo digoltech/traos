@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
 import type { AuthContext } from "../types/auth.js";
 import { isBranchScoped } from "../middleware/tenant-policy.js";
-import { standardRoleNames } from "@a-one-tours/shared/team-access";
+import { standardRoleNames } from "@traos/shared/team-access";
 import {
   assertTeamManager,
   assertActiveBranch,

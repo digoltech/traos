@@ -153,7 +153,7 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
       {!embedded && (
         <nav className="billing-public-nav">
           <Link className="billing-wordmark" href="/">
-            Digol <span>TravelOS</span>
+            Traos <span>by DigolTech</span>
           </Link>
           <button
             className="billing-secondary"

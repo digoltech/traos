@@ -57,7 +57,7 @@ export function SettingsHero({
         </span>
         <span>
           <Building2 size={15} aria-hidden="true" />
-          {user?.agencyName || "Digol TravelOS"}
+          {user?.agencyName || "Traos by DigolTech"}
         </span>
         <span>
           <ShieldCheck size={15} aria-hidden="true" />

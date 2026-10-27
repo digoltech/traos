@@ -1,4 +1,4 @@
-# Digol TravelOS: search and answer visibility
+# Traos by DigolTech: search and answer visibility
 
 Implemented and reviewed October 9, 2026.
 

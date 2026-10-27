@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { signupPlanOffers } from "@a-one-tours/shared";
+import { signupPlanOffers } from "@traos/shared";
 import type { BillingAttempt, Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
 import { environment } from "../config/env.js";
@@ -858,7 +858,7 @@ export async function cancelBilling(context: AuthContext, pendingOnly = false) {
         agencyId,
         `cancel:${current.id}`,
         "Your subscription renewal is canceled",
-        `Automatic renewal has been canceled. Your workspace remains available until ${cancelAt.toISOString()}. Thank you for trying Digol TravelOS.`,
+        `Automatic renewal has been canceled. Your workspace remains available until ${cancelAt.toISOString()}. Thank you for trying Traos by DigolTech.`,
       );
     }
   });

@@ -16,7 +16,6 @@ import {
   ArrowRight,
   ArrowLeft,
   Receipt,
-  FileText,
   Upload,
   Plus,
   Minus,
@@ -247,8 +246,6 @@ export function TourBookingFlow({
     : selected.availableSeats;
   const totalCapacity =
     availability?.trip.capacity ?? selected.capacity ?? null;
-  const maxBookingAllowed =
-    availablePlaces != null ? Math.max(1, availablePlaces) : 50;
 
   const canPay =
     user?.role === "SUPER_ADMIN" ||

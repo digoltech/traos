@@ -10,7 +10,7 @@ import type { Subscription } from "@prisma/client";
 import {
   standardRoleNames,
   standardRolePermissions,
-} from "@a-one-tours/shared/team-access";
+} from "@traos/shared/team-access";
 import {
   assertAssignableRole,
   assertActiveBranch,
@@ -145,7 +145,7 @@ export async function createSession(
     realm: adminMfa ? "ADMIN" : "CUSTOMER",
   })
     .setProtectedHeader({ alg: "HS256" })
-    .setAudience(adminMfa ? "travelos-admin" : "travelos-customer")
+    .setAudience(adminMfa ? "Traos-admin" : "Traos-customer")
     .setSubject(user.userId)
     .setJti(sessionId)
     .setIssuedAt()
@@ -159,7 +159,7 @@ export async function verifySession(
 ) {
   const { payload } = await jwtVerify(token, secret, {
     algorithms: ["HS256"],
-    ...(realm === "ADMIN" ? { audience: "travelos-admin" } : {}),
+    ...(realm === "ADMIN" ? { audience: "Traos-admin" } : {}),
   });
   if (
     payload.type !== "session" ||

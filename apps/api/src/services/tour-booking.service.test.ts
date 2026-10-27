@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 import {
   createTicketDocument,
   renderTicketMarkup,
-} from "@a-one-tours/shared/ticket";
+} from "@traos/shared/ticket";
 
 type Hold = {
   tripId: string;

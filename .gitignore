@@ -10,3 +10,6 @@ dist/
 .claude
 .windsurf
 .next-*/
+*.log
+.playwright-cli/
+dogfood-output/

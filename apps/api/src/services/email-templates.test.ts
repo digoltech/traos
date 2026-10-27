@@ -5,7 +5,7 @@ import {
   renderTicketPrintDocument,
   ticketDate,
   type TicketSource,
-} from "@a-one-tours/shared/ticket";
+} from "@traos/shared/ticket";
 import {
   buildBookingEmail,
   emailButton,

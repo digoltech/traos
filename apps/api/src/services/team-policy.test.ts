@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import {
   standardRolePermissions,
   standardRoleNames,
-} from "@a-one-tours/shared/team-access";
+} from "@traos/shared/team-access";
 import {
   canAccessTenant,
   isBranchScoped,

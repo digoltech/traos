@@ -9,7 +9,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Save } from "lucide-react";
-import type { FinanceMethod } from "@a-one-tours/shared";
+import type { FinanceMethod } from "@traos/shared";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
   getBookingByPnr,

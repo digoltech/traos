@@ -1626,3 +1626,86 @@
     transform: none;
   }
 }
+
+.public-site-shell :is(.ops-container, .billing-home) {
+  width: min(1320px, calc(100% - var(--ops-gutter) * 2));
+  max-width: none;
+  margin-inline: auto;
+}
+.public-site-shell .billing-home {
+  padding-inline: var(--ops-section-inset);
+}
+.public-site-shell.is-landing {
+  --font-display: var(--font-fraunces), var(--font-hindi), var(--font-gujarati);
+}
+.public-site-shell.is-landing :is(h1, h2, h3) {
+  font-family:
+    var(--font-fraunces), var(--font-hindi), var(--font-gujarati), Georgia,
+    serif;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.public-site-shell.is-landing .digol-brand strong {
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.public-site-shell.is-landing
+  :is(.ops-header nav, .footer-new-grid nav, .footer-new-bottom nav)
+  a,
+.public-site-shell.is-landing :is(button, .ops-button, .billing-primary) {
+  font-family: var(--font-manrope), sans-serif;
+  font-weight: 600;
+}
+.public-site-shell.is-landing
+  :is(
+    .setup-chapter-detail,
+    .setup-stage-top,
+    .setup-stage-bottom,
+    .setup-step-controls button,
+    .setup-fallback-window > span
+  ) {
+  font-family: var(--font-manrope), sans-serif;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+.public-site-shell.is-landing
+  :is(.ops-network-top, .ops-network-bottom, .ops-network-label > span) {
+  font-family: var(--font-manrope), sans-serif;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+.public-site-shell.is-landing .ops-network-label :is(strong, small) {
+  font-family: var(--font-manrope), sans-serif;
+}
+.auth-shell,
+.admin-auth-page {
+  --font-display: var(--font-fraunces), var(--font-hindi), var(--font-gujarati);
+  font-family: var(--font-manrope), sans-serif;
+}
+.auth-shell :is(h1, h2, h3),
+.admin-auth-page :is(h1, h2, h3) {
+  font-family:
+    var(--font-fraunces), var(--font-hindi), var(--font-gujarati), Georgia,
+    serif;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.auth-shell .digol-brand strong {
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.auth-shell :is(button, input, select, textarea, .button, [role="button"]),
+.admin-auth-page
+  :is(button, input, select, textarea, .button, [role="button"]) {
+  font-family: var(--font-manrope), sans-serif;
+}
+.auth-shell :is(button, .button, [role="button"]),
+.admin-auth-page :is(button, .button, [role="button"]) {
+  font-weight: 600;
+}
+.auth-shell :is(.auth-header-links a, .auth-footer nav a) {
+  font-family: var(--font-manrope), sans-serif;
+  font-weight: 600;
+}

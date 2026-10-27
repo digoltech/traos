@@ -15,7 +15,7 @@ import {
   getSubscriptionInvoices,
   updateAdminSubscription,
 } from "../auth/services/api-client";
-import type { SubscriptionContract } from "@a-one-tours/shared";
+import type { SubscriptionContract } from "@traos/shared";
 
 type AgencyOption = { id: string; name: string };
 export function SubscriptionAdmin() {

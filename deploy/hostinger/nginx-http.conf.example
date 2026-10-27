@@ -1,0 +1,12 @@
+# Temporary site for first certificate issuance. No TLS files required.
+server {
+    listen 80;
+    server_name traos.digoltech.com;
+    access_log off;
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+    }
+    location / {
+        return 503;
+    }
+}

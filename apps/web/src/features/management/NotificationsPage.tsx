@@ -60,7 +60,7 @@ export function NotificationsPage({
     navigator.serviceWorker?.addEventListener("message", worker);
     const channel =
       typeof BroadcastChannel !== "undefined"
-        ? new BroadcastChannel("travelos-notifications")
+        ? new BroadcastChannel("Traos-notifications")
         : null;
     if (channel) channel.onmessage = refresh;
     return () => {

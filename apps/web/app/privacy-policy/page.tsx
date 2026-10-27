@@ -14,7 +14,7 @@ export default function PrivacyPolicyPage() {
     <PublicLayout
       eyebrow="YOUR DATA"
       title="Privacy Policy"
-      intro="How Digol TravelOS uses and protects information provided by travel businesses, their teams, and passengers."
+      intro="How Traos by DigolTech uses and protects information provided by travel businesses, their teams, and passengers."
     >
       <div className="legal-copy">
         <h2>

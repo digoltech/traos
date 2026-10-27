@@ -16,7 +16,7 @@ import "../../styles/finance.css";
 
 import { cn } from "../../lib/utils";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { FinanceMethod } from "@a-one-tours/shared";
+import type { FinanceMethod } from "@traos/shared";
 import {
   Activity,
   ArrowDownRight,
@@ -31,7 +31,6 @@ import {
   FileSpreadsheet,
   FilterX,
   LayoutDashboard,
-  PieChart,
   RefreshCw,
   Save,
   Search,
@@ -79,6 +78,7 @@ type FinanceSettings = {
 type FinanceReport = Awaited<ReturnType<typeof getFinanceReports>>;
 type FinanceBooking = FinanceReport["bookings"][number];
 type FinanceMethodValue = FinanceMethod;
+type TransactionDraft = { amount: string; method: FinanceMethodValue };
 type AgencyOption = { id: string; name: string };
 type BranchOption = { id: string; name: string };
 type AgentOption = {
@@ -140,9 +140,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
   useEffect(() => {
     const current = new URL(window.location.href);
     const param = current.searchParams.get("tab");
-    if (param && validTabs.includes(param)) {
-      setTab(param);
-    } else if (!current.searchParams.has("tab")) {
+    if (!param || !validTabs.includes(param)) {
       current.searchParams.set("tab", tab);
       window.history.replaceState(null, "", current.pathname + current.search);
     }
@@ -154,7 +152,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, []);
+  }, [tab]);
 
   function handleTabChange(nextTab: string) {
     setTab(nextTab);
@@ -170,7 +168,14 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
   const [reportPosition, setReportPosition] = useState({ scope: "", page: 1 });
   const branchScoped = user?.roleScope === "BRANCH";
   const [settings, setSettings] = useState(defaultSettings);
-  const settingsAgency = useRef<string | null>(null);
+  const [loadedSettingsAgency, setLoadedSettingsAgency] = useState<string | null>(
+    null,
+  );
+  const [settingsLoadError, setSettingsLoadError] = useState<{
+    agencyId: string;
+    message: string;
+  } | null>(null);
+  const [settingsRetry, setSettingsRetry] = useState(0);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [agencyId, setAgencyId] = useState("");
@@ -191,9 +196,13 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
     ReturnType<typeof getCancellationQuote>
   > | null>(null);
   const [charge, setCharge] = useState<CancellationCharge>({ mode: "NONE" });
-  const [formAmount, setFormAmount] = useState("");
-  const [method, setMethod] = useState<FinanceMethodValue>("CASH");
-  const [reference, setReference] = useState("");
+  const [bookingAmount, setBookingAmount] = useState("");
+  const [bookingMethod, setBookingMethod] = useState<FinanceMethodValue>("CASH");
+  const [bookingReference, setBookingReference] = useState("");
+  const [settlementAmount, setSettlementAmount] = useState("");
+  const [settlementMethod, setSettlementMethod] =
+    useState<FinanceMethodValue>("CASH");
+  const [settlementReference, setSettlementReference] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [party, setParty] = useState<"AGENT" | "OPERATOR">("AGENT");
@@ -208,6 +217,11 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
   const canSettle = user?.permissions.includes("finance:settlement");
   const canCharge = ["BRANCH_ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN"].includes(
     user?.role ?? "",
+  );
+  const selectedPolicyAgencyId = user?.agencyId ?? agencyId;
+  const policyReady = Boolean(
+    selectedPolicyAgencyId &&
+      loadedSettingsAgency === selectedPolicyAgencyId,
   );
   const refundRemaining = booking?.cancellation
     ? Math.max(
@@ -364,13 +378,12 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
       (user?.role === "SUPER_ADMIN" && !agencyId)
     )
       return;
-    const selectedAgency = user?.agencyId ?? agencyId;
-    if (settingsAgency.current === selectedAgency) return;
+    const selectedAgency = selectedPolicyAgencyId;
+    if (loadedSettingsAgency === selectedAgency) return;
     let active = true;
     void getFinanceSettings(user?.role === "SUPER_ADMIN" ? agencyId : undefined)
       .then((value) => {
         if (!active) return;
-        settingsAgency.current = selectedAgency;
         setSettings({
           gstRate: String(value.settings?.gstRate ?? 0),
           gstAfterDiscount: value.settings?.gstAfterDiscount ?? true,
@@ -381,12 +394,31 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
             feePercent: String(tier.feePercent),
           })),
         });
+        setLoadedSettingsAgency(selectedAgency);
       })
-      .catch(() => undefined);
+      .catch((cause) => {
+        if (!active) return;
+        setSettingsLoadError({
+          agencyId: selectedAgency,
+          message:
+            cause instanceof Error
+              ? cause.message
+              : localizeText("Unable to load finance policy"),
+        });
+      });
     return () => {
       active = false;
     };
-  }, [tab, canSettings, user?.role, user?.agencyId, agencyId]);
+  }, [
+    tab,
+    canSettings,
+    user?.role,
+    user?.agencyId,
+    agencyId,
+    selectedPolicyAgencyId,
+    loadedSettingsAgency,
+    settingsRetry,
+  ]);
 
   const dailySales = useMemo(
     () =>
@@ -461,29 +493,29 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
     operation: () => Promise<unknown>,
     success: string,
     confirmation?: ConfirmationOptions,
+    transaction?: TransactionDraft,
   ) {
     if (busy) return;
     if (
-      [
-        "Payment recorded successfully",
-        "Refund recorded successfully",
-        "Settlement posted successfully",
-      ].includes(success) &&
-      (!Number.isFinite(Number(formAmount)) || Number(formAmount) <= 0)
+      transaction &&
+      (!Number.isFinite(Number(transaction.amount)) ||
+        Number(transaction.amount) <= 0)
     ) {
       setError(localizeText("Enter a valid amount greater than zero."));
       return;
     }
+    const amount = transaction?.amount ?? "";
+    const method = transaction?.method ?? "CASH";
     const prompts: Record<string, ConfirmationOptions> = {
       "Payment recorded successfully": {
         title: "Record payment?",
-        description: `${booking?.pnr} · ${money(formAmount)} · ${method}. Confirm to record this payment.`,
+        description: `${booking?.pnr} · ${money(amount)} · ${method}. Confirm to record this payment.`,
         confirmLabel: "Record payment",
         destructive: false,
       },
       "Refund recorded successfully": {
         title: "Record refund?",
-        description: `${booking?.pnr} · ${money(formAmount)} · ${method}. Confirm to record this refund.`,
+        description: `${booking?.pnr} · ${money(amount)} · ${method}. Confirm to record this refund.`,
         confirmLabel: "Record refund",
         destructive: false,
       },
@@ -494,7 +526,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
       },
       "Settlement posted successfully": {
         title: "Post settlement?",
-        description: `${party} · ${money(formAmount)} · ${method}. Confirm to post this settlement.`,
+        description: `${party} · ${money(amount)} · ${method}. Confirm to post this settlement.`,
         confirmLabel: "Post settlement",
         destructive: false,
       },
@@ -517,6 +549,16 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
     try {
       await operation();
       setMessage(success);
+      if (
+        success === "Payment recorded successfully" ||
+        success === "Refund recorded successfully"
+      ) {
+        setBookingAmount("");
+        setBookingReference("");
+      } else if (success === "Settlement posted successfully") {
+        setSettlementAmount("");
+        setSettlementReference("");
+      }
       await refresh();
       if (booking) {
         const updated = await getBookingFinanceByPnr(booking.pnr);
@@ -546,7 +588,8 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
       setBooking(found);
       setCancellationQuote(null);
       setCharge({ mode: "NONE" });
-      setFormAmount("");
+      setBookingAmount("");
+      setBookingReference("");
     } catch (cause) {
       setBooking(null);
       setError(
@@ -581,6 +624,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
   }
 
   async function saveSettings() {
+    if (!policyReady) return;
     const gst = Number(settings.gstRate);
     const commission = Number(settings.commissionValue);
     const tiers = settings.tiers.filter(
@@ -1809,17 +1853,17 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                       type="number"
                       min="0.01"
                       step="0.01"
-                      value={formAmount}
-                      onChange={(event) => setFormAmount(event.target.value)}
+                      value={bookingAmount}
+                      onChange={(event) => setBookingAmount(event.target.value)}
                       placeholder="0.00"
                     />
                   </label>
                   <label>
                     <Translate text={"Method"} />
                     <select
-                      value={method}
+                      value={bookingMethod}
                       onChange={(event) =>
-                        setMethod(event.target.value as FinanceMethodValue)
+                        setBookingMethod(event.target.value as FinanceMethodValue)
                       }
                     >
                       {methods.map((value) => (
@@ -1832,8 +1876,8 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                   <label>
                     <Translate text={"Reference"} />
                     <input
-                      value={reference}
-                      onChange={(event) => setReference(event.target.value)}
+                      value={bookingReference}
+                      onChange={(event) => setBookingReference(event.target.value)}
                       placeholder="Optional receipt/reference"
                     />
                   </label>
@@ -1842,18 +1886,20 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                   <Button
                     disabled={
                       busy ||
-                      !(Number(formAmount) > 0) ||
+                      !(Number(bookingAmount) > 0) ||
                       booking.status !== "CONFIRMED"
                     }
                     onClick={() =>
                       void act(
                         () =>
                           recordBookingPayment(booking.id, {
-                            amount: Number(formAmount),
-                            method,
-                            reference,
+                            amount: Number(bookingAmount),
+                            method: bookingMethod,
+                            reference: bookingReference,
                           }),
                         "Payment recorded successfully",
+                        undefined,
+                        { amount: bookingAmount, method: bookingMethod },
                       )
                     }
                   >
@@ -1871,18 +1917,20 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                     disabled={
                       busy ||
                       booking.status !== "CANCELLED" ||
-                      !(Number(formAmount) > 0) ||
-                      Number(formAmount) > refundRemaining
+                      !(Number(bookingAmount) > 0) ||
+                      Number(bookingAmount) > refundRemaining
                     }
                     onClick={() =>
                       void act(
                         () =>
                           recordBookingRefund(booking.id, {
-                            amount: Number(formAmount),
-                            method,
-                            reference,
+                            amount: Number(bookingAmount),
+                            method: bookingMethod,
+                            reference: bookingReference,
                           }),
                         "Refund recorded successfully",
+                        undefined,
+                        { amount: bookingAmount, method: bookingMethod },
                       )
                     }
                   >
@@ -1984,17 +2032,19 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                     type="number"
                     min="0.01"
                     step="0.01"
-                    value={formAmount}
-                    onChange={(event) => setFormAmount(event.target.value)}
+                    value={settlementAmount}
+                    onChange={(event) => setSettlementAmount(event.target.value)}
                     placeholder="0.00"
                   />
                 </label>
                 <label>
                   <Translate text={"Method"} />
                   <select
-                    value={method}
+                    value={settlementMethod}
                     onChange={(event) =>
-                      setMethod(event.target.value as FinanceMethodValue)
+                      setSettlementMethod(
+                        event.target.value as FinanceMethodValue,
+                      )
                     }
                   >
                     {methods.map((value) => (
@@ -2007,26 +2057,30 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                 <label>
                   <Translate text={"Reference"} />
                   <input
-                    value={reference}
-                    onChange={(event) => setReference(event.target.value)}
+                    value={settlementReference}
+                    onChange={(event) =>
+                      setSettlementReference(event.target.value)
+                    }
                     placeholder="Optional reference"
                   />
                 </label>
               </div>
               <div className={cn("finance-button-row")}>
                 <Button
-                  disabled={busy || !partyId || !(Number(formAmount) > 0)}
+                  disabled={busy || !partyId || !(Number(settlementAmount) > 0)}
                   onClick={() =>
                     void act(
                       () =>
                         postFinanceSettlement({
                           party,
                           partyId,
-                          amount: Number(formAmount),
-                          method,
-                          reference,
+                          amount: Number(settlementAmount),
+                          method: settlementMethod,
+                          reference: settlementReference,
                         }),
                       "Settlement posted successfully",
+                      undefined,
+                      { amount: settlementAmount, method: settlementMethod },
                     )
                   }
                 >
@@ -2046,6 +2100,11 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
           <Card
             className={cn("finance-panel finance-policy-card")}
             id="finance-policy"
+            aria-busy={Boolean(
+              selectedPolicyAgencyId &&
+                !policyReady &&
+                settingsLoadError?.agencyId !== selectedPolicyAgencyId,
+            )}
           >
             <SectionHeader
               eyebrow={<Translate text={"AGENCY POLICY"} />}
@@ -2058,7 +2117,10 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                 />
               }
               action={
-                <Button onClick={() => void saveSettings()} disabled={busy}>
+                <Button
+                  onClick={() => void saveSettings()}
+                  disabled={busy || !policyReady}
+                >
                   <Save size={15} /> <Translate text={"Save policy"} />
                 </Button>
               }
@@ -2081,7 +2143,26 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                 </select>
               </label>
             )}
-            <div className={cn("finance-entry-grid")}>
+            {selectedPolicyAgencyId && !policyReady &&
+              (settingsLoadError?.agencyId === selectedPolicyAgencyId ? (
+                <div role="alert">
+                  {settingsLoadError.message}{" "}
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setSettingsLoadError(null);
+                      setSettingsRetry((value) => value + 1);
+                    }}
+                  >
+                    <Translate text={"Retry"} />
+                  </Button>
+                </div>
+              ) : (
+                <div role="status">
+                  <Translate text={"Loading finance policy"} />
+                </div>
+              ))}
+            <div className={cn("finance-entry-grid")} hidden={!policyReady}>
               <label>
                 <Translate text={"GST rate (%)"} />
                 <input

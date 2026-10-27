@@ -6,14 +6,9 @@ import {
   ArrowUpRight,
   Building2,
   BusFront,
-  CheckCircle2,
   GitBranch,
-  Layers,
-  MapPin,
   Phone,
   Plus,
-  ShieldCheck,
-  UserCheck,
   Users,
 } from "lucide-react";
 import {
@@ -42,32 +37,6 @@ import { useConfirmation } from "../../ui/ConfirmationModal";
 import "../../styles/fleet-profiles.css";
 import { DeleteRecordButton } from "../../ui/DeleteRecordButton";
 
-function FleetCard({ bus }: { bus: Bus }) {
-  const t = useTranslations();
-  return (
-    <Link href={`/dashboard/buses/${bus.id}`} className="fleet-profile-card">
-      <div className="fleet-vehicle-icon">
-        <BusFront size={28} />
-        <Badge>{t(bus.status)}</Badge>
-      </div>
-      <h3>{bus.busNumber}</h3>
-      <p>{bus.registrationNumber}</p>
-      <div className="fleet-card-specs">
-        <span>{t(bus.busType.replaceAll("_", " "))}</span>
-        <span>
-          {bus.totalSeats} {t("Seats")}
-        </span>
-      </div>
-      <div className="fleet-card-footer">
-        <span>
-          <MapPin size={14} />
-          {bus.branch.name}
-        </span>
-        <ArrowUpRight size={18} />
-      </div>
-    </Link>
-  );
-}
 export function OperatorProfile({ name }: { name: string }) {
   const t = useTranslations();
   const { user } = useAuth();

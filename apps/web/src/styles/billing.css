@@ -56,7 +56,8 @@
   text-align: center;
   padding: 68px 0 40px;
 }
-.billing-intro h1 {
+.billing-intro h1,
+.billing-intro h2 {
   font-size: clamp(36px, 5vw, 64px);
   line-height: 1.08;
   letter-spacing: -2px;
@@ -326,7 +327,8 @@
   .billing-intro {
     padding: 40px 0 24px;
   }
-  .billing-intro h1 {
+  .billing-intro h1,
+  .billing-intro h2 {
     letter-spacing: -1px;
   }
   .billing-card {

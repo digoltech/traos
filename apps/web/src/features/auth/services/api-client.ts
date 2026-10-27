@@ -6,12 +6,12 @@ import type {
   FinanceReportResponse,
   FinanceSettingsContract,
   SettlementParty,
-} from "@a-one-tours/shared";
+} from "@traos/shared";
 import type {
   AgencyBranding,
   NotificationPreferences,
   SubscriptionContract,
-} from "@a-one-tours/shared";
+} from "@traos/shared";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
 function browserAuthHeaders(): Record<string, string> {

@@ -7,7 +7,7 @@ export default function AdminAuthLayout({ children }: { children: ReactNode }) {
       <main className="admin-auth-page">
         <section className="admin-auth-card">{children}</section>
         <p className="admin-auth-footer">
-          Protected platform access · Digol Tech
+          Protected platform access · DigolTech
         </p>
       </main>
     </AdminAuthState>

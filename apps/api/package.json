@@ -1,5 +1,5 @@
 {
-  "name": "@a-one-tours/api",
+  "name": "@traos/api",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -12,7 +12,7 @@
     "test": "bun test src && bun test tests/billing.integration.test.ts && bun test tests/customer.integration.test.ts && bun test tests/transport-deletion.integration.test.ts && bun test tests/trip-creation.integration.test.ts && bun test tests/route-security.integration.test.ts"
   },
   "dependencies": {
-    "@a-one-tours/shared": "workspace:*",
+    "@traos/shared": "workspace:*",
     "@prisma/client": "^7.0.0",
     "cors": "^2.8.5",
     "dotenv": "^16.6.1",

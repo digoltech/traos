@@ -51,7 +51,7 @@ function StoryFallback() {
   return (
     <div className="setup-fallback">
       <div className="setup-fallback-window">
-        <span>DIGOL TRAVELOS / YOUR WORKSPACE</span>
+        <span>Traos by DigolTech / YOUR WORKSPACE</span>
         <Image
           src="/landing/routes-demo.jpg"
           alt=""
@@ -199,7 +199,7 @@ export function SetupJourney() {
                 <Image
                   className="setup-mobile-screen"
                   src={step.image}
-                  alt={`${step.label} in the Digol TravelOS demo workspace`}
+                  alt={`${step.label} in the Traos by DigolTech demo workspace`}
                   width={index === 3 ? 1065 : 1092}
                   height={index === 1 ? 398 : index === 2 ? 410 : 355}
                   sizes="90vw"
@@ -325,7 +325,7 @@ export function OperationShift() {
         <p>Spreadsheet, chat and payment notes.</p>
       </div>
       <div className="shift-unified">
-        <span className="ops-eyebrow">TRAVELOS</span>
+        <span className="ops-eyebrow">Traos</span>
         <div className="shift-record">
           <div className="shift-record-head">
             <span className="ops-status-dot" />
@@ -335,7 +335,7 @@ export function OperationShift() {
           <h3>
             Check the records
             <br />
-            <em>in TravelOS.</em>
+            <em>in Traos.</em>
           </h3>
           <div className="shift-record-row">
             <span>Routes & trips</span>

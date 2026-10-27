@@ -7,7 +7,7 @@ export default function TermsPage() {
     <PublicLayout
       eyebrow="USING THE PLATFORM"
       title="Terms & Conditions"
-      intro="The practical terms for using Digol TravelOS to manage travel operations."
+      intro="The practical terms for using Traos by DigolTech to manage travel operations."
     >
       <div className="legal-copy">
         <p className="legal-date">
@@ -19,7 +19,7 @@ export default function TermsPage() {
         <p>
           <Translate
             text={
-              "Digol TravelOS is provided by Digol Tech to help travel businesses manage agencies, branches, people, vehicles, routes, trips, bookings, and financial records. These terms apply when you create an account or use the platform."
+              "Traos by DigolTech is provided by DigolTech to help travel businesses manage agencies, branches, people, vehicles, routes, trips, bookings, and financial records. These terms apply when you create an account or use the platform."
             }
           />
         </p>

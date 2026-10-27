@@ -1,0 +1,28 @@
+[Unit]
+Description=Traos web
+After=network-online.target traos-api.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=traos
+Group=traos
+WorkingDirectory=/srv/traos/apps/web
+EnvironmentFile=/etc/traos/web.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node /srv/traos/apps/web/node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0027
+ProtectSystem=strict
+ProtectHome=true
+# Next.js writes image/fetch caches and ISR output inside its build directory.
+# Grant ownership of .next to traos after every build; source remains read-only.
+ReadWritePaths=/srv/traos/apps/web/.next
+TimeoutStopSec=30
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

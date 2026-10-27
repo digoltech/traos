@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { SetupJourney } from "../src/features/marketing/SetupJourney";
-import { WhyTravelOS } from "../src/features/marketing/WhyTravelOS";
+import { WhyTraos } from "../src/features/marketing/WhyTraos";
+import { Pricing } from "../src/features/billing/Pricing";
+import { landingFaqs } from "../src/features/marketing/faqs";
 import {
   OperationsExperience,
   ProductWorkspace,
@@ -17,27 +19,8 @@ export const metadata = {
       "Bus booking and agency management software. Manage routes, trips, seat bookings, staff access and collection records across branches.",
     path: "/",
   }),
-  title: "Bus & Travel Agency Management Software | Digol TravelOS",
+  title: "Bus & Travel Agency Management Software | Traos by DigolTech",
 };
-
-const questions = [
-  [
-    "Who is TravelOS built for?",
-    "Bus operators and travel agencies that manage scheduled trips, seat bookings and branch teams.",
-  ],
-  [
-    "Can each branch and team have different access?",
-    "Yes. Assign staff roles, permissions and branch access to match their responsibilities.",
-  ],
-  [
-    "Does TravelOS process payments?",
-    "TravelOS records payments, refunds, commissions and collections. Payments and refunds are processed outside the platform.",
-  ],
-  [
-    "What do we need to get started?",
-    "Your agency details, branch and staff list, buses, routes and trip schedules. Contact us if you need help with setup.",
-  ],
-];
 
 export default function HomePage() {
   return (
@@ -52,14 +35,14 @@ export default function HomePage() {
           <div>
             <h1>
               <span className="ops-hero-line" data-intro="line">
-                <span>Bus bookings and</span>
+                <span>Run every route</span>
               </span>
               <span
                 className="ops-hero-line ops-hero-line-accent"
                 data-intro="line"
               >
                 <span>
-                  <em>agency management.</em>
+                  <em>and booking in sync.</em>
                 </span>
               </span>
             </h1>
@@ -102,7 +85,7 @@ export default function HomePage() {
         <OperationShift />
       </section>
       */}
-      <WhyTravelOS />
+      <WhyTraos />
 
       <section className="ops-workspace ops-container" id="workspace">
         <div className="ops-section-inner">
@@ -189,15 +172,22 @@ export default function HomePage() {
         </div>
       </section>
 
+      <Pricing embedded />
+
       <section className="ops-faq ops-container">
         <div data-reveal>
           <h2>Common questions</h2>
-          <Link className="ops-button ops-button-outline" href="/contact">
-            Talk to our team
-          </Link>
+          <div className="ops-faq-actions">
+            <Link className="ops-button" href="/faq">
+              See all FAQs
+            </Link>
+            <Link className="ops-button ops-button-outline" href="/contact">
+              Talk to our team
+            </Link>
+          </div>
         </div>
         <div className="ops-faq-list" data-reveal-stagger>
-          {questions.map(([question, answer]) => (
+          {landingFaqs.map(({ question, answer }) => (
             <details key={question} data-reveal-item>
               <summary>
                 {question}

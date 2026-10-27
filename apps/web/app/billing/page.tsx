@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 export const metadata = {
-  title: "Subscription & billing | Digol TravelOS",
+  title: "Subscription & billing | Traos by DigolTech",
   robots: { index: false, follow: false },
 };
 export default function BillingPage() {

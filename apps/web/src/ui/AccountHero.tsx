@@ -50,7 +50,7 @@ export function AccountHero({
       </div>
       <div className="profile-hero-foot">
         <span>
-          <Building2 size={15} /> {agencyName || "Digol TravelOS"}
+          <Building2 size={15} /> {agencyName || "Traos by DigolTech"}
         </span>
         <span>
           <LockKeyhole size={15} /> {roleName || "Member"}

@@ -32,7 +32,7 @@ import {
   canManageTeam,
   standardRoleNames,
   standardRoleDescriptions,
-} from "@a-one-tours/shared/team-access";
+} from "@traos/shared/team-access";
 
 export type EntityResource =
   "agencies" | "branches" | "agents" | "drivers" | "routes" | "buses" | "stops";

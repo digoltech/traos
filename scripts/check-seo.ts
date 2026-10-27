@@ -10,6 +10,7 @@ const paths = [
   "/",
   "/pricing",
   "/features",
+  "/faq",
   "/guides",
   "/contact",
   "/privacy-policy",
@@ -41,7 +42,7 @@ for (const path of paths) {
   }
   const title = html.match(/<title>(.*?)<\/title>/s)?.[1];
   check(title && !titles.has(title), `${path}: unique title`);
-  check(title?.includes("| Digol TravelOS"), `${path}: branded title`);
+  check(title?.includes("| Traos by DigolTech"), `${path}: branded title`);
   titles.add(title!);
   const metas = [...html.matchAll(/<meta\b[^>]*>/g)].map((m) =>
     attributes(m[0]),
@@ -70,6 +71,7 @@ for (const path of paths) {
   ];
   if (
     path === "/" ||
+    path === "/faq" ||
     path.startsWith("/features") ||
     path.startsWith("/guides")
   ) {

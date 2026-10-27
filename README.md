@@ -1,4 +1,4 @@
-# Digol TravelOS by Digol Tech
+# Traos by DigolTech
 
 A multi-tenant bus, tour, and travel management platform. The repository contains the Phase 1 foundation, Stage 2 booking flow, and Stage 3 finance features, including organization, fleet, route, stop, boarding/drop-off, trip, authentication, RBAC, tenant management, seat inventory, payments, cancellations, refunds, settlements, ledgers, reports, and exports.
 
@@ -18,6 +18,10 @@ packages/shared Shared TypeScript contracts
 prisma         Prisma schema and migrations
 docs           Architecture and product engineering notes
 ```
+
+## Hostinger VPS production setup
+
+Follow [VPS_SETUP.md](VPS_SETUP.md) for the Ubuntu 24.04 deployment commands, production environment files, Supabase migrations, Nginx HTTPS, systemd services, updates, and rollback. Production web runs at `https://traos.digoltech.com`, with the API under `https://traos.digoltech.com/api`. Keep `NEXT_PUBLIC_API_URL` empty during the production build because request paths already include `/api`.
 
 ## Prerequisites
 

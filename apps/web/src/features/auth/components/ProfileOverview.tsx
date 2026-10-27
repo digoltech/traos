@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { Building2, CircleUserRound, Globe2 } from "lucide-react";
-import type { AgencyBranding } from "@a-one-tours/shared";
+import type { AgencyBranding } from "@traos/shared";
 import { getFormattingLocale } from "../../../i18n/format-client";
 import { PageHeader } from "../../../ui/PageHeader";
 import { SectionHeader } from "../../../ui/SectionHeader";

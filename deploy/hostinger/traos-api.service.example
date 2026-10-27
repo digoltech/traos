@@ -1,23 +1,26 @@
 [Unit]
-Description=A-One Tours API
+Description=Traos API
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=aone
-Group=aone
-WorkingDirectory=/srv/a-one-tours
-EnvironmentFile=/etc/a-one-tours/api.env
+User=traos
+Group=traos
+WorkingDirectory=/srv/traos
+EnvironmentFile=/etc/traos/api.env
+Environment=NODE_ENV=production
 ExecStart=/usr/local/bin/bun apps/api/src/server.ts
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true
 PrivateTmp=true
+UMask=0077
 ProtectSystem=strict
 ProtectHome=true
-ReadOnlyPaths=/etc/a-one-tours/supabase-ca.crt
+ReadOnlyPaths=/etc/traos/supabase-ca.crt
 LimitNOFILE=65535
+TimeoutStopSec=30
 
 [Install]
 WantedBy=multi-user.target

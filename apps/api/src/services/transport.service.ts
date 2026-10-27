@@ -9,7 +9,7 @@ import { prisma } from "../config/prisma.js";
 import type { AuthContext } from "../types/auth.js";
 import { isBranchScoped } from "../middleware/tenant-policy.js";
 import { audit } from "./stage4.service.js";
-import { isAgencyOwner } from "@a-one-tours/shared/team-access";
+import { isAgencyOwner } from "@traos/shared/team-access";
 
 export type ListQuery = {
   page?: number;

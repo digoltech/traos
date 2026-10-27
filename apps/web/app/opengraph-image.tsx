@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 
 export const alt =
-  "Digol TravelOS: bus booking and travel agency management software";
+  "Traos by DigolTech: bus booking and travel agency management software";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -38,7 +38,7 @@ export default function OpenGraphImage() {
           D
         </div>
         <div style={{ display: "flex", fontSize: 38, fontWeight: 700 }}>
-          Digol TravelOS
+          Traos by DigolTech
         </div>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
@@ -58,7 +58,7 @@ export default function OpenGraphImage() {
         </div>
       </div>
       <div style={{ display: "flex", color: "#b4212b", fontSize: 22 }}>
-        Built by Digol Tech for travel operations.
+        Built by DigolTech for travel operations.
       </div>
     </div>,
     size,

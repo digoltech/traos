@@ -8,7 +8,7 @@ import {
   canAccessTenant,
   isBranchScoped,
 } from "../middleware/tenant-policy.js";
-import { createTicketDocument } from "@a-one-tours/shared/ticket";
+import { createTicketDocument } from "@traos/shared/ticket";
 import {
   buildBookingEmail,
   emailLayout,
@@ -22,7 +22,7 @@ import {
   allowedCategories,
   normalizePreferences,
 } from "./notification-policy.js";
-import type { NotificationPreferences } from "@a-one-tours/shared";
+import type { NotificationPreferences } from "@traos/shared";
 import { cancelBooking } from "./finance.service.js";
 
 type Err = Error & { statusCode?: number; code?: string };
@@ -741,7 +741,7 @@ export async function sendTestEmailNotification(context: AuthContext) {
   try {
     await sendEmail({
       to: context.email,
-      subject: "Your Digol TravelOS test notification",
+      subject: "Your Traos by DigolTech test notification",
       text: "Email notifications are working for your account.",
       html: emailLayout(
         "Test notification",

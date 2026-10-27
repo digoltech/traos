@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import type { ApiHealthResponse } from "@a-one-tours/shared";
+import type { ApiHealthResponse } from "@traos/shared";
 import { prisma } from "../config/prisma.js";
 
 export async function getHealth(

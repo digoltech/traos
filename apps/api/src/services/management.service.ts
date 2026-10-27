@@ -6,7 +6,7 @@ import type { AuthContext } from "../types/auth.js";
 import { environment } from "../config/env.js";
 import { isBranchScoped } from "../middleware/tenant-policy.js";
 import { sendTeamInvitation, sendTeamWelcome } from "./email.service.js";
-import { standardRoleNames } from "@a-one-tours/shared/team-access";
+import { standardRoleNames } from "@traos/shared/team-access";
 import {
   assertTeamManager,
   assertManagedMember,

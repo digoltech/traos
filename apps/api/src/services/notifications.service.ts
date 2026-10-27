@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { standardRolePermissions } from "@a-one-tours/shared/team-access";
+import { standardRolePermissions } from "@traos/shared/team-access";
 import { prisma } from "../config/prisma.js";
 import { environment } from "../config/env.js";
 import type { AuthContext } from "../types/auth.js";
@@ -413,8 +413,8 @@ export async function deliverNotification(deliveryId: string) {
         return;
       }
       await sendBrowserPush(device, {
-        title: "Digol TravelOS",
-        body: "You have a new workspace update. Open TravelOS to view it.",
+        title: "Traos by DigolTech",
+        body: "You have a new workspace update. Open Traos to view it.",
         path: safeNotificationPath(delivery.targetPath),
         tag: delivery.notificationId ?? delivery.id,
       });

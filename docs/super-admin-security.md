@@ -34,7 +34,7 @@ Use protected migration credentials. This command revokes sessions, pending chal
 
 ## Verification
 
-Run the migration chain on a disposable local PostgreSQL database named travelos_security. Set SECURITY_TEST_DATABASE_URL explicitly to that local database; the suites reject hosted databases. Run bun run test:admin-security and bun run test:security-db separately, using the restricted runtime role for the tenant suite. Run bun run test:security-web, bun run test, bun run typecheck, bun run lint, bun run styles:check, and bun run build.
+Run the migration chain on a disposable local PostgreSQL database named Traos_security. Set SECURITY_TEST_DATABASE_URL explicitly to that local database; the suites reject hosted databases. Run bun run test:admin-security and bun run test:security-db separately, using the restricted runtime role for the tenant suite. Run bun run test:security-web, bun run test, bun run typecheck, bun run lint, bun run styles:check, and bun run build.
 
 Admin pages and aliases are private/no-store with noindex metadata/headers; robots rules exclude both canonical and legacy namespaces. Sitemap and public discovery remain explicit allowlists. Robots directives are advisory; authorization is the actual protection.
 

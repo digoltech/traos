@@ -2,7 +2,7 @@ import {
   notificationCategories,
   type NotificationCategory,
   type NotificationPreferences,
-} from "@a-one-tours/shared";
+} from "@traos/shared";
 import type { AuthContext } from "../types/auth.js";
 
 export type Category = NotificationCategory | "payments";

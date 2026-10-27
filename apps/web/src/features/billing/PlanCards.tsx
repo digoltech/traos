@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { signupPlanOffers as plans } from "@a-one-tours/shared";
+import { signupPlanOffers as plans } from "@traos/shared";
 import { Check, ArrowRight } from "lucide-react";
 import type { Catalog, Interval } from "./api";
 import "../../styles/billing.css";
