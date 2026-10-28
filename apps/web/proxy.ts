@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { authDiagnostic } from "./src/lib/auth-diagnostics";
 
 const protectedPaths = [
   "/billing",
@@ -33,9 +34,22 @@ function sessionApiUrl(path: string) {
 }
 
 async function sessionRequest(path: string, cookie: string) {
-  const response = await fetch(sessionApiUrl(path), {
-    headers: { Cookie: cookie },
-    cache: "no-store",
+  const url = sessionApiUrl(path);
+  authDiagnostic("session.request", { apiOrigin: url.origin, path });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      headers: { Cookie: cookie },
+      cache: "no-store",
+    });
+  } catch {
+    authDiagnostic("session.network-error", { apiOrigin: url.origin, path });
+    throw new Error("Session API request failed");
+  }
+  authDiagnostic("session.response", {
+    apiOrigin: url.origin,
+    path,
+    status: response.status,
   });
   if (!response.ok && response.status !== 401 && response.status !== 403)
     console.error("Session validation failed", {
@@ -215,7 +229,23 @@ async function resolveProxy(request: NextRequest) {
 }
 
 export async function proxy(request: NextRequest) {
+  authDiagnostic("proxy.request", {
+    path: request.nextUrl.pathname,
+    hasCustomerCookie: Boolean(request.cookies.get("traos_session")?.value),
+    hasAdminCookie: Boolean(request.cookies.get("traos_admin_session")?.value),
+  });
   const response = await resolveProxy(request);
+  const location = response.headers.get("location");
+  const next = response.headers.get("x-middleware-next") === "1";
+  authDiagnostic("proxy.result", {
+    path: request.nextUrl.pathname,
+    status: response.status,
+    next,
+    forwardsUser: response.headers.has(`x-middleware-request-${userHeader}`),
+    redirectPath: location ? new URL(location, request.url).pathname : null,
+  });
+  if (process.env.AUTH_DEBUG === "1")
+    response.headers.set("X-Traos-Auth-Proxy", next ? "next" : "redirect");
   if (
     protectedPaths.some(
       (path) =>

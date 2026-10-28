@@ -62,8 +62,8 @@ export function PublicSiteFrame({ children }: { children: ReactNode }) {
           </Link>
         </nav>
         <div className="ops-header-actions">
-          <Link className="ops-button ops-button-small" href="/auth/register">
-            Get started
+          <Link className="ops-button ops-button-small" href="/auth/login">
+            Sign in
           </Link>
         </div>
       </header>

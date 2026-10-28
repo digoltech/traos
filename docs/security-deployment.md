@@ -43,6 +43,26 @@ PM2 logs retain historical errors; compare timestamps, uptime, and restart count
 
 The health probe should return 200. Clear old cookies for these hosts, then sign in again. In browser DevTools, confirm the dashboard document request includes `traos_session`, and that the API cookie domain is `.digoltech.com`. A missing dashboard cookie indicates a domain issue; a cookie present alongside `Customer session validation could not reach or read the API` in web logs indicates an internal API connection issue. An internal 401/403 indicates the API rejected the session. Never paste session tokens into logs or shared diagnostics.
 
+### Valid internal session still redirects from the dashboard
+
+If the same `traos_session` returns 200 from `http://127.0.0.1:4105/api/auth/me` but the web process on 3105 redirects to `/auth/login`, inspect the guard-to-page handoff. The dashboard page also redirects when it does not receive the `x-traos-auth-user` request header from `proxy.ts`, so this redirect alone does not identify which stage failed.
+
+Deploy the updated source and rebuild the web app; restarting `next start` does not compile changes to `proxy.ts`. From the VPS repository root:
+
+```bash
+bun run build:web
+AUTH_DEBUG=1 pm2 restart travos-web --update-env
+```
+
+Repeat one authenticated dashboard request and inspect `pm2 logs travos-web --lines 100 --nostream`. `[auth-debug] proxy.request` records whether the expected cookie is present, `session.request` records the internal API origin, `session.response` records its status, and `proxy.result` records whether the validated user header was forwarded. `[auth-debug] page.user-header` records whether the rendered page received that header. Session cookies, tokens, response bodies and user identities are never logged. With debugging enabled, responses also include `X-Traos-Auth-Proxy: next` or `redirect`; a missing marker on the direct loopback request suggests an older build or a request not passing through this guard.
+
+Disable diagnostics when done:
+
+```bash
+AUTH_DEBUG=0 pm2 restart travos-web --update-env
+pm2 save
+```
+
 ## Release order
 
 1. Take a Supabase backup and restore it into a separate staging project. Test the application there first. Keep the old app deployed until the migration and new app are ready together: the API checks for `Session`, `PrivacyRequest`, and `SecurityEvent` at startup.

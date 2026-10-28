@@ -64,7 +64,7 @@ describe("frontend security boundary", () => {
     );
     expect(new URL(web.env.API_INTERNAL_URL).port).toBe(String(api.env.PORT));
     for (const [service, internal, expected] of [
-      [undefined, undefined, "http://127.0.0.1:4000"],
+      [undefined, undefined, "http://127.0.0.1:4105"],
       [undefined, web.env.API_INTERNAL_URL, `http://127.0.0.1:${api.env.PORT}`],
       [
         undefined,
@@ -90,6 +90,76 @@ describe("frontend security boundary", () => {
         cache: "no-store",
       });
     }
+  });
+
+  test("a verified branch admin reaches the dashboard and diagnostics omit session and user data", async () => {
+    const previousDebug = process.env.AUTH_DEBUG;
+    process.env.AUTH_DEBUG = "1";
+    const info = spyOn(console, "info").mockImplementation(() => undefined);
+    cleanups.push(() => {
+      if (previousDebug === undefined) delete process.env.AUTH_DEBUG;
+      else process.env.AUTH_DEBUG = previousDebug;
+      info.mockRestore();
+    });
+    backend({ ...user, role: "BRANCH_ADMIN" });
+    const response = await proxy(
+      request("/dashboard/home", "private-test-token"),
+    );
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("X-Traos-Auth-Proxy")).toBe("next");
+    expect(info).toHaveBeenCalledWith("[auth-debug]", "proxy.request", {
+      path: "/dashboard/home",
+      hasCustomerCookie: true,
+      hasAdminCookie: false,
+    });
+    expect(info).toHaveBeenCalledWith(
+      "[auth-debug]",
+      "session.response",
+      expect.objectContaining({ status: 200, path: "/api/auth/me" }),
+    );
+    expect(info).toHaveBeenCalledWith(
+      "[auth-debug]",
+      "proxy.result",
+      expect.objectContaining({ next: true, forwardsUser: true }),
+    );
+    const logs = JSON.stringify(info.mock.calls);
+    expect(logs).not.toContain("private-test-token");
+    expect(logs).not.toContain("synthetic");
+    expect(logs).not.toContain("BRANCH_ADMIN");
+  });
+
+  test("diagnostics identify a rejected internal session and are disabled by default", async () => {
+    const previousDebug = process.env.AUTH_DEBUG;
+    const info = spyOn(console, "info").mockImplementation(() => undefined);
+    cleanups.push(() => {
+      if (previousDebug === undefined) delete process.env.AUTH_DEBUG;
+      else process.env.AUTH_DEBUG = previousDebug;
+      info.mockRestore();
+    });
+    backend(null, 401);
+    delete process.env.AUTH_DEBUG;
+    const quiet = await proxy(request("/dashboard/home", "private-test-token"));
+    expect(info).not.toHaveBeenCalled();
+    expect(quiet.headers.get("X-Traos-Auth-Proxy")).toBeNull();
+    process.env.AUTH_DEBUG = "1";
+    const response = await proxy(
+      request("/dashboard/home", "private-test-token"),
+    );
+    expect(response.headers.get("X-Traos-Auth-Proxy")).toBe("redirect");
+    expect(info).toHaveBeenCalledWith(
+      "[auth-debug]",
+      "session.response",
+      expect.objectContaining({ status: 401 }),
+    );
+    expect(info).toHaveBeenCalledWith(
+      "[auth-debug]",
+      "proxy.result",
+      expect.objectContaining({
+        redirectPath: "/auth/login",
+        forwardsUser: false,
+      }),
+    );
+    expect(JSON.stringify(info.mock.calls)).not.toContain("private-test-token");
   });
 
   test("new verified owners finish setup before checkout without redirect loops", async () => {
