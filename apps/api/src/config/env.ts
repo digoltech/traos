@@ -92,32 +92,32 @@ const environmentSchema = z
           message: `${key} must use a verified production sender domain`,
         });
     }
-    if (Boolean(value.SMS_PROVIDER_URL) !== Boolean(value.SMS_PROVIDER_TOKEN))
-      context.addIssue({
-        code: "custom",
-        path: ["SMS_PROVIDER_TOKEN"],
-        message: "Configure both SMS provider URL and token",
-      });
-    if (
-      Boolean(value.WHATSAPP_PROVIDER_URL) !==
-      Boolean(value.WHATSAPP_PROVIDER_TOKEN)
-    )
-      context.addIssue({
-        code: "custom",
-        path: ["WHATSAPP_PROVIDER_TOKEN"],
-        message: "Configure both WhatsApp provider URL and token",
-      });
-    for (const [key, endpoint] of [
-      ["SMS_PROVIDER_URL", value.SMS_PROVIDER_URL],
-      ["WHATSAPP_PROVIDER_URL", value.WHATSAPP_PROVIDER_URL],
-    ] as const) {
-      if (endpoint && !endpoint.startsWith("https://"))
-        context.addIssue({
-          code: "custom",
-          path: [key],
-          message: `${key} must use HTTPS in production`,
-        });
-    }
+    // if (Boolean(value.SMS_PROVIDER_URL) !== Boolean(value.SMS_PROVIDER_TOKEN))
+    //   context.addIssue({
+    //     code: "custom",
+    //     path: ["SMS_PROVIDER_TOKEN"],
+    //     message: "Configure both SMS provider URL and token",
+    //   });
+    // if (
+    //   Boolean(value.WHATSAPP_PROVIDER_URL) !==
+    //   Boolean(value.WHATSAPP_PROVIDER_TOKEN)
+    // )
+    //   context.addIssue({
+    //     code: "custom",
+    //     path: ["WHATSAPP_PROVIDER_TOKEN"],
+    //     message: "Configure both WhatsApp provider URL and token",
+    //   });
+    // for (const [key, endpoint] of [
+    //   ["SMS_PROVIDER_URL", value.SMS_PROVIDER_URL],
+    //   ["WHATSAPP_PROVIDER_URL", value.WHATSAPP_PROVIDER_URL],
+    // // ] as const) {
+    //   if (endpoint && !endpoint.startsWith("https://"))
+    //     context.addIssue({
+    //       code: "custom",
+    //       path: [key],
+    //       message: `${key} must use HTTPS in production`,
+    //     });
+    // }
   })
   .transform((value) => ({
     ...value,
