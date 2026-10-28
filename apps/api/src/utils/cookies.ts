@@ -18,7 +18,10 @@ export function readCookie(request: Request, name: string) {
 }
 
 function cookieAttributes(production: boolean) {
-  return `Path=/; HttpOnly; SameSite=Lax${production ? "; Secure" : ""}`;
+  const domain = environment.COOKIE_DOMAIN
+    ? `; Domain=${environment.COOKIE_DOMAIN}`
+    : "";
+  return `Path=/; HttpOnly; SameSite=Lax${domain}${production ? "; Secure" : ""}`;
 }
 
 export function authCookieValue(

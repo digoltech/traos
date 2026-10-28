@@ -9,6 +9,7 @@ const environmentSchema = z
     PORT: z.coerce.number().int().positive().default(4000),
     DATABASE_URL: z.string().url().optional(),
     DIRECT_URL: z.string().url().optional(),
+    COOKIE_DOMAIN: z.string().trim().min(1).optional(),
     JWT_SECRET: z.string().min(32),
     ADMIN_MFA_ENCRYPTION_KEY: z
       .string()

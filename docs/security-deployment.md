@@ -2,6 +2,8 @@
 
 The application uses one public HTTPS origin: `https://traos.digoltech.com`. Follow [the VPS setup guide](../VPS_SETUP.md) for ordered Ubuntu 24.04 commands and the templates in `deploy/hostinger/`. Nginx routes `/api/` to Express on `127.0.0.1:4000`, except `/api/india-cities`, which belongs to Next.js on `127.0.0.1:3000`. Other paths go to Next.js. The API runs on Bun; Next.js runs on Node.js 24. Bind both processes explicitly to loopback. Set `WEB_URL=https://traos.digoltech.com`, `NEXT_PUBLIC_SITE_URL=https://traos.digoltech.com`, `NEXT_PUBLIC_API_URL=` (empty), and `API_INTERNAL_URL=http://127.0.0.1:4000`. Build Next.js with those public settings, since `NEXT_PUBLIC_*` is compiled into browser assets. Use the HTTP-only template for initial certificate issuance before enabling the final HTTPS site.
 
+If the frontend and API are intentionally hosted on separate subdomains, for example `travos.digoltech.com` and `apitravos.digoltech.com`, set `COOKIE_DOMAIN=.digoltech.com` in the API environment. This lets the Next.js server-side middleware receive the session cookie while the browser calls the API subdomain. Keep `NODE_ENV=production` and `WEB_URL=https://travos.digoltech.com`; rebuild/restart the web and API services after changing deployment variables. Prefer the single-origin `/api` setup above when possible.
+
 ## Release order
 
 1. Take a Supabase backup and restore it into a separate staging project. Test the application there first. Keep the old app deployed until the migration and new app are ready together: the API checks for `Session`, `PrivacyRequest`, and `SecurityEvent` at startup.
