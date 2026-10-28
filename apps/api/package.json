@@ -6,6 +6,7 @@
   "scripts": {
     "email:confirm": "bun scripts/send-reloop-confirmation.ts",
     "dev": "bun --watch src/server.ts",
+    "start": "bun src/server.ts",
     "build": "tsc -p tsconfig.json",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit -p tsconfig.json",
