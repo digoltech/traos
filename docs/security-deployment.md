@@ -6,7 +6,7 @@ If the frontend and API are intentionally hosted on separate subdomains, for exa
 
 ### PM2 login succeeds but dashboard returns to login
 
-The root `ecosystem.config.js` uses web port **3105** and API port **4105**. This differs from the systemd setup above. Dashboard requests validate the cookie by calling `/api/auth/me` from the Next.js process; a successful browser login does not verify that this internal connection works. The PM2 web environment must set `API_INTERNAL_URL=http://127.0.0.1:4105`. Both `proxy.ts` and server-rendered data use this setting. Remove a stale `API_SERVICE_URL` if present: it takes precedence over `API_INTERNAL_URL`.
+The root `ecosystem.config.js` uses web port **3105** (override with `TRAVOS_WEB_PORT`) and API port **4105**. This differs from the systemd setup above. Dashboard requests validate the cookie by calling `/api/auth/me` from the Next.js process; a successful browser login does not verify that this internal connection works. The PM2 web environment must set `API_INTERNAL_URL=http://127.0.0.1:4105`. Both `proxy.ts` and server-rendered data use this setting. Remove a stale `API_SERVICE_URL` if present: it takes precedence over `API_INTERNAL_URL`.
 
 For the split-subdomain PM2 deployment, use these web build settings:
 
@@ -16,7 +16,7 @@ NEXT_PUBLIC_SITE_URL=https://travos.digoltech.com
 API_INTERNAL_URL=http://127.0.0.1:4105
 ```
 
-The API environment needs `WEB_URL=https://travos.digoltech.com`, `CORS_ORIGIN=https://travos.digoltech.com`, `COOKIE_DOMAIN=.digoltech.com`, and `NODE_ENV=production`. Both public hosts must actually be under `digoltech.com`; `digoltechj.com` is a different domain and cannot share this cookie. Route the API hostname to port 4105 and the web hostname to port 3105 in Nginx.
+The API environment needs `WEB_URL=https://travos.digoltech.com`, `CORS_ORIGIN=https://travos.digoltech.com`, `COOKIE_DOMAIN=.digoltech.com`, and `NODE_ENV=production`. Both public hosts must actually be under `digoltech.com`; `digoltechj.com` is a different domain and cannot share this cookie. Route the API hostname to port 4105 and the web hostname to port 3105 in Nginx (or match `TRAVOS_WEB_PORT`).
 
 After deploying the updated files and environment, run from the repository root:
 
@@ -27,6 +27,19 @@ pm2 startOrReload ecosystem.config.js --update-env
 pm2 save
 pm2 logs travos-web --lines 50
 ```
+
+If PM2 logs `/usr/bin/bash: run: No such file or directory`, recreate only these two process entries with the updated configuration. This briefly stops the application. The configuration uses `interpreter: "none"` to execute the Bun binary directly, rather than sending `run start` to Bash. From the repository root:
+
+```bash
+export TRAVOS_BUN_BIN="$(command -v bun)"
+test -x "$TRAVOS_BUN_BIN" || exit 1
+pm2 delete travos-web travos-api
+pm2 start ecosystem.config.js
+pm2 save
+pm2 logs --lines 30 --nostream
+```
+
+PM2 logs retain historical errors; compare timestamps, uptime, and restart counts before treating old lines as a current failure. Check `pm2 describe travos-api` and `pm2 describe travos-web` for the actual executable, arguments, and working directories.
 
 The health probe should return 200. Clear old cookies for these hosts, then sign in again. In browser DevTools, confirm the dashboard document request includes `traos_session`, and that the API cookie domain is `.digoltech.com`. A missing dashboard cookie indicates a domain issue; a cookie present alongside `Customer session validation could not reach or read the API` in web logs indicates an internal API connection issue. An internal 401/403 indicates the API rejected the session. Never paste session tokens into logs or shared diagnostics.
 

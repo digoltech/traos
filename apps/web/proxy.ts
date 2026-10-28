@@ -28,7 +28,7 @@ function sessionApiUrl(path: string) {
   const apiBaseUrl =
     process.env.API_SERVICE_URL ??
     process.env.API_INTERNAL_URL ??
-    "http://127.0.0.1:4000";
+    "http://127.0.0.1:4105";
   return new URL(path, apiBaseUrl);
 }
 
