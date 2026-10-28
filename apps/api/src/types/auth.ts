@@ -13,6 +13,7 @@ export type AuthContext = {
   onboardingCompleted?: boolean;
   emailVerified?: boolean;
   billingAccess?: import("../services/billing-policy.js").BillingAccess;
+  billingPreviewEndsAt?: string | null;
   sessionId?: string;
 };
 

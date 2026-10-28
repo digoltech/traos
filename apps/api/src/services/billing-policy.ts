@@ -1,7 +1,36 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export type BillingAccess =
-  "LEGACY" | "SETUP_REQUIRED" | "TRIAL" | "ACTIVE" | "GRACE" | "RESTRICTED";
+  | "LEGACY"
+  | "PREVIEW"
+  | "SETUP_REQUIRED"
+  | "TRIAL"
+  | "ACTIVE"
+  | "GRACE"
+  | "RESTRICTED";
+
+type PreviewSubscription = {
+  billingProvider: string;
+  currentAttemptId: string | null;
+  createdAt?: Date;
+  trialUsedAt?: Date | null;
+};
+
+// This deadline belongs to the agency, so dismissing a reminder, re-signing in,
+// inviting a team member, or retrying checkout cannot extend free access.
+export function billingPreviewEndsAt(
+  subscription: PreviewSubscription | null | undefined,
+) {
+  if (
+    !subscription ||
+    subscription.billingProvider === "LEGACY" ||
+    subscription.currentAttemptId ||
+    subscription.trialUsedAt ||
+    !subscription.createdAt
+  )
+    return null;
+  return new Date(subscription.createdAt.getTime() + 7 * 24 * 60 * 60 * 1000);
+}
 export function addCalendarMonth(date: Date) {
   const next = new Date(date);
   const day = next.getUTCDate();
@@ -31,6 +60,8 @@ export function billingAccess(
         periodEndsAt: Date | null;
         cancelAt: Date | null;
         graceEndsAt: Date | null;
+        createdAt?: Date;
+        trialUsedAt?: Date | null;
       }
     | null
     | undefined,
@@ -38,7 +69,10 @@ export function billingAccess(
 ): BillingAccess {
   if (!subscription || subscription.billingProvider === "LEGACY")
     return "LEGACY";
-  if (!subscription.currentAttemptId) return "SETUP_REQUIRED";
+  if (!subscription.currentAttemptId) {
+    const previewEndsAt = billingPreviewEndsAt(subscription);
+    return previewEndsAt && previewEndsAt > now ? "PREVIEW" : "SETUP_REQUIRED";
+  }
   if (subscription.cancelAt && subscription.cancelAt <= now)
     return "RESTRICTED";
   if (subscription.trialEndsAt && subscription.trialEndsAt > now)

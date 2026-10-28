@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { authDiagnostic } from "./src/lib/auth-diagnostics";
+import { getApiOrigin } from "./src/lib/api-origin";
 
 const protectedPaths = [
   "/billing",
@@ -26,11 +27,7 @@ const userHeader = "x-traos-auth-user";
 
 function sessionApiUrl(path: string) {
   // next dev has no /api rewrite; use the same backend as serverApiRequest.
-  const apiBaseUrl =
-    process.env.API_SERVICE_URL ??
-    process.env.API_INTERNAL_URL ??
-    "http://127.0.0.1:4105";
-  return new URL(path, apiBaseUrl);
+  return new URL(path, getApiOrigin());
 }
 
 async function sessionRequest(path: string, cookie: string) {

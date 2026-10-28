@@ -363,6 +363,7 @@ beforeEach(() => {
   tables.subscription.push({
     id: "subscription",
     agencyId: "agency",
+    createdAt: new Date(),
     billingProvider: "RAZORPAY",
     selectedPlanSlug: "plus",
     billingInterval: "monthly",
@@ -475,7 +476,7 @@ describe("Razorpay subscription lifecycle", () => {
     expect(calls).toHaveLength(0);
   });
 
-  test("registration preserves the plan before payment setup without granting trial access", async () => {
+  test("registration preserves the plan and grants a week of exploration without payment authorization", async () => {
     billingConfigured = false;
     tables.billingPlan.length = 0;
     tables.billingPrice.length = 0;
@@ -494,7 +495,7 @@ describe("Razorpay subscription lifecycle", () => {
     )!;
     expect(saved.selectedPlanSlug).toBe("pro");
     expect(saved.billingInterval).toBe("yearly");
-    expect(billingAccess(saved as any)).toBe("SETUP_REQUIRED");
+    expect(billingAccess(saved as any)).toBe("PREVIEW");
     expect(calls).toHaveLength(0);
     await expect(
       billing.createBillingCheckout(context, "pro", "yearly"),
@@ -524,7 +525,7 @@ describe("Razorpay subscription lifecycle", () => {
       "monthly",
     );
     expect(checkout.amountPaise).toBe(10000);
-    expect(billingAccess(sub() as any)).toBe("SETUP_REQUIRED");
+    expect(billingAccess(sub() as any)).toBe("PREVIEW");
     const again = await billing.createBillingCheckout(
       context,
       "plus",
@@ -611,7 +612,7 @@ describe("Razorpay subscription lifecycle", () => {
     await expect(billing.verifyBillingCheckout(context, input)).rejects.toThrow(
       "verification failed",
     );
-    expect(billingAccess(sub() as any)).toBe("SETUP_REQUIRED");
+    expect(billingAccess(sub() as any)).toBe("PREVIEW");
   });
   test("trial cancellation retains remaining access without granting a second trial", async () => {
     await billing.createBillingCheckout(context, "plus", "monthly");
@@ -801,6 +802,51 @@ describe("Razorpay subscription lifecycle", () => {
     );
     expect(status).toBe(400);
     expect(tables.billingWebhookEvent).toHaveLength(0);
+  });
+  test("free exploration permits owner and staff operations, then the API blocks them after the week", async () => {
+    const createdAt = new Date();
+    sub().createdAt = createdAt;
+    const summary = await billing.billingSummary(context);
+    expect(summary.access).toBe("PREVIEW");
+    expect(summary.previewEndsAt).toEqual(
+      new Date(createdAt.getTime() + 7 * 86400000),
+    );
+    for (const role of ["AGENCY_ADMIN", "BRANCH_ADMIN", "AGENT"]) {
+      for (const [elapsed, expectedStatus, allowed] of [
+        [0, 200, true],
+        [7 * 86400000, 402, false],
+      ] as const) {
+        let status = 200;
+        let passed = false;
+        const response: any = {
+          json: () => response,
+          status: (value: number) => {
+            status = value;
+            return response;
+          },
+        };
+        await authenticate(
+          {
+            auth: {
+              ...context,
+              role,
+              billingAccess: billingAccess(
+                sub() as any,
+                new Date(createdAt.getTime() + elapsed),
+              ),
+            },
+            method: "POST",
+            originalUrl: "/api/bookings",
+          } as any,
+          response,
+          () => {
+            passed = true;
+          },
+        );
+        expect(status).toBe(expectedStatus);
+        expect(passed).toBe(allowed);
+      }
+    }
   });
   test("direct staff operational requests are blocked while recovery routes remain accessible", async () => {
     let status = 0;

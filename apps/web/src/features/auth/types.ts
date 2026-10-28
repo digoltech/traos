@@ -15,7 +15,14 @@ export type AuthUser = {
   onboardingCompleted: boolean;
   emailVerified?: boolean;
   billingAccess?:
-    "LEGACY" | "SETUP_REQUIRED" | "TRIAL" | "ACTIVE" | "GRACE" | "RESTRICTED";
+    | "LEGACY"
+    | "PREVIEW"
+    | "SETUP_REQUIRED"
+    | "TRIAL"
+    | "ACTIVE"
+    | "GRACE"
+    | "RESTRICTED";
+  billingPreviewEndsAt?: string | null;
 };
 
 export type AuthStatus = "loading" | "authenticated" | "unauthenticated";

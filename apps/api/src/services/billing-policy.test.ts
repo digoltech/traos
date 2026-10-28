@@ -4,6 +4,7 @@ import {
   addCalendarMonth,
   billingAccess,
   billingAllowsOperations,
+  billingPreviewEndsAt,
   validSignature,
 } from "./billing-policy.js";
 
@@ -28,7 +29,47 @@ describe("subscription calendar and access policy", () => {
     cancelAt: null,
     graceEndsAt: null,
   };
-  test("legacy access is preserved and a new account needs mandate authorization", () => {
+  test("unsubscribed workspaces can operate for exactly seven days from creation", () => {
+    const createdAt = new Date("2026-10-16T10:00:00Z");
+    const preview = {
+      ...sub,
+      currentAttemptId: null,
+      createdAt,
+      trialUsedAt: null,
+    };
+    const deadline = new Date("2026-10-23T10:00:00Z");
+    expect(billingPreviewEndsAt(preview)).toEqual(deadline);
+    expect(billingAccess(preview, createdAt)).toBe("PREVIEW");
+    expect(billingAccess(preview, new Date(deadline.getTime() - 1))).toBe(
+      "PREVIEW",
+    );
+    expect(billingAllowsOperations("PREVIEW")).toBe(true);
+    expect(billingAccess(preview, deadline)).toBe("SETUP_REQUIRED");
+    expect(billingAllowsOperations(billingAccess(preview, deadline))).toBe(
+      false,
+    );
+    expect(billingAccess(preview, new Date("2026-11-01Z"))).toBe(
+      "SETUP_REQUIRED",
+    );
+  });
+  test("retrying checkout cannot reset the week and former subscribers cannot restart it", () => {
+    const createdAt = new Date("2026-10-01T10:00:00Z");
+    const preview = { ...sub, currentAttemptId: null, createdAt };
+    expect(
+      billingAccess({ ...preview, trialEndsAt: new Date("2026-12-01Z") }, now),
+    ).toBe("SETUP_REQUIRED");
+    expect(
+      billingPreviewEndsAt({ ...preview, currentAttemptId: "authorized" }),
+    ).toBeNull();
+    expect(
+      billingPreviewEndsAt({ ...preview, trialUsedAt: createdAt }),
+    ).toBeNull();
+    expect(
+      billingPreviewEndsAt({ ...preview, billingProvider: "LEGACY" }),
+    ).toBeNull();
+    expect(billingPreviewEndsAt(null)).toBeNull();
+  });
+  test("legacy access is preserved and undated accounts need mandate authorization", () => {
     expect(billingAccess(null, now)).toBe("LEGACY");
     expect(billingAccess({ ...sub, billingProvider: "LEGACY" }, now)).toBe(
       "LEGACY",

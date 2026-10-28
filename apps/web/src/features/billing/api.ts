@@ -20,6 +20,7 @@ export type Attempt = {
   price: { amountPaise: number; interval: Interval; plan: Plan };
 };
 export type BillingSummary = {
+  previewEndsAt?: string | null;
   subscription: {
     billingProvider: string;
     planName: string;

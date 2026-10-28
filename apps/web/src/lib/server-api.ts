@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cookies, headers } from "next/headers";
+import { getApiOrigin } from "./api-origin";
 
 type ApiResponse<T> =
   { success: true; data: T } | { success: false; error: { message: string } };
@@ -12,11 +13,7 @@ export async function serverApiRequest<T>(path: string): Promise<T> {
   if (!token)
     throw new Error("Your session has expired. Please sign in again.");
 
-  const apiBaseUrl =
-    process.env.API_SERVICE_URL ??
-    process.env.API_INTERNAL_URL ??
-    "http://127.0.0.1:4000";
-  const response = await fetch(new URL(path, apiBaseUrl), {
+  const response = await fetch(new URL(path, getApiOrigin()), {
     headers: {
       Cookie: `${name}=${token}`,
       ...(realm === "ADMIN" ? { "X-Auth-Realm": "ADMIN" } : {}),

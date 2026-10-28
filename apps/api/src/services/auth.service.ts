@@ -5,7 +5,7 @@ import { prisma } from "../config/prisma.js";
 import { environment } from "../config/env.js";
 import type { AuthContext, SafeUser } from "../types/auth.js";
 import { sendPasswordResetOtp } from "./email.service.js";
-import { billingAccess } from "./billing-policy.js";
+import { billingAccess, billingPreviewEndsAt } from "./billing-policy.js";
 import type { Subscription } from "@prisma/client";
 import {
   standardRoleNames,
@@ -72,6 +72,8 @@ export function toAuthContext(user: UserWithAccess): AuthContext {
     emailVerified: user.emailVerifiedAt !== null,
     sessionId: user.sessionId,
     billingAccess: billingAccess(user.agency?.subscription),
+    billingPreviewEndsAt:
+      billingPreviewEndsAt(user.agency?.subscription)?.toISOString() ?? null,
   };
 }
 
@@ -91,6 +93,7 @@ export function toSafeUser(context: AuthContext): SafeUser {
     onboardingCompleted: context.onboardingCompleted !== false,
     emailVerified: context.emailVerified === true,
     billingAccess: context.billingAccess,
+    billingPreviewEndsAt: context.billingPreviewEndsAt,
   };
 }
 

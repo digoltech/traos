@@ -14,9 +14,216 @@
   border-radius: 22px;
 }
 .billing-setup-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  align-items: center;
+  gap: 32px;
+  padding-right: 28px;
+}
+.billing-setup-heading-copy {
+  max-width: 600px;
+}
+.billing-setup-heading-copy > p:not(.eyebrow) {
+  margin-bottom: 16px;
+  max-width: 54ch;
+  font-size: 14px;
+}
+.billing-setup-assurances {
   display: flex;
-  align-items: flex-start;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+}
+.billing-setup-assurances > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #526572;
+  font-size: 12px;
+}
+.billing-setup-assurances svg {
+  color: #a52128;
+}
+.billing-preview-card {
+  padding: 22px;
+  border: 1px solid #dce5e8;
+  border-radius: 16px;
+  background: #f4f7f8;
+}
+.billing-preview-card[data-preview="true"] {
+  background: #f1f8f5;
+  border-color: #d1e7da;
+}
+.billing-preview-card-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  font-weight: 750;
+  color: #526572;
+}
+.billing-preview-card[data-preview="true"] .billing-preview-card-label {
+  color: #246448;
+}
+.billing-preview-card > strong {
+  display: block;
+  margin-top: 12px;
+  font-size: 23px;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+.billing-preview-card > p {
+  margin: 9px 0 12px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.billing-preview-card > small {
+  display: block;
+  font-size: 11px;
+  color: #526572;
+  line-height: 1.6;
+}
+.billing-preview-progress {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #d9e9df;
+  margin-bottom: 12px;
+}
+.billing-preview-progress > span {
+  display: block;
+  height: 100%;
+  background: #287a51;
+  border-radius: inherit;
+}
+.billing-explore-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border: 1px solid #e2e8eb;
+  background: #f8fafb;
+  padding: 16px 18px;
+  border-radius: 12px;
+  margin-top: 24px;
+}
+.billing-explore-strip > span {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #526572;
+}
+.billing-explore-strip strong {
+  display: block;
+  color: #102a36;
+  font-size: 13px;
+}
+.billing-explore-strip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-shrink: 0;
+  border: 1px solid #ccd8de;
+  background: #fff;
+  padding: 11px 16px;
+  min-height: 44px;
+  border-radius: 9px;
+  color: #102a36;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.billing-explore-strip button:hover {
+  background: #edf3f5;
+}
+.billing-setup-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #e1e7ea;
+  border-radius: 50%;
+  background: #fff;
+  color: #526572;
+  cursor: pointer;
+  transition:
+    background 160ms,
+    color 160ms;
+}
+.billing-setup-close:hover {
+  background: #edf1f3;
+  color: #102a36;
+}
+.billing-setup-close:focus-visible,
+.billing-preview-reminder button:focus-visible {
+  outline: 3px solid #246fba;
+  outline-offset: 3px;
+}
+.billing-preview-reminder {
+  position: fixed;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  width: min(660px, calc(100% - 32px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 1px solid #d4e3db;
+  border-radius: 14px;
+  background: #fff;
+  color: #102a36;
+  box-shadow: 0 8px 32px #102a361a;
+}
+.billing-preview-reminder-icon {
+  color: #287a51;
+  background: #edf7f0;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  flex-shrink: 0;
+}
+.billing-preview-reminder > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.billing-preview-reminder strong,
+.billing-preview-reminder small {
+  display: block;
+  line-height: 1.5;
+}
+.billing-preview-reminder strong {
+  font-size: 13px;
+}
+.billing-preview-reminder small {
+  font-size: 11px;
+  color: #526572;
+}
+.billing-preview-reminder button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: #a52128;
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .billing-setup-close {
+    transition: none;
+  }
 }
 .billing-setup-icon {
   display: grid;
@@ -27,6 +234,7 @@
   border-radius: 16px;
   color: #b42329;
   background: #fff0ef;
+  margin-bottom: 18px;
 }
 .billing-setup h1 {
   margin: 6px 0 10px;
@@ -104,6 +312,20 @@
 .billing-setup .billing-plan-card h2 {
   font-size: 22px;
 }
+.billing-setup .billing-offer {
+  background: #f8fafb;
+  border-color: #dce5e8;
+}
+.billing-setup .billing-featured .billing-offer {
+  background: #fff3f2;
+  border-color: #f0cbc9;
+}
+.billing-setup .billing-offer strong {
+  color: #a52128;
+}
+.billing-setup .billing-offer span {
+  color: #526572;
+}
 .billing-setup-review {
   background: #f8fafb;
 }
@@ -159,6 +381,7 @@
   padding: 24px;
 }
 .billing-setup-modal {
+  position: relative;
   width: min(1140px, 100%);
   max-height: calc(100dvh - 48px);
   overflow-y: auto;
@@ -186,6 +409,40 @@
   box-shadow: 0 8px 28px #102a361a;
 }
 @media (max-width: 640px) {
+  .billing-setup-header {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding-right: 0;
+  }
+  .billing-setup-heading-copy {
+    padding-right: 32px;
+  }
+  .billing-setup-header .eyebrow {
+    padding-top: 8px;
+  }
+  .billing-preview-card {
+    padding: 16px;
+  }
+  .billing-preview-card > strong {
+    font-size: 21px;
+  }
+  .billing-explore-strip {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .billing-preview-reminder {
+    padding: 10px 12px;
+    gap: 8px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .billing-preview-reminder-icon,
+  .billing-preview-reminder small {
+    display: none;
+  }
+  .billing-preview-reminder strong {
+    font-size: 12px;
+  }
   .billing-setup {
     padding: 22px 16px;
     border-radius: 16px;

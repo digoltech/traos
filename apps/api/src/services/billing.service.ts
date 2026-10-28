@@ -7,6 +7,7 @@ import type { AuthContext } from "../types/auth.js";
 import {
   addCalendarMonth,
   billingAccess,
+  billingPreviewEndsAt,
   billingFailure,
   validSignature,
 } from "./billing-policy.js";
@@ -244,6 +245,7 @@ export async function billingSummary(context: AuthContext) {
   return {
     subscription: safe,
     access: billingAccess(subscription),
+    previewEndsAt: billingPreviewEndsAt(subscription),
     current,
     pending,
     invoices,

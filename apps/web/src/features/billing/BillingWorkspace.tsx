@@ -105,7 +105,7 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
           ? next.pending.purpose === "CHANGE"
             ? "Your change is authorized and scheduled for the next renewal."
             : "Authorization is confirmed. Waiting for Razorpay to confirm the subscription payment. Refresh payment status shortly."
-          : !["SETUP_REQUIRED", "RESTRICTED"].includes(next.access)
+          : !["PREVIEW", "SETUP_REQUIRED", "RESTRICTED"].includes(next.access)
             ? "Your subscription is authorized. Your workspace is ready. Continue to your dashboard below."
             : "Authorization is awaiting confirmation. Refresh payment status shortly.",
       );
@@ -143,6 +143,7 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
   const accessLabels: Record<string, string> = {
     ACTIVE: "Active",
     TRIAL: "Free trial",
+    PREVIEW: "Free exploration · 7 days",
     GRACE: "Payment needs attention",
     LEGACY: "Legacy plan",
     SETUP_REQUIRED: "Setup required",
@@ -404,7 +405,7 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
                 interval={interval}
                 selectedSlug={planSlug}
                 introductoryOffer={
-                  access === "SETUP_REQUIRED" &&
+                  ["PREVIEW", "SETUP_REQUIRED"].includes(access ?? "") &&
                   summary.subscription.billingProvider !== "LEGACY"
                 }
                 onSelect={(slug) => {

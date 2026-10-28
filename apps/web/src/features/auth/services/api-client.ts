@@ -1,5 +1,9 @@
 import type { AuthUser } from "../types";
 import { localizeApiError } from "../../../i18n/errors";
+import {
+  BILLING_ACTIVITY_EVENT,
+  isImportantWorkspaceAction,
+} from "../../billing/preview-policy";
 import type {
   FinanceMethod,
   FinanceReportFilters,
@@ -164,6 +168,11 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
         ? localizeApiError("UNKNOWN", "Request failed")
         : localizeApiError(payload.error.code, payload.error.message),
     );
+  if (
+    typeof window !== "undefined" &&
+    isImportantWorkspaceAction(path, options?.method)
+  )
+    window.dispatchEvent(new Event(BILLING_ACTIVITY_EVENT));
   return payload.data;
 }
 

@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, CreditCard, ShieldCheck } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  Clock3,
+  CreditCard,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
 import { useAuth } from "../auth/components/AuthProvider";
 import { PlanCards } from "./PlanCards";
 import { IntervalToggle } from "./Pricing";
@@ -19,7 +26,15 @@ import {
 import "../../styles/billing-setup.css";
 import { useStepFocus } from "../../ui/useStepFocus";
 
-export function BillingSetup() {
+export function BillingSetup({
+  previewEndsAt,
+  daysLeft = 0,
+  onExplore,
+}: {
+  previewEndsAt?: string | null;
+  daysLeft?: number;
+  onExplore?: () => void;
+}) {
   const { user, refreshUser, logout } = useAuth();
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [summary, setSummary] = useState<BillingSummary | null>(null);
@@ -33,7 +48,8 @@ export function BillingSetup() {
   const [notice, setNotice] = useState("");
   const owner = user?.role === "AGENCY_ADMIN";
   const allowed =
-    summary && !["SETUP_REQUIRED", "RESTRICTED"].includes(summary.access);
+    summary &&
+    !["PREVIEW", "SETUP_REQUIRED", "RESTRICTED"].includes(summary.access);
 
   useEffect(() => {
     if (!owner) return;
@@ -46,7 +62,7 @@ export function BillingSetup() {
         setInterval(billing.subscription.billingInterval);
         if (
           billing.pending?.authorizedAt ||
-          !["SETUP_REQUIRED", "RESTRICTED"].includes(billing.access)
+          !["PREVIEW", "SETUP_REQUIRED", "RESTRICTED"].includes(billing.access)
         )
           setStep(3);
       })
@@ -111,7 +127,7 @@ export function BillingSetup() {
       );
       setSummary(next);
       setNotice(
-        ["SETUP_REQUIRED", "RESTRICTED"].includes(next.access)
+        ["PREVIEW", "SETUP_REQUIRED", "RESTRICTED"].includes(next.access)
           ? "Confirmation is still pending. Wait a moment, then check again."
           : "Your subscription is ready. You can now use your workspace.",
       );
@@ -126,22 +142,93 @@ export function BillingSetup() {
       aria-busy={busy}
     >
       <header className="billing-setup-header">
-        <span className="billing-setup-icon">
-          <CreditCard size={24} aria-hidden="true" />
-        </span>
-        <div>
+        <div className="billing-setup-heading-copy">
+          <span className="billing-setup-icon">
+            <Sparkles size={22} aria-hidden="true" />
+          </span>
           <p className="eyebrow">ACTIVATE YOUR WORKSPACE</p>
           <h1 id="billing-setup-title">
             {allowed
               ? "Your workspace is ready"
               : "Let’s set up your subscription"}
           </h1>
-          <p>
-            Complete these three steps to unlock bookings, trips, and your
-            team’s tools.
+          <p id="billing-setup-description">
+            {allowed
+              ? "Your subscription is confirmed. Your workspace is ready for your next journey."
+              : onExplore
+                ? "Get to know your dashboard at your own pace. When you’re ready, choose a plan that grows with your agency."
+                : "Choose a plan to keep your bookings, trips, and team moving. Your workspace and data are right where you left them."}
           </p>
+          <div className="billing-setup-assurances">
+            <span>
+              <ShieldCheck size={15} aria-hidden="true" /> Secure checkout
+            </span>
+            <span>
+              <CreditCard size={15} aria-hidden="true" /> Clear renewal pricing
+            </span>
+          </div>
         </div>
+        <aside
+          className="billing-preview-card"
+          data-preview={Boolean(onExplore)}
+        >
+          <span className="billing-preview-card-label">
+            <Clock3 size={16} aria-hidden="true" />{" "}
+            {allowed
+              ? "SUBSCRIPTION ACTIVE"
+              : onExplore
+                ? "YOUR FREE EXPLORATION"
+                : "YOUR WORKSPACE"}
+          </span>
+          <strong>
+            {allowed
+              ? "You’re all set"
+              : onExplore
+                ? `${daysLeft} ${daysLeft === 1 ? "day" : "days"} left to explore`
+                : previewEndsAt
+                  ? "Your free week is complete"
+                  : "Ready for your next step"}
+          </strong>
+          <p>
+            {allowed
+              ? "Continue to your dashboard and get back to business."
+              : onExplore
+                ? "Full workspace access. No card needed to explore."
+                : "Subscribe to continue. Your agency data stays saved."}
+          </p>
+          {onExplore && (
+            <div
+              className="billing-preview-progress"
+              role="progressbar"
+              aria-label="Free exploration time remaining"
+              aria-valuemin={0}
+              aria-valuemax={7}
+              aria-valuenow={daysLeft}
+            >
+              <span
+                style={{ width: `${Math.min(100, (daysLeft / 7) * 100)}%` }}
+              />
+            </div>
+          )}
+          {!allowed && previewEndsAt && (
+            <small>
+              {onExplore ? "Free access until " : "Free access ended "}
+              {dateLabel(previewEndsAt)}
+            </small>
+          )}
+        </aside>
       </header>
+      {onExplore && (
+        <div className="billing-explore-strip">
+          <span>
+            <strong>A little time to find your flow.</strong> Close this window
+            and try your workspace. We’ll remind you as you explore.
+          </span>
+          <button type="button" onClick={onExplore}>
+            Explore dashboard <ArrowRight size={17} aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <ol
         className="billing-setup-steps"
         aria-label="Subscription setup progress"
@@ -227,7 +314,7 @@ export function BillingSetup() {
                     onSelect={(slug) => void selectPlan(slug)}
                     introductoryOffer={
                       summary.subscription.billingProvider !== "LEGACY" &&
-                      summary.access === "SETUP_REQUIRED"
+                      ["PREVIEW", "SETUP_REQUIRED"].includes(summary.access)
                     }
                   />
                 </fieldset>

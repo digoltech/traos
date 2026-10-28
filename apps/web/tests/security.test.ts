@@ -64,7 +64,7 @@ describe("frontend security boundary", () => {
     );
     expect(new URL(web.env.API_INTERNAL_URL).port).toBe(String(api.env.PORT));
     for (const [service, internal, expected] of [
-      [undefined, undefined, "http://127.0.0.1:4105"],
+      [undefined, undefined, "http://127.0.0.1:4000"],
       [undefined, web.env.API_INTERNAL_URL, `http://127.0.0.1:${api.env.PORT}`],
       [
         undefined,
@@ -215,8 +215,8 @@ describe("frontend security boundary", () => {
     }
   });
 
-  test("trial and legacy accounts can enter their workspace", async () => {
-    for (const billingAccess of ["TRIAL", "LEGACY"]) {
+  test("preview, trial and legacy accounts can enter their workspace", async () => {
+    for (const billingAccess of ["PREVIEW", "TRIAL", "LEGACY"]) {
       const mock = backend({ ...user, billingAccess });
       expect(
         (
