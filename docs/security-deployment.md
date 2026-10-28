@@ -4,6 +4,32 @@ The application uses one public HTTPS origin: `https://traos.digoltech.com`. Fol
 
 If the frontend and API are intentionally hosted on separate subdomains, for example `travos.digoltech.com` and `apitravos.digoltech.com`, set `COOKIE_DOMAIN=.digoltech.com`, `WEB_URL=https://travos.digoltech.com`, and `CORS_ORIGIN=https://travos.digoltech.com` in the API environment. `CORS_ORIGIN` is used for both CORS and cookie-authenticated origin checks. This lets the Next.js server-side middleware receive the session cookie while the browser calls the API subdomain. Keep `NODE_ENV=production`; rebuild/restart the web and API services after changing deployment variables. Prefer the single-origin `/api` setup above when possible.
 
+### PM2 login succeeds but dashboard returns to login
+
+The root `ecosystem.config.js` uses web port **3105** and API port **4105**. This differs from the systemd setup above. Dashboard requests validate the cookie by calling `/api/auth/me` from the Next.js process; a successful browser login does not verify that this internal connection works. The PM2 web environment must set `API_INTERNAL_URL=http://127.0.0.1:4105`. Both `proxy.ts` and server-rendered data use this setting. Remove a stale `API_SERVICE_URL` if present: it takes precedence over `API_INTERNAL_URL`.
+
+For the split-subdomain PM2 deployment, use these web build settings:
+
+```dotenv
+NEXT_PUBLIC_API_URL=https://apitravos.digoltech.com
+NEXT_PUBLIC_SITE_URL=https://travos.digoltech.com
+API_INTERNAL_URL=http://127.0.0.1:4105
+```
+
+The API environment needs `WEB_URL=https://travos.digoltech.com`, `CORS_ORIGIN=https://travos.digoltech.com`, `COOKIE_DOMAIN=.digoltech.com`, and `NODE_ENV=production`. Both public hosts must actually be under `digoltech.com`; `digoltechj.com` is a different domain and cannot share this cookie. Route the API hostname to port 4105 and the web hostname to port 3105 in Nginx.
+
+After deploying the updated files and environment, run from the repository root:
+
+```bash
+curl -i http://127.0.0.1:4105/api/health/live
+bun run build:web
+pm2 startOrReload ecosystem.config.js --update-env
+pm2 save
+pm2 logs travos-web --lines 50
+```
+
+The health probe should return 200. Clear old cookies for these hosts, then sign in again. In browser DevTools, confirm the dashboard document request includes `traos_session`, and that the API cookie domain is `.digoltech.com`. A missing dashboard cookie indicates a domain issue; a cookie present alongside `Customer session validation could not reach or read the API` in web logs indicates an internal API connection issue. An internal 401/403 indicates the API rejected the session. Never paste session tokens into logs or shared diagnostics.
+
 ## Release order
 
 1. Take a Supabase backup and restore it into a separate staging project. Test the application there first. Keep the old app deployed until the migration and new app are ready together: the API checks for `Session`, `PrivacyRequest`, and `SecurityEvent` at startup.

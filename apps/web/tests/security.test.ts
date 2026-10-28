@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { createRequire } from "node:module";
 import { NextRequest } from "next/server";
 import { proxy } from "../proxy";
 import { approvedPrivacyNotice } from "../src/lib/legal";
@@ -32,7 +33,10 @@ function backend(data: unknown, status = 200) {
 function request(path: string, token?: string) {
   return new NextRequest(`https://staging.invalid${path}`, {
     headers: {
-      "x-traos-auth-user": JSON.stringify({ role: "SUPER_ADMIN", id: "forged" }),
+      "x-traos-auth-user": JSON.stringify({
+        role: "SUPER_ADMIN",
+        id: "forged",
+      }),
       ...(token ? { Cookie: `traos_session=${token}` } : {}),
     },
   });
@@ -49,8 +53,19 @@ describe("frontend security boundary", () => {
       else process.env.API_INTERNAL_URL = previousInternal;
     });
     const mock = backend(user);
+    const deployment = createRequire(import.meta.url)(
+      "../../../ecosystem.config.js",
+    );
+    const web = deployment.apps.find(
+      (app: { name: string }) => app.name === "travos-web",
+    );
+    const api = deployment.apps.find(
+      (app: { name: string }) => app.name === "travos-api",
+    );
+    expect(new URL(web.env.API_INTERNAL_URL).port).toBe(String(api.env.PORT));
     for (const [service, internal, expected] of [
       [undefined, undefined, "http://127.0.0.1:4000"],
+      [undefined, web.env.API_INTERNAL_URL, `http://127.0.0.1:${api.env.PORT}`],
       [
         undefined,
         "http://internal.invalid:4000",
