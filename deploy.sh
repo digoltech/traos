@@ -6,7 +6,6 @@ git pull
 bun install
 
 cd apps/api
-bun run prisma:generate
 pm2 restart travos-api --update-env
 
 cd ../web
