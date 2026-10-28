@@ -1,0 +1,16 @@
+#!/bin/bash
+set -e
+
+cd /var/www/traos
+git pull
+bun install
+
+cd apps/api
+bun run prisma:generate
+pm2 restart travos-api --update-env
+
+cd ../web
+bun run build
+pm2 restart travos-web
+
+pm2 status
