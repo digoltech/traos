@@ -116,7 +116,7 @@ describe("isolated admin authentication", () => {
   test("customer login and direct session creation cannot grant admin access", async () => {
     const response = await call("/auth/login", { email, password });
     expect(response.status).toBe(401);
-    expect(cookie(response, "aone_session")).toBe("");
+    expect(cookie(response, "traos_session")).toBe("");
     await expect(
       auth.createSession(
         auth.toAuthContext((await auth.findUserById(userId))!),
@@ -130,28 +130,28 @@ describe("isolated admin authentication", () => {
     expect(data.enrollment).toBe(true);
     secret = data.secret;
     expect(data.qr.startsWith("data:image/png;base64,")).toBe(true);
-    challengeToken = cookie(response, "aone_admin_challenge");
-    expect(cookie(response, "aone_admin_session")).toBe("");
+    challengeToken = cookie(response, "traos_admin_challenge");
+    expect(cookie(response, "traos_admin_session")).toBe("");
     expect(
       (
         await call(
           "/super-admin/auth/me",
           undefined,
-          "aone_admin_challenge=" + challengeToken,
+          "traos_admin_challenge=" + challengeToken,
         )
       ).status,
     ).toBe(401);
     const verification = await call(
       "/super-admin/auth/mfa/verify",
       { code: crypto.authenticator(secret).generate() },
-      "aone_admin_challenge=" + challengeToken,
+      "traos_admin_challenge=" + challengeToken,
     );
     expect(verification.status).toBe(200);
     const result = (await verification.json()).data;
     codes = result.recoveryCodes;
     expect(codes).toHaveLength(10);
     expect(new Set(codes).size).toBe(10);
-    adminToken = cookie(verification, "aone_admin_session");
+    adminToken = cookie(verification, "traos_admin_session");
     expect(adminToken).not.toBe("");
     expect(verification.headers.getSetCookie().join(";")).toContain(
       "SameSite=Strict",
@@ -166,7 +166,7 @@ describe("isolated admin authentication", () => {
         await call(
           "/super-admin/auth/me",
           undefined,
-          "aone_admin_session=" + adminToken,
+          "traos_admin_session=" + adminToken,
         )
       ).status,
     ).toBe(200);
@@ -175,7 +175,7 @@ describe("isolated admin authentication", () => {
         await call(
           "/super-admin/auth/mfa/verify",
           { code: crypto.authenticator(secret).generate() },
-          "aone_admin_challenge=" + challengeToken,
+          "traos_admin_challenge=" + challengeToken,
         )
       ).status,
     ).toBe(401);
@@ -187,7 +187,7 @@ describe("isolated admin authentication", () => {
         await call(
           "/super-admin/auth/me",
           undefined,
-          "aone_session=" + adminToken,
+          "traos_session=" + adminToken,
         )
       ).status,
     ).toBe(401);
@@ -214,14 +214,14 @@ describe("isolated admin authentication", () => {
       .setExpirationTime("1h")
       .sign(new TextEncoder().encode(process.env.JWT_SECRET));
     expect(
-      (await call("/auth/me", undefined, "aone_session=" + legacy)).status,
+      (await call("/auth/me", undefined, "traos_session=" + legacy)).status,
     ).toBe(401);
     expect(
       (
         await call(
           "/super-admin/auth/me",
           undefined,
-          "aone_admin_session=" + legacy,
+          "traos_admin_session=" + legacy,
         )
       ).status,
     ).toBe(401);
@@ -277,7 +277,7 @@ describe("isolated admin authentication", () => {
           await call(
             "/super-admin/auth/me",
             undefined,
-            "aone_admin_session=" + token,
+            "traos_admin_session=" + token,
           )
         ).status,
       ).toBe(401);
@@ -294,7 +294,7 @@ describe("isolated admin authentication", () => {
         await call(
           "/super-admin/auth/recovery-codes",
           {},
-          "aone_admin_session=" + token,
+          "traos_admin_session=" + token,
         )
       ).status,
     ).toBe(403);
@@ -303,7 +303,7 @@ describe("isolated admin authentication", () => {
         await call(
           "/super-admin/auth/mfa/replace",
           {},
-          "aone_admin_session=" + token,
+          "traos_admin_session=" + token,
         )
       ).status,
     ).toBe(403);
@@ -321,17 +321,17 @@ describe("isolated admin authentication", () => {
     const response = await call(
       "/super-admin/auth/reauth",
       { password, code: crypto.authenticator(secret).generate() },
-      "aone_admin_session=" + stale,
+      "traos_admin_session=" + stale,
     );
     expect(response.status).toBe(200);
-    const fresh = cookie(response, "aone_admin_session");
+    const fresh = cookie(response, "traos_admin_session");
     expect(fresh).not.toBe(stale);
     expect(
       (
         await call(
           "/super-admin/auth/me",
           undefined,
-          "aone_admin_session=" + stale,
+          "traos_admin_session=" + stale,
         )
       ).status,
     ).toBe(401);
@@ -339,7 +339,7 @@ describe("isolated admin authentication", () => {
     const regenerated = await call(
       "/super-admin/auth/recovery-codes",
       {},
-      "aone_admin_session=" + fresh,
+      "traos_admin_session=" + fresh,
     );
     expect(regenerated.status).toBe(200);
     const nextCodes = (await regenerated.json()).data.recoveryCodes;
@@ -353,33 +353,33 @@ describe("isolated admin authentication", () => {
     const replacement = await call(
       "/super-admin/auth/mfa/replace",
       {},
-      "aone_admin_session=" + fresh,
+      "traos_admin_session=" + fresh,
     );
     expect(replacement.status).toBe(200);
     const setup = (await replacement.json()).data;
-    const challenge = cookie(replacement, "aone_admin_challenge");
+    const challenge = cookie(replacement, "traos_admin_challenge");
     const verified = await call(
       "/super-admin/auth/mfa/verify",
       { code: crypto.authenticator(setup.secret).generate() },
-      "aone_admin_challenge=" + challenge,
+      "traos_admin_challenge=" + challenge,
     );
     expect(verified.status).toBe(200);
     secret = setup.secret;
     codes = (await verified.json()).data.recoveryCodes;
-    adminToken = cookie(verified, "aone_admin_session");
+    adminToken = cookie(verified, "traos_admin_session");
     expect(
       (
         await call(
           "/super-admin/auth/me",
           undefined,
-          "aone_admin_session=" + fresh,
+          "traos_admin_session=" + fresh,
         )
       ).status,
     ).toBe(401);
     const settings = await call(
       "/super-admin/auth/security",
       undefined,
-      "aone_admin_session=" + adminToken,
+      "traos_admin_session=" + adminToken,
     );
     const state = (await settings.json()).data;
     expect(state.mfaEnabled).toBe(true);
@@ -400,7 +400,7 @@ describe("isolated admin authentication", () => {
     expect(foreign.status).toBe(403);
     expect(
       (
-        await call("/bookings", {}, "aone_admin_session=" + adminToken, {
+        await call("/bookings", {}, "traos_admin_session=" + adminToken, {
           "X-Auth-Realm": "ADMIN",
         })
       ).status,
@@ -410,7 +410,7 @@ describe("isolated admin authentication", () => {
         await call(
           "/auth/profile/email-change",
           { email: "other@security.invalid", password },
-          "aone_admin_session=" + adminToken,
+          "traos_admin_session=" + adminToken,
           { "X-Auth-Realm": "ADMIN" },
         )
       ).status,
@@ -586,7 +586,7 @@ describe("isolated admin authentication", () => {
           await call(
             "/super-admin/auth/me",
             undefined,
-            "aone_admin_session=" + token,
+            "traos_admin_session=" + token,
           )
         ).status,
       ).toBe(401);
@@ -599,7 +599,7 @@ describe("isolated admin authentication", () => {
           await call(
             "/super-admin/auth/me",
             undefined,
-            "aone_admin_session=" + token,
+            "traos_admin_session=" + token,
           )
         ).status,
       ).toBe(401);
@@ -618,7 +618,7 @@ describe("isolated admin authentication", () => {
     const response = await call(
       "/super-admin/auth/service-status",
       undefined,
-      "aone_admin_session=" + token,
+      "traos_admin_session=" + token,
     );
     expect(response.status).toBe(200);
     const body = await response.text();

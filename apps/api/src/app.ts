@@ -32,7 +32,7 @@ export default app;
 app.disable("x-powered-by");
 app.set("trust proxy", "loopback");
 app.use(helmet());
-app.use(cors({ origin: environment.WEB_URL, credentials: true }));
+app.use(cors({ origin: environment.CORS_ORIGIN, credentials: true }));
 app.use((_request, response, next) => {
   response.setHeader("Cache-Control", "no-store");
   response.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");

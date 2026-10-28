@@ -17,8 +17,8 @@ function request(path: string, cookie?: string) {
   return new NextRequest("http://localhost:3000" + path, {
     headers: {
       ...(cookie ? { cookie } : {}),
-      "x-aone-auth-user": JSON.stringify({ role: "SUPER_ADMIN", id: "forged" }),
-      "x-aone-auth-realm": "ADMIN",
+      "x-traos-auth-user": JSON.stringify({ role: "SUPER_ADMIN", id: "forged" }),
+      "x-traos-auth-realm": "ADMIN",
     },
   });
 }
@@ -31,7 +31,7 @@ describe("super-admin routing and isolation", () => {
       "/super-admin/dashboard",
       "/super-admin/dashboard/agencies",
     ]) {
-      const response = await proxy(request(path, "aone_session=customer"));
+      const response = await proxy(request(path, "traos_session=customer"));
       expect(response.headers.get("location")).toContain(
         "/super-admin/auth/login",
       );
@@ -44,10 +44,10 @@ describe("super-admin routing and isolation", () => {
   test("auth screens remove client identity and are private", async () => {
     const response = await proxy(request("/super-admin/auth/login"));
     expect(
-      response.headers.get("x-middleware-request-x-aone-auth-user"),
+      response.headers.get("x-middleware-request-x-traos-auth-user"),
     ).toBeNull();
     expect(
-      response.headers.get("x-middleware-request-x-aone-auth-realm"),
+      response.headers.get("x-middleware-request-x-traos-auth-realm"),
     ).toBeNull();
     expect(response.headers.get("x-robots-tag")).toContain("noindex");
   });
@@ -61,14 +61,14 @@ describe("super-admin routing and isolation", () => {
     const response = await proxy(
       request(
         "/super-admin/dashboard/agencies",
-        "aone_admin_session=validated; aone_session=customer",
+        "traos_admin_session=validated; traos_session=customer",
       ),
     );
     expect(response.headers.get("location")).toBeNull();
-    expect(response.headers.get("x-middleware-request-x-aone-auth-realm")).toBe(
+    expect(response.headers.get("x-middleware-request-x-traos-auth-realm")).toBe(
       "ADMIN",
     );
-    expect(response.headers.get("x-middleware-request-x-aone-auth-user")).toBe(
+    expect(response.headers.get("x-middleware-request-x-traos-auth-user")).toBe(
       JSON.stringify(admin),
     );
     expect(String(fetch.mock.calls[0]?.[0])).toContain(
@@ -83,7 +83,7 @@ describe("super-admin routing and isolation", () => {
       const response = await proxy(
         request(
           "/super-admin/dashboard/billing?tab=prices",
-          "aone_admin_session=invalid",
+          "traos_admin_session=invalid",
         ),
       );
       const location = new URL(response.headers.get("location")!);
@@ -101,7 +101,7 @@ describe("super-admin routing and isolation", () => {
     expect(
       (
         await proxy(
-          request("/super-admin/auth/login", "aone_admin_session=valid"),
+          request("/super-admin/auth/login", "traos_admin_session=valid"),
         )
       ).headers.get("location"),
     ).toEndWith("/super-admin/dashboard");
@@ -110,7 +110,7 @@ describe("super-admin routing and isolation", () => {
     expect(
       (
         await proxy(
-          request("/super-admin/dashboard", "aone_admin_session=valid"),
+          request("/super-admin/dashboard", "traos_admin_session=valid"),
         )
       ).headers.get("location"),
     ).toContain("/super-admin/auth/login");

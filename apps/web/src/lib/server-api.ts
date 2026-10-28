@@ -6,8 +6,8 @@ type ApiResponse<T> =
   { success: true; data: T } | { success: false; error: { message: string } };
 
 export async function serverApiRequest<T>(path: string): Promise<T> {
-  const realm = (await headers()).get("x-aone-auth-realm");
-  const name = realm === "ADMIN" ? "aone_admin_session" : "aone_session";
+  const realm = (await headers()).get("x-traos-auth-realm");
+  const name = realm === "ADMIN" ? "traos_admin_session" : "traos_session";
   const token = (await cookies()).get(name)?.value;
   if (!token)
     throw new Error("Your session has expired. Please sign in again.");

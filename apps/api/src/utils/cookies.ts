@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { environment } from "../config/env.js";
 
-export const AUTH_COOKIE = "aone_session";
+export const AUTH_COOKIE = "traos_session";
 
 export function readCookie(request: Request, name: string) {
   const header = request.headers.cookie;
@@ -46,8 +46,8 @@ export function clearAuthCookie(response: Response) {
   );
 }
 
-export const ADMIN_COOKIE = "aone_admin_session";
-export const ADMIN_CHALLENGE_COOKIE = "aone_admin_challenge";
+export const ADMIN_COOKIE = "traos_admin_session";
+export const ADMIN_CHALLENGE_COOKIE = "traos_admin_challenge";
 export function setAdminCookie(
   response: Response,
   name: string,

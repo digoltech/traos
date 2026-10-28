@@ -14,7 +14,7 @@ if (!databaseUrl)
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: databaseUrl }),
 });
-const developmentPassword = "AOnePhase2!2026";
+const developmentPassword = "traosPhase2!2026";
 const permissions = [
   "agency:read",
   "agency:create",
@@ -168,7 +168,7 @@ async function main() {
 
   const users = [
     {
-      email: "super.admin@aone.local",
+      email: "super.admin@traos.local",
       firstName: "Super",
       lastName: "Admin",
       roleCode: "SUPER_ADMIN",
@@ -176,7 +176,7 @@ async function main() {
       branchId: null,
     },
     {
-      email: "agency.admin.a@aone.local",
+      email: "agency.admin.a@traos.local",
       firstName: "Agency",
       lastName: "Admin A",
       roleCode: "AGENCY_ADMIN",
@@ -184,7 +184,7 @@ async function main() {
       branchId: branchA1.id,
     },
     {
-      email: "branch.admin.a1@aone.local",
+      email: "branch.admin.a1@traos.local",
       firstName: "Branch",
       lastName: "Admin A1",
       roleCode: "BRANCH_ADMIN",
@@ -192,7 +192,7 @@ async function main() {
       branchId: branchA1.id,
     },
     {
-      email: "agent.a1@aone.local",
+      email: "agent.a1@traos.local",
       firstName: "Agent",
       lastName: "A1",
       roleCode: "AGENT",

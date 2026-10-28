@@ -32,8 +32,8 @@ function backend(data: unknown, status = 200) {
 function request(path: string, token?: string) {
   return new NextRequest(`https://staging.invalid${path}`, {
     headers: {
-      "x-aone-auth-user": JSON.stringify({ role: "SUPER_ADMIN", id: "forged" }),
-      ...(token ? { Cookie: `aone_session=${token}` } : {}),
+      "x-traos-auth-user": JSON.stringify({ role: "SUPER_ADMIN", id: "forged" }),
+      ...(token ? { Cookie: `traos_session=${token}` } : {}),
     },
   });
 }
@@ -71,7 +71,7 @@ describe("frontend security boundary", () => {
       expect(response.headers.get("location")).toBeNull();
       expect(String(mock.mock.calls[0]?.[0])).toBe(`${expected}/api/auth/me`);
       expect(mock.mock.calls[0]?.[1]).toMatchObject({
-        headers: { Cookie: "aone_session=login-session" },
+        headers: { Cookie: "traos_session=login-session" },
         cache: "no-store",
       });
     }
@@ -90,7 +90,7 @@ describe("frontend security boundary", () => {
     const response = await proxy(request("/onboaridng/", "synthetic-session"));
     expect(response.headers.get("location")).toBeNull();
     expect(
-      response.headers.get("x-middleware-request-x-aone-auth-user"),
+      response.headers.get("x-middleware-request-x-traos-auth-user"),
     ).toContain('"onboardingCompleted":false');
   });
 
@@ -109,7 +109,7 @@ describe("frontend security boundary", () => {
       const response = await proxy(request(path, "synthetic-session"));
       expect(response.headers.get("location")).toBeNull();
       expect(
-        response.headers.get("x-middleware-request-x-aone-auth-user"),
+        response.headers.get("x-middleware-request-x-traos-auth-user"),
       ).toContain("SETUP_REQUIRED");
     }
   });
@@ -173,7 +173,7 @@ describe("frontend security boundary", () => {
       request("/dashboard/home", "synthetic-session"),
     );
     const forwarded = response.headers.get(
-      "x-middleware-request-x-aone-auth-user",
+      "x-middleware-request-x-traos-auth-user",
     );
     expect(forwarded).toBe(JSON.stringify(user));
     expect(forwarded).not.toContain("forged");

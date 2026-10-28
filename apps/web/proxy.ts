@@ -21,7 +21,7 @@ const protectedPaths = [
   "/trips",
 ];
 
-const userHeader = "x-aone-auth-user";
+const userHeader = "x-traos-auth-user";
 
 function sessionApiUrl(path: string) {
   // next dev has no /api rewrite; use the same backend as serverApiRequest.
@@ -61,13 +61,13 @@ async function resolveProxy(request: NextRequest) {
   }
   const adminPath = path === "/super-admin" || path.startsWith("/super-admin/");
   if (adminPath) {
-    const token = request.cookies.get("aone_admin_session")?.value;
+    const token = request.cookies.get("traos_admin_session")?.value;
     let user: Record<string, unknown> | undefined;
     if (token) {
       try {
         const response = await sessionRequest(
           "/api/super-admin/auth/me",
-          `aone_admin_session=${token}`,
+          `traos_admin_session=${token}`,
         );
         if (response.ok)
           user = ((await response.json()) as { data?: Record<string, unknown> })
@@ -83,7 +83,7 @@ async function resolveProxy(request: NextRequest) {
       if (!authPath && path.startsWith("/super-admin/dashboard")) {
         const requestHeaders = new Headers(request.headers);
         requestHeaders.set(userHeader, JSON.stringify(user));
-        requestHeaders.set("x-aone-auth-realm", "ADMIN");
+        requestHeaders.set("x-traos-auth-realm", "ADMIN");
         return NextResponse.next({ request: { headers: requestHeaders } });
       }
       if (!authPath || path.endsWith("/login"))
@@ -94,7 +94,7 @@ async function resolveProxy(request: NextRequest) {
     if (authPath) {
       const requestHeaders = new Headers(request.headers);
       requestHeaders.delete(userHeader);
-      requestHeaders.delete("x-aone-auth-realm");
+      requestHeaders.delete("x-traos-auth-realm");
       return NextResponse.next({ request: { headers: requestHeaders } });
     }
     const login = new URL("/super-admin/auth/login", request.url);
@@ -110,13 +110,13 @@ async function resolveProxy(request: NextRequest) {
     )
   )
     return NextResponse.next();
-  const token = request.cookies.get("aone_session")?.value;
+  const token = request.cookies.get("traos_session")?.value;
   let authenticated = false;
   if (token) {
     try {
       const response = await sessionRequest(
         "/api/auth/me",
-        `aone_session=${token}`,
+        `traos_session=${token}`,
       );
       if (response.ok) {
         const payload = (await response.json()) as {
@@ -194,7 +194,7 @@ async function resolveProxy(request: NextRequest) {
           return NextResponse.redirect(new URL("/onboaridng/", request.url));
         if (payload.data) {
           const requestHeaders = new Headers(request.headers);
-          requestHeaders.set("x-aone-auth-realm", "CUSTOMER");
+          requestHeaders.set("x-traos-auth-realm", "CUSTOMER");
           requestHeaders.set(userHeader, JSON.stringify(payload.data));
           return NextResponse.next({ request: { headers: requestHeaders } });
         }

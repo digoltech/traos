@@ -3,7 +3,7 @@ import "server-only";
 import { headers } from "next/headers";
 import type { AuthUser } from "./types";
 
-const userHeader = "x-aone-auth-user";
+const userHeader = "x-traos-auth-user";
 
 export async function getRequestUser(): Promise<AuthUser | null> {
   const value = (await headers()).get(userHeader);

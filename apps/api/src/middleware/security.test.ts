@@ -59,7 +59,7 @@ describe("HTTP security controls", () => {
       let passed = false;
       const req = {
         method: "POST",
-        headers: { cookie: "aone_session=token" },
+        headers: { cookie: "traos_session=token" },
         get: () => origin,
       } as unknown as Request;
       requireSameOrigin(req, res, (() => {
@@ -72,7 +72,7 @@ describe("HTTP security controls", () => {
     let passed = false;
     const req = {
       method: "POST",
-      headers: { cookie: "aone_session=token" },
+      headers: { cookie: "traos_session=token" },
       get: () => new URL(environment.WEB_URL).origin,
     } as unknown as Request;
     requireSameOrigin(req, res, (() => {

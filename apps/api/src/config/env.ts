@@ -11,6 +11,7 @@ const environmentSchema = z
     DIRECT_URL: z.string().url().optional(),
     COOKIE_DOMAIN: z.string().trim().min(1).optional(),
     JWT_SECRET: z.string().min(32),
+    CORS_ORIGIN: z.string().url().optional(),
     ADMIN_MFA_ENCRYPTION_KEY: z
       .string()
       .regex(/^[a-fA-F0-9]{64}$/)
@@ -61,6 +62,12 @@ const environmentSchema = z
         code: "custom",
         path: ["WEB_URL"],
         message: "WEB_URL must use HTTPS in production",
+      });
+    if (value.CORS_ORIGIN && !value.CORS_ORIGIN.startsWith("https://"))
+      context.addIssue({
+        code: "custom",
+        path: ["CORS_ORIGIN"],
+        message: "CORS_ORIGIN must use HTTPS in production",
       });
     for (const [key, connection] of [
       ["DATABASE_URL", value.DATABASE_URL],
@@ -122,6 +129,7 @@ const environmentSchema = z
   })
   .transform((value) => ({
     ...value,
+    CORS_ORIGIN: value.CORS_ORIGIN ?? value.WEB_URL,
     MAIL_FROM: value.MAIL_FROM ?? "DigolTech <no-reply@mail.digoltech.com>",
     AUTH_MAIL_FROM:
       value.AUTH_MAIL_FROM ?? "DigolTech <auth@mail.digoltech.com>",

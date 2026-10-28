@@ -97,7 +97,7 @@ async function request(
     headers: {
       ...(who === platform
         ? {
-            Cookie: `aone_admin_session=${who.token}`,
+            Cookie: `traos_admin_session=${who.token}`,
             "X-Auth-Realm": "ADMIN",
             Origin: "http://localhost:3000",
           }

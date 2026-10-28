@@ -24,7 +24,7 @@ export const requireSameOrigin: RequestHandler = (request, response, next) => {
   )
     return next();
   const origin = request.get("origin");
-  if (origin !== new URL(environment.WEB_URL).origin)
+  if (origin !== new URL(environment.CORS_ORIGIN).origin)
     return sendError(
       response,
       403,

@@ -418,7 +418,7 @@ async function main() {
     prisma.branch.findUnique({
       where: { agencyId_code: { agencyId: agencyB.id, code: "B1" } },
     }),
-    prisma.user.findUnique({ where: { email: "agent.a1@aone.local" } }),
+    prisma.user.findUnique({ where: { email: "agent.a1@traos.local" } }),
   ]);
   if (!branchA1 || !branchA2 || !branchB1 || !agent)
     throw new Error(
