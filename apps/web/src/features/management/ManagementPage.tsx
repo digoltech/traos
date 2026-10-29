@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { DataTable } from "../../ui/DataTable";
+import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { EditRecordLink, ViewRecordLink } from "../../ui/RecordPage";
 import { Badge } from "../../ui/Badge";
 import { PageHeader } from "../../ui/PageHeader";
@@ -13,8 +14,11 @@ import { isAgencyOwner, canManageTeam } from "@traos/shared/team-access";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import {
   getAgencies,
+  getAgenciesPage,
   getAgents,
+  getAgentsPage,
   getBranches,
+  getBranchesPage,
 } from "../auth/services/api-client";
 
 type Resource = "agencies" | "branches" | "agents";
@@ -173,6 +177,13 @@ export function ManagementPage({
       )}
       <DataTable
         title={labels[resource].title}
+        exportRows={(scope) => fetchAllPages(async (nextPage) => {
+          const query = scope === "filtered" ? search : "";
+          const status = scope === "filtered" ? statusFilter : "";
+          if (resource === "agencies") return getAgenciesPage(nextPage, query, status) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
+          if (resource === "branches") return getBranchesPage(scopeAgencyId, nextPage, query, status) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
+          return getAgentsPage(scopeAgencyId, nextPage, query, status, scope === "filtered" ? branchFilter : "") as Promise<{ data: Row[]; meta: { totalPages: number } }>;
+        })}
         data={rows}
         rowKey={(row) => row.id}
         loading={loading}

@@ -6,6 +6,7 @@ import {
 } from "../../ui/ConfirmationModal";
 import Link from "next/link";
 import { DataTable } from "../../ui/DataTable";
+import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { useTablePageSize } from "../../ui/useTablePageSize";
 import { LocalizedValue } from "../../i18n/LocalizedValue";
 import { localizeText } from "../../i18n/errors";
@@ -1590,6 +1591,16 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
           />
           <DataTable
             title="Recent bookings"
+            exportRows={(scope) => fetchAllPages(async (nextPage) => {
+              const result = await getFinanceReports(
+                scope === "filtered" ? from || undefined : undefined,
+                scope === "filtered" ? to || undefined : undefined,
+                scope === "filtered" ? filters : {},
+                { page: nextPage, limit: 100, search: scope === "filtered" ? reportSearch : "", status: scope === "filtered" ? reportStatus : "", timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+              );
+              return { data: result.bookings, meta: result.meta };
+            })}
+            externalFiltersActive={Boolean(from || to || reportSearch || reportStatus || Object.values(filters).some(Boolean))}
             data={reports?.bookings ?? []}
             rowKey={(row) => row.id}
             loading={loading}

@@ -172,10 +172,10 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
             status: scope === "filtered" ? statusFilter : "",
             branchId: scope === "filtered" ? branchFilter : "",
           };
-          if (resource === "buses") return getBuses({ ...params, climate: scope === "filtered" ? busTypeFilter : "", operatorId });
-          if (resource === "drivers") return getDrivers(params);
-          return getRoutes({ page: params.page, limit: params.limit, search: params.search, status: params.status });
-        }) as Promise<Row[]>}
+          if (resource === "buses") return getBuses({ ...params, climate: scope === "filtered" ? busTypeFilter : "", operatorId }) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
+          if (resource === "drivers") return getDrivers(params) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
+          return getRoutes({ page: params.page, limit: params.limit, search: params.search, status: params.status }) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
+        })}
         deletionResource={can("delete") ? resource : undefined}
         onBulkDeleteComplete={() => void load()}
         data={rows}

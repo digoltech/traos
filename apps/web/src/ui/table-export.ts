@@ -4,7 +4,9 @@ type ExportColumn = { header: string; values: string[] };
 
 function safeCell(value: string) {
   // Keep spreadsheet applications from evaluating untrusted record text.
-  return /^[\s]*[=+@\-]/.test(value) ? `'${value}` : value;
+  return /^\s*[-=+@]/.test(value) && !/^\s*[+-]?\d+(?:\.\d+)?\s*$/.test(value)
+    ? `'${value}`
+    : value;
 }
 
 function saveBlob(blob: Blob, filename: string) {
@@ -40,7 +42,7 @@ export async function downloadTable(
   if (format === "xlsx") {
     const ExcelJS = await import("exceljs");
     const workbook = new ExcelJS.Workbook();
-    const sheet = workbook.addWorksheet(title.slice(0, 31).replace(/[\\/*?:\[\]]/g, "-") || "Records");
+    const sheet = workbook.addWorksheet(title.slice(0, 31).replace(/[\\/*?:]/g, "-").replaceAll("[", "-").replaceAll("]", "-") || "Records");
     sheet.addRow(headers);
     for (const row of rows) sheet.addRow(row.map(safeCell));
     sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
@@ -56,7 +58,7 @@ export async function downloadTable(
   }
 
   const { jsPDF } = await import("jspdf");
-  const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: columns.length > 7 ? "a3" : "a4" });
   const margin = 12;
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();

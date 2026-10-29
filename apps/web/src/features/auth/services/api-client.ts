@@ -167,6 +167,19 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return payload.data;
 }
 
+async function requestListPage<T>(path: string): Promise<PageResult<T>> {
+  const response = await fetch(`${apiUrl}${path}`, {
+    credentials: "include",
+    headers: browserAuthHeaders(),
+  });
+  const payload = (await response.json()) as
+    | { success: true; data: T[]; meta: PageResult<T>["meta"] }
+    | { success: false; error: { code: string; message: string } };
+  if (!response.ok || !payload.success)
+    throw new Error(payload.success ? "Request failed" : localizeApiError(payload.error.code, payload.error.message));
+  return { data: payload.data, meta: payload.meta };
+}
+
 export function login(email: string, password: string) {
   return request<{ user: AuthUser }>("/api/auth/login", {
     method: "POST",
@@ -726,6 +739,9 @@ export function getAgencies(search = "", status = "") {
     `/api/agencies?limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}`,
   );
 }
+export function getAgenciesPage(page: number, search = "", status = "") {
+  return requestListPage<ManagementRecord>(`/api/agencies?page=${page}&limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}`);
+}
 export type ManagementRecord = Record<string, unknown> & {
   id: string;
   agencyId?: string;
@@ -768,6 +784,9 @@ export function getBranches(agencyId: string, search = "", status = "") {
   return request<unknown[]>(
     `/api/agencies/${agencyId}/branches?limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}`,
   );
+}
+export function getBranchesPage(agencyId: string, page: number, search = "", status = "") {
+  return requestListPage<ManagementRecord>(`/api/agencies/${encodeURIComponent(agencyId)}/branches?page=${page}&limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}`);
 }
 export function getBranch(id: string) {
   return request<
@@ -814,6 +833,9 @@ export function getAgents(
   return request<unknown[]>(
     `/api/agencies/${agencyId}/agents?limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}&branchId=${encodeURIComponent(branchId)}`,
   );
+}
+export function getAgentsPage(agencyId: string, page: number, search = "", status = "", branchId = "") {
+  return requestListPage<ManagementRecord>(`/api/agencies/${encodeURIComponent(agencyId)}/agents?page=${page}&limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}&branchId=${encodeURIComponent(branchId)}`);
 }
 export function getFinancePeople(agencyId: string) {
   return request<

@@ -22,6 +22,7 @@ export type TableColumn<T> = {
   id: string;
   header: string;
   render?: (row: T) => ReactNode;
+  exportValue?: (row: T) => string | number | Date | null | undefined;
   sortValue?: (row: T) => string | number | Date | null | undefined;
   filterValue?: (row: T) => string | number | null | undefined;
   sortable?: boolean;
@@ -72,6 +73,8 @@ type DataTableProps<T> = {
   selectionActions?: (rows: T[], clearSelection: () => void) => ReactNode;
   /** Fetch every permitted row for server-backed tables; called with active filters or no filters. */
   exportRows?: (scope: "all" | "filtered") => Promise<T[]>;
+  /** Filters controlled outside this table, such as a date range or ticket search. */
+  externalFiltersActive?: boolean;
 };
 
 const emptyTableFilters: TableFilter<unknown>[] = [];
@@ -107,6 +110,7 @@ export function DataTable<T>({
   onBulkDeleteComplete,
   selectionActions,
   exportRows,
+  externalFiltersActive = false,
 }: DataTableProps<T>) {
   const t = useTranslations();
   const [localSearch, setLocalSearch] = useState("");
@@ -118,6 +122,14 @@ export function DataTable<T>({
   const [exportFormat, setExportFormat] = useState<ExportFormat>("csv");
   const [exportBusy, setExportBusy] = useState(false);
   const [exportError, setExportError] = useState("");
+  useEffect(() => {
+    if (!exportOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !exportBusy) setExportOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [exportOpen, exportBusy]);
   useEffect(() => {
     const saved = Number(localStorage.getItem("digol-table-size"));
     const timer = window.setTimeout(() => {
@@ -159,10 +171,9 @@ export function DataTable<T>({
     ...columns.filter(isActionColumn),
   ];
   const columnValue = (row: T, column: TableColumn<T>) => {
-    const value =
-      column.sortValue?.(row) ??
-      column.filterValue?.(row) ??
-      (row as Record<string, unknown>)[column.id] ??
+    const raw = (row as Record<string, unknown>)[column.id];
+    const value = column.sortValue?.(row) ?? column.filterValue?.(row) ??
+      (typeof raw === "string" || typeof raw === "number" || raw instanceof Date ? raw : undefined) ??
       column.render?.(row);
     return typeof value === "string" ||
       typeof value === "number" ||
@@ -267,9 +278,15 @@ export function DataTable<T>({
     : sorted.slice((page - 1) * size, page * size);
   const start = total && visible.length ? (page - 1) * size + 1 : 0;
   const end = start ? Math.min(start + visible.length - 1, total) : 0;
-  const hasFilters = Boolean(
-    search || activeFilters.some((filter) => filter.current),
-  );
+  const hasTableFilters = Boolean(search || activeFilters.some((filter) => filter.current));
+  const hasFilters = hasTableFilters || externalFiltersActive;
+  const exportFilterSummary = [
+    ...(search ? [`${t("Search")}: ${search}`] : []),
+    ...activeFilters.filter((filter) => filter.current).map((filter) =>
+      `${t(filter.label)}: ${t(filter.options?.find((option) => option.value === filter.current)?.label ?? filter.current)}`,
+    ),
+    ...(externalFiltersActive ? [t("Page filters are active")] : []),
+  ].join(" · ");
   const selectedIds = selection.scope === scope && selection.page === page ? selection.ids : [];
   const selectedRows = data.filter((row) => selectedIds.includes(String(rowKey(row))));
   const visibleIds = visible.map((row) => String(rowKey(row)));
@@ -302,7 +319,7 @@ export function DataTable<T>({
       const exportColumns = displayColumns.filter((column) => !isActionColumn(column));
       await downloadTable(t(title), exportColumns.map((column) => ({
         header: t(column.header),
-        values: rows.map((row) => String(columnValue(row, column) ?? "")),
+        values: rows.map((row) => String(column.exportValue?.(row) ?? columnValue(row, column) ?? "")),
       })), exportFormat, exportScope);
       setExportOpen(false);
     } catch (cause) {
@@ -455,7 +472,7 @@ export function DataTable<T>({
             <strong>{selectedIds.length} selected</strong>
           </div>
         )}
-        {hasFilters && (
+        {hasTableFilters && (
           <div className="data-table-applied" aria-label={t("Applied filters")}>
             {search && (
               <button
@@ -561,7 +578,7 @@ export function DataTable<T>({
                 <td colSpan={displayColumns.length + 1}>
                   <div className="data-table-state" role="status">
                     {t(emptyMessage)}
-                    {hasFilters && (
+                    {hasTableFilters && (
                       <button
                         type="button"
                         className="data-table-clear"
@@ -665,7 +682,7 @@ export function DataTable<T>({
               <label className={exportScope === "page" ? "active" : ""}><input type="radio" name="table-export-scope" checked={exportScope === "page"} onChange={() => setExportScope("page")} />{t("Current page")} <small>{visible.length} {t("records")}</small></label>
               {selectedRows.length > 0 && <label className={exportScope === "selected" ? "active" : ""}><input type="radio" name="table-export-scope" checked={exportScope === "selected"} onChange={() => setExportScope("selected")} />{t("Selected rows")} <small>{selectedRows.length} {t("records")}</small></label>}
             </fieldset>
-            {hasFilters && <p className="data-table-export-hint">{t("Current search and filters are applied to filtered results.")}</p>}
+            {hasFilters && <p className="data-table-export-hint">{exportFilterSummary}</p>}
             {exportError && <p className="data-table-export-error" role="alert">{exportError}</p>}
             <div className="data-table-export-actions"><button type="button" disabled={exportBusy} onClick={() => setExportOpen(false)}>{t("Cancel")}</button><button type="button" disabled={exportBusy || !displayColumns.some((column) => !isActionColumn(column))} onClick={() => void submitExport()}><Download size={16} /> {exportBusy ? t("Preparing download…") : t("Download")}</button></div>
           </section>

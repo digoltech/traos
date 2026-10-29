@@ -70,7 +70,7 @@ export function OperatorsPage() {
       {error && <div className={cn("state-message state-error")} role="alert">{error}</div>}
       <DataTable
         title="Operators"
-        data={operators.filter((operator) => operator.name.toLowerCase().includes(search.toLowerCase()))}
+        data={operators}
         rowKey={(operator) => operator.id}
         loading={loading}
         searchValue={search}

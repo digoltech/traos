@@ -203,12 +203,14 @@ export function BookingHistory({
             id: "1",
             header: "Trip · route · date",
             sortValue: (row: BookingRecord) => `${row.trip.travelDate} ${row.trip.tripCode}`,
+            exportValue: (row: BookingRecord) => `${row.trip.tripCode} · ${row.trip.route.source} → ${row.trip.route.destination} · ${new Date(row.trip.travelDate).toLocaleDateString(getFormattingLocale())}`,
             render: (row: BookingRecord) => `${row.trip.tripCode} ${row.trip.route.source} ${row.trip.route.destination} ${new Date(row.trip.travelDate).toLocaleDateString(getFormattingLocale())}`,
           },
           {
             id: "2",
             header: "Customer · passengers · total",
             sortValue: (row: BookingRecord) => `${row.passengers[0]?.firstName ?? ""} ${row.passengers[0]?.lastName ?? ""}`,
+            exportValue: (row: BookingRecord) => `${row.passengers[0]?.firstName ?? ""} ${row.passengers[0]?.lastName ?? ""} · ${row.passengers.length} passengers · ${row.currency} ${formatDecimal(Number(row.totalAmount))}`,
             render: (row: BookingRecord) => `${row.passengers.length} passengers · ${row.currency} ${formatDecimal(Number(row.totalAmount))}`,
           },
           {

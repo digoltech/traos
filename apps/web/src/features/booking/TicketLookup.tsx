@@ -8,6 +8,7 @@ import { useFormattingLocale } from "../../i18n/format-client";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { Button } from "../../ui/Button";
 import { DataTable } from "../../ui/DataTable";
+import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { useTablePageSize } from "../../ui/useTablePageSize";
 import "../../styles/ticket.css";
 import "../../styles/booking-flow.css";
@@ -154,6 +155,14 @@ export function TicketLookup() {
           </p>
           <DataTable
             title="Matching tickets"
+            exportRows={(scope) => fetchAllPages((nextPage) => getBookings({
+              page: String(nextPage), limit: "100",
+              search: scope === "filtered" ? pnr.trim() : "",
+              status: scope === "filtered" ? status : "",
+              date: scope === "filtered" ? travelDate : "",
+              sortBy, sortOrder,
+            }))}
+            externalFiltersActive={Boolean(pnr.trim() || status || travelDate)}
             data={matches}
             rowKey={(booking) => booking.id}
             hideSearch

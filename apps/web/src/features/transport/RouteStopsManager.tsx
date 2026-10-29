@@ -83,11 +83,11 @@ export function RouteStopsManager({
       toolbarActions={canAdd ? <Button type="button" onClick={() => setAdding(true)}><Plus size={16} /> Add stop</Button> : undefined}
       emptyMessage="No stops yet. Add the first stop to this route."
       columns={[
-        { id: "order", header: "Order" },
-        { id: "stop", header: "Stop" },
-        { id: "city", header: "City" },
-        { id: "time", header: "Approx. to destination" },
-        { id: "status", header: "Status" },
+        { id: "order", header: "Order", exportValue: (stop) => stops.findIndex((row) => row.id === stop.id) + 1 },
+        { id: "stop", header: "Stop", exportValue: (stop) => stop.name },
+        { id: "city", header: "City", exportValue: (stop) => stop.city ?? "" },
+        { id: "time", header: "Approx. to destination", exportValue: (stop) => stop.estimatedMinutesToDestination == null ? "" : `${stop.estimatedMinutesToDestination} min` },
+        { id: "status", header: "Status", exportValue: (stop) => stop.status },
         { id: "actions", header: "Actions" },
       ]}
       renderRow={(stop, selectionCell: ReactNode) => {
