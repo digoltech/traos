@@ -101,92 +101,21 @@ describe("recurrenceDates", () => {
 });
 
 describe("tour itinerary", () => {
-  const departure = new Date("2099-06-01T04:00:00Z");
-  const arrival = new Date("2099-06-04T14:00:00Z");
-  test("accepts stops while the final arrival is not set", () => {
-    expect(
-      itineraryRows(
-        [
-          {
-            place: "Jaipur",
-            arrivalTime: "2099-06-01T10:00:00Z",
-            departureTime: "2099-06-02T10:00:00Z",
-          },
-        ],
-        departure,
-        null,
-      ),
-    ).toHaveLength(1);
-  });
-  test("accepts optional and multi-day ordered stops", () => {
-    expect(itineraryRows([], departure, arrival)).toEqual([]);
-    const rows = itineraryRows(
-      [
-        {
-          place: " Jaipur ",
-          arrivalTime: "2099-06-01T10:00:00Z",
-          departureTime: "2099-06-02T10:00:00Z",
-          notes: " Overnight ",
-        },
-        {
-          place: "Udaipur",
-          arrivalTime: "2099-06-02T15:00:00Z",
-          departureTime: "2099-06-04T08:00:00Z",
-        },
-      ],
-      departure,
-      arrival,
-    );
-    expect(rows.map((row) => [row.sequence, row.place, row.notes])).toEqual([
-      [1, "Jaipur", "Overnight"],
-      [2, "Udaipur", null],
+  test("accepts ordered entries without dates, places, or times", () => {
+    const rows = itineraryRows([{ kind: "HOTEL", title: "First night" }, { kind: "STOP", place: "Jaipur", dayNumber: 2 }]);
+    expect(rows.map(row => [row.sequence, row.kind, row.title, row.place, row.dayNumber])).toEqual([
+      [1, "HOTEL", "First night", null, null], [2, "STOP", null, "Jaipur", 2],
     ]);
   });
-  test("rejects overlapping and out-of-range stop times", () => {
-    expect(() =>
-      itineraryRows(
-        [
-          {
-            place: "A",
-            arrivalTime: "2099-05-31T10:00:00Z",
-            departureTime: "2099-06-01T10:00:00Z",
-          },
-        ],
-        departure,
-        arrival,
-      ),
-    ).toThrow("ordered times");
-    expect(() =>
-      itineraryRows(
-        [
-          {
-            place: "A",
-            arrivalTime: "2099-06-01T10:00:00Z",
-            departureTime: "2099-06-05T10:00:00Z",
-          },
-        ],
-        departure,
-        arrival,
-      ),
-    ).toThrow("ordered times");
-    expect(() =>
-      itineraryRows(
-        [
-          {
-            place: "A",
-            arrivalTime: "2099-06-01T10:00:00Z",
-            departureTime: "2099-06-02T10:00:00Z",
-          },
-          {
-            place: "B",
-            arrivalTime: "2099-06-02T09:00:00Z",
-            departureTime: "2099-06-03T10:00:00Z",
-          },
-        ],
-        departure,
-        arrival,
-      ),
-    ).toThrow("stop 2");
+  test("stores optional dates, timing and overnight notes", () => {
+    const rows = itineraryRows([{ kind:"HOTEL", place:" Jaipur ", visitDate:"2099-06-01", arrivalTime:"2099-06-01T10:00:00Z", overnight:"Lake hotel", notes:" Breakfast included " }]);
+    expect(rows[0]).toMatchObject({sequence:1,place:"Jaipur",overnight:"Lake hotel",notes:"Breakfast included"});
+    expect(rows[0].visitDate?.toISOString()).toBe("2099-06-01T00:00:00.000Z");
+  });
+  test("limits numbered entries to the optional tour duration", () => {
+    expect(() => itineraryRows([{kind:"STOP",dayNumber:4}], 3)).toThrow("exceeds the tour duration");
+    expect(itineraryRows([{kind:"STOP",dayNumber:3}], 3)).toHaveLength(1);
+    expect(itineraryRows([{kind:"STOP",dayNumber:8}], null)).toHaveLength(1);
   });
 });
 

@@ -48,6 +48,7 @@ import {
   createSeatHold,
   getSeatAvailability,
   getBookingByPnr,
+  getTourAvailability,
   releaseSeatHold,
   searchBookingTrips,
 } from "../auth/services/api-client";
@@ -171,6 +172,10 @@ export function BookingWorkspace({
   const [date, setDate] = useState(today);
   const [trips, setTrips] = useState<BookingTrip[]>([]);
   const [tourTrip, setTourTrip] = useState<BookingTrip | null>(null);
+  const [tourPrefillLoading, setTourPrefillLoading] = useState(() =>
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).has("tourId"),
+  );
   const [availability, setAvailability] = useState<SeatAvailability | null>(
     null,
   );
@@ -203,6 +208,41 @@ export function BookingWorkspace({
             : localizeText("Unable to load booking"),
         ),
       );
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tourId = params.get("tourId");
+    if (!tourId) return;
+
+    let active = true;
+    setBookingType("TOUR");
+    setTourPrefillLoading(true);
+    void getTourAvailability(tourId)
+      .then(({ trip, availablePlaces }) => {
+        if (!active) return;
+        if (trip.type !== "TOUR") {
+          setError("This trip is not a tour package.");
+          return;
+        }
+        setTourTrip({ ...trip, availableSeats: availablePlaces });
+      })
+      .catch((cause) => {
+        if (active) {
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : localizeText("Unable to load tour package"),
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setTourPrefillLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const loadAvailability = useCallback(async (tripId: string) => {
@@ -246,17 +286,18 @@ export function BookingWorkspace({
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
   }, [hold]);
-  async function search() {
+  async function search(criteria?: { source?: string; destination?: string }) {
     if (searchInFlight.current) return;
+    const searchSource = criteria?.source ?? source.trim();
+    const searchDestination = criteria?.destination ?? destination.trim();
     if (!date) {
       setError("Choose a travel date before searching.");
       return;
     }
     if (
-      source.trim() &&
-      destination.trim() &&
-      source.trim().toLocaleLowerCase() ===
-        destination.trim().toLocaleLowerCase()
+      searchSource &&
+      searchDestination &&
+      searchSource.toLocaleLowerCase() === searchDestination.toLocaleLowerCase()
     ) {
       setError("Choose different departure and destination cities.");
       return;
@@ -273,8 +314,8 @@ export function BookingWorkspace({
     setSelectedSeats([]);
     try {
       const results = await searchBookingTrips({
-        ...(source.trim() ? { source: source.trim() } : {}),
-        ...(destination.trim() ? { destination: destination.trim() } : {}),
+        ...(searchSource ? { source: searchSource } : {}),
+        ...(searchDestination ? { destination: searchDestination } : {}),
         date,
         type: "TRANSPORT",
       });
@@ -554,10 +595,15 @@ export function BookingWorkspace({
           title="Tour packages"
           description="Browse upcoming tour packages and book travellers."
         />
-        <TourCatalog
-          onBook={(trip) => setTourTrip(trip)}
-          onChangeType={() => handleChooseType(null)}
-        />
+        <FormError message={error} />
+        {tourPrefillLoading ? (
+          <Card className="booking-flow step-form-panel">Loading selected tour…</Card>
+        ) : (
+          <TourCatalog
+            onBook={(trip) => setTourTrip(trip)}
+            onChangeType={() => handleChooseType(null)}
+          />
+        )}
       </>
     );
 
@@ -740,7 +786,7 @@ export function BookingWorkspace({
                 onClick={() => {
                   setSource("");
                   setDestination("");
-                  void search();
+                  void search({ source: "", destination: "" });
                 }}
               >
                 Browse all buses for this date
@@ -777,15 +823,15 @@ export function BookingWorkspace({
                           : trip.bus?.busNumber}
                       </strong>
                       <span>
-                        {new Date(trip.departureTime).toLocaleTimeString(
+                        {trip.departureTime ? new Date(trip.departureTime).toLocaleTimeString(
                           getFormattingLocale(),
                           {
                             hour: "2-digit",
                             minute: "2-digit",
                             timeZone: "Asia/Kolkata",
                           },
-                        )}{" "}
-                        →{" "}
+                        ) : new Date(trip.travelDate).toLocaleDateString(getFormattingLocale(),{timeZone:"UTC"})}{" "}
+                        {trip.departureTime ? "→ " : ""}
                         {trip.arrivalTime
                           ? new Date(trip.arrivalTime).toLocaleTimeString(
                               getFormattingLocale(),

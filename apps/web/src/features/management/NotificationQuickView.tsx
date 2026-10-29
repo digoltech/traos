@@ -28,6 +28,7 @@ export function NotificationQuickView() {
       .then((page) => {
         setItems(page.items);
         setUnreadCount(page.unreadCount);
+        setError("");
       })
       .catch(() => setError("Unable to load notifications."));
   }, []);
@@ -183,9 +184,11 @@ export function NotificationQuickView() {
                   <small>{new Date(item.createdAt).toLocaleString()}</small>
                 </Link>
                 {item.channel === "IN_APP" && item.userId && (
-                  <div className="notification-quick-actions">
+                  <div className="notification-quick-actions" aria-label="Notification actions">
                     <button
                       type="button"
+                      aria-label={item.readAt ? "Mark unread" : "Mark read"}
+                      title={item.readAt ? "Mark unread" : "Mark read"}
                       disabled={busyId === item.id}
                       onClick={() =>
                         void update(item, item.readAt ? "unread" : "read")
@@ -196,12 +199,12 @@ export function NotificationQuickView() {
                       ) : (
                         <Check size={14} />
                       )}
-                      {item.readAt ? "Mark unread" : "Mark read"}
                     </button>
                     <button
                       type="button"
-                      className="button-destructive"
-                      style={{ color: "#dc2626" }}
+                      className="notification-quick-delete"
+                      aria-label="Delete notification"
+                      title="Delete notification"
                       disabled={busyId === item.id}
                       onClick={async () => {
                         if (
@@ -217,7 +220,6 @@ export function NotificationQuickView() {
                       }}
                     >
                       <Trash2 size={14} />
-                      Delete
                     </button>
                   </div>
                 )}

@@ -36,6 +36,11 @@ enum BusType {
   SEATER_SLEEPER
 }
 
+enum BusClimate {
+  AC
+  NON_AC
+}
+
 enum TripStatus {
   SCHEDULED
   IN_PROGRESS
@@ -211,9 +216,11 @@ model Agency {
   users                User[]
   branches             Branch[]
   buses                Bus[]
+  operators            Operator[]
   drivers              Driver[]
   routes               Route[]
   trips                Trip[]
+  tripDrafts           TripDraft[]
   invitations          Invitation[]
   bookings             Booking[]
   financeSettings      FinanceSettings?
@@ -363,10 +370,12 @@ model Bus {
   id                 String         @id @default(cuid())
   agencyId           String
   branchId           String
-  registrationNumber String
+  registrationNumber String?
   busNumber          String
   operatorName       String?
+  operatorId         String?
   busType            BusType
+  climate            BusClimate     @default(AC)
   totalSeats         Int
   make               String?
   model              String?
@@ -379,6 +388,7 @@ model Bus {
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
   agency             Agency         @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  operator           Operator?      @relation(fields: [operatorId], references: [id], onDelete: SetNull)
   branch             Branch         @relation(fields: [branchId, agencyId], references: [id, agencyId], onDelete: Restrict, onUpdate: Restrict)
   trips              Trip[]
   seatLayout         BusSeatLayout?
@@ -388,6 +398,23 @@ model Bus {
   @@unique([id, agencyId, branchId])
   @@index([agencyId, branchId])
   @@index([status])
+}
+
+model Operator {
+  id        String   @id @default(cuid())
+  agencyId  String
+  name      String
+  contactPhone String?
+  email     String?
+  address   String?
+  gstin     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  agency    Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  buses     Bus[]
+
+  @@unique([agencyId, name])
+  @@index([agencyId, createdAt])
 }
 
 model Driver {
@@ -445,6 +472,7 @@ model Stop {
   longitude                  Decimal?        @db.Decimal(10, 7)
   sequence                   Int
   estimatedMinutesFromOrigin Int?
+  estimatedMinutesToDestination Int?
   status                     RecordStatus    @default(ACTIVE)
   createdAt                  DateTime        @default(now())
   updatedAt                  DateTime        @updatedAt
@@ -483,7 +511,9 @@ model Trip {
   capacity      Int?
   tripCode      String
   travelDate    DateTime   @db.Date
-  departureTime DateTime
+  returnDate    DateTime?  @db.Date
+  durationDays  Int?
+  departureTime DateTime?
   arrivalTime   DateTime?
   status        TripStatus @default(SCHEDULED)
   fare          Decimal    @default(0) @db.Decimal(10, 2)
@@ -495,6 +525,7 @@ model Trip {
   bus           Bus?       @relation(fields: [busId, agencyId, branchId], references: [id, agencyId, branchId], onDelete: Restrict, onUpdate: Restrict)
   driver        Driver?    @relation(fields: [driverId, agencyId, branchId], references: [id, agencyId, branchId], onDelete: Restrict, onUpdate: Restrict)
   itinerary     TripItineraryStop[]
+  prices        TripPrice[]
   tourHolds     TourHold[]
   seats         TripSeat[]
   bookings      Booking[]
@@ -516,13 +547,47 @@ model TripItineraryStop {
   id            String   @id @default(cuid())
   tripId        String
   sequence      Int
-  place         String
-  arrivalTime   DateTime
-  departureTime DateTime
+  kind          String   @default("STOP")
+  place         String?
+  title         String?
+  dayNumber     Int?
+  visitDate     DateTime? @db.Date
+  arrivalTime   DateTime?
+  departureTime DateTime?
+  overnight     String?
   notes         String?
   trip          Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
 
   @@unique([tripId, sequence])
+}
+
+model TripPrice {
+  id          String   @id @default(cuid())
+  tripId      String
+  sequence    Int
+  kind        String   @default("PRICE")
+  label       String
+  amount      Decimal  @db.Decimal(10, 2)
+  amountType  String   @default("FIXED")
+  basis       String   @default("PERSON")
+  audience    String?
+  details     String?
+  trip        Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, sequence])
+}
+
+model TripDraft {
+  id          String   @id @default(cuid())
+  agencyId    String
+  createdById String
+  tripCode    String
+  data        Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  agency      Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+
+  @@index([agencyId, updatedAt])
 }
 
 model TourHold {

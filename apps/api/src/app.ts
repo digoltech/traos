@@ -1,6 +1,7 @@
 import { userDocumentsRouter } from "./routes/user-documents.routes.js";
 import cors from "cors";
 import express from "express";
+import { busAssetStorageRoot } from "./services/bus-assets.service.js";
 import { billingRouter, razorpayWebhook } from "./routes/billing.routes.js";
 import { pushRouter } from "./routes/push.routes.js";
 import helmet from "helmet";
@@ -32,6 +33,17 @@ export default app;
 app.disable("x-powered-by");
 app.set("trust proxy", "loopback");
 app.use(helmet());
+app.use("/bus-assets", express.static(busAssetStorageRoot, {
+  dotfiles: "deny",
+  index: false,
+  fallthrough: false,
+  maxAge: "1y",
+  immutable: true,
+  setHeaders(response) {
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    response.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+  },
+}));
 app.use(cors({ origin: environment.CORS_ORIGIN, credentials: true }));
 app.use((_request, response, next) => {
   response.setHeader("Cache-Control", "no-store");

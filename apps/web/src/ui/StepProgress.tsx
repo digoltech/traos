@@ -100,7 +100,7 @@ export function StepProgress({
               {onStepChange ? (
                 <button
                   type="button"
-                  disabled={busy || step >= index}
+                  disabled={busy}
                   onClick={() => onStepChange(step)}
                   aria-labelledby={`${id}-${step}`}
                 >

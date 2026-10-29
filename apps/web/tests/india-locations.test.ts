@@ -1,6 +1,7 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import { GET } from "../app/api/india-cities/route";
 import {
+  photonLocations,
   postalLocations,
   searchLocalLocations,
 } from "../src/lib/india-locations";
@@ -37,7 +38,13 @@ describe("India location search", () => {
       city: "",
       state: "Gujarat",
       label: "Gujarat",
+      kind: "state",
     });
+    expect(searchLocalLocations("Gujarat")).toEqual([
+      { city: "", state: "Gujarat", label: "Gujarat", kind: "state" },
+    ]);
+    expect(searchLocalLocations("Orissa", true)[0]?.state).toBe("Odisha");
+    expect(searchLocalLocations("UP", true)[0]?.state).toBe("Uttar Pradesh");
   });
   test("bounds empty and partial numeric results", async () => {
     expect(searchLocalLocations(" ")).toEqual([]);
@@ -51,9 +58,7 @@ describe("India location search", () => {
     expect(data.locations[0].state).toBe("Delhi");
   });
   test("looks up pincode and supplies city, state, and postal locality", async () => {
-    const fetch = spyOn(globalThis, "fetch").mockResolvedValue(
-      Response.json(postal),
-    );
+    const fetch = spyOn(globalThis, "fetch").mockResolvedValue(Response.json(postal));
     try {
       const data = await (
         await GET(new Request("http://localhost/api/india-cities?q=110001"))
@@ -69,21 +74,30 @@ describe("India location search", () => {
     }
   });
   test("falls back to postal name search for missing locations", async () => {
-    const fetch = spyOn(globalThis, "fetch").mockResolvedValue(
-      Response.json(postal),
-    );
+    const fetch = spyOn(globalThis, "fetch");
+    fetch.mockResolvedValueOnce(Response.json({ features: [] }));
+    fetch.mockResolvedValueOnce(Response.json(postal));
     try {
       await GET(
         new Request(
           "http://localhost/api/india-cities?q=ConnaughtPlaceUnknown",
         ),
       );
-      expect(fetch.mock.calls[0][0]).toBe(
-        "https://api.postalpincode.in/postoffice/ConnaughtPlaceUnknown",
-      );
+      expect(String(fetch.mock.calls[0][0])).toContain("https://photon.komoot.io/api/?q=ConnaughtPlaceUnknown");
+      expect(String(fetch.mock.calls[1][0])).toBe("https://api.postalpincode.in/postoffice/ConnaughtPlaceUnknown");
     } finally {
       fetch.mockRestore();
     }
+  });
+  test("maps Photon city and state features into selectable suggestions", () => {
+    expect(photonLocations({ features: [
+      { properties: { name: "Surat", city: "Surat", state: "Gujarat", countrycode: "in", postcode: "395003" } },
+      { properties: { name: "Gujarat", type: "state", countrycode: "in" } },
+      { properties: { name: "London", city: "London", state: "England", countrycode: "gb" } },
+    ] })).toEqual([
+      { city: "Surat", state: "Gujarat", label: "Surat, Gujarat · 395003", pincode: "395003", kind: "city" },
+      { city: "", state: "Gujarat", label: "Gujarat", kind: "state" },
+    ]);
   });
   test("handles postal failures without caching an outage", async () => {
     const fetch = spyOn(globalThis, "fetch").mockRejectedValue(

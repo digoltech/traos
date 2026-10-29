@@ -1,9 +1,5 @@
 import type { AuthUser } from "../types";
 import { localizeApiError } from "../../../i18n/errors";
-import {
-  BILLING_ACTIVITY_EVENT,
-  isImportantWorkspaceAction,
-} from "../../billing/preview-policy";
 import type {
   FinanceMethod,
   FinanceReportFilters,
@@ -168,11 +164,6 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
         ? localizeApiError("UNKNOWN", "Request failed")
         : localizeApiError(payload.error.code, payload.error.message),
     );
-  if (
-    typeof window !== "undefined" &&
-    isImportantWorkspaceAction(path, options?.method)
-  )
-    window.dispatchEvent(new Event(BILLING_ACTIVITY_EVENT));
   return payload.data;
 }
 
@@ -878,9 +869,12 @@ export type Branch = {
 export type Bus = {
   id: string;
   busNumber: string;
-  registrationNumber: string;
+  registrationNumber?: string | null;
   operatorName?: string | null;
+  operatorId?: string | null;
+  operator?: Operator | null;
   busType: string;
+  climate: "AC" | "NON_AC";
   totalSeats: number;
   make?: string | null;
   model?: string | null;
@@ -891,6 +885,18 @@ export type Bus = {
   photos?: string[];
   status: string;
   branch: Branch;
+};
+export type Operator = {
+  id: string;
+  agencyId: string;
+  name: string;
+  contactPhone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  gstin?: string | null;
+  _count?: { buses: number };
+  activeVehicles?: number;
+  totalSeats?: number;
 };
 export type Driver = {
   id: string;
@@ -918,6 +924,7 @@ export type Stop = {
   name: string;
   city?: string | null;
   sequence: number;
+  estimatedMinutesToDestination?: number | null;
   status: string;
   points: { pointType: string; status: string }[];
 };
@@ -925,18 +932,26 @@ export type Trip = {
   id: string;
   type: "TRANSPORT" | "TOUR";
   capacity?: number | null;
+  returnDate?: string | null;
+  durationDays?: number | null;
+  prices?: TripPrice[];
   itinerary?: {
     id?: string;
     sequence: number;
-    place: string;
-    arrivalTime: string;
-    departureTime: string;
+    kind?: string;
+    place?: string | null;
+    title?: string | null;
+    dayNumber?: number | null;
+    visitDate?: string | null;
+    arrivalTime?: string | null;
+    departureTime?: string | null;
+    overnight?: string | null;
     notes?: string | null;
   }[];
   _count?: { bookings: number };
   tripCode: string;
   travelDate: string;
-  departureTime: string;
+  departureTime: string | null;
   arrivalTime: string | null;
   status: string;
   fare: number | string;
@@ -945,6 +960,8 @@ export type Trip = {
   driver: Driver | null;
   branch: Branch;
 };
+export type TripPrice = { id?: string; sequence?: number; kind: "PRICE" | "DISCOUNT"; label: string; amount: number | string; amountType: "FIXED" | "PERCENTAGE"; basis: string; audience?: string | null; details?: string | null };
+export type TripDraft = { id: string; tripCode: string; data: Record<string, unknown>; updatedAt: string };
 
 export type BookingTrip = Trip & { availableSeats: number | null };
 export type SeatAvailability = {
@@ -1285,7 +1302,7 @@ export type BookingRecord = {
   baseFare: number | string;
   discountAmount: number | string;
   totalAmount: number | string;
-  passengers: BookingPassengerInput[];
+  passengers: (BookingPassengerInput & { id?: string; customerId?: string | null })[];
   trip: Trip & { route: Route };
   boardingStop: {
     id: string;
@@ -1399,8 +1416,43 @@ export function getBuses(params: Record<string, string | undefined> = {}) {
     `/api/buses?${transportQuery({ limit: "20", ...params })}`,
   );
 }
+export function getOperators(params: Record<string, string | undefined> = {}) {
+  return request<PageResult<Operator>>(
+    `/api/operators?${transportQuery({ limit: "100", ...params })}`,
+  );
+}
+export function getOperator(id: string) {
+  return request<Operator>(`/api/operators/${id}`);
+}
+export function createOperator(data: { name: string; agencyId?: string; contactPhone?: string; email?: string; address?: string; gstin?: string }) {
+  return request<Operator>("/api/operators", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+export function updateOperator(id: string, data: { name: string }) {
+  return request<Operator>(`/api/operators/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  });
+}
 export function getBusById(id: string) {
   return request<Bus>(`/api/buses/${id}`);
+}
+export async function uploadBusPhoto(file: File): Promise<string> {
+  const response = await fetch(`${apiUrl}/api/buses/assets`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": file.type,
+      ...browserAuthHeaders(),
+    },
+    body: file,
+  });
+  const payload = (await response.json()) as ApiResponse<{ url: string }>;
+  if (!response.ok || !payload.success)
+    throw new Error(payload.success ? "Image upload failed." : localizeApiError(payload.error.code, payload.error.message));
+  return payload.data.url;
 }
 export function createBus(data: Record<string, unknown>) {
   return request<Bus>("/api/buses", {
@@ -1512,6 +1564,12 @@ export function createStop(routeId: string, data: Record<string, unknown>) {
     body: JSON.stringify(data),
   });
 }
+export function reorderRouteStops(routeId: string, stopIds: string[]) {
+  return request<Stop[]>(`/api/routes/${routeId}/stops/order`, {
+    method: "PUT",
+    body: JSON.stringify({ stopIds }),
+  });
+}
 export function updateStop(id: string, data: Record<string, unknown>) {
   return request<Stop>(`/api/stops/${id}`, {
     method: "PATCH",
@@ -1537,6 +1595,12 @@ export function getTrip(id: string) {
     `/api/trips/${id}`,
   );
 }
+export function getTripDrafts() { return request<TripDraft[]>("/api/trips/drafts"); }
+export function getTripDraft(id: string) { return request<TripDraft>(`/api/trips/drafts/${id}`); }
+export function saveTripDraft(data: { id?: string; agencyId?: string; tripCode: string; data: Record<string, unknown> }) {
+  return request<TripDraft>(data.id ? `/api/trips/drafts/${data.id}` : "/api/trips/drafts", { method: data.id ? "PUT" : "POST", body: JSON.stringify(data) });
+}
+export function deleteTripDraft(id: string) { return request<{ deleted: boolean }>(`/api/trips/drafts/${id}`, { method: "DELETE" }); }
 export function createTrip(data: Record<string, unknown>) {
   return request<Trip>("/api/trips", {
     method: "POST",

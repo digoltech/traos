@@ -1,5 +1,6 @@
 "use client";
 import { DataTable } from "../../ui/DataTable";
+import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { useTablePageSize } from "../../ui/useTablePageSize";
 import { localizeText } from "../../i18n/errors";
 import { Translate } from "../../i18n/Translate";
@@ -46,7 +47,7 @@ const copy = {
   ],
 } as const;
 
-export function TransportPage({ resource }: { resource: Resource }) {
+export function TransportPage({ resource, operatorId }: { resource: Resource; operatorId?: string }) {
   const pageSize = useTablePageSize();
   const { user } = useAuth();
   const [rows, setRows] = useState<Row[]>([]);
@@ -73,7 +74,8 @@ export function TransportPage({ resource }: { resource: Resource }) {
               search,
               status: statusFilter,
               branchId: branchFilter,
-              busType: busTypeFilter,
+              climate: busTypeFilter,
+              operatorId,
             })
           : resource === "drivers"
             ? await getDrivers({
@@ -109,6 +111,7 @@ export function TransportPage({ resource }: { resource: Resource }) {
     statusFilter,
     branchFilter,
     busTypeFilter,
+    operatorId,
   ]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -162,6 +165,19 @@ export function TransportPage({ resource }: { resource: Resource }) {
       )}
       <DataTable
         title={copy[resource][1]}
+        exportRows={(scope) => fetchAllPages(async (nextPage) => {
+          const params = {
+            page: String(nextPage), limit: "100",
+            search: scope === "filtered" ? search : "",
+            status: scope === "filtered" ? statusFilter : "",
+            branchId: scope === "filtered" ? branchFilter : "",
+          };
+          if (resource === "buses") return getBuses({ ...params, climate: scope === "filtered" ? busTypeFilter : "", operatorId });
+          if (resource === "drivers") return getDrivers(params);
+          return getRoutes({ page: params.page, limit: params.limit, search: params.search, status: params.status });
+        }) as Promise<Row[]>}
+        deletionResource={can("delete") ? resource : undefined}
+        onBulkDeleteComplete={() => void load()}
         data={rows}
         rowKey={(row) => row.id}
         loading={loading}
@@ -200,9 +216,7 @@ export function TransportPage({ resource }: { resource: Resource }) {
                   label: "Type",
                   value: busTypeFilter,
                   onChange: setBusTypeFilter,
-                  options: ["SEATER", "SLEEPER", "SEATER_SLEEPER"].map(
-                    (value) => ({ value, label: value.replaceAll("_", " ") }),
-                  ),
+                  options: ["AC", "NON_AC"].map((value) => ({ value, label: value === "AC" ? "AC" : "Non-AC" })),
                 },
               ]
             : []),
@@ -217,7 +231,7 @@ export function TransportPage({ resource }: { resource: Resource }) {
         toolbarActions={
           can("create") && (
             <Link
-              href={`/dashboard/${resource}/new`}
+              href={`/dashboard/${resource}/new${resource === "buses" && operatorId ? `?operatorId=${encodeURIComponent(operatorId)}` : ""}`}
               className="button button-primary"
             >
               <Plus size={16} />
@@ -235,7 +249,7 @@ export function TransportPage({ resource }: { resource: Resource }) {
         }
         columns={[
           ...(resource === "buses"
-            ? ["Bus", "Registration", "Type", "Seats", "Branch"]
+            ? ["Bus", "Type / seats", "Branch"]
             : resource === "drivers"
               ? ["Name", "Phone", "License", "Branch"]
               : ["Route", "Code", "From", "To", "Stops"]),
@@ -253,9 +267,7 @@ export function TransportPage({ resource }: { resource: Resource }) {
                 (
                   {
                     Bus: bus.busNumber,
-                    Registration: bus.registrationNumber,
-                    Type: bus.busType,
-                    Seats: bus.totalSeats,
+                    "Type / seats": `${bus.climate === "AC" ? "AC" : "Non-AC"} ${bus.totalSeats}`,
                     Branch: bus.branch.name,
                   } as Record<string, string | number>
                 )[header] ?? ""
@@ -288,8 +300,9 @@ export function TransportPage({ resource }: { resource: Resource }) {
             );
           },
         }))}
-        renderRow={(row) => (
+        renderRow={(row, selectionCell) => (
           <tr key={row.id}>
+            {selectionCell}
             {resource === "buses" ? (
               <>
                 <td>
@@ -300,9 +313,7 @@ export function TransportPage({ resource }: { resource: Resource }) {
                     {(row as Bus).busNumber}
                   </Link>
                 </td>
-                <td>{(row as Bus).registrationNumber}</td>
-                <td>{(row as Bus).busType}</td>
-                <td>{(row as Bus).totalSeats}</td>
+                <td><div className="bus-type-seats"><strong>{(row as Bus).climate === "AC" ? "AC" : "Non-AC"}</strong><small>{(row as Bus).totalSeats} seats</small></div></td>
                 <td>{(row as Bus).branch.name}</td>
               </>
             ) : resource === "drivers" ? (

@@ -1,5 +1,6 @@
 "use client";
 import { DataTable } from "../../ui/DataTable";
+import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { useTablePageSize } from "../../ui/useTablePageSize";
 import { LocalizedValue } from "../../i18n/LocalizedValue";
 import { localizeText } from "../../i18n/errors";
@@ -12,9 +13,10 @@ import "../../styles/transport.css";
 import { cn } from "../../lib/utils";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Plus, Save } from "lucide-react";
+import { Copy, Plus, Save, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { TripWizard } from "./TripWizard";
+import { DuplicateTripDialog } from "./DuplicateTripDialog";
 import { isPastTrip } from "./trip-timing";
 import { EditRecordLink } from "../../ui/RecordPage";
 import {
@@ -39,6 +41,8 @@ import {
   getRoutes,
   getTrips,
   getTrip,
+  getTripDrafts,
+  deleteTripDraft,
   previewRecurringTrips,
   updateTrip,
   type Branch,
@@ -46,6 +50,7 @@ import {
   type Driver,
   type Route,
   type Trip,
+  type TripDraft,
   type PageResult,
   type RecurringTripInput,
 } from "../auth/services/api-client";
@@ -71,6 +76,10 @@ export function TripPage({
   const formattingLocale = useFormattingLocale();
   const { user } = useAuth();
   const [trips, setTrips] = useState<Trip[]>(initialPage?.data ?? []);
+  const [drafts, setDrafts] = useState<TripDraft[]>([]);
+  const [tripType, setTripType] = useState("");
+  const [priceTrip, setPriceTrip] = useState<Trip|null>(null);
+  const [duplicateTrip, setDuplicateTrip] = useState<Trip|null>(null);
   const [routes, setRoutes] = useState<Route[]>([]);
   const [buses, setBuses] = useState<Bus[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -117,8 +126,11 @@ export function TripPage({
         status,
         travelDate: travelDateFilter,
         routeId: routeFilter,
+        type: tripType,
       });
+      const draftRows = await getTripDrafts();
       setTrips(result.data);
+      setDrafts(draftRows);
       setPages(result.meta.totalPages);
       setTotal(result.meta.total);
     } catch (cause) {
@@ -130,7 +142,7 @@ export function TripPage({
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, search, status, travelDateFilter, routeFilter]);
+  }, [page, pageSize, search, status, travelDateFilter, routeFilter, tripType]);
   useEffect(() => {
     if (mode !== "list") return;
     if (skipInitialLoad.current) {
@@ -142,6 +154,8 @@ export function TripPage({
     }, 0);
     return () => window.clearTimeout(timer);
   }, [load, mode]);
+  useEffect(()=>{ if(mode!=="list")return; void getTripDrafts().then(setDrafts).catch(()=>{}); },[mode]);
+  useEffect(()=>{ const timer=window.setTimeout(()=>{if(new URLSearchParams(window.location.search).has("draftSaved")) setMessage("Trip draft saved. Resume it from the Drafts list.");},0);return()=>window.clearTimeout(timer); },[]);
   useEffect(() => {
     if (mode !== "list") return;
     const timer = window.setTimeout(() => {
@@ -697,8 +711,29 @@ export function TripPage({
         </div>
       )}
       {mode === "list" && (
+        drafts.length > 0 && <section className="trip-drafts-panel"><h2>Draft trips</h2><p>Continue setting up a trip you saved earlier.</p><ul>{drafts.map(draft=>{
+          const data=draft.data as {draft?:{routeName?:string;source?:string;destination?:string;type?:string}};
+          return <li key={draft.id}><div><strong>{data.draft?.routeName || data.draft?.source || draft.tripCode}</strong><span>{data.draft?.type === "TOUR" ? "Tour package" : "Regular trip"} · Saved {new Date(draft.updatedAt).toLocaleDateString(formattingLocale)}</span></div><Link className="button button-secondary" href={`/dashboard/trips/new?draft=${encodeURIComponent(draft.id)}`}>Resume</Link><button className="trip-draft-delete" type="button" aria-label={`Delete draft ${draft.tripCode}`} onClick={async()=>{if(!window.confirm("Remove this saved draft?"))return;await deleteTripDraft(draft.id);setDrafts(rows=>rows.filter(row=>row.id!==draft.id));}}>Delete</button></li>
+        })}</ul></section>
+      )}
+      {mode === "list" && (
         <DataTable
           title="Trips"
+          exportRows={(scope) => fetchAllPages((nextPage) => getTrips({
+            page: String(nextPage), limit: "100",
+            search: scope === "filtered" ? search : "",
+            status: scope === "filtered" ? status : "",
+            travelDate: scope === "filtered" ? travelDateFilter : "",
+            routeId: scope === "filtered" ? routeFilter : "",
+            type: scope === "filtered" ? tripType : "",
+          }))}
+          deletionResource={can("delete") ? "trips" : undefined}
+          onBulkDeleteComplete={() => void load()}
+          selectionActions={(selectedRows) => can("create") && selectedRows.length === 1 ? (
+            <button type="button" className="data-table-selection-action" onClick={() => setDuplicateTrip(selectedRows[0])}>
+              <Copy size={16} /> Duplicate trip
+            </button>
+          ) : null}
           data={trips}
           rowKey={(trip) => trip.id}
           rowClassName={(trip) =>
@@ -709,6 +744,7 @@ export function TripPage({
           onSearchChange={setSearch}
           searchPlaceholder="Search trip code or route"
           filters={[
+            { id:"type", label:"Trip type", value:tripType, onChange:value=>{setTripType(value);setPage(1);}, options:[{value:"TOUR",label:"Tour package"},{value:"TRANSPORT",label:"Regular trip"}] },
             {
               id: "status",
               label: "Status",
@@ -761,103 +797,65 @@ export function TripPage({
           columns={[
             {
               id: "code",
-              header: "Trip",
+              header: "Trip & route",
+              sortValue: (trip) => `${trip.tripCode} ${trip.route.source} ${trip.route.destination} ${trip.route.name}`,
               render: (trip) => (
-                <Link
-                  prefetch={false}
-                  className="text-link"
-                  href={`/dashboard/trips/${trip.id}`}
-                >
-                  <strong>{trip.tripCode}</strong>
-                  {isPastTrip(trip) && (
-                    <span className="trip-past-label">
-                      {trip.status === "CANCELLED"
-                        ? "Cancelled trip"
-                        : "Past trip"}
-                    </span>
-                  )}
-                </Link>
-              ),
-            },
-            {
-              id: "route",
-              header: "Route",
-              render: (trip) => (
-                <>
-                  {trip.route.source} →{" "}
-                  {trip.route.destination || "Multiple locations"}
-                  <br />
+                <div className="trip-table-journey">
+                  <Link prefetch={false} className="text-link" href={`/dashboard/trips/${trip.id}`}><strong>{trip.tripCode}</strong></Link>
+                  {isPastTrip(trip) && <span className="trip-past-label">{trip.status === "CANCELLED" ? "Cancelled trip" : "Past trip"}</span>}
+                  <span>{trip.route.source} → {trip.route.destination || "Multiple locations"}</span>
                   <small>{trip.route.name}</small>
-                </>
+                </div>
               ),
             },
             {
               id: "type",
               header: "Type",
               render: (trip) =>
-                trip.type === "TOUR" ? "Whole tour" : "Transport",
+                <Badge className={trip.type === "TOUR" ? "trip-type-badge trip-type-tour" : "trip-type-badge trip-type-transport"}>{trip.type === "TOUR" ? "Tour package" : "Regular trip"}</Badge>,
             },
             {
               id: "date",
-              header: "Travel date",
+              header: "Travel date · status",
+              sortValue: (trip) => new Date(trip.travelDate),
               render: (trip) =>
-                new Date(trip.travelDate).toLocaleDateString(formattingLocale, {
-                  day: "numeric",
-                  month: "short",
-                  year: "numeric",
-                  timeZone: "UTC",
-                }),
+                <div className="trip-date-status"><span>{new Date(trip.travelDate).toLocaleDateString(formattingLocale, {
+                  day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+                })}</span><Badge>{trip.status.replaceAll("_", " ")}</Badge></div>,
             },
             {
               id: "time",
               header: "Departure / arrival",
+              sortValue: (trip) => trip.departureTime ?? trip.returnDate ?? "",
               render: (trip) =>
-                `${new Date(trip.departureTime).toLocaleTimeString(formattingLocale, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })} – ${trip.arrivalTime ? new Date(trip.arrivalTime).toLocaleTimeString(formattingLocale, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "Arrival not set"}`,
+                trip.departureTime ? `${new Date(trip.departureTime).toLocaleTimeString(formattingLocale, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })} – ${trip.arrivalTime ? new Date(trip.arrivalTime).toLocaleTimeString(formattingLocale, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "Arrival not set"}` : trip.returnDate ? `Return ${new Date(trip.returnDate).toLocaleDateString(formattingLocale,{day:"numeric",month:"short",timeZone:"UTC"})}` : "—",
             },
             {
-              id: "bus",
-              header: "Bus",
-              render: (trip) => trip.bus?.busNumber ?? "—",
-            },
-            {
-              id: "driver",
-              header: "Driver",
-              render: (trip) =>
-                trip.driver
-                  ? `${trip.driver.firstName} ${trip.driver.lastName}`
-                  : "—",
-            },
-            {
-              id: "branch",
-              header: "Branch",
-              render: (trip) => trip.branch.name,
+              id: "resources",
+              header: "Branch · bus · driver",
+              sortValue: (trip) => `${trip.branch.name} ${trip.bus?.busNumber ?? ""} ${trip.driver ? `${trip.driver.firstName} ${trip.driver.lastName}` : ""}`,
+              render: (trip) => <div className="trip-table-resources"><span><small>Branch</small>{trip.branch.name}</span><span><small>Bus</small>{trip.bus?.busNumber ?? "—"}</span><span><small>Driver</small>{trip.driver ? `${trip.driver.firstName} ${trip.driver.lastName}` : "—"}</span></div>,
             },
             {
               id: "fare",
-              header: "Fare",
-              render: (trip) =>
-                `₹${Number(trip.fare).toLocaleString(formattingLocale)} / person${trip.type === "TOUR" ? (trip.capacity == null ? " · No fixed traveller limit" : ` · ${trip.capacity} places`) : ""}`,
-            },
-            {
-              id: "status",
-              header: "Status",
-              render: (trip) => (
-                <Badge>{trip.status.replaceAll("_", " ")}</Badge>
-              ),
+              header: "Prices",
+              sortable: false,
+              render: (trip) => <button type="button" className="trip-check-prices" onClick={()=>setPriceTrip(trip)}>Check price</button>,
             },
             {
               id: "actions",
               header: "Actions",
-              render: (trip) =>
-                can("update") ? (
-                  <EditRecordLink href={`/dashboard/trips/${trip.id}/edit`} />
-                ) : (
-                  "—"
-                ),
+              sortable: false,
+              render: (trip) => <div className="table-actions">
+                {can("create") && <button type="button" className="button button-secondary trip-duplicate-row" onClick={() => setDuplicateTrip(trip)} aria-label={`Duplicate ${trip.tripCode}`}><Copy size={15} /> Duplicate</button>}
+                {can("update") ? <EditRecordLink href={`/dashboard/trips/${trip.id}/edit`} /> : "—"}
+              </div>,
             },
           ]}
         />
       )}
+      {priceTrip && <div className="trip-modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setPriceTrip(null)}}><section className="trip-modal trip-price-modal" role="dialog" aria-modal="true" aria-labelledby="trip-price-title"><button className="trip-modal-close" type="button" aria-label="Close" onClick={()=>setPriceTrip(null)}><X size={18}/></button><h2 id="trip-price-title">Prices for {priceTrip.tripCode}</h2>{priceTrip.prices?.length?<ul>{priceTrip.prices.map((price,index)=><li key={price.id ?? index}><strong>{price.label}</strong><span>{price.kind === "DISCOUNT" ? "Discount" : "Price"} · {price.amountType === "PERCENTAGE" ? `${price.amount}%` : `₹${Number(price.amount).toLocaleString(formattingLocale)}`} · {price.basis.toLowerCase()}{price.audience ? ` · ${price.audience}` : ""}</span>{price.details&&<p>{price.details}</p>}</li>)}</ul>:<p>₹{Number(priceTrip.fare).toLocaleString(formattingLocale)} per person{priceTrip.type === "TOUR" && priceTrip.capacity == null ? " · No fixed traveller limit" : ""}</p>}</section></div>}
+      {duplicateTrip && <DuplicateTripDialog trip={duplicateTrip} onClose={() => setDuplicateTrip(null)} />}
       {mode !== "list" && !can(editingId ? "update" : "create") && (
         <div className="state-message">
           {t("You do not have permission to change this record.")}

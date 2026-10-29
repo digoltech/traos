@@ -7,7 +7,6 @@ import { useStepFocus } from "../../ui/useStepFocus";
 import { StepProgress } from "../../ui/StepProgress";
 import {
   BusFront,
-  CalendarDays,
   ChevronRight,
   Compass,
   LockKeyhole,
@@ -34,6 +33,9 @@ import {
   getDrivers,
   getRoutes,
   getTrip,
+  saveTripDraft,
+  getTripDraft,
+  deleteTripDraft,
   updateTrip,
   type Branch,
   type Bus,
@@ -46,16 +48,23 @@ import "../../styles/trip-review.css";
 import { generateRouteCode } from "./route-code";
 import { LocationInput } from "../../ui/LocationInput";
 import { ItineraryPreview } from "./ItineraryPreview";
-import { moveStopToDay } from "./itinerary-preview";
 import { TripReview } from "./TripReview";
 import { TripCreated, type TripCreationResult } from "./TripCreated";
+import { QuickTripResourceModal } from "./QuickTripResourceModal";
+import { TourRepeatCalendar, buildTourRepeatDates } from "./TourRepeatCalendar";
 
 type StopDraft = {
+  kind: string;
+  title: string;
   place: string;
+  dayNumber: string;
+  visitDate: string;
   arrivalTime: string;
   departureTime: string;
+  overnight: string;
   notes: string;
 };
+type PriceDraft = { kind: "PRICE" | "DISCOUNT"; label: string; amount: string; amountType: "FIXED" | "PERCENTAGE"; basis: string; audience: string; details: string };
 type Draft = {
   type: "TRANSPORT" | "TOUR";
   agencyId: string;
@@ -67,6 +76,8 @@ type Draft = {
   destination: string;
   tripCode: string;
   travelDate: string;
+  returnDate: string;
+  durationDays: string;
   departureTime: string;
   arrivalTime: string;
   busId: string;
@@ -80,6 +91,7 @@ const steps = [
   "Route & locations",
   "Schedule",
   "Itinerary",
+  "Pricing",
   "Review",
 ];
 function localDateTime(value: string | null) {
@@ -101,30 +113,17 @@ function istTime(value: string) {
   return new Date(`${value}:00+05:30`);
 }
 const blankStop = (): StopDraft => ({
+  kind: "STOP",
+  title: "",
   place: "",
+  dayNumber: "",
+  visitDate: "",
   arrivalTime: "",
   departureTime: "",
+  overnight: "",
   notes: "",
 });
-function dayNumber(start: string, visit: string) {
-  if (!start || !visit) return 1;
-  return Math.max(
-    1,
-    Math.round(
-      (Date.parse(`${visit.slice(0, 10)}T00:00:00Z`) -
-        Date.parse(`${start.slice(0, 10)}T00:00:00Z`)) /
-        86400000,
-    ) + 1,
-  );
-}
-function stayDays(start: string, end: string) {
-  if (!start || !end) return 0;
-  return Math.max(
-    1,
-    Math.ceil((istTime(end).getTime() - istTime(start).getTime()) / 86400000),
-  );
-}
-
+const blankPrice = (kind: "PRICE" | "DISCOUNT" = "PRICE"): PriceDraft => ({ kind, label: "", amount: "", amountType: "FIXED", basis: "PERSON", audience: "", details: "" });
 export function TripWizard({ tripId }: { tripId?: string }) {
   const router = useRouter();
   const { user } = useAuth();
@@ -132,7 +131,7 @@ export function TripWizard({ tripId }: { tripId?: string }) {
     if (typeof window !== "undefined" && !tripId) {
       const stepParam = new URLSearchParams(window.location.search).get("step");
       const num = Number(stepParam);
-      if (!Number.isNaN(num) && num >= 0 && num <= 4) return num;
+      if (!Number.isNaN(num) && num >= 0 && num <= 5) return num;
     }
     return 0;
   });
@@ -156,6 +155,8 @@ export function TripWizard({ tripId }: { tripId?: string }) {
       destination: "",
       tripCode: "",
       travelDate: "",
+      returnDate: "",
+      durationDays: "",
       departureTime: "",
       arrivalTime: "",
       busId: "",
@@ -189,7 +190,7 @@ export function TripWizard({ tripId }: { tripId?: string }) {
         setDraft((d) => (d.type !== "TRANSPORT" ? { ...d, type: "TRANSPORT" } : d));
       }
       const stepParam = Number(params.get("step"));
-      if (!Number.isNaN(stepParam) && stepParam >= 0 && stepParam <= 4) {
+      if (!Number.isNaN(stepParam) && stepParam >= 0 && stepParam <= 5) {
         setStep(stepParam);
       } else {
         setStep(0);
@@ -200,6 +201,10 @@ export function TripWizard({ tripId }: { tripId?: string }) {
   }, [tripId]);
 
   const [stops, setStops] = useState<StopDraft[]>([]);
+  const [prices, setPrices] = useState<PriceDraft[]>([]);
+  const [draftId, setDraftId] = useState<string | undefined>();
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [quickResource, setQuickResource] = useState<"route"|"bus"|"driver"|null>(null);
   const [routes, setRoutes] = useState<Route[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [buses, setBuses] = useState<Bus[]>([]);
@@ -207,6 +212,7 @@ export function TripWizard({ tripId }: { tripId?: string }) {
   const [agencies, setAgencies] = useState<{ id: string; name: string }[]>([]);
   const [bookingCount, setBookingCount] = useState(0);
   const [repeatWeekly, setRepeatWeekly] = useState(false);
+  const [tourDates, setTourDates] = useState<string[]>([]);
   const [weekly, setWeekly] = useState<WeeklySchedule>({
     weekdays: [],
     endDate: "",
@@ -230,6 +236,7 @@ export function TripWizard({ tripId }: { tripId?: string }) {
   const tourStyle = draft.type === "TOUR" ? "selected" : "";
   const repeatingTransport =
     draft.type === "TRANSPORT" && repeatWeekly && !tripId;
+  const repeatingTour = draft.type === "TOUR" && repeatWeekly && !tripId;
   const set = (key: keyof Draft, value: string) => {
     setRecurrencePreview([]);
     setFieldErrors((current) => {
@@ -253,6 +260,10 @@ export function TripWizard({ tripId }: { tripId?: string }) {
         : {}),
     }));
   };
+  const updateStop = (index: number, key: keyof StopDraft, value: string) =>
+    setStops(rows => rows.map((row, i) => i === index ? { ...row, [key]: value } : row));
+  const updatePrice = (index: number, key: keyof PriceDraft, value: string) =>
+    setPrices(rows => rows.map((row, i) => i === index ? { ...row, [key]: value } : row));
   const fieldError = (key: string) =>
     fieldErrors[key] ? (
       <span id={`trip-error-${key}`} className="trip-field-error">
@@ -276,7 +287,7 @@ export function TripWizard({ tripId }: { tripId?: string }) {
           }),
       tripId ? getTrip(tripId) : Promise.resolve(null),
     ])
-      .then(([routePage, busPage, driverPage, branchRows, trip]) => {
+      .then(async ([routePage, busPage, driverPage, branchRows, trip]) => {
         if (!alive) return;
         if (!tripId)
           setDraft((current) => ({
@@ -287,6 +298,16 @@ export function TripWizard({ tripId }: { tripId?: string }) {
         setBuses(busPage.data);
         setDrivers(driverPage.data);
         setBranches(branchRows as Branch[]);
+        const draftParam = !tripId ? new URLSearchParams(window.location.search).get("draft") : null;
+        if (draftParam) {
+          const saved = await getTripDraft(draftParam);
+          const data = saved.data as { draft: Draft; stops: StopDraft[]; prices: PriceDraft[]; step: number };
+          setDraft(data.draft);
+          setStops(data.stops ?? []);
+          setPrices(data.prices ?? []);
+          setStep(data.step ?? 0);
+          setDraftId(saved.id);
+        }
         if (trip) {
           setDraft({
             type: trip.type ?? "TRANSPORT",
@@ -302,7 +323,9 @@ export function TripWizard({ tripId }: { tripId?: string }) {
             destination: trip.route.destination,
             tripCode: trip.tripCode,
             travelDate: trip.travelDate.slice(0, 10),
-            departureTime: localDateTime(trip.departureTime),
+            returnDate: trip.returnDate?.slice(0, 10) ?? "",
+            durationDays: trip.durationDays == null ? "" : String(trip.durationDays),
+            departureTime: localDateTime(trip.departureTime ?? null),
             arrivalTime: localDateTime(trip.arrivalTime),
             busId: trip.bus?.id ?? "",
             driverId: trip.driver?.id ?? "",
@@ -311,13 +334,9 @@ export function TripWizard({ tripId }: { tripId?: string }) {
             status: trip.status,
           });
           setStops(
-            (trip.itinerary ?? []).map((s) => ({
-              place: s.place,
-              arrivalTime: localDateTime(s.arrivalTime),
-              departureTime: localDateTime(s.departureTime),
-              notes: s.notes ?? "",
-            })),
+            (trip.itinerary ?? []).map((s) => ({ kind:s.kind ?? "STOP", title:s.title ?? "", place:s.place ?? "", dayNumber:s.dayNumber ? String(s.dayNumber) : "", visitDate:s.visitDate?.slice(0,10) ?? "", arrivalTime:localDateTime(s.arrivalTime ?? null), departureTime:localDateTime(s.departureTime ?? null), overnight:s.overnight ?? "", notes:s.notes ?? "" })),
           );
+          setPrices((trip.prices?.length ? trip.prices.map(p => ({kind:p.kind, label:p.label, amount:String(p.amount), amountType:p.amountType, basis:p.basis, audience:p.audience ?? "", details:p.details ?? ""})) : trip.type === "TOUR" && Number(trip.fare) > 0 ? [{...blankPrice(),label:"Standard price",amount:String(trip.fare)}] : []));
           setBookingCount(trip._count?.bookings ?? 0);
         }
         setLoading(false);
@@ -378,21 +397,19 @@ export function TripWizard({ tripId }: { tripId?: string }) {
     }
     if (index >= 2) {
       if (!draft.travelDate) errors.travelDate = "Choose a travel date.";
-      if (!draft.departureTime || !Number.isFinite(time(draft.departureTime)))
+      if (draft.returnDate && draft.returnDate < draft.travelDate)
+        errors.returnDate = "Return date must be on or after travel date.";
+      if (draft.durationDays && (!Number.isInteger(Number(draft.durationDays)) || Number(draft.durationDays) < 1))
+        errors.durationDays = "Enter at least one day.";
+      if (draft.type === "TRANSPORT" && (!draft.departureTime || !Number.isFinite(time(draft.departureTime))))
         errors.departureTime = "Enter a departure date and time.";
       if (
-        draft.arrivalTime &&
+        draft.type === "TRANSPORT" && draft.arrivalTime &&
         (!Number.isFinite(time(draft.arrivalTime)) ||
           time(draft.arrivalTime) <= time(draft.departureTime))
       )
         errors.arrivalTime =
           "Arrival must be after departure. Check the date for overnight trips.";
-      if (
-        !draft.fare.trim() ||
-        !Number.isFinite(Number(draft.fare)) ||
-        Number(draft.fare) < 0
-      )
-        errors.fare = "Enter a fare of zero or more.";
       if (
         draft.type === "TOUR" &&
         draft.capacity.trim() !== "" &&
@@ -409,25 +426,17 @@ export function TripWizard({ tripId }: { tripId?: string }) {
         errors.weekly =
           "Choose a saved route and at least one service day. The end date cannot be before the travel date.";
     }
-    if (index >= 3 && draft.type === "TOUR") {
-      let previous = time(draft.departureTime);
+    if (index >= 3 && draft.type === "TOUR" && draft.durationDays)
       stops.forEach((stop, i) => {
-        if (
-          !stop.place.trim() ||
-          !stop.arrivalTime ||
-          !stop.departureTime ||
-          !Number.isFinite(time(stop.arrivalTime)) ||
-          !Number.isFinite(time(stop.departureTime)) ||
-          time(stop.arrivalTime) < previous ||
-          time(stop.departureTime) <= time(stop.arrivalTime) ||
-          (draft.arrivalTime &&
-            time(stop.departureTime) > time(draft.arrivalTime))
-        )
-          errors[`stop-${i}`] =
-            `Stop ${i + 1}: enter a place and ordered times within the trip.`;
-        previous = time(stop.departureTime);
+        if (stop.dayNumber && Number(stop.dayNumber) > Number(draft.durationDays))
+          errors[`stop-${i}`] = `Entry ${i + 1} is beyond the tour duration.`;
       });
-    }
+    if (index >= 4 && draft.type === "TRANSPORT" && (!draft.fare.trim() || !Number.isFinite(Number(draft.fare)) || Number(draft.fare) < 0))
+      errors.fare = "Enter a fare of zero or more.";
+    if (index >= 4) prices.forEach((price, i) => {
+      if (!price.label.trim() || !Number.isFinite(Number(price.amount)) || Number(price.amount) < 0 || (price.amountType === "PERCENTAGE" && Number(price.amount) > 100))
+        errors[`price-${i}`] = `Complete price or discount ${i + 1} with a valid amount.`;
+    });
     setFieldErrors(errors);
     return Object.values(errors).length
       ? "Please check the highlighted fields before continuing."
@@ -440,7 +449,7 @@ export function TripWizard({ tripId }: { tripId?: string }) {
       return;
     }
     setError("");
-    const nextStep = Math.min(4, step + 1);
+    const nextStep = Math.min(5, step + 1);
     setStep(nextStep);
     updateUrl(draft.type, nextStep);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -471,7 +480,7 @@ export function TripWizard({ tripId }: { tripId?: string }) {
   }
   async function save() {
     if (saveInFlight.current || created) return;
-    const issue = validate(3);
+    const issue = validate(4);
     if (issue) {
       setError(issue);
       return;
@@ -494,6 +503,33 @@ export function TripWizard({ tripId }: { tripId?: string }) {
         user?.branchId ||
         branches.find((b) => !agencyId || b.agencyId === agencyId)?.id ||
         "";
+      if (repeatingTour && !recurrencePreview.length) {
+        if (draft.routeMode !== "existing" || (!weekdays.length && !tourDates.length)) {
+          setError("Choose an existing route and at least one weekday or calendar date.");
+          return;
+        }
+        const start = new Date(`${draft.travelDate}T00:00:00.000Z`);
+        const endDate = repeatEndDate || new Date(start.getTime() + 27 * 86400000).toISOString().slice(0, 10);
+        const end = new Date(`${endDate}T00:00:00.000Z`);
+        if (!Number.isFinite(start.getTime()) || end < start || end.getTime() - start.getTime() > 365 * 86400000) {
+          setError("Choose an end date within one year of the first tour date.");
+          return;
+        }
+        const preview = buildTourRepeatDates(draft.travelDate, endDate, weekdays, tourDates);
+        if (!preview.length) {
+          setError("Choose a weekday in the repeat range or a calendar date on or after the first tour date.");
+          return;
+        }
+        const baseCode = draft.tripCode.trim().slice(0, 29);
+        setRecurrencePreview(preview.map((date) => ({
+          date,
+          tripCode: `${baseCode}-${date.replaceAll("-", "")}`,
+          departureTime: "",
+          arrivalTime: null,
+          create: true,
+        })));
+        return;
+      }
       if (repeatingTransport) {
         if (!recurrencePreview.length) {
           setRecurrencePreview(
@@ -534,7 +570,7 @@ export function TripWizard({ tripId }: { tripId?: string }) {
             : undefined,
         tripCode: draft.tripCode.trim(),
         travelDate: new Date(`${draft.travelDate}T00:00:00.000Z`).toISOString(),
-        departureTime: istTime(draft.departureTime).toISOString(),
+        departureTime: draft.departureTime ? istTime(draft.departureTime).toISOString() : null,
         arrivalTime: draft.arrivalTime
           ? istTime(draft.arrivalTime).toISOString()
           : null,
@@ -546,18 +582,71 @@ export function TripWizard({ tripId }: { tripId?: string }) {
               ? Number(draft.capacity)
               : null
             : undefined,
-        fare: Number(draft.fare),
+        fare: draft.type === "TOUR" ? Number(prices.find(p=>p.kind==="PRICE")?.amount || 0) : Number(draft.fare),
+        returnDate: draft.returnDate || null,
+        durationDays: draft.durationDays ? Number(draft.durationDays) : null,
+        prices: prices.map((p) => ({ kind:p.kind, label:p.label.trim(), amount:Number(p.amount), amountType:p.amountType, basis:p.basis, audience:p.audience || null, details:p.details || null })),
         status: draft.status,
         itinerary:
           draft.type === "TOUR"
             ? stops.map((s) => ({
-                place: s.place.trim(),
-                arrivalTime: istTime(s.arrivalTime).toISOString(),
-                departureTime: istTime(s.departureTime).toISOString(),
-                notes: s.notes.trim(),
+                kind:s.kind, title:s.title || null, place:s.place || null,
+                dayNumber:s.dayNumber ? Number(s.dayNumber) : null,
+                visitDate:s.visitDate || null,
+                arrivalTime:s.arrivalTime ? istTime(s.arrivalTime).toISOString() : null,
+                departureTime:s.departureTime ? istTime(s.departureTime).toISOString() : null,
+                overnight:s.overnight || null, notes:s.notes || null,
               }))
             : [],
       };
+      if (repeatingTour) {
+        const startDate = new Date(`${draft.travelDate}T00:00:00.000Z`);
+        const shiftIso = (value: string | null | undefined, offset: number) => {
+          if (!value) return value;
+          const date = new Date(value);
+          date.setUTCDate(date.getUTCDate() + offset);
+          return date.toISOString();
+        };
+        const createdTrips = [];
+        const failedOccurrences: { date: string; reason: string }[] = [];
+        for (const occurrence of recurrencePreview.filter((item) => item.create)) {
+          const dateDelta = Math.round((new Date(`${occurrence.date}T00:00:00.000Z`).getTime() - startDate.getTime()) / 86400000);
+          try {
+            createdTrips.push(await createTrip({
+              ...payload,
+              tripCode: occurrence.tripCode,
+              travelDate: new Date(`${occurrence.date}T00:00:00.000Z`).toISOString(),
+              returnDate: draft.returnDate ? shiftIso(new Date(`${draft.returnDate}T00:00:00.000Z`).toISOString(), dateDelta)?.slice(0, 10) : null,
+              departureTime: shiftIso(payload.departureTime, dateDelta),
+              arrivalTime: shiftIso(payload.arrivalTime, dateDelta),
+              itinerary: (payload.itinerary as { visitDate: string | null; arrivalTime: string | null; departureTime: string | null }[]).map((stop) => ({
+                ...stop,
+                visitDate: shiftIso(stop.visitDate, dateDelta),
+                arrivalTime: shiftIso(stop.arrivalTime, dateDelta),
+                departureTime: shiftIso(stop.departureTime, dateDelta),
+              })),
+            }));
+          } catch (cause) {
+            failedOccurrences.push({ date: occurrence.date, reason: cause instanceof Error ? cause.message : "Unable to create this occurrence." });
+          }
+        }
+        const firstCreated = createdTrips[0];
+        if (!firstCreated) throw new Error(failedOccurrences.map((item) => `${item.date}: ${item.reason}`).join(" · ") || "No tour packages were created.");
+        if (draftId) await deleteTripDraft(draftId);
+        setCreated({
+          tripId: firstCreated.id,
+          tripCode: firstCreated.tripCode,
+          count: createdTrips.length,
+          skipped: failedOccurrences,
+          travelDate: draft.travelDate,
+          returnDate: draft.returnDate,
+          durationDays: draft.durationDays,
+          capacity: draft.capacity,
+          stops: stops.map((stop) => ({ ...stop, dayNumber: stop.dayNumber ? Number(stop.dayNumber) : null })),
+          prices: prices.map((price) => ({ ...price, amount: Number(price.amount) })),
+        });
+        return;
+      }
       const saved = tripId
         ? await updateTrip(tripId, payload)
         : await createTrip(payload);
@@ -565,11 +654,21 @@ export function TripWizard({ tripId }: { tripId?: string }) {
         router.push(`/dashboard/trips/${saved.id}`);
         router.refresh();
       } else {
+        if (draftId) await deleteTripDraft(draftId);
+        const successUrl = new URL(window.location.href);
+        if (draft.type === "TOUR") successUrl.searchParams.set("tourCreated", "success");
+        window.history.replaceState(null, "", successUrl.pathname + successUrl.search);
         setCreated({
           tripId: saved.id,
           tripCode: saved.tripCode,
           count: 1,
           skipped: [],
+          travelDate: draft.travelDate,
+          returnDate: draft.returnDate,
+          durationDays: draft.durationDays,
+          capacity: draft.capacity,
+          stops: stops.map(s=>({...s, dayNumber:s.dayNumber ? Number(s.dayNumber) : null})),
+          prices: prices.map(p=>({...p, amount:Number(p.amount)})),
         });
       }
     } catch (cause) {
@@ -578,6 +677,14 @@ export function TripWizard({ tripId }: { tripId?: string }) {
       saveInFlight.current = false;
       setSaving(false);
     }
+  }
+  async function saveDraftAndExit() {
+    setSaving(true);
+    try {
+      const saved = await saveTripDraft({ id:draftId, agencyId, tripCode:draft.tripCode, data:{ draft, stops, prices, step } });
+      router.push(`/dashboard/trips?draftSaved=${encodeURIComponent(saved.tripCode)}`);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to save draft"); }
+    finally { setSaving(false); }
   }
   if (loading) return <RecordSkeleton />;
   if (created)
@@ -591,7 +698,9 @@ export function TripWizard({ tripId }: { tripId?: string }) {
             ? draft.routeName
             : (selectedRoute?.name ?? "Trip")
         }
-        departure={created.departure || draft.departureTime}
+        departure={created.departure || draft.departureTime || draft.travelDate}
+        agencyName={user?.agencyName ?? "Travel Agency"}
+        contact={user?.email ?? ""}
       />
     );
   if (
@@ -674,7 +783,7 @@ export function TripWizard({ tripId }: { tripId?: string }) {
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            if (step < 4) next();
+            if (step < 5) next();
             else void save();
           }}
         >
@@ -847,7 +956,10 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                         fieldErrors.routeId ? "trip-error-routeId" : undefined
                       }
                       value={draft.routeId}
-                      onChange={(e) => set("routeId", e.target.value)}
+                      onChange={(e) => {
+                        if (e.target.value === "__add_route__") { setQuickResource("route"); return; }
+                        set("routeId", e.target.value);
+                      }}
                     >
                       <option value="">Select route</option>
                       {visibleRoutes.map((r) => (
@@ -856,9 +968,11 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                           {r.destination || "Multiple locations"}
                         </option>
                       ))}
+                      {(user?.role === "SUPER_ADMIN" || user?.permissions.includes("route:create")) && <option value="__add_route__">＋ Add new route…</option>}
                     </select>
                     {fieldError("routeId")}
                   </label>
+                  {user?.role === "SUPER_ADMIN" || user?.permissions.includes("route:create") ? <button type="button" className="quick-add-action" onClick={()=>setQuickResource("route")}><span aria-hidden="true">＋</span>{visibleRoutes.length ? "Add new route" : "Create your first route"}</button> : null}
                   {selectedRoute && (
                     <p className="trip-route-summary">
                       Start: <strong>{source}</strong>
@@ -969,10 +1083,7 @@ export function TripWizard({ tripId }: { tripId?: string }) {
           {step === 2 && (
             <>
               <h2>Schedule & availability</h2>
-              <p className="trip-section-description">
-                Set the departure and fare. Arrival, bus, and driver can be
-                added later. All times are in IST.
-              </p>
+              <p className="trip-section-description">Set travel dates and availability. Tour packages do not need departure or arrival times.</p>
               <div className="record-form-grid">
                 <label>
                   <span className="field-caption">
@@ -987,26 +1098,6 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                   <span id="trip-code-help" className="trip-field-help">
                     Generated automatically. This code cannot be edited.
                   </span>
-                </label>
-                <label>
-                  <span className="field-caption">
-                    Fare per person (INR)
-                    <RequiredMark required />
-                  </span>
-                  <input
-                    required
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    name="fare"
-                    aria-invalid={Boolean(fieldErrors.fare)}
-                    aria-describedby={
-                      fieldErrors.fare ? "trip-error-fare" : undefined
-                    }
-                    value={draft.fare}
-                    onChange={(e) => set("fare", e.target.value)}
-                  />
-                  {fieldError("fare")}
                 </label>
                 <label>
                   <span className="field-caption">
@@ -1028,7 +1119,15 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                   />
                   {fieldError("travelDate")}
                 </label>
-                <label>
+                {draft.type === "TOUR" && <label>
+                  <span className="field-caption">Return date <small>Optional</small></span>
+                  <input type="date" min={draft.travelDate} value={draft.returnDate} onChange={(e)=>set("returnDate",e.target.value)} />{fieldError("returnDate")}
+                </label>}
+                {draft.type === "TOUR" && <label>
+                  <span className="field-caption">Total days <small>Optional</small></span>
+                  <input type="number" min="1" step="1" value={draft.durationDays} onChange={(e)=>set("durationDays",e.target.value)} />{fieldError("durationDays")}
+                </label>}
+                {draft.type === "TRANSPORT" && <label>
                   <span className="field-caption">
                     Departure
                     <RequiredMark required />
@@ -1047,26 +1146,7 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                     onChange={(e) => set("departureTime", e.target.value)}
                   />
                   {fieldError("departureTime")}
-                </label>
-                <label>
-                  <span className="field-caption">
-                    Destination arrival <small>Optional</small>
-                  </span>
-                  <input
-                    type="datetime-local"
-                    min={draft.departureTime}
-                    name="arrivalTime"
-                    aria-invalid={Boolean(fieldErrors.arrivalTime)}
-                    aria-describedby={
-                      fieldErrors.arrivalTime
-                        ? "trip-error-arrivalTime"
-                        : undefined
-                    }
-                    value={draft.arrivalTime}
-                    onChange={(e) => set("arrivalTime", e.target.value)}
-                  />
-                  {fieldError("arrivalTime")}
-                </label>
+                </label>}
                 {draft.type === "TOUR" && (
                   <label>
                     <span className="field-caption">
@@ -1105,7 +1185,10 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                       fieldErrors.busId ? "trip-error-busId" : undefined
                     }
                     value={draft.busId}
-                    onChange={(e) => set("busId", e.target.value)}
+                    onChange={(e) => {
+                      if (e.target.value === "__add_bus__") { setQuickResource("bus"); return; }
+                      set("busId", e.target.value);
+                    }}
                   >
                     <option value="">Assign a bus later</option>
                     {buses
@@ -1115,12 +1198,14 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                       )
                       .map((b) => (
                         <option key={b.id} value={b.id}>
-                          {b.busNumber} · {b.registrationNumber}
+                          {b.busNumber}
                         </option>
                       ))}
+                    {(user?.role === "SUPER_ADMIN" || user?.permissions.includes("bus:create")) && <option value="__add_bus__">＋ Add new bus…</option>}
                   </select>
                   {fieldError("busId")}
                 </label>
+                {user?.role === "SUPER_ADMIN" || user?.permissions.includes("bus:create") ? <button type="button" className="quick-add-action" onClick={()=>setQuickResource("bus")}><span aria-hidden="true">＋</span>{(draft.branchId ? buses.filter(b=>b.branch.id===draft.branchId).length : buses.length) ? "Add new bus" : "Add a bus"}</button> : null}
                 <label>
                   <span className="field-caption">
                     Driver <small>Optional</small>
@@ -1132,7 +1217,10 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                       fieldErrors.driverId ? "trip-error-driverId" : undefined
                     }
                     value={draft.driverId}
-                    onChange={(e) => set("driverId", e.target.value)}
+                    onChange={(e) => {
+                      if (e.target.value === "__add_driver__") { setQuickResource("driver"); return; }
+                      set("driverId", e.target.value);
+                    }}
                   >
                     <option value="">Assign a driver later</option>
                     {drivers
@@ -1145,9 +1233,11 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                           {d.firstName} {d.lastName}
                         </option>
                       ))}
+                    {(user?.role === "SUPER_ADMIN" || user?.permissions.includes("driver:create")) && <option value="__add_driver__">＋ Add new driver…</option>}
                   </select>
                   {fieldError("driverId")}
                 </label>
+                {user?.role === "SUPER_ADMIN" || user?.permissions.includes("driver:create") ? <button type="button" className="quick-add-action" onClick={()=>setQuickResource("driver")}><span aria-hidden="true">＋</span>{(draft.branchId ? drivers.filter(d=>d.branch.id===draft.branchId).length : drivers.length) ? "Add new driver" : "Add a driver"}</button> : null}
                 {tripId && (
                   <label>
                     Status
@@ -1169,7 +1259,7 @@ export function TripWizard({ tripId }: { tripId?: string }) {
               </div>
             </>
           )}
-          {step === 2 &&
+          {step === 2 && draft.type === "TRANSPORT" &&
             !draft.arrivalTime &&
             (draft.busId || draft.driverId) && (
               <p className="trip-warning">
@@ -1178,72 +1268,19 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                 the same assignment across weekly trips.
               </p>
             )}
-          {step === 2 && draft.type === "TRANSPORT" && !tripId && (
-            <section className="trip-recurrence trip-repeat-summary">
-              <span className="trip-icon">
-                <CalendarDays size={22} />
-              </span>
-              <div>
-                <strong>
-                  {repeatWeekly
-                    ? "Weekly schedule"
-                    : "Run this trip every week"}
-                </strong>
-                <p>
-                  {repeatWeekly
-                    ? `${weekdays.map((day) => weekDays[day].slice(0, 3)).join(", ")} / ${repeatEndDate ? `Until ${repeatEndDate}` : "Next 4 weeks"}`
-                    : "Choose service days and optional times in the weekly schedule."}
-                </p>
-                {fieldError("weekly")}
-              </div>
-              <Button
-                name="weekly"
-                variant="secondary"
-                onClick={() => setWeeklyOpen(true)}
-              >
-                {repeatWeekly ? "Edit schedule" : "Repeat weekly"}
-              </Button>
-              {repeatWeekly && (
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setRepeatWeekly(false);
-                    setRecurrencePreview([]);
-                  }}
-                >
-                  Remove
-                </Button>
-              )}
-            </section>
-          )}
           {step === 3 && (
             <>
-              <h2>
-                {draft.type === "TOUR" ? "Day-by-day itinerary" : "Route stops"}
-              </h2>
+              <h2>{draft.type === "TOUR" ? "Daily schedule" : "Route stops"}</h2>
               {draft.type === "TOUR" ? (
                 <>
-                  <p className="muted">
-                    Plan each day by adding the places you will visit, arrival
-                    and departure dates, and activities or stay notes. Add
-                    multiple stops on the same day or use Add next day. Your
-                    day-by-day preview updates below, including overnight stays.
-                  </p>
+                  <p className="muted">Add tour stops in sequence. Dates, days, times, places, and notes are optional.</p>
                   {stops.map((stop, index) => (
                     <div className="trip-stop-card" key={index}>
                       <div tabIndex={-1} data-stop-error={index}>
                         {fieldError(`stop-${index}`)}
                       </div>
                       <div className="trip-stop-heading">
-                        <strong>
-                          Stop {index + 1}
-                          {stop.arrivalTime && draft.departureTime
-                            ? ` · Day ${dayNumber(draft.departureTime, stop.arrivalTime)}`
-                            : ""}
-                          {stop.arrivalTime && stop.departureTime
-                            ? ` · ${stayDays(stop.arrivalTime, stop.departureTime)} day(s)`
-                            : ""}
-                        </strong>
+                        <strong>Schedule item {index + 1}</strong>
                         <button
                           type="button"
                           onClick={() =>
@@ -1257,111 +1294,31 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                       </div>
                       <div className="record-form-grid">
                         <label>
-                          <span className="field-caption">Day of trip</span>
-                          <input
-                            type="number"
-                            min="1"
-                            max="730"
-                            step="1"
-                            value={
-                              stop.arrivalTime
-                                ? dayNumber(
-                                    draft.departureTime,
-                                    stop.arrivalTime,
-                                  )
-                                : ""
-                            }
-                            placeholder="Choose a day"
-                            onChange={(event) => {
-                              const day = Number(event.target.value);
-                              setStops((rows) =>
-                                rows.map((row, i) =>
-                                  i === index
-                                    ? moveStopToDay(
-                                        row,
-                                        draft.departureTime,
-                                        day,
-                                      )
-                                    : row,
-                                ),
-                              );
-                            }}
-                          />
+                          <span className="field-caption">Type</span>
+                          <select value={stop.kind} onChange={e=>updateStop(index,"kind",e.target.value)}>
+                            {[["STOP","Travel stop"],["HOTEL","Hotel / stay"],["ACTIVITY","Activity"],["MEAL","Meal"],["OTHER","Other"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}
+                          </select>
                         </label>
                         <label>
-                          <span className="field-caption">
-                            Place
-                            <RequiredMark required />
-                          </span>
-                          <LocationInput
-                            required
-                            value={stop.place}
-                            onValueChange={(value) =>
-                              setStops((rows) =>
-                                rows.map((r, i) =>
-                                  i === index ? { ...r, place: value } : r,
-                                ),
-                              )
-                            }
-                          />
+                          <span className="field-caption">Name / activity</span>
+                          <input value={stop.title} onChange={e=>updateStop(index,"title",e.target.value)} placeholder="e.g. Amber Fort visit" />
                         </label>
                         <label>
-                          <span className="field-caption">
-                            Arrival
-                            <RequiredMark required />
-                          </span>
-                          <input
-                            required
-                            type="datetime-local"
-                            value={stop.arrivalTime}
-                            onChange={(e) =>
-                              setStops((rows) =>
-                                rows.map((r, i) =>
-                                  i === index
-                                    ? { ...r, arrivalTime: e.target.value }
-                                    : r,
-                                ),
-                              )
-                            }
-                          />
+                          <span className="field-caption">Place</span>
+                          <input value={stop.place} onChange={e=>updateStop(index,"place",e.target.value)} placeholder="City, hotel, or meeting point" />
                         </label>
                         <label>
-                          <span className="field-caption">
-                            Departure
-                            <RequiredMark required />
-                          </span>
-                          <input
-                            required
-                            type="datetime-local"
-                            value={stop.departureTime}
-                            onChange={(e) =>
-                              setStops((rows) =>
-                                rows.map((r, i) =>
-                                  i === index
-                                    ? { ...r, departureTime: e.target.value }
-                                    : r,
-                                ),
-                              )
-                            }
-                          />
+                          <span className="field-caption">Day number</span>
+                          <input type="number" min="1" max={draft.durationDays || undefined} value={stop.dayNumber} onChange={e=>updateStop(index,"dayNumber",e.target.value)} />
                         </label>
                         <label>
-                          Activities / stay notes
-                          <textarea
-                            rows={3}
-                            value={stop.notes}
-                            onChange={(e) =>
-                              setStops((rows) =>
-                                rows.map((r, i) =>
-                                  i === index
-                                    ? { ...r, notes: e.target.value }
-                                    : r,
-                                ),
-                              )
-                            }
-                            placeholder="Optional"
-                          />
+                          <span className="field-caption">Date</span>
+                          <input type="date" value={stop.visitDate} onChange={e=>updateStop(index,"visitDate",e.target.value)} />
                         </label>
+                        <label>Arrival time<input type="datetime-local" value={stop.arrivalTime} onChange={e=>updateStop(index,"arrivalTime",e.target.value)} /></label>
+                        <label>Departure time<input type="datetime-local" value={stop.departureTime} onChange={e=>updateStop(index,"departureTime",e.target.value)} /></label>
+                        <label>Overnight / stay<input value={stop.overnight} onChange={e=>updateStop(index,"overnight",e.target.value)} placeholder="Hotel or overnight location" /></label>
+                        <label>Details / notes<textarea rows={2} value={stop.notes} onChange={e=>updateStop(index,"notes",e.target.value)} /></label>
                       </div>
                     </div>
                   ))}
@@ -1369,41 +1326,9 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                     type="button"
                     onClick={() => setStops((rows) => [...rows, blankStop()])}
                   >
-                    Add itinerary stop
+                    Add daily schedule
                   </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => {
-                      const last = stops.at(-1);
-                      const base =
-                        last?.departureTime ||
-                        last?.arrivalTime ||
-                        draft.departureTime;
-                      if (!base) {
-                        setStops((rows) => [...rows, blankStop()]);
-                        return;
-                      }
-                      const date = new Date(`${base.slice(0, 10)}T00:00:00Z`);
-                      date.setUTCDate(date.getUTCDate() + 1);
-                      const day = date.toISOString().slice(0, 10);
-                      setStops((rows) => [
-                        ...rows,
-                        {
-                          ...blankStop(),
-                          arrivalTime: `${day}T09:00`,
-                          departureTime: `${day}T18:00`,
-                        },
-                      ]);
-                    }}
-                  >
-                    Add next day
-                  </Button>
-                  <ItineraryPreview
-                    departure={draft.departureTime}
-                    arrival={draft.arrivalTime}
-                    stops={stops}
-                  />
+                  <ItineraryPreview departure={draft.travelDate} arrival={draft.returnDate} stops={stops} />
                 </>
               ) : (
                 <p className="muted">
@@ -1415,6 +1340,28 @@ export function TripWizard({ tripId }: { tripId?: string }) {
             </>
           )}
           {step === 4 && (
+            <>
+              <h2>{draft.type === "TOUR" ? "Tour pricing" : "Trip fare"}</h2>
+              {draft.type === "TRANSPORT" ? <label>Fare per person (INR)<input required type="number" min="0" step="0.01" value={draft.fare} onChange={e=>set("fare",e.target.value)} />{fieldError("fare")}</label> : <>
+                <p className="muted">Prices are optional. Add a base price, custom fare categories, or audience discounts.</p>
+                {prices.map((price,index)=><div className="trip-stop-card" key={index}>
+                  <div className="trip-stop-heading"><strong>{price.kind === "PRICE" ? "Price" : "Discount"} {index + 1}</strong><button type="button" onClick={()=>setPrices(rows=>rows.filter((_,i)=>i!==index))}>Remove</button></div>
+                  <div className="record-form-grid">
+                    <label>Entry type<select value={price.kind} onChange={e=>updatePrice(index,"kind",e.target.value)}><option value="PRICE">Price</option><option value="DISCOUNT">Discount</option></select></label>
+                    <label>Name<input value={price.label} onChange={e=>updatePrice(index,"label",e.target.value)} placeholder="AC sleeper, child fare, couple offer" /></label>
+                    <label>Amount<input type="number" min="0" step="0.01" value={price.amount} onChange={e=>updatePrice(index,"amount",e.target.value)} /></label>
+                    <label>Amount type<select value={price.amountType} onChange={e=>updatePrice(index,"amountType",e.target.value)}><option value="FIXED">Fixed amount</option><option value="PERCENTAGE">Percentage</option></select></label>
+                    <label>Applies to<select value={price.audience} onChange={e=>updatePrice(index,"audience",e.target.value)}><option value="">Everyone / standard fare</option>{["Couple","Family","Group","Child","Single","AC","Non-AC","Upper berth","Lower berth","Sleeper","Seater","Custom"].map(x=><option key={x}>{x}</option>)}</select></label>
+                    <label>Price basis<input value={price.basis} onChange={e=>updatePrice(index,"basis",e.target.value)} placeholder="Per person, group, room" /></label>
+                    <label>Details<input value={price.details} onChange={e=>updatePrice(index,"details",e.target.value)} placeholder="Optional conditions" /></label>
+                  </div>{fieldError(`price-${index}`)}
+                </div>)}
+                <Button type="button" onClick={()=>setPrices(rows=>[...rows,blankPrice()])}>Add price</Button>{" "}
+                <Button type="button" variant="secondary" onClick={()=>setPrices(rows=>[...rows,blankPrice("DISCOUNT")])}>Add discount</Button>
+              </>}
+            </>
+          )}
+          {step === 5 && (
             <>
               <TripReview
                 busy={saving}
@@ -1439,10 +1386,12 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                   branch:
                     branches.find((branch) => branch.id === draft.branchId)
                       ?.name ?? "Not selected",
-                  departure: draft.departureTime,
-                  arrival: draft.arrivalTime,
+                  departure: draft.type === "TOUR" ? draft.travelDate : draft.departureTime,
+                  arrival: draft.type === "TOUR" ? draft.returnDate : draft.arrivalTime,
                   fare: draft.fare,
                   capacity: draft.capacity,
+                  durationDays: draft.durationDays,
+                  prices: prices.map(p=>({...p})),
                   bus:
                     buses.find((bus) => bus.id === draft.busId)?.busNumber ??
                     "",
@@ -1451,7 +1400,7 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                       ?.firstName ?? "",
                   status: draft.status,
                   stops,
-                  weekly: repeatingTransport
+                  weekly: (repeatingTransport || repeatingTour)
                     ? {
                         days: weekdays
                           .map((day) => weekDays[day].slice(0, 3))
@@ -1475,15 +1424,29 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                   affected by schedule or itinerary changes.
                 </p>
               )}
+              {!tripId && draft.type === "TRANSPORT" && <section className="trip-recurrence trip-tour-recurrence">
+                <label className="trip-tour-repeat-toggle"><input type="checkbox" checked={repeatWeekly} onChange={(event) => { setRepeatWeekly(event.target.checked); setRecurrencePreview([]); setError(""); if (event.target.checked && !weekdays.length) setWeeklyOpen(true); }} /><span><strong>Repeat this trip</strong><small>Optional. Generate additional scheduled trips for selected weekdays.</small></span></label>
+                {repeatWeekly && <div className="trip-tour-repeat-options">
+                  <div><strong>Repeat on</strong><p className="muted">{weekdays.length ? weekdays.map((day) => weekDays[day].slice(0, 3)).join(", ") : "No weekdays selected yet."}</p><Button variant="secondary" onClick={() => setWeeklyOpen(true)}>Select days and times</Button></div>
+                  <label>Repeat until (optional)<input type="date" min={draft.travelDate} value={repeatEndDate} onChange={(event) => { setWeekly((current) => ({ ...current, endDate: event.target.value })); setRecurrencePreview([]); }} /></label>
+                  <p className="muted">Leave the end date blank to create the next four weeks of trips.</p>
+                  {fieldError("weekly")}
+                </div>}
+              </section>}
+              {!tripId && draft.type === "TOUR" && <section className="trip-recurrence trip-tour-recurrence">
+                <label className="trip-tour-repeat-toggle"><input type="checkbox" checked={repeatWeekly} onChange={(event) => { setRepeatWeekly(event.target.checked); setRecurrencePreview([]); setError(""); }} /><span><strong>Repeat this tour package</strong><small>Optional. Choose weekdays, exact calendar dates, or both. Each selected date creates a separate tour.</small></span></label>
+                {repeatWeekly && <div className="trip-tour-repeat-options">
+                  <fieldset><legend>Repeat every week on</legend><div>{weekDays.map((day, index) => <label key={day}><input type="checkbox" checked={weekdays.includes(index)} onChange={(event) => { setWeekly((current) => ({ ...current, weekdays: event.target.checked ? [...current.weekdays, index].sort() : current.weekdays.filter((value) => value !== index) })); setRecurrencePreview([]); }} />{day.slice(0, 3)}</label>)}</div></fieldset>
+                  <label>Repeat until (optional)<input type="date" min={draft.travelDate} value={repeatEndDate} onChange={(event) => { setWeekly((current) => ({ ...current, endDate: event.target.value })); setRecurrencePreview([]); }} /></label>
+                  <p className="muted">The end date applies to weekly repeats. Leave it blank for four weeks. Exact dates selected below are included separately.</p>
+                  <div className="tour-repeat-calendar-section"><strong>Choose exact dates (optional)</strong><p>Select dates such as the 4th, 6th, 8th, 10th, and 12th. Click a selected date again to remove it.</p><TourRepeatCalendar startDate={draft.travelDate} selected={tourDates} onChange={(dates) => { setTourDates(dates); setRecurrencePreview([]); }} /></div>
+                </div>}
+              </section>}
             </>
           )}
-          {step === 4 && repeatingTransport && recurrencePreview.length > 0 && (
+          {step === 5 && (repeatingTransport || repeatingTour) && recurrencePreview.length > 0 && (
             <div className="trip-recurrence">
-              <strong>
-                {recurrencePreview.filter((x) => x.create).length} trips can be
-                created; {recurrencePreview.filter((x) => !x.create).length}{" "}
-                skipped
-              </strong>
+              <strong>{recurrencePreview.filter((x) => x.create).length} {draft.type === "TOUR" ? "tour packages" : "trips"} scheduled to be created{!repeatingTour ? "; " + recurrencePreview.filter((x) => !x.create).length + " skipped" : ""}</strong>
               <ol>
                 {recurrencePreview.map((x) => (
                   <li key={x.date}>
@@ -1495,12 +1458,7 @@ export function TripWizard({ tripId }: { tripId?: string }) {
             </div>
           )}
           <div className="trip-wizard-actions">
-            <Link
-              className="button button-secondary"
-              href={tripId ? `/dashboard/trips/${tripId}` : "/dashboard/trips"}
-            >
-              Cancel
-            </Link>
+            {tripId ? <Link className="button button-secondary" href={`/dashboard/trips/${tripId}`}>Cancel</Link> : <Button type="button" variant="secondary" onClick={()=>setCancelOpen(true)}>Cancel</Button>}
             {step > 0 && (
               <Button
                 type="button"
@@ -1516,9 +1474,9 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                 Back
               </Button>
             )}
-            {step < 4 ? (
+            {step < 5 ? (
               <Button type="submit">
-                Continue <ChevronRight size={16} aria-hidden="true" />
+                {step === 3 ? "Skip" : "Continue"} <ChevronRight size={16} aria-hidden="true" />
               </Button>
             ) : (
               <Button
@@ -1530,10 +1488,10 @@ export function TripWizard({ tripId }: { tripId?: string }) {
                   ? "Saving…"
                   : tripId
                     ? "Save changes"
-                    : repeatingTransport
+                    : repeatingTransport || repeatingTour
                       ? recurrencePreview.length
-                        ? "Create valid trips"
-                        : "Preview weekly trips"
+                        ? repeatingTour ? "Create tour packages" : "Create valid trips"
+                        : "Preview schedule"
                       : "Create trip"}
               </Button>
             )}
@@ -1557,6 +1515,20 @@ export function TripWizard({ tripId }: { tripId?: string }) {
           }}
         />
       )}
+      {cancelOpen && <div className="trip-modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setCancelOpen(false)}}>
+        <section className="trip-modal" role="dialog" aria-modal="true" aria-labelledby="trip-cancel-title">
+          <button type="button" className="trip-modal-close" aria-label="Close" onClick={()=>setCancelOpen(false)}>×</button>
+          <h2 id="trip-cancel-title">Keep this trip?</h2><p>Save your progress as a draft to continue later, or remove everything you entered.</p>
+          {error && <p role="alert" className="state-error">{error}</p>}
+          <div className="trip-modal-actions"><Button type="button" variant="secondary" onClick={()=>setCancelOpen(false)}>Keep editing</Button><Button type="button" variant="secondary" onClick={async()=>{if(draftId) await deleteTripDraft(draftId); router.push("/dashboard/trips")}}>Remove everything</Button><Button type="button" loading={saving} onClick={()=>void saveDraftAndExit()}>Save as draft</Button></div>
+        </section>
+      </div>}
+      {quickResource && <QuickTripResourceModal resource={quickResource} agencyId={agencyId} branchId={draft.branchId || user?.branchId || branches[0]?.id || ""} routeCodes={visibleRoutes.map(route=>route.code)} onClose={()=>setQuickResource(null)} onCreated={record=>{
+        if(quickResource==="route"){const route=record as Route;setRoutes(rows=>[route,...rows]);set("routeId",route.id);set("routeMode","existing");}
+        if(quickResource==="bus"){const bus=record as Bus;setBuses(rows=>[bus,...rows]);set("busId",bus.id);}
+        if(quickResource==="driver"){const driver=record as Driver;setDrivers(rows=>[driver,...rows]);set("driverId",driver.id);}
+        setQuickResource(null);
+      }} />}
     </div>
   );
 }

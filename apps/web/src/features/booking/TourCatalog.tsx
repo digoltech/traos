@@ -130,15 +130,14 @@ export function TourCatalog({
                   </p>
                   <p className="booking-tour-meta">
                     <CalendarDays size={15} aria-hidden="true" />
-                    {new Intl.DateTimeFormat(locale, {
+                    {new Intl.DateTimeFormat(locale, tour.departureTime ? {
                       day: "numeric",
                       month: "short",
                       year: "numeric",
                       hour: "numeric",
                       minute: "2-digit",
                       timeZone: "Asia/Kolkata",
-                    }).format(new Date(tour.departureTime))}{" "}
-                    IST
+                    } : {day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(tour.departureTime ?? tour.travelDate))}{tour.departureTime ? " IST" : ""}
                   </p>
                   <p className="booking-tour-meta">
                     <Users size={15} aria-hidden="true" />

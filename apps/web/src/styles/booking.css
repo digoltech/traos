@@ -1,2 +1,10 @@
 @import "./mapped-booking.css";
 @import "./direct-booking.css";
+.booking-history-journey,
+.booking-history-total { display: grid; gap: 3px; min-width: 150px; }
+.booking-history-journey strong,
+.booking-history-total strong { color: var(--ink, #19373b); font-weight: 700; }
+.booking-history-journey span,
+.booking-history-total span { color: var(--muted, #647884); font-size: 12px; }
+.booking-history-customer { font-weight: 650; }
+.booking-history-journey small { color: var(--muted, #647884); font-size: 11px; }

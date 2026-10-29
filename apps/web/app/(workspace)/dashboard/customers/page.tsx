@@ -1,5 +1,6 @@
 "use client";
 import { DataTable } from "../../../../src/ui/DataTable";
+import { fetchAllPages } from "../../../../src/ui/fetch-all-pages";
 import { useTablePageSize } from "../../../../src/ui/useTablePageSize";
 
 import { useCallback, useEffect, useState } from "react";
@@ -74,6 +75,10 @@ export default function CustomersPage() {
       )}
       <DataTable
         title="Customers"
+        exportRows={(scope) => fetchAllPages((nextPage) => getCustomers({
+          page: nextPage, limit: 50, search: scope === "filtered" ? search : "",
+          sortBy: sort.id, sortDirection: sort.direction,
+        }))}
         data={rows}
         rowKey={(customer) => customer.id}
         loading={loading}
@@ -109,23 +114,17 @@ export default function CustomersPage() {
             sortValue: (customer) =>
               `${customer.firstName} ${customer.lastName}`,
             render: (customer) => (
-              <Link
-                className="text-link"
-                href={`/dashboard/customers/${encodeURIComponent(customer.id)}`}
-              >
-                {customer.firstName} {customer.lastName}
-              </Link>
+              <div className="customer-contact-cell">
+                <Link
+                  className="text-link customer-contact-name"
+                  href={`/dashboard/customers/${encodeURIComponent(customer.id)}`}
+                >
+                  {customer.firstName} {customer.lastName}
+                </Link>
+                <span>{customer.email ?? "No email"}</span>
+                <span>{customer.phone || "No phone"}</span>
+              </div>
             ),
-          },
-          {
-            id: "phone",
-            header: "Phone",
-            render: (customer) => customer.phone,
-          },
-          {
-            id: "email",
-            header: "Email",
-            render: (customer) => customer.email ?? "—",
           },
           {
             id: "bookings",

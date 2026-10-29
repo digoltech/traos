@@ -13,11 +13,13 @@ import {
 } from "lucide-react";
 import {
   getBusById,
+  getOperator,
   getBuses,
   getDrivers,
   getTrips,
   deactivateBusById,
   type Bus,
+  type Operator,
   type Driver,
   type Trip,
 } from "../auth/services/api-client";
@@ -40,12 +42,7 @@ import { DeleteRecordButton } from "../../ui/DeleteRecordButton";
 export function OperatorProfile({ name }: { name: string }) {
   const t = useTranslations();
   const { user } = useAuth();
-  let operatorName = name;
-  try {
-    operatorName = decodeURIComponent(name);
-  } catch {
-    /* Preserve literal percent signs in an operator name. */
-  }
+  const [operator, setOperator] = useState<Operator | null>(null);
   const [buses, setBuses] = useState<Bus[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [activeTab, setActiveTab] = useState<"buses" | "drivers" | "info">("buses");
@@ -56,19 +53,19 @@ export function OperatorProfile({ name }: { name: string }) {
     let active = true;
     async function load() {
       try {
+        const operatorRecord = await getOperator(name);
+        if (active) setOperator(operatorRecord);
         const busList: Bus[] = [];
         let page = 1;
         let pages: number;
         do {
-          const result = await getBuses({ limit: "100", page: String(page) });
+          const result = await getBuses({ limit: "100", page: String(page), operatorId: name });
           busList.push(...result.data);
           pages = result.meta.totalPages;
           page++;
         } while (page <= pages && active);
 
-        const matchedBuses = busList.filter(
-          (bus) => bus.operatorName?.trim().toLowerCase() === operatorName.toLowerCase(),
-        );
+        const matchedBuses = busList;
 
         if (active) setBuses(matchedBuses);
 
@@ -76,7 +73,7 @@ export function OperatorProfile({ name }: { name: string }) {
         const driverResult = await getDrivers({ limit: "100" }).catch(() => ({ data: [] }));
         const busBranchIds = new Set(matchedBuses.map((b) => b.branch.id));
         const matchedDrivers = driverResult.data.filter(
-          (d) => busBranchIds.has(d.branch.id) || matchedBuses.length === 0,
+          (d) => busBranchIds.has(d.branch.id),
         );
 
         if (active) setDrivers(matchedDrivers);
@@ -93,7 +90,9 @@ export function OperatorProfile({ name }: { name: string }) {
     return () => {
       active = false;
     };
-  }, [operatorName]);
+  }, [name]);
+
+  const operatorName = operator?.name ?? "Operator";
 
   const activeBuses = buses.filter((bus) => bus.status === "ACTIVE");
   const totalSeats = buses.reduce((sum, bus) => sum + bus.totalSeats, 0);
@@ -108,16 +107,16 @@ export function OperatorProfile({ name }: { name: string }) {
       actions={
         <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
           {(user?.role === "SUPER_ADMIN" || user?.permissions.includes("bus:create")) && (
-            <Link href="/dashboard/buses/new" className="button button-primary">
+            <Link href={`/dashboard/buses/new?operatorId=${name}`} className="button button-primary">
               <Plus size={16} /> Add bus
             </Link>
           )}
+          <Link href={`/dashboard/operators/buses?operatorId=${name}`} className="button button-secondary">Manage buses</Link>
           {!loading &&
-            buses.length > 0 &&
-            (user?.role === "SUPER_ADMIN" || user?.permissions.includes("bus:delete")) && (
+            (user?.role === "SUPER_ADMIN" || user?.role === "AGENCY_ADMIN") && (
               <DeleteRecordButton
                 resource="operators"
-                id={operatorName}
+                id={name}
                 returnHref="/dashboard/operators"
               />
             )}
@@ -172,7 +171,6 @@ export function OperatorProfile({ name }: { name: string }) {
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                   <h2 style={{ margin: 0, fontSize: "22px", fontWeight: 700 }}>{operatorName}</h2>
-                  <Badge className="badge-success">Verified Operator</Badge>
                 </div>
                 <p style={{ margin: "4px 0 0", color: "var(--muted)", fontSize: "14px" }}>
                   Commercial passenger fleet provider · {buses.length} vehicle(s) registered
@@ -189,6 +187,10 @@ export function OperatorProfile({ name }: { name: string }) {
                 borderTop: "1px solid var(--line, #e2e8f0)",
               }}
             >
+              {operator?.contactPhone && <div><span className="operator-detail-label">Contact phone</span><div>{operator.contactPhone}</div></div>}
+              {operator?.email && <div><span className="operator-detail-label">Email</span><div>{operator.email}</div></div>}
+              {operator?.address && <div><span className="operator-detail-label">Address</span><div>{operator.address}</div></div>}
+              {operator?.gstin && <div><span className="operator-detail-label">GSTIN</span><div>{operator.gstin}</div></div>}
               <div>
                 <span style={{ fontSize: "11px", color: "var(--muted)", textTransform: "uppercase", fontWeight: 700 }}>Fleet status</span>
                 <div style={{ fontWeight: 600, fontSize: "14px", marginTop: "2px" }}>
@@ -324,7 +326,7 @@ export function OperatorProfile({ name }: { name: string }) {
                 <div style={{ textAlign: "center", padding: "40px", border: "1px dashed var(--line)", borderRadius: "14px" }}>
                   <BusFront size={32} style={{ margin: "0 auto 10px", color: "var(--muted)" }} />
                   <p>{t("No buses registered under this operator.")}</p>
-                  <Link href="/dashboard/buses/new" className="button button-secondary" style={{ marginTop: "10px" }}>
+                  <Link href={`/dashboard/buses/new?operatorId=${name}`} className="button button-secondary" style={{ marginTop: "10px" }}>
                     <Plus size={15} /> Add first bus
                   </Link>
                 </div>
@@ -526,12 +528,12 @@ export function BusProfile({ id }: { id: string }) {
                   { label: "Color", value: bus.color },
                   {
                     label: "Operator",
-                    value: bus.operatorName ? (
+                    value: bus.operatorId ? (
                       <Link
                         className="text-link"
-                        href={`/dashboard/operators/${encodeURIComponent(bus.operatorName.trim())}`}
+                        href={`/dashboard/operators/${bus.operatorId}`}
                       >
-                        {bus.operatorName}
+                        {bus.operator?.name ?? bus.operatorName}
                       </Link>
                     ) : (
                       "—"
@@ -585,7 +587,7 @@ export function BusProfile({ id }: { id: string }) {
                         </strong>
                         <small>
                           {trip.tripCode} ·{" "}
-                          {new Date(trip.departureTime).toLocaleString(locale, {
+                          {new Date(trip.departureTime ?? trip.travelDate).toLocaleString(locale, {
                             timeZone: "Asia/Kolkata",
                           })}{" "}
                           · ₹{Number(trip.fare).toLocaleString(locale)}
@@ -603,15 +605,13 @@ export function BusProfile({ id }: { id: string }) {
             {canEdit && (
               <RecordSection title="Seat layout">
                 <p className="record-help">
-                  {t(
-                    "Manage seat names, availability and the passenger layout.",
-                  )}
+                  {bus.totalSeats === 0 ? "Seats have not been set up. Add them before scheduling this bus for a trip." : t("Manage seat names, availability and the passenger layout.")}
                 </p>
                 <Link
                   className="button button-secondary"
-                  href={`/dashboard/buses/${id}/edit?step=layout`}
+                  href={`/dashboard/buses/${id}/edit?step=${bus.totalSeats === 0 ? "seats" : "layout"}`}
                 >
-                  {t("Edit seat layout")}
+                  {bus.totalSeats === 0 ? "Add seats" : t("Edit seat layout")}
                 </Link>
               </RecordSection>
             )}

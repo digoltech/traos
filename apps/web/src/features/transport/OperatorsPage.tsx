@@ -1,118 +1,100 @@
 "use client";
+
 import { DataTable } from "../../ui/DataTable";
-import { localizeText } from "../../i18n/errors";
 import { Translate } from "../../i18n/Translate";
-
+import { useTranslations } from "../../i18n/LocaleProvider";
 import "../../styles/transport.css";
-
 import { cn } from "../../lib/utils";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Bus } from "lucide-react";
+import { Bus, Plus } from "lucide-react";
 import { Card } from "../../ui/Card";
 import { PageHeader } from "../../ui/PageHeader";
 import { SectionHeader } from "../../ui/SectionHeader";
-import { getBuses, type Bus as FleetBus } from "../auth/services/api-client";
+import { useAuth } from "../auth/components/AuthProvider";
+import {
+  getOperators,
+  type Operator,
+} from "../auth/services/api-client";
 
 export function OperatorsPage() {
-  const [buses, setBuses] = useState<FleetBus[]>([]);
+  const t = useTranslations();
+  const { user } = useAuth();
+  const [operators, setOperators] = useState<Operator[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const canCreate = user?.role === "SUPER_ADMIN" || user?.permissions.includes("bus:create");
 
   useEffect(() => {
-    void getBuses({ limit: "100" })
-      .then((page) => setBuses(page.data))
-      .catch((cause) =>
-        setError(
-          cause instanceof Error
-            ? cause.message
-            : localizeText("Unable to load operators"),
-        ),
-      )
-      .finally(() => setLoading(false));
-  }, []);
-
-  const operators = useMemo(() => {
-    const grouped = new Map<string, FleetBus[]>();
-    for (const bus of buses) {
-      const name = bus.operatorName?.trim();
-      if (!name) continue;
-      grouped.set(name, [...(grouped.get(name) ?? []), bus]);
-    }
-    return [...grouped.entries()].sort(([left], [right]) =>
-      left.localeCompare(right),
-    );
-  }, [buses]);
+    let active = true;
+    (async () => {
+      try {
+        const rows: Operator[] = [];
+        let page = 1;
+        let totalPages = 1;
+        do {
+          const result = await getOperators({ page: String(page) });
+          rows.push(...result.data);
+          totalPages = result.meta.totalPages;
+          page++;
+        } while (page <= totalPages && active);
+        if (active) {
+          setOperators(rows);
+          setError("");
+        }
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : t("Unable to load operators"));
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [user?.role, user?.agencyId, t]);
 
   return (
     <>
       <PageHeader
         eyebrow="FLEET"
         title="Operators"
-        description="Review transport operators linked to your fleet."
+        description="Manage the companies or owners responsible for your buses."
       />
       <Card className={cn("operators-toolbar")}>
         <SectionHeader
-          eyebrow={<Translate text={"FLEET PARTNERS"} />}
-          title={<Translate text={"Operator directory"} />}
-          description={
-            <Translate
-              text={"Operator details are maintained on each bus record."}
-            />
-          }
+          eyebrow={<Translate text="FLEET PARTNERS" />}
+          title={<Translate text="Operator directory" />}
+          description={<Translate text="Add an operator here, then assign them to one or more buses." />}
+          action={<div className="operator-directory-actions">{canCreate && <Link className="button button-primary" href="/dashboard/operators/add"><Plus size={16} /> <Translate text="Add operator" /></Link>}<Link className={cn("button button-secondary")} href="/dashboard/operators/buses"><Bus size={15} /> <Translate text="Manage buses" /></Link></div>}
         />
       </Card>
-      {error && (
-        <div className={cn("state-message state-error")} role="alert">
-          {error}
-        </div>
-      )}
+      {error && <div className={cn("state-message state-error")} role="alert">{error}</div>}
       <DataTable
         title="Operators"
-        data={operators}
-        rowKey={([name]) => name}
+        data={operators.filter((operator) => operator.name.toLowerCase().includes(search.toLowerCase()))}
+        rowKey={(operator) => operator.id}
         loading={loading}
-        toolbarActions={
-          <Link
-            className={cn("button button-secondary")}
-            href="/dashboard/buses"
-          >
-            <Bus size={15} /> <Translate text={"Manage buses"} />
-          </Link>
-        }
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Search operators"
-        searchText={([name]) => name}
+        searchText={(operator) => operator.name}
         columns={[
           {
             id: "name",
             header: "Operator",
-            render: ([name]) => (
-              <Link
-                className="text-link"
-                href={`/dashboard/operators/${encodeURIComponent(name)}`}
-              >
-                <strong>{name}</strong>
-              </Link>
-            ),
+            render: (operator) => <Link className="text-link" href={`/dashboard/operators/${operator.id}`}><strong>{operator.name}</strong></Link>,
           },
-          { id: "fleet", header: "Buses", render: ([, fleet]) => fleet.length },
-          {
-            id: "active",
-            header: "Active vehicles",
-            render: ([, fleet]) =>
-              fleet.filter((bus) => bus.status === "ACTIVE").length,
-          },
-          {
-            id: "seats",
-            header: "Total seats",
-            render: ([, fleet]) =>
-              fleet.reduce((seats, bus) => seats + bus.totalSeats, 0),
-          },
+          { id: "fleet", header: "Buses", render: (operator) => operator._count?.buses ?? 0 },
+          { id: "active", header: "Active vehicles", render: (operator) => operator.activeVehicles ?? 0 },
+          { id: "seats", header: "Total seats", render: (operator) => operator.totalSeats ?? 0 },
         ]}
       />
+      {!loading && !operators.length && !error && (
+        <Card className="operator-empty-state">
+          <h2><Translate text="No operators added yet" /></h2>
+          <p><Translate text="Add an operator before assigning buses to them." /></p>
+          {canCreate && <Link className="button button-primary" href="/dashboard/operators/add"><Plus size={16} /> <Translate text="Add operator" /></Link>}
+        </Card>
+      )}
     </>
   );
 }

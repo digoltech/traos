@@ -25,7 +25,7 @@ import {
 } from "../../ui/RecordPage";
 import { useFormattingLocale } from "../../i18n/format-client";
 import { useTranslations } from "../../i18n/LocaleProvider";
-import { DataTable } from "../../ui/DataTable";
+import { RouteStopsManager } from "../transport/RouteStopsManager";
 import { RecordSkeleton } from "../../ui/Skeleton";
 import {
   isAgencyOwner,
@@ -33,6 +33,7 @@ import {
   standardRoleNames,
   standardRoleDescriptions,
 } from "@traos/shared/team-access";
+import { generateRouteCode } from "../transport/route-code";
 
 export type EntityResource =
   "agencies" | "branches" | "agents" | "drivers" | "routes" | "buses" | "stops";
@@ -132,7 +133,6 @@ const configurations: Record<
     permission: "bus",
     fields: [
       { key: "busNumber", label: "Bus number" },
-      { key: "registrationNumber", label: "Registration number" },
       { key: "operatorName", label: "Operator name" },
       { key: "busType", label: "Bus type" },
       { key: "totalSeats", label: "Total seats" },
@@ -149,7 +149,7 @@ const configurations: Record<
     fields: [
       { key: "name", label: "Stop name", required: true },
       { key: "city", label: "City" },
-      { key: "sequence", label: "Sequence", type: "number", required: true },
+      { key: "estimatedMinutesToDestination", label: "Approx. time to destination (minutes)", type: "number" },
     ],
   },
 };
@@ -190,6 +190,10 @@ export function EntityRecordPage({
   initialAgencyId,
   initialBranchId,
   initialRoleCode,
+  onSaved,
+  optionalFields = [],
+  routeCodes = [],
+  onCancel,
 }: {
   resource: EntityResource;
   id?: string;
@@ -198,6 +202,10 @@ export function EntityRecordPage({
   initialAgencyId?: string;
   initialBranchId?: string;
   initialRoleCode?: string;
+  onSaved?: (record: RecordData) => void;
+  optionalFields?: string[];
+  routeCodes?: string[];
+  onCancel?: () => void;
 }) {
   const t = useTranslations();
   const locale = useFormattingLocale();
@@ -229,7 +237,10 @@ export function EntityRecordPage({
       Boolean(user?.permissions.includes(`${config.permission}:${action}`)));
   const editableFields = config.fields.filter(
     (field) => !(field.key === "password" && mode !== "new"),
-  );
+  ).map(field => optionalFields.includes(field.key) ? { ...field, required: false } : field);
+  const generatedRouteCode = resource === "routes" && mode === "new"
+    ? generateRouteCode(form.source ?? "", form.destination ?? "", !form.destination?.trim(), routeCodes)
+    : "";
   const parentHref =
     resource === "stops"
       ? `/dashboard/routes/${routeId ?? record?.routeId ?? ""}`
@@ -362,6 +373,7 @@ export function EntityRecordPage({
         continue;
       input[field.key] = (form[field.key] ?? "").trim();
     }
+    if (resource === "routes" && mode === "new") input.code = generatedRouteCode;
     input.status = form.status;
     if (resource === "drivers") {
       input.branchId = form.branchId;
@@ -377,7 +389,7 @@ export function EntityRecordPage({
       input.roleId = form.roleId || undefined;
       if (mode === "new") input.password = form.password || undefined;
     }
-    if (resource === "stops") input.sequence = Number(form.sequence);
+    if (resource === "stops") input.estimatedMinutesToDestination = form.estimatedMinutesToDestination ? Number(form.estimatedMinutesToDestination) : null;
     if (mode === "new" && (resource === "drivers" || resource === "routes"))
       input.agencyId = agencyId;
     if (
@@ -430,6 +442,7 @@ export function EntityRecordPage({
           );
       }
       const savedId = id ?? (result as { id?: string } | undefined)?.id;
+      if (onSaved && result) { onSaved(result as RecordData); return; }
       router.push(savedId ? `${base}/${savedId}` : parentHref);
       router.refresh();
     } catch (cause) {
@@ -553,6 +566,7 @@ export function EntityRecordPage({
           : "Complete the required information below and save your changes."
       }
       backHref={mode === "edit" ? detailHref : parentHref}
+      onBack={onCancel}
       backLabel={mode === "edit" ? "Back to details" : "Back to list"}
       eyebrow={
         mode === "new"
@@ -656,64 +670,13 @@ export function EntityRecordPage({
             )}
             {resource === "routes" && (
               <RecordSection title="Stops">
-                <DataTable
-                  title="Stops"
-                  data={stops}
-                  rowKey={(stop) => stop.id}
-                  searchText={(stop) => `${stop.name} ${stop.city}`}
-                  toolbarActions={
-                    user?.role === "SUPER_ADMIN" ||
-                    user?.permissions.includes("stop:create") ? (
-                      <Link
-                        href={`/dashboard/stops/new?routeId=${id}`}
-                        className="button button-primary"
-                      >
-                        {t("Add stop")}
-                      </Link>
-                    ) : undefined
-                  }
-                  columns={[
-                    {
-                      id: "name",
-                      header: "Stop",
-                      render: (stop) => (
-                        <Link
-                          className="text-link"
-                          href={`/dashboard/stops/${stop.id}`}
-                        >
-                          {stop.name}
-                        </Link>
-                      ),
-                    },
-                    {
-                      id: "sequence",
-                      header: "Sequence",
-                      render: (stop) => stop.sequence,
-                    },
-                    {
-                      id: "city",
-                      header: "City",
-                      render: (stop) => stop.city ?? "—",
-                    },
-                    {
-                      id: "status",
-                      header: "Status",
-                      render: (stop) => <Badge>{stop.status}</Badge>,
-                    },
-                    {
-                      id: "actions",
-                      header: "Actions",
-                      render: (stop) =>
-                        user?.role === "SUPER_ADMIN" ||
-                        user?.permissions.includes("stop:update") ? (
-                          <EditRecordLink
-                            href={`/dashboard/stops/${stop.id}/edit`}
-                          />
-                        ) : (
-                          "—"
-                        ),
-                    },
-                  ]}
+                <RouteStopsManager
+                  routeId={id!}
+                  initialStops={stops}
+                  canAdd={user?.role === "SUPER_ADMIN" || Boolean(user?.permissions.includes("stop:create"))}
+                  canUpdate={user?.role === "SUPER_ADMIN" || Boolean(user?.permissions.includes("stop:update"))}
+                  canDelete={user?.role === "SUPER_ADMIN" || Boolean(user?.permissions.includes("stop:delete"))}
+                  onChange={(rows) => setRecord((current) => current ? { ...current, stops: rows } : current)}
                 />
               </RecordSection>
             )}
@@ -832,8 +795,7 @@ export function EntityRecordPage({
                   </span>
                   {["city", "state", "source", "destination"].includes(
                     field.key,
-                  ) ||
-                  (resource === "stops" && field.key === "name") ? (
+                  ) ? (
                     <LocationInput
                       value={form[field.key] ?? ""}
                       kind={field.key === "state" ? "state" : "city"}
@@ -861,11 +823,12 @@ export function EntityRecordPage({
                   ) : (
                     <input
                       type={field.type ?? "text"}
-                      value={form[field.key] ?? ""}
+                      value={resource === "routes" && mode === "new" && field.key === "code" ? generatedRouteCode : form[field.key] ?? ""}
                       required={field.required}
                       minLength={field.minLength}
-                      min={field.type === "number" ? 1 : undefined}
+                      min={field.type === "number" ? 0 : undefined}
                       step={field.type === "number" ? 1 : undefined}
+                      readOnly={resource === "routes" && mode === "new" && field.key === "code"}
                       disabled={
                         mode === "edit" &&
                         resource === "agents" &&
@@ -876,6 +839,7 @@ export function EntityRecordPage({
                       }
                     />
                   )}
+                  {resource === "routes" && mode === "new" && field.key === "code" && <small className="record-help">Generated from the source and destination. It updates as you fill in the route.</small>}
                   {field.help && (
                     <small className="record-help">{t(field.help)}</small>
                   )}
@@ -966,12 +930,12 @@ export function EntityRecordPage({
             </div>
           </RecordSection>
           <div className="record-form-footer">
-            <Link
+            {onCancel ? <Button type="button" variant="secondary" onClick={onCancel}>{t("Cancel")}</Button> : <Link
               href={mode === "edit" ? detailHref : parentHref}
               className="button button-secondary"
             >
               {t("Cancel")}
-            </Link>
+            </Link>}
             <Button type="submit" loading={saving} disabled={optionsLoading}>
               <Save size={15} />
               {t(mode === "new" ? "Create record" : "Save changes")}

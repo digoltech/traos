@@ -2,6 +2,7 @@ import "server-only";
 
 import type { PageResult, Trip } from "../auth/services/api-client";
 import { serverApiRequest } from "../../lib/server-api";
+import { isUpcomingDeparture } from "./upcoming-trip";
 
 export type BookingDashboardSummary = {
   todayBookings: number;
@@ -25,12 +26,12 @@ export async function loadUpcomingTrips(): Promise<{
   trips: Trip[];
   error?: string;
 }> {
-  const departureAfter = encodeURIComponent(new Date().toISOString());
   try {
+    const departureAfter = encodeURIComponent(new Date().toISOString());
     const result = await serverApiRequest<{ data: Trip[] }>(
-      `/api/trips?status=SCHEDULED&departureAfter=${departureAfter}&limit=6`,
+      `/api/trips?status=SCHEDULED&type=TRANSPORT&departureAfter=${departureAfter}&limit=6`,
     );
-    return { trips: result.data };
+    return { trips: result.data.filter((trip) => isUpcomingDeparture(trip)) };
   } catch (error) {
     return {
       trips: [],
@@ -41,6 +42,7 @@ export async function loadUpcomingTrips(): Promise<{
     };
   }
 }
+
 
 export async function loadInitialTripsPage(): Promise<{
   page: PageResult<Trip> | null;

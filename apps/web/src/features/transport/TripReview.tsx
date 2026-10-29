@@ -24,6 +24,8 @@ export type TripReviewDetails = {
   arrival: string;
   fare: string;
   capacity: string;
+  durationDays?: string;
+  prices?: {kind:string;label:string;amount:string;amountType:string;basis:string;audience:string}[];
   bus: string;
   driver: string;
   status: string;
@@ -36,16 +38,16 @@ const date = (value: string) =>
         day: "numeric",
         month: "short",
         year: "numeric",
-        timeZone: "Asia/Kolkata",
-      }).format(new Date(`${value}:00+05:30`))
+      timeZone: "Asia/Kolkata",
+    }).format(new Date(`${value.slice(0,10)}T00:00:00Z`))
     : "Not set";
 const time = (value: string) =>
   value
     ? new Intl.DateTimeFormat("en-IN", {
         hour: "numeric",
         minute: "2-digit",
-        timeZone: "Asia/Kolkata",
-      }).format(new Date(`${value}:00+05:30`))
+      timeZone: "Asia/Kolkata",
+    }).format(new Date(value.length > 10 ? `${value}:00+05:30` : "Invalid"))
     : "Not set";
 
 export function TripReview({
@@ -128,14 +130,14 @@ export function TripReview({
           </div>
           <dl className="trip-summary-fields">
             <div>
-              <dt>Departure · IST</dt>
+              <dt>{tour ? "Travel date" : "Departure · IST"}</dt>
               <dd>
                 {date(d.departure)}
-                <span>{time(d.departure)}</span>
+                {!tour && <span>{time(d.departure)}</span>}
               </dd>
             </div>
             <div>
-              <dt>{tour ? "Journey ends · IST" : "Arrival · IST"}</dt>
+              <dt>{tour ? "Return date" : "Arrival · IST"}</dt>
               <dd>
                 {d.arrival ? (
                   <>
@@ -143,9 +145,7 @@ export function TripReview({
                     <span>{time(d.arrival)}</span>
                   </>
                 ) : (
-                  <span className="trip-summary-optional">
-                    Can be added later
-                  </span>
+                  <span className="trip-summary-optional">{tour ? "Not set" : "Can be added later"}</span>
                 )}
               </dd>
             </div>
@@ -171,16 +171,16 @@ export function TripReview({
               <Users size={18} aria-hidden="true" />
               Fare & availability
             </h3>
-            {edit(2, "fare and capacity")}
+            {edit(4, "pricing and capacity")}
           </div>
-          <p className="trip-summary-price">
+          {!tour && <p className="trip-summary-price">
             {new Intl.NumberFormat("en-IN", {
               style: "currency",
               currency: "INR",
               maximumFractionDigits: 2,
-            }).format(Number(d.fare))}
+            }).format(Number(d.fare || 0))}
             <span>per person</span>
-          </p>
+          </p>}
           <p className="trip-summary-capacity">
             {tour
               ? d.capacity
@@ -188,6 +188,8 @@ export function TripReview({
                 : "No fixed traveller limit"
               : "Seat availability follows the assigned bus"}
           </p>
+          {tour && d.durationDays && <p className="trip-summary-capacity">{d.durationDays} days</p>}
+          {tour && d.prices?.length ? <ul className="trip-summary-prices">{d.prices.map((price,index)=><li key={index}><strong>{price.label}</strong><span>{price.kind === "DISCOUNT" ? "Discount" : "Price"}: {price.amountType === "PERCENTAGE" ? `${price.amount}%` : `₹${Number(price.amount).toLocaleString("en-IN")}`} · {price.basis.toLowerCase()}{price.audience ? ` · ${price.audience}` : ""}</span></li>)}</ul> : tour ? <p className="trip-summary-capacity">Pricing not set</p> : null}
           <span className="trip-summary-status">
             {d.status.replaceAll("_", " ").toLowerCase()}
           </span>
@@ -238,7 +240,7 @@ export function TripReview({
                 {d.stops.length} {d.stops.length === 1 ? "stop" : "stops"}
               </span>
             </h3>
-            {edit(3, "itinerary")}
+            {edit(3, "daily schedule")}
           </div>
           <ItineraryPreview
             departure={d.departure}

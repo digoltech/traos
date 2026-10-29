@@ -13,6 +13,7 @@ import {
   money,
 } from "./finance-calculations.js";
 import { queueNotificationEvent } from "./notification-events.js";
+import { City, State } from "country-state-city";
 
 type Err = Error & { statusCode?: number; code?: string };
 function fail(statusCode: number, code: string, message: string): never {
@@ -54,7 +55,8 @@ async function loadTrip(context: AuthContext, tripId: string) {
   assertAccess(context, trip.agencyId, trip.branchId);
   if (
     trip.status !== "SCHEDULED" ||
-    trip.departureTime <= new Date() ||
+    (trip.type === "TRANSPORT" && (!trip.departureTime || trip.departureTime <= new Date())) ||
+    (trip.type === "TOUR" && trip.travelDate < new Date(`${new Date().toISOString().slice(0,10)}T00:00:00.000Z`)) ||
     (trip.type === "TRANSPORT" && trip.bus?.status !== "ACTIVE") ||
     trip.branch.status !== "ACTIVE" ||
     trip.agency.status !== "ACTIVE"
@@ -107,6 +109,24 @@ async function ensureInventory(
   });
 }
 
+const normalizeLocation = (value: string) => value.normalize("NFKD").replace(/\p{M}/gu, "").toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+const stateIndex = new Map<string, string>();
+const cityStateIndex = new Map<string, Set<string>>();
+const stateAliases: Record<string, string[]> = { Odisha: ["Orissa"], Uttarakhand: ["Uttaranchal"], Puducherry: ["Pondicherry"], Delhi: ["NCT of Delhi", "National Capital Territory of Delhi"] };
+for (const state of State.getStatesOfCountry("IN")) {
+  for (const term of [state.name, state.isoCode, ...(stateAliases[state.name] ?? [])]) stateIndex.set(normalizeLocation(term), state.name);
+  for (const city of City.getCitiesOfState("IN", state.isoCode)) {
+    const key = normalizeLocation(city.name);
+    const states = cityStateIndex.get(key) ?? new Set<string>();
+    states.add(state.name);
+    cityStateIndex.set(key, states);
+  }
+}
+function locationMatcher(value?: string) {
+  const normalized = value ? normalizeLocation(value.trim()) : "";
+  return { normalized, stateName: stateIndex.get(normalized) };
+}
+
 export async function searchTrips(
   context: AuthContext,
   query: {
@@ -123,11 +143,15 @@ export async function searchTrips(
     fail(400, "INVALID_REQUEST", "Travel date is invalid");
   const nextDate = date ? new Date(date) : null;
   nextDate?.setUTCDate(nextDate.getUTCDate() + 1);
+  const sourceMatcher = locationMatcher(query.source);
+  const destinationMatcher = locationMatcher(query.destination);
   const trips = await prisma.trip.findMany({
     where: {
       status: "SCHEDULED",
-      departureTime: { gt: new Date() },
-      OR: [{ type: "TOUR" }, { type: "TRANSPORT", bus: { status: "ACTIVE" } }],
+      OR: [
+        { type: "TOUR", travelDate: { gte: new Date(`${new Date().toISOString().slice(0,10)}T00:00:00.000Z`) } },
+        { type: "TRANSPORT", departureTime: { gt: new Date() }, bus: { status: "ACTIVE" } },
+      ],
       branch: { status: "ACTIVE" },
       agency: { status: "ACTIVE" },
       ...(date && nextDate ? { travelDate: { gte: date, lt: nextDate } } : {}),
@@ -156,33 +180,30 @@ export async function searchTrips(
       bus: { include: { seatLayout: true } },
       branch: true,
     },
-    orderBy: { departureTime: "asc" },
+    orderBy: [{ travelDate: "asc" }, { departureTime: "asc" }],
   });
-  const matches = (value: string | null | undefined, needle?: string) =>
-    Boolean(
-      value &&
-      needle &&
-      value
-        .trim()
-        .toLocaleLowerCase()
-        .includes(needle.trim().toLocaleLowerCase()),
-    );
+  const matches = (value: string | null | undefined, needle: ReturnType<typeof locationMatcher>) => {
+    if (!value || !needle.normalized) return false;
+    const normalized = normalizeLocation(value.trim());
+    if (needle.stateName) return cityStateIndex.get(normalized)?.has(needle.stateName) ?? false;
+    return normalized.includes(needle.normalized);
+  };
   const availableTrips = trips.filter((trip) => {
     if (trip.type === "TOUR")
       return (
-        (!query.source || matches(trip.route.source, query.source)) &&
-        (!query.destination ||
-          matches(trip.route.destination, query.destination) ||
-          trip.itinerary.some((stop) => matches(stop.place, query.destination)))
+        (!sourceMatcher.normalized || matches(trip.route.source, sourceMatcher)) &&
+        (!destinationMatcher.normalized ||
+          matches(trip.route.destination, destinationMatcher) ||
+          trip.itinerary.some((stop) => matches(stop.place, destinationMatcher)))
       );
     const stops = trip.route.stops;
     const sourcePositions = [
-      ...(matches(trip.route.source, query.source) ? [-1] : []),
+      ...(matches(trip.route.source, sourceMatcher) ? [-1] : []),
       ...stops
         .filter(
           (stop) =>
-            (matches(stop.city, query.source) ||
-              matches(stop.name, query.source)) &&
+            (matches(stop.city, sourceMatcher) ||
+              matches(stop.name, sourceMatcher)) &&
             stop.points.some(
               (point) =>
                 point.pointType === "BOARDING" || point.pointType === "BOTH",
@@ -194,21 +215,21 @@ export async function searchTrips(
       ...stops
         .filter(
           (stop) =>
-            (matches(stop.city, query.destination) ||
-              matches(stop.name, query.destination)) &&
+            (matches(stop.city, destinationMatcher) ||
+              matches(stop.name, destinationMatcher)) &&
             stop.points.some(
               (point) =>
                 point.pointType === "DROP_OFF" || point.pointType === "BOTH",
             ),
         )
         .map((stop) => stop.sequence),
-      ...(matches(trip.route.destination, query.destination)
+      ...(matches(trip.route.destination, destinationMatcher)
         ? [Number.MAX_SAFE_INTEGER]
         : []),
     ];
-    if (!query.source && !query.destination) return true;
-    if (!query.source) return destinationPositions.length > 0;
-    if (!query.destination) return sourcePositions.length > 0;
+    if (!sourceMatcher.normalized && !destinationMatcher.normalized) return true;
+    if (!sourceMatcher.normalized) return destinationPositions.length > 0;
+    if (!destinationMatcher.normalized) return sourcePositions.length > 0;
     return sourcePositions.some((source) =>
       destinationPositions.some((destination) => source < destination),
     );
@@ -1102,8 +1123,28 @@ export async function listBookings(
       take: limit,
     }),
   ]);
+  const passengerPhones = [...new Set(data.flatMap((booking) => booking.passengers.map((passenger) => passenger.phone).filter(Boolean)))];
+  const agencyIds = [...new Set(data.map((booking) => booking.agencyId))];
+  const customerMatches = passengerPhones.length
+    ? await prisma.customer.findMany({
+        where: { agencyId: { in: agencyIds }, phone: { in: passengerPhones } },
+        select: { id: true, agencyId: true, firstName: true, lastName: true, phone: true },
+      })
+    : [];
+  const dataWithCustomerIds = data.map((booking) => ({
+    ...booking,
+    passengers: booking.passengers.map((passenger) => {
+      const customer = customerMatches.find((candidate) =>
+        candidate.agencyId === booking.agencyId &&
+        candidate.phone.replace(/[ ()-]/g, "") === passenger.phone.replace(/[ ()-]/g, "") &&
+        candidate.firstName.trim().toLocaleLowerCase() === passenger.firstName.trim().toLocaleLowerCase() &&
+        candidate.lastName.trim().toLocaleLowerCase() === passenger.lastName.trim().toLocaleLowerCase(),
+      );
+      return { ...passenger, customerId: customer?.id ?? null };
+    }),
+  }));
   return {
-    data,
+    data: dataWithCustomerIds,
     meta: {
       page,
       limit,

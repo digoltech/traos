@@ -29,7 +29,7 @@ describe("subscription calendar and access policy", () => {
     cancelAt: null,
     graceEndsAt: null,
   };
-  test("unsubscribed workspaces can operate for exactly seven days from creation", () => {
+  test("unsubscribed workspaces can operate for one calendar month from creation", () => {
     const createdAt = new Date("2026-10-16T10:00:00Z");
     const preview = {
       ...sub,
@@ -37,7 +37,7 @@ describe("subscription calendar and access policy", () => {
       createdAt,
       trialUsedAt: null,
     };
-    const deadline = new Date("2026-10-23T10:00:00Z");
+    const deadline = new Date("2026-11-16T10:00:00Z");
     expect(billingPreviewEndsAt(preview)).toEqual(deadline);
     expect(billingAccess(preview, createdAt)).toBe("PREVIEW");
     expect(billingAccess(preview, new Date(deadline.getTime() - 1))).toBe(
@@ -48,12 +48,12 @@ describe("subscription calendar and access policy", () => {
     expect(billingAllowsOperations(billingAccess(preview, deadline))).toBe(
       false,
     );
-    expect(billingAccess(preview, new Date("2026-11-01Z"))).toBe(
+    expect(billingAccess(preview, new Date("2026-12-01Z"))).toBe(
       "SETUP_REQUIRED",
     );
   });
-  test("retrying checkout cannot reset the week and former subscribers cannot restart it", () => {
-    const createdAt = new Date("2026-10-01T10:00:00Z");
+  test("retrying checkout cannot reset the month and former subscribers cannot restart it", () => {
+    const createdAt = new Date("2026-09-01T10:00:00Z");
     const preview = { ...sub, currentAttemptId: null, createdAt };
     expect(
       billingAccess({ ...preview, trialEndsAt: new Date("2026-12-01Z") }, now),

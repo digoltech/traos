@@ -29,7 +29,7 @@ export function billingPreviewEndsAt(
     !subscription.createdAt
   )
     return null;
-  return new Date(subscription.createdAt.getTime() + 7 * 24 * 60 * 60 * 1000);
+  return addCalendarMonth(subscription.createdAt);
 }
 export function addCalendarMonth(date: Date) {
   const next = new Date(date);

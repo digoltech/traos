@@ -1,7 +1,12 @@
 "use client";
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, MapPin } from "lucide-react";
+import { ArrowRight, CalendarDays, Download, Eye, MapPin, X } from "lucide-react";
+import type { PreviewStop } from "./itinerary-preview";
+import type { TripPrice } from "../auth/services/api-client";
+import { createTripBrochurePdf } from "./TripBrochure";
+import { Button } from "../../ui/Button";
+import "../../styles/experience.css";
 
 export type TripCreationResult = {
   tripId: string;
@@ -9,6 +14,12 @@ export type TripCreationResult = {
   count: number;
   departure?: string;
   skipped: { date: string; reason: string }[];
+  travelDate?: string;
+  returnDate?: string;
+  durationDays?: string;
+  capacity?: string;
+  stops?: PreviewStop[];
+  prices?: TripPrice[];
 };
 export function TripCreated({
   result,
@@ -16,14 +27,46 @@ export function TripCreated({
   destination,
   routeName,
   departure,
+  agencyName = "Travel Agency",
+  contact = "",
 }: {
   result: TripCreationResult;
   source: string;
   destination: string;
   routeName: string;
   departure: string;
+  agencyName?: string;
+  contact?: string;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const [brochureUrl, setBrochureUrl] = useState<string | null>(null);
+  const [brochureBusy, setBrochureBusy] = useState(false);
+  const [brochureError, setBrochureError] = useState("");
+  async function makeBrochure(action: "preview" | "download") {
+    if (brochureBusy) return;
+    setBrochureBusy(true);
+    setBrochureError("");
+    try {
+      const pdf = await createTripBrochurePdf({
+        agencyName, contact, tripCode: result.tripCode, routeName, source, destination,
+        travelDate: result.travelDate || departure, returnDate: result.returnDate,
+        durationDays: result.durationDays, capacity: result.capacity,
+        itinerary: result.stops, prices: result.prices,
+      });
+      if (action === "download") pdf.save(`${result.tripCode}-brochure.pdf`);
+      else setBrochureUrl(URL.createObjectURL(pdf.output("blob")));
+    } catch (cause) {
+      setBrochureError(cause instanceof Error ? cause.message : "Unable to prepare the brochure.");
+    } finally {
+      setBrochureBusy(false);
+    }
+  }
+  useEffect(() => {
+    if (!brochureUrl) return;
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setBrochureUrl(null); };
+    window.addEventListener("keydown", onKeyDown);
+    return () => { window.removeEventListener("keydown", onKeyDown); URL.revokeObjectURL(brochureUrl); };
+  }, [brochureUrl]);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
     window.scrollTo({
@@ -88,12 +131,11 @@ export function TripCreated({
           <p>
             <CalendarDays size={16} aria-hidden="true" />
             {result.count > 1 && "Starts "}
-            {new Intl.DateTimeFormat("en-IN", {
+            {departure && new Intl.DateTimeFormat("en-IN", {
               dateStyle: "medium",
               timeStyle: "short",
               timeZone: "Asia/Kolkata",
-            }).format(new Date(`${departure}:00+05:30`))}{" "}
-            IST
+            }).format(new Date(departure.length > 10 ? `${departure}:00+05:30` : `${departure}T00:00:00+05:30`))}{departure.length > 10 ? " IST" : ""}
           </p>
         </div>
         {result.skipped.length > 0 && (
@@ -125,8 +167,20 @@ export function TripCreated({
           <Link href="/dashboard/trips" className="button button-secondary">
             All trips
           </Link>
+          {result.count === 1 && result.tripId && <>
+            <Button variant="secondary" disabled={brochureBusy} onClick={() => void makeBrochure("preview")}><Eye size={16} /> View brochure</Button>
+            <Button variant="secondary" disabled={brochureBusy} onClick={() => void makeBrochure("download")}><Download size={16} /> Download brochure PDF</Button>
+          </>}
         </div>
+        {brochureError && <div className="state-message state-error" role="alert">{brochureError}</div>}
       </section>
+      {brochureUrl && <div className="trip-brochure-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setBrochureUrl(null); }}>
+        <section className="trip-brochure-dialog" role="dialog" aria-modal="true" aria-labelledby="created-brochure-title">
+          <header><div><span>TRIP BROCHURE</span><h2 id="created-brochure-title">{routeName}</h2><p>Review the PDF before downloading it.</p></div><button type="button" onClick={() => setBrochureUrl(null)} aria-label="Close brochure preview"><X size={20} /></button></header>
+          <iframe src={brochureUrl} title="Trip brochure PDF preview" />
+          <footer><Button variant="secondary" onClick={() => setBrochureUrl(null)}>Close preview</Button><a className="button button-primary" href={brochureUrl} download={`${result.tripCode}-brochure.pdf`}><Download size={16} /> Download PDF</a></footer>
+        </section>
+      </div>}
     </div>
   );
 }

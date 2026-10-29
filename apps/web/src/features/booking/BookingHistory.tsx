@@ -1,5 +1,6 @@
 "use client";
 import { DataTable } from "../../ui/DataTable";
+import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { useTablePageSize } from "../../ui/useTablePageSize";
 import { LocalizedValue } from "../../i18n/LocalizedValue";
 import { localizeText } from "../../i18n/errors";
@@ -17,6 +18,9 @@ import { EditRecordLink, ViewRecordLink } from "../../ui/RecordPage";
 import { SectionHeader } from "../../ui/SectionHeader";
 import { Badge } from "../../ui/Badge";
 import { BookingRecord, getBookings } from "../auth/services/api-client";
+import { cancelBookingFinance } from "../auth/services/api-client";
+import { useConfirmation } from "../../ui/ConfirmationModal";
+import { LoaderCircle, X } from "lucide-react";
 
 export function BookingHistory({
   compact = false,
@@ -28,6 +32,7 @@ export function BookingHistory({
   action?: ReactNode;
 }) {
   const { user } = useAuth();
+  const confirm = useConfirmation();
   const preferredPageSize = useTablePageSize();
   const [pnr, setPnr] = useState(initialSearch);
   const [tripCode, setTripCode] = useState("");
@@ -38,6 +43,7 @@ export function BookingHistory({
   const [rows, setRows] = useState<BookingRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [bulkCancelling, setBulkCancelling] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -63,6 +69,28 @@ export function BookingHistory({
       setLoading(false);
     }
   }, [compact, date, page, pnr, tripCode, preferredPageSize]);
+
+  async function cancelSelected(selectedRows: BookingRecord[], clearSelection: () => void) {
+    const confirmedRows = selectedRows.filter((row) => row.status === "CONFIRMED");
+    if (!confirmedRows.length || bulkCancelling) return;
+    const accepted = await confirm({
+      title: `Cancel ${confirmedRows.length} selected booking${confirmedRows.length === 1 ? "" : "s"}?`,
+      description: `This cancels ${confirmedRows.map((row) => row.pnr).join(", ")}. Eligible refunds will be recorded automatically with no cancellation fee. Booking and payment history will be retained.`,
+      confirmLabel: "Cancel selected bookings",
+      destructive: true,
+    });
+    if (!accepted) return;
+    setBulkCancelling(true);
+    setError("");
+    try {
+      for (const row of confirmedRows) await cancelBookingFinance(row.id, "Cancelled from booking history");
+      clearSelection();
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Some selected bookings could not be cancelled. Refresh the list and review them.");
+      await load();
+    } finally { setBulkCancelling(false); }
+  }
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 200);
@@ -99,6 +127,12 @@ export function BookingHistory({
         </div>
       )}
       <DataTable
+        exportRows={(scope) => fetchAllPages((nextPage) => getBookings({
+          page: String(nextPage), limit: "100",
+          search: scope === "filtered" ? pnr : "",
+          tripCode: scope === "filtered" ? tripCode : "",
+          date: scope === "filtered" ? date : "",
+        }))}
         title={compact ? "Recent bookings" : "Booking history"}
         data={rows}
         rowKey={(row) => row.id}
@@ -149,47 +183,45 @@ export function BookingHistory({
           totalPages: pages,
           onPageChange: setPage,
         }}
+        selectionActions={(selectedRows, clearSelection) => {
+          const cancellableCount = selectedRows.filter((row) => row.status === "CONFIRMED").length;
+          return !compact && cancellableCount > 0 && user?.permissions.includes("finance:cancel") ? (
+            <button type="button" className="data-table-selection-action data-table-selection-danger" disabled={bulkCancelling} onClick={() => void cancelSelected(selectedRows, clearSelection)}>
+              {bulkCancelling ? <LoaderCircle size={16} className="spin" /> : <X size={16} />}
+              {bulkCancelling ? "Cancelling…" : `Cancel ${cancellableCount} booking${cancellableCount === 1 ? "" : "s"}`}
+            </button>
+          ) : null;
+        }}
         columns={[
           {
             id: "0",
             header: "PNR",
             sortValue: (row: BookingRecord) => row.pnr,
+            render: (row: BookingRecord) => row.pnr,
           },
           {
             id: "1",
-            header: "Trip",
-            sortValue: (row: BookingRecord) => row.trip.tripCode,
+            header: "Trip · route · date",
+            sortValue: (row: BookingRecord) => `${row.trip.travelDate} ${row.trip.tripCode}`,
+            render: (row: BookingRecord) => `${row.trip.tripCode} ${row.trip.route.source} ${row.trip.route.destination} ${new Date(row.trip.travelDate).toLocaleDateString(getFormattingLocale())}`,
           },
           {
             id: "2",
-            header: "Route",
-            sortValue: (row: BookingRecord) =>
-              `${row.trip.route.source} ${row.trip.route.destination}`,
+            header: "Customer · passengers · total",
+            sortValue: (row: BookingRecord) => `${row.passengers[0]?.firstName ?? ""} ${row.passengers[0]?.lastName ?? ""}`,
+            render: (row: BookingRecord) => `${row.passengers.length} passengers · ${row.currency} ${formatDecimal(Number(row.totalAmount))}`,
           },
           {
             id: "3",
-            header: "Travel date",
-            sortValue: (row: BookingRecord) => row.trip.travelDate,
-          },
-          {
-            id: "4",
-            header: "Passengers",
-            sortValue: (row: BookingRecord) => row.passengers.length,
-          },
-          {
-            id: "5",
-            header: "Total",
-            sortValue: (row: BookingRecord) => Number(row.totalAmount),
-          },
-          {
-            id: "6",
             header: "Status",
             sortValue: (row: BookingRecord) => row.status,
+            render: (row: BookingRecord) => row.status,
           },
-          { id: "7", header: "Actions", sortable: false },
+          { id: "4", header: "Actions", sortable: false },
         ]}
-        renderRow={(row) => (
+        renderRow={(row, selectionCell) => (
           <tr key={row.id}>
+            {selectionCell}
             <td>
               <Link
                 prefetch={false}
@@ -199,18 +231,18 @@ export function BookingHistory({
                 {row.pnr}
               </Link>
             </td>
-            <td>{row.trip.tripCode}</td>
             <td>
-              {row.trip.route.source} → {row.trip.route.destination}
+              <div className="booking-history-journey">
+                <Link prefetch={false} className="text-link" href={`/dashboard/trips/${encodeURIComponent(row.trip.id)}`}><strong>{row.trip.tripCode}</strong></Link>
+                <span>{row.trip.route.source} → {row.trip.route.destination}</span>
+                <small>{new Date(row.trip.travelDate).toLocaleDateString(getFormattingLocale())}</small>
+              </div>
             </td>
             <td>
-              {new Date(row.trip.travelDate).toLocaleDateString(
-                getFormattingLocale(),
-              )}
-            </td>
-            <td>{row.passengers.length}</td>
-            <td>
-              {row.currency} {formatDecimal(Number(row.totalAmount))}
+              <div className="booking-history-total">
+                {row.passengers[0] && <div className="booking-history-customer">{row.passengers[0].customerId ? <Link prefetch={false} className="text-link" href={`/dashboard/customers/${encodeURIComponent(row.passengers[0].customerId)}`}>{row.passengers[0].firstName} {row.passengers[0].lastName}</Link> : <strong>{row.passengers[0].firstName} {row.passengers[0].lastName}</strong>}</div>}
+                <strong>{row.passengers.length} {row.passengers.length === 1 ? "passenger" : "passengers"}</strong><span>{row.currency} {formatDecimal(Number(row.totalAmount))}</span>
+              </div>
             </td>
             <td>
               <Badge>{row.status}</Badge>

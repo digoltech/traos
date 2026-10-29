@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { z } from "zod";
 import { ArrowRight, Check } from "lucide-react";
 import { register } from "../services/api-client";
+import { markBillingLogin } from "../../billing/preview-policy";
 import { FormError } from "../../../ui/FormError";
 import { ValidatedForm } from "../../../ui/ValidatedForm";
 import { Button } from "../../../ui/Button";
@@ -82,7 +83,12 @@ export function RegisterForm({
     setError("");
     setLoading(true);
     try {
-      await register({ ...result.data, planSlug, interval });
+      const registration = await register({
+        ...result.data,
+        planSlug,
+        interval,
+      });
+      markBillingLogin(registration.user.id);
       router.push("/auth/verify-email");
       router.refresh();
     } catch (cause) {

@@ -1659,8 +1659,9 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                   ),
               },
             ]}
-            renderRow={(row: FinanceBooking) => (
+            renderRow={(row: FinanceBooking, selectionCell) => (
               <tr key={row.id}>
+                {selectionCell}
                 <td>
                   <Link
                     className="text-link finance-pnr"

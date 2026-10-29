@@ -91,7 +91,7 @@ function cancellationQuote(
       ) * 100,
     ) / 100;
   const hoursBeforeDeparture =
-    (booking.trip.departureTime.getTime() - Date.now()) / 3600000;
+    ((booking.trip.departureTime ?? booking.trip.travelDate).getTime() - Date.now()) / 3600000;
   const { feeAmount, feePercent, eligibleRefund } =
     calculateCancellationSettlement(
       totalAmount,

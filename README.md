@@ -23,6 +23,8 @@ docs           Architecture and product engineering notes
 
 Follow [VPS_SETUP.md](VPS_SETUP.md) for the Ubuntu 24.04 deployment commands, production environment files, Supabase migrations, Nginx HTTPS, systemd services, updates, and rollback. Production web runs at `https://traos.digoltech.com`, with the API under `https://traos.digoltech.com/api`. Keep `NEXT_PUBLIC_API_URL` empty during the production build because request paths already include `/api`.
 
+Bus photos are stored by the API on the VPS. Set `BUS_UPLOAD_DIR` in the API environment to a writable persistent directory outside the release folder (for example `/home/traos/storage/bus-assets`) so deployments do not remove uploaded files. The API serves these files under `/bus-assets/`; set `BUS_ASSET_PUBLIC_BASE_URL` to the public HTTPS API origin only when the API is hosted on a separate origin. Uploads are limited to JPEG, PNG, or WebP files up to 8 MB and validated by file signature.
+
 ## Prerequisites
 
 Use Bun 1.3.6 and Node.js 24 for dependency installation and CI. Have access to a separate Supabase staging project before release validation; local database security tests can use disposable PostgreSQL 17.

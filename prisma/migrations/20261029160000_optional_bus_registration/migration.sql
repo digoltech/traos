@@ -1,0 +1,1 @@
+ALTER TABLE "Bus" ALTER COLUMN "registrationNumber" DROP NOT NULL;

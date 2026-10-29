@@ -205,6 +205,7 @@ async function applyRow(
       "busNumber",
       "busType",
       "totalSeats",
+      "operatorName",
     ]);
     const branch = await branchByCode(
       context,

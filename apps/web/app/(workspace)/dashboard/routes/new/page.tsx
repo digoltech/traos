@@ -1,16 +1,10 @@
-import { EntityRecordPage } from "../../../../../src/features/management/EntityRecordPage";
+import { RouteCreateWizard } from "../../../../../src/features/transport/RouteCreateWizard";
+
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ agencyId?: string; routeId?: string }>;
+  searchParams: Promise<{ agencyId?: string }>;
 }) {
   const query = await searchParams;
-  return (
-    <EntityRecordPage
-      resource="routes"
-      mode="new"
-      initialAgencyId={query.agencyId}
-      routeId={query.routeId}
-    />
-  );
+  return <RouteCreateWizard initialAgencyId={query.agencyId} />;
 }

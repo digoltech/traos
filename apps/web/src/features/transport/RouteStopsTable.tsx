@@ -1,0 +1,85 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { ArrowDown, ArrowUp, GripVertical, Trash2 } from "lucide-react";
+import "../../styles/route-stops.css";
+
+export type OrderedStop = {
+  id: string;
+  name: string;
+  city?: string | null;
+  estimatedMinutesToDestination?: number | null;
+  status?: string;
+};
+
+export function RouteStopsTable<T extends OrderedStop>({
+  rows,
+  onReorder,
+  onRemove,
+  busy = false,
+  canReorder = true,
+  detailLinks = false,
+}: {
+  rows: T[];
+  onReorder: (rows: T[]) => void;
+  onRemove?: (id: string) => void;
+  busy?: boolean;
+  canReorder?: boolean;
+  detailLinks?: boolean;
+}) {
+  const [draggingId, setDraggingId] = useState("");
+
+  function move(sourceIndex: number, targetIndex: number) {
+    if (sourceIndex === targetIndex || targetIndex < 0 || targetIndex >= rows.length) return;
+    const next = [...rows];
+    const [item] = next.splice(sourceIndex, 1);
+    next.splice(targetIndex, 0, item);
+    onReorder(next);
+  }
+
+  return (
+    <div className="route-stops-table-wrap">
+      <table className="route-stops-table">
+        <thead><tr><th scope="col">Order</th><th scope="col">Stop</th><th scope="col">City</th><th scope="col">Approx. to destination</th><th scope="col">Actions</th></tr></thead>
+        <tbody>
+          {rows.map((stop, index) => (
+            <tr
+              key={stop.id}
+              draggable={canReorder && !busy}
+              className={draggingId === stop.id ? "is-dragging" : ""}
+              onDragStart={(event) => { setDraggingId(stop.id); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", stop.id); }}
+              onDragOver={(event) => { if (canReorder && !busy) event.preventDefault(); }}
+              onDrop={(event) => {
+                event.preventDefault();
+                const sourceId = event.dataTransfer.getData("text/plain") || draggingId;
+                const sourceIndex = rows.findIndex((row) => row.id === sourceId);
+                if (sourceIndex < 0) return;
+                const after = event.clientY > event.currentTarget.getBoundingClientRect().top + event.currentTarget.getBoundingClientRect().height / 2;
+                const destination = index + (after ? 1 : 0) - (sourceIndex < index + (after ? 1 : 0) ? 1 : 0);
+                move(sourceIndex, destination);
+                setDraggingId("");
+              }}
+              onDragEnd={() => setDraggingId("")}
+            >
+              <td><span className="route-stop-order"><GripVertical size={16} aria-hidden="true" /> {index + 1}</span></td>
+              <td>{detailLinks ? <Link href={`/dashboard/stops/${stop.id}`}>{stop.name}</Link> : <strong>{stop.name}</strong>}</td>
+              <td>{stop.city || "—"}</td>
+              <td>{stop.estimatedMinutesToDestination == null ? "—" : `${stop.estimatedMinutesToDestination} min`}</td>
+              <td>
+                <div className="route-stop-row-actions">
+                  {canReorder && <>
+                    <button type="button" aria-label={`Move ${stop.name} up`} title="Move up" disabled={busy || index === 0} onClick={() => move(index, index - 1)}><ArrowUp size={15} /></button>
+                    <button type="button" aria-label={`Move ${stop.name} down`} title="Move down" disabled={busy || index === rows.length - 1} onClick={() => move(index, index + 1)}><ArrowDown size={15} /></button>
+                  </>}
+                  {onRemove && <button type="button" className="route-stop-remove" aria-label={`Remove ${stop.name}`} title="Remove stop" disabled={busy} onClick={() => onRemove(stop.id)}><Trash2 size={15} /></button>}
+                  {!canReorder && !onRemove && "—"}
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

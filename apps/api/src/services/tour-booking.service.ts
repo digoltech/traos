@@ -33,7 +33,7 @@ async function tour(context: AuthContext, tripId: string) {
     fail(403, "FORBIDDEN", "You cannot access this tour");
   if (
     trip.status !== "SCHEDULED" ||
-    trip.departureTime <= new Date() ||
+    trip.travelDate < new Date(`${new Date().toISOString().slice(0,10)}T00:00:00.000Z`) ||
     trip.branch.status !== "ACTIVE" ||
     trip.agency.status !== "ACTIVE"
   )
@@ -97,12 +97,12 @@ export async function hold(
         await tx.$queryRaw`SELECT id FROM "Trip" WHERE id = ${trip.id} FOR UPDATE`;
         const current = await tx.trip.findUnique({
           where: { id: trip.id },
-          select: { status: true, departureTime: true, capacity: true },
+          select: { status: true, travelDate: true, capacity: true },
         });
         if (
           !current ||
           current.status !== "SCHEDULED" ||
-          current.departureTime <= new Date()
+          current.travelDate < new Date(`${new Date().toISOString().slice(0,10)}T00:00:00.000Z`)
         )
           fail(409, "TRIP_UNAVAILABLE", "This tour is no longer available");
         const existing = await tx.tourHold.findUnique({ where: { token } });
@@ -256,12 +256,12 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
         await tx.$queryRaw`SELECT id FROM "Trip" WHERE id = ${trip.id} FOR UPDATE`;
         const current = await tx.trip.findUnique({
           where: { id: trip.id },
-          select: { status: true, departureTime: true, capacity: true },
+          select: { status: true, travelDate: true, capacity: true },
         });
         if (
           !current ||
           current.status !== "SCHEDULED" ||
-          current.departureTime <= new Date()
+          current.travelDate < new Date(`${new Date().toISOString().slice(0,10)}T00:00:00.000Z`)
         )
           fail(409, "TRIP_UNAVAILABLE", "This tour is no longer available");
         const held = await tx.tourHold.findUnique({

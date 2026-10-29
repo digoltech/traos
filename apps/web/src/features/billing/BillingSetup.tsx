@@ -2,29 +2,29 @@
 
 import { useEffect, useState } from "react";
 import {
+  ArrowLeft,
   ArrowRight,
   Check,
-  Clock3,
-  CreditCard,
+  Gift,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { signupPlanOffers } from "@traos/shared";
 import { useAuth } from "../auth/components/AuthProvider";
-import { PlanCards } from "./PlanCards";
-import { IntervalToggle } from "./Pricing";
 import {
   authorizeCheckout,
   billingRequest,
   dateLabel,
   getCatalog,
   money,
+  signupFallbackCatalog,
   type BillingSummary,
   type Catalog,
   type Checkout,
   type Interval,
 } from "./api";
-import "../../styles/billing-setup.css";
 import { useStepFocus } from "../../ui/useStepFocus";
+import "../../styles/billing-setup.css";
 
 export function BillingSetup({
   previewEndsAt,
@@ -35,90 +35,93 @@ export function BillingSetup({
   daysLeft?: number;
   onExplore?: () => void;
 }) {
-  const { user, refreshUser, logout } = useAuth();
-  const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const { user, refreshUser } = useAuth();
+  const [catalog, setCatalog] = useState<Catalog>(signupFallbackCatalog);
   const [summary, setSummary] = useState<BillingSummary | null>(null);
   const [interval, setInterval] = useState<Interval>("monthly");
+  const [selected, setSelected] = useState("plus");
   const [checkout, setCheckout] = useState<Checkout | null>(null);
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(0);
   const panelRef = useStepFocus(step);
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const owner = user?.role === "AGENCY_ADMIN";
-  const allowed =
+  const freeAccess = user?.billingAccess === "PREVIEW";
+  const active =
     summary &&
     !["PREVIEW", "SETUP_REQUIRED", "RESTRICTED"].includes(summary.access);
+  const deadline =
+    previewEndsAt ?? summary?.previewEndsAt ?? user?.billingPreviewEndsAt;
+  const selectedPlan = catalog.plans.find((plan) => plan.slug === selected);
+  const price = selectedPlan?.prices.find(
+    (entry) => entry.interval === interval,
+  );
 
   useEffect(() => {
     if (!owner) return;
-    let active = true;
+    let current = true;
     Promise.all([getCatalog(), billingRequest<BillingSummary>("/billing")])
       .then(([plans, billing]) => {
-        if (!active) return;
+        if (!current) return;
         setCatalog(plans);
         setSummary(billing);
         setInterval(billing.subscription.billingInterval);
-        if (
-          billing.pending?.authorizedAt ||
-          !["PREVIEW", "SETUP_REQUIRED", "RESTRICTED"].includes(billing.access)
-        )
-          setStep(3);
+        setSelected(billing.subscription.selectedPlanSlug || "plus");
+        if (billing.pending?.authorizedAt) setStep(4);
       })
       .catch((cause) => {
-        if (active) setError(cause.message);
+        if (current) setError(cause.message);
       });
     return () => {
-      active = false;
+      current = false;
     };
   }, [owner]);
 
   async function perform(action: () => Promise<void>) {
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       await action();
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Unable to update billing. Please retry.",
-      );
+      setError(cause instanceof Error ? cause.message : "Please try again.");
     } finally {
       setBusy(false);
     }
   }
-
-  async function selectPlan(planSlug: string) {
+  function explore() {
+    if (onExplore) onExplore();
+    else window.location.assign("/dashboard/home");
+  }
+  async function selectPlan() {
+    if (!summary?.configured || !price) return;
     await perform(async () => {
-      const next = await billingRequest<Checkout>("/billing/checkout", {
-        planSlug,
-        interval,
-      });
-      setCheckout(next);
+      setCheckout(
+        await billingRequest<Checkout>("/billing/checkout", {
+          planSlug: selected,
+          interval,
+        }),
+      );
       setAgreed(false);
       setStep(2);
     });
   }
-
   async function confirm() {
     if (!checkout || !agreed) return;
     await perform(async () => {
       const authorization = await authorizeCheckout(checkout);
-      const next = await billingRequest<BillingSummary>("/billing/verify", {
-        attemptId: checkout.attemptId,
-        ...authorization,
-      });
-      setSummary(next);
-      setStep(3);
-      setNotice(
-        "Authorization received. We are checking your subscription status.",
+      setSummary(
+        await billingRequest<BillingSummary>("/billing/verify", {
+          attemptId: checkout.attemptId,
+          ...authorization,
+        }),
       );
+      setStep(4);
       await refreshUser();
     });
   }
-
   async function refresh() {
     await perform(async () => {
       const next = await billingRequest<BillingSummary>(
@@ -126,324 +129,409 @@ export function BillingSetup({
         {},
       );
       setSummary(next);
-      setNotice(
-        ["PREVIEW", "SETUP_REQUIRED", "RESTRICTED"].includes(next.access)
-          ? "Confirmation is still pending. Wait a moment, then check again."
-          : "Your subscription is ready. You can now use your workspace.",
-      );
+      if (["PREVIEW", "SETUP_REQUIRED", "RESTRICTED"].includes(next.access))
+        setNotice("Confirmation is on its way. Check again in a moment.");
       await refreshUser();
     });
   }
 
   return (
     <section
-      className="billing-setup"
+      className="billing-welcome"
       aria-labelledby="billing-setup-title"
       aria-busy={busy}
     >
-      <header className="billing-setup-header">
-        <div className="billing-setup-heading-copy">
-          <span className="billing-setup-icon">
-            <Sparkles size={22} aria-hidden="true" />
+      <aside
+        className="billing-welcome-art"
+        aria-label="A welcome gift from Traos"
+      >
+        <span className="billing-welcome-brand">
+          traos<span>by DigolTech</span>
+        </span>
+        <div className="billing-gift-art" aria-hidden="true">
+          <span className="billing-gift-spark spark-one">
+            <Sparkles size={24} />
           </span>
-          <p className="eyebrow">ACTIVATE YOUR WORKSPACE</p>
+          <span className="billing-gift-spark spark-two">
+            <Sparkles size={16} />
+          </span>
+          <div className="billing-gift-box">
+            <Gift strokeWidth={1.25} />
+          </div>
+        </div>
+        <div className="billing-welcome-art-copy">
+          <span className="billing-welcome-tag">
+            A LITTLE SOMETHING FROM US
+          </span>
+          <h2>
+            Your next chapter.
+            <br />
+            Our treat.
+          </h2>
+          <p>
+            More journeys. Less busywork.
+            <br />
+            Make yourself at home.
+          </p>
+        </div>
+        <span className="billing-welcome-art-footer">
+          <ShieldCheck size={14} /> Built for your travel business
+        </span>
+      </aside>
+      <div className="billing-welcome-content">
+        <header className="billing-welcome-header">
+          <span className="billing-welcome-tag">
+            {active
+              ? "YOU’RE ALL SET"
+              : step === 0 && freeAccess
+                ? "WELCOME TO YOUR WORKSPACE"
+                : "YOUR NEXT STEP"}
+          </span>
           <h1 id="billing-setup-title">
-            {allowed
-              ? "Your workspace is ready"
-              : "Let’s set up your subscription"}
+            {active
+              ? "Ready for the road ahead."
+              : step === 0
+                ? freeAccess
+                  ? "A month on us."
+                  : "Find your perfect plan."
+                : step === 1
+                  ? "A plan for your journey."
+                  : step === 2
+                    ? "Make it official."
+                    : step === 3
+                      ? "You’re in control."
+                      : "Nearly there."}
           </h1>
           <p id="billing-setup-description">
-            {allowed
-              ? "Your subscription is confirmed. Your workspace is ready for your next journey."
-              : onExplore
-                ? "Get to know your dashboard at your own pace. When you’re ready, choose a plan that grows with your agency."
-                : "Choose a plan to keep your bookings, trips, and team moving. Your workspace and data are right where you left them."}
+            {active
+              ? "Your subscription is confirmed. Let’s get back to business."
+              : step === 0 && freeAccess
+                ? "Our welcome gift to your agency: one month of free workspace access. No card needed."
+                : step === 1
+                  ? "Simple pricing. Room to grow. Choose what works for your team."
+                  : step === 2
+                    ? "Review your renewal details before secure authorization."
+                    : step === 3
+                      ? "Authorize your subscription when you’re ready."
+                      : step === 4
+                        ? "We’re checking your subscription confirmation."
+                        : "Keep your bookings, trips, and team moving together."}
           </p>
-          <div className="billing-setup-assurances">
-            <span>
-              <ShieldCheck size={15} aria-hidden="true" /> Secure checkout
-            </span>
-            <span>
-              <CreditCard size={15} aria-hidden="true" /> Clear renewal pricing
-            </span>
-          </div>
-        </div>
-        <aside
-          className="billing-preview-card"
-          data-preview={Boolean(onExplore)}
-        >
-          <span className="billing-preview-card-label">
-            <Clock3 size={16} aria-hidden="true" />{" "}
-            {allowed
-              ? "SUBSCRIPTION ACTIVE"
-              : onExplore
-                ? "YOUR FREE EXPLORATION"
-                : "YOUR WORKSPACE"}
-          </span>
-          <strong>
-            {allowed
-              ? "You’re all set"
-              : onExplore
-                ? `${daysLeft} ${daysLeft === 1 ? "day" : "days"} left to explore`
-                : previewEndsAt
-                  ? "Your free week is complete"
-                  : "Ready for your next step"}
-          </strong>
-          <p>
-            {allowed
-              ? "Continue to your dashboard and get back to business."
-              : onExplore
-                ? "Full workspace access. No card needed to explore."
-                : "Subscribe to continue. Your agency data stays saved."}
-          </p>
-          {onExplore && (
-            <div
-              className="billing-preview-progress"
-              role="progressbar"
-              aria-label="Free exploration time remaining"
-              aria-valuemin={0}
-              aria-valuemax={7}
-              aria-valuenow={daysLeft}
-            >
-              <span
-                style={{ width: `${Math.min(100, (daysLeft / 7) * 100)}%` }}
-              />
+        </header>
+        <div ref={panelRef} className="billing-welcome-panel">
+          {active ? (
+            <div className="billing-welcome-success">
+              <ShieldCheck size={40} />
+              <h2>Welcome aboard</h2>
+              <p>Your {summary.subscription.planName} plan is ready.</p>
+              <button className="billing-welcome-primary" onClick={explore}>
+                Go to dashboard <ArrowRight size={17} />
+              </button>
             </div>
-          )}
-          {!allowed && previewEndsAt && (
-            <small>
-              {onExplore ? "Free access until " : "Free access ended "}
-              {dateLabel(previewEndsAt)}
-            </small>
-          )}
-        </aside>
-      </header>
-      {onExplore && (
-        <div className="billing-explore-strip">
-          <span>
-            <strong>A little time to find your flow.</strong> Close this window
-            and try your workspace. We’ll remind you as you explore.
-          </span>
-          <button type="button" onClick={onExplore}>
-            Explore dashboard <ArrowRight size={17} aria-hidden="true" />
-          </button>
-        </div>
-      )}
-      <ol
-        className="billing-setup-steps"
-        aria-label="Subscription setup progress"
-      >
-        {["Choose a plan", "Review & authorize", "Confirm access"].map(
-          (label, index) => (
-            <li
-              key={label}
-              aria-current={step === index + 1 ? "step" : undefined}
-              data-complete={step > index + 1}
-            >
-              <span>
-                {step > index + 1 ? (
-                  <Check size={16} aria-hidden="true" />
-                ) : (
-                  index + 1
-                )}
-              </span>
-              {label}
-            </li>
-          ),
-        )}
-      </ol>
-      {error && (
-        <p role="alert" className="billing-setup-error">
-          {error}{" "}
-          <button onClick={() => window.location.reload()}>Reload setup</button>
-        </p>
-      )}
-      {notice && (
-        <p role="status" className="billing-notice">
-          {notice}
-        </p>
-      )}
-      <div ref={panelRef}>
-        {!owner ? (
-          <div className="billing-card">
-            <h2>Ask your agency owner to complete billing</h2>
-            <p>
-              Only the agency owner can choose a subscription and authorize
-              payment. Your agency data is retained.
-            </p>
-          </div>
-        ) : !summary || !catalog ? (
-          <p role="status">Loading plans and your subscription…</p>
-        ) : allowed ? (
-          <div className="billing-card">
-            <h2>
-              <ShieldCheck size={22} aria-hidden="true" /> Subscription
-              confirmed
-            </h2>
-            <p>Your {summary.subscription.planName} plan is ready.</p>
-            <a className="billing-primary" href="/dashboard/home">
-              Continue to dashboard
-            </a>
-          </div>
-        ) : (
-          <>
-            {!summary.configured && (
-              <p className="billing-setup-error" role="status">
-                Payments are currently unavailable. Contact support to finish
-                activation; your account is saved.
-              </p>
-            )}
-            {step === 1 && (
-              <div className="billing-setup-panel">
-                <h2>1. Choose the plan that fits your agency</h2>
-                <p>
-                  Compare the same plans and prices shown on our pricing page.
-                  The full renewal amount is shown below.
-                </p>
-                <IntervalToggle value={interval} onChange={setInterval} />
-                <fieldset
-                  disabled={busy || !summary.configured}
-                  className="billing-setup-plan-fieldset"
-                >
-                  <legend className="visually-hidden">
-                    Available subscription plans
-                  </legend>
-                  <PlanCards
-                    catalog={catalog}
-                    interval={interval}
-                    onSelect={(slug) => void selectPlan(slug)}
-                    introductoryOffer={
-                      summary.subscription.billingProvider !== "LEGACY" &&
-                      ["PREVIEW", "SETUP_REQUIRED"].includes(summary.access)
-                    }
-                  />
-                </fieldset>
-              </div>
-            )}
-            {step === 2 && checkout && (
-              <div className="billing-card billing-setup-review">
-                <h2>2. Review your subscription</h2>
-                <dl className="billing-details">
+          ) : step === 0 ? (
+            <>
+              {freeAccess ? (
+                <div className="billing-gift-ticket">
                   <div>
-                    <dt>Selected plan</dt>
-                    <dd>{checkout.planName}</dd>
+                    <span className="billing-welcome-tag">
+                      YOUR WELCOME GIFT
+                    </span>
+                    <strong>
+                      1 month <em>free</em>
+                    </strong>
+                    <p>Full workspace access · No card required</p>
                   </div>
-                  <div>
-                    <dt>Automatic renewal</dt>
-                    <dd>
-                      {money(checkout.amountPaise)} /{" "}
-                      {checkout.interval === "yearly" ? "year" : "month"}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>
-                      {checkout.trialEndsAt
-                        ? "First subscription charge"
-                        : "Billing starts"}
-                    </dt>
-                    <dd>
-                      {dateLabel(checkout.trialEndsAt ?? checkout.startAt)}
-                    </dd>
-                  </div>
-                </dl>
-                <ol className="billing-setup-instructions">
-                  <li>
-                    {checkout.trialEndsAt
-                      ? "Your introductory free month starts after successful payment authorization."
-                      : "Returning subscriptions start paid billing on the date shown above."}
-                  </li>
-                  <li>
-                    Authorize your payment method in Razorpay. An authorization
-                    transaction may be required.
-                  </li>
-                  <li>
-                    Your plan renews automatically until you cancel. Cancel
-                    renewal from subscription settings at any time.
-                  </li>
-                </ol>
-                {checkout.keyId.startsWith("rzp_test_") && (
-                  <p className="billing-notice">
-                    Test mode: no real subscription charges.
-                  </p>
-                )}
-                <label className="billing-agreement">
-                  <input
-                    type="checkbox"
-                    checked={agreed}
-                    disabled={busy}
-                    onChange={(event) => setAgreed(event.target.checked)}
-                  />
-                  <span>
-                    I agree to automatic renewal of{" "}
-                    {money(checkout.amountPaise)} per{" "}
-                    {checkout.interval === "yearly" ? "year" : "month"},
-                    starting{" "}
-                    {dateLabel(checkout.trialEndsAt ?? checkout.startAt)}, until
-                    I cancel.
-                  </span>
-                </label>
-                <div className="billing-actions">
-                  <button
-                    className="billing-secondary"
-                    disabled={busy}
-                    onClick={() => {
-                      setStep(1);
-                      setCheckout(null);
-                      setAgreed(false);
-                    }}
-                  >
-                    Back to plans
-                  </button>
-                  <button
-                    className="billing-primary"
-                    disabled={busy || !agreed}
-                    onClick={() => void confirm()}
-                  >
-                    {busy ? "Confirming…" : "Authorize with Razorpay"}
-                  </button>
+                  <Gift size={35} strokeWidth={1.4} aria-hidden="true" />
+                  {deadline && (
+                    <small>
+                      {daysLeft > 0 && daysLeft < 28
+                        ? `${daysLeft} days remaining · `
+                        : ""}
+                      Yours until {dateLabel(deadline)}
+                    </small>
+                  )}
                 </div>
-              </div>
-            )}
-            {step === 3 && (
-              <div className="billing-card billing-setup-review">
-                <h2>3. Confirm your workspace access</h2>
-                <p>
-                  Authorization and subscription activation can take a moment.
-                  Your workspace unlocks only after the payment provider
-                  confirms access.
-                </p>
-                <button
-                  className="billing-primary"
-                  disabled={busy}
-                  onClick={() => void refresh()}
-                >
-                  {busy ? "Checking…" : "Check payment status"}
+              ) : (
+                <div className="billing-welcome-summary">
+                  <Sparkles size={24} />
+                  <h2>Good things ahead</h2>
+                  <p>
+                    Find the right subscription for your agency and continue
+                    your journey.
+                  </p>
+                </div>
+              )}
+              <ul className="billing-gift-benefits">
+                <li>
+                  <Check size={16} /> Manage trips & bookings
+                </li>
+                <li>
+                  <Check size={16} /> Bring your team together
+                </li>
+                <li>
+                  <Check size={16} /> Keep track of your business
+                </li>
+              </ul>
+              {freeAccess && (
+                <button className="billing-welcome-primary" onClick={explore}>
+                  Enjoy my free month <Gift size={17} />
                 </button>
+              )}
+              {owner ? (
                 <button
-                  className="billing-secondary"
-                  disabled={busy}
+                  className={
+                    freeAccess
+                      ? "billing-welcome-text-button"
+                      : "billing-welcome-primary"
+                  }
                   onClick={() => setStep(1)}
                 >
-                  Return to plans
+                  {freeAccess ? "Explore plans first" : "Explore plans"}{" "}
+                  <ArrowRight size={16} />
                 </button>
+              ) : (
+                <p className="billing-welcome-footnote">
+                  Your agency owner manages subscriptions for your team.
+                </p>
+              )}
+            </>
+          ) : step === 1 ? (
+            <>
+              <div className="billing-welcome-plan-toolbar">
+                <h2>Choose your plan</h2>
+                <div
+                  className="billing-welcome-interval"
+                  aria-label="Billing interval"
+                >
+                  {(["monthly", "yearly"] as const).map((value) => (
+                    <button
+                      key={value}
+                      aria-pressed={interval === value}
+                      disabled={busy}
+                      onClick={() => setInterval(value)}
+                    >
+                      {value === "monthly" ? "Monthly" : "Yearly"}
+                    </button>
+                  ))}
+                </div>
               </div>
-            )}
-          </>
-        )}
+              <div
+                className="billing-welcome-plans"
+                aria-label="Subscription plans"
+              >
+                {signupPlanOffers.map((offer) => {
+                  const plan = catalog.plans.find(
+                    (entry) => entry.slug === offer.slug,
+                  );
+                  const amount = plan?.prices.find(
+                    (entry) => entry.interval === interval,
+                  )?.amountPaise;
+                  return (
+                    <button
+                      key={offer.slug}
+                      className="billing-welcome-plan"
+                      aria-pressed={selected === offer.slug}
+                      disabled={busy || amount === undefined}
+                      onClick={() => setSelected(offer.slug)}
+                    >
+                      <span className="billing-welcome-plan-top">
+                        <strong>{offer.name}</strong>
+                        <span className="billing-plan-radio">
+                          {selected === offer.slug && <Check size={12} />}
+                        </span>
+                      </span>
+                      <span className="billing-welcome-plan-price">
+                        {money(
+                          amount ??
+                            (interval === "yearly"
+                              ? offer.yearlyPaise
+                              : offer.monthlyPaise),
+                        )}
+                        <small>
+                          /{interval === "yearly" ? "year" : "month"}
+                        </small>
+                      </span>
+                      <span className="billing-welcome-plan-features">
+                        {offer.features.slice(0, 3).map((feature) => (
+                          <span key={feature}>
+                            <Check size={13} />
+                            {feature}
+                          </span>
+                        ))}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="billing-welcome-footnote">
+                {freeAccess
+                  ? "Your welcome month is already included. Explore now, subscribe when you’re ready."
+                  : "Renewal pricing shown above. Cancel automatic renewal anytime."}
+              </p>
+              {summary?.configured ? (
+                <button
+                  className="billing-welcome-primary"
+                  disabled={busy || !price}
+                  onClick={() => void selectPlan()}
+                >
+                  {busy
+                    ? "Preparing…"
+                    : `Continue with ${selectedPlan?.name ?? "your plan"}`}{" "}
+                  <ArrowRight size={17} />
+                </button>
+              ) : freeAccess ? (
+                <button className="billing-welcome-primary" onClick={explore}>
+                  Enjoy my free month <Gift size={17} />
+                </button>
+              ) : (
+                <a className="billing-welcome-primary" href="/contact">
+                  Talk to our team <ArrowRight size={17} />
+                </a>
+              )}
+              <button
+                className="billing-welcome-text-button"
+                disabled={busy}
+                onClick={() => setStep(0)}
+              >
+                <ArrowLeft size={15} /> Back
+              </button>
+            </>
+          ) : step === 2 && checkout ? (
+            <>
+              <h2>Review your subscription</h2>
+              <dl className="billing-welcome-details">
+                <div>
+                  <dt>Selected plan</dt>
+                  <dd>{checkout.planName}</dd>
+                </div>
+                <div>
+                  <dt>Automatic renewal</dt>
+                  <dd>
+                    {money(checkout.amountPaise)} /{" "}
+                    {checkout.interval === "yearly" ? "year" : "month"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>First charge</dt>
+                  <dd>{dateLabel(checkout.trialEndsAt ?? checkout.startAt)}</dd>
+                </div>
+              </dl>
+              <p className="billing-welcome-footnote">
+                {checkout.trialEndsAt
+                  ? "One introductory month is included after authorization. "
+                  : ""}
+                Razorpay may require an authorization transaction. Cancel
+                renewal anytime in billing settings.
+              </p>
+              <button
+                className="billing-welcome-primary"
+                onClick={() => setStep(3)}
+              >
+                Continue to authorization <ArrowRight size={17} />
+              </button>
+              <button
+                className="billing-welcome-text-button"
+                onClick={() => {
+                  setStep(1);
+                  setCheckout(null);
+                  setAgreed(false);
+                }}
+              >
+                <ArrowLeft size={15} /> Back to plans
+              </button>
+            </>
+          ) : step === 3 && checkout ? (
+            <>
+              <h2>
+                {checkout.planName} · {money(checkout.amountPaise)} /{" "}
+                {checkout.interval === "yearly" ? "year" : "month"}
+              </h2>
+              <p className="billing-welcome-footnote">
+                Your plan renews automatically. You can cancel renewal anytime
+                in billing settings. Razorpay may require an authorization
+                transaction.
+              </p>
+              <label className="billing-welcome-agreement">
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  disabled={busy}
+                  onChange={(event) => setAgreed(event.target.checked)}
+                />
+                <span>
+                  I agree to automatic renewal of {money(checkout.amountPaise)}{" "}
+                  per {checkout.interval === "yearly" ? "year" : "month"},
+                  starting {dateLabel(checkout.trialEndsAt ?? checkout.startAt)}
+                  , until I cancel.
+                </span>
+              </label>
+              <button
+                className="billing-welcome-primary"
+                disabled={busy || !agreed}
+                onClick={() => void confirm()}
+              >
+                {busy ? "Confirming…" : "Authorize securely"}{" "}
+                <ShieldCheck size={17} />
+              </button>
+              <button
+                className="billing-welcome-text-button"
+                disabled={busy}
+                onClick={() => {
+                  setStep(2);
+                }}
+              >
+                <ArrowLeft size={15} /> Review details
+              </button>
+            </>
+          ) : (
+            <div className="billing-welcome-success">
+              <ShieldCheck size={40} />
+              <h2>One last check</h2>
+              <p>
+                Your payment provider will confirm when your subscription is
+                ready.
+              </p>
+              <button
+                className="billing-welcome-primary"
+                disabled={busy}
+                onClick={() => void refresh()}
+              >
+                {busy ? "Checking…" : "Check subscription status"}
+              </button>
+              <button
+                className="billing-welcome-text-button"
+                disabled={busy}
+                onClick={() => setStep(1)}
+              >
+                Back to plans
+              </button>
+            </div>
+          )}
+          {error && (
+            <p role="alert" className="billing-welcome-error">
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p role="status" className="billing-welcome-footnote">
+              {notice}
+            </p>
+          )}
+        </div>
+        <footer className="billing-welcome-footer">
+          <span>
+            <ShieldCheck size={14} />{" "}
+            {freeAccess && step < 2
+              ? "No payment. No pressure."
+              : "Secure payments by Razorpay"}
+          </span>
+          <span>
+            {step === 0
+              ? "Made for your next chapter"
+              : `${Math.min(step, 4)} / 4`}
+          </span>
+        </footer>
       </div>
-      <footer className="billing-setup-footer">
-        <span>
-          <ShieldCheck size={16} aria-hidden="true" /> Payments handled securely
-          by Razorpay
-        </span>
-        <button
-          className="billing-secondary"
-          disabled={busy}
-          onClick={() => void perform(logout)}
-        >
-          Sign out
-        </button>
-      </footer>
     </section>
   );
 }

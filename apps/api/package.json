@@ -16,6 +16,7 @@
     "@traos/shared": "workspace:*",
     "@prisma/client": "^7.10.1",
     "cors": "^2.8.5",
+    "country-state-city": "^3.2.1",
     "dotenv": "^16.6.1",
     "exceljs": "^4.4.0",
     "express": "^5.1.0",

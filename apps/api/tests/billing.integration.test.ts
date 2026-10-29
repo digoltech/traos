@@ -269,7 +269,8 @@ mock.module("../src/services/razorpay.service.js", () => ({
   },
 }));
 const billing = await import("../src/services/billing.service.js");
-const { billingAccess } = await import("../src/services/billing-policy.js");
+const { billingAccess, addCalendarMonth } =
+  await import("../src/services/billing-policy.js");
 const { razorpayWebhook } = await import("../src/routes/billing.routes.js");
 const { authenticate } = await import("../src/middleware/auth.js");
 const { registerUser } = await import("../src/services/auth.service.js");
@@ -476,7 +477,7 @@ describe("Razorpay subscription lifecycle", () => {
     expect(calls).toHaveLength(0);
   });
 
-  test("registration preserves the plan and grants a week of exploration without payment authorization", async () => {
+  test("registration preserves the plan and grants a month of exploration without payment authorization", async () => {
     billingConfigured = false;
     tables.billingPlan.length = 0;
     tables.billingPrice.length = 0;
@@ -803,18 +804,20 @@ describe("Razorpay subscription lifecycle", () => {
     expect(status).toBe(400);
     expect(tables.billingWebhookEvent).toHaveLength(0);
   });
-  test("free exploration permits owner and staff operations, then the API blocks them after the week", async () => {
+  test("free exploration permits owner and staff operations, then the API blocks them after the month", async () => {
     const createdAt = new Date();
     sub().createdAt = createdAt;
     const summary = await billing.billingSummary(context);
     expect(summary.access).toBe("PREVIEW");
-    expect(summary.previewEndsAt).toEqual(
-      new Date(createdAt.getTime() + 7 * 86400000),
-    );
+    expect(summary.previewEndsAt).toEqual(addCalendarMonth(createdAt));
     for (const role of ["AGENCY_ADMIN", "BRANCH_ADMIN", "AGENT"]) {
       for (const [elapsed, expectedStatus, allowed] of [
         [0, 200, true],
-        [7 * 86400000, 402, false],
+        [
+          addCalendarMonth(createdAt).getTime() - createdAt.getTime(),
+          402,
+          false,
+        ],
       ] as const) {
         let status = 200;
         let passed = false;

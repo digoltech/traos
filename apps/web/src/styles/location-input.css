@@ -42,6 +42,8 @@
   line-height: 1.5;
   color: var(--text-secondary, #526570);
 }
+.location-kind{display:inline-flex;margin-left:8px;padding:2px 7px;border-radius:999px;background:#e9f0ff;color:#39588a;font-size:10px;font-weight:650;vertical-align:middle}
+.location-attribution{display:block;padding:7px 12px;border-top:1px solid var(--line,#ced9df);color:var(--text-secondary,#526570);font-size:10px}
 .location-empty {
   display: block;
   padding: 12px;

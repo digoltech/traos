@@ -148,10 +148,26 @@ export const translations = {
   "EVENT HISTORY": { hi: "घटना इतिहास", gu: "ઘટના ઇતિહાસ" },
   "FLEET PARTNERS": { hi: "वाहन साझेदार", gu: "વાહન ભાગીદારો" },
   "Operator directory": { hi: "ऑपरेटर निर्देशिका", gu: "ઓપરેટર ડિરેક્ટરી" },
-  "Operator details are maintained on each bus record.": {
-    hi: "ऑपरेटर विवरण प्रत्येक बस रिकॉर्ड में रखे जाते हैं।",
-    gu: "ઓપરેટર વિગતો દરેક બસ રેકોર્ડમાં રાખવામાં આવે છે.",
+  "Add operator": { hi: "ऑपरेटर जोड़ें", gu: "ઓપરેટર ઉમેરો" },
+  "Save operator": { hi: "ऑपरेटर सहेजें", gu: "ઓપરેટર સાચવો" },
+  "No operator assigned": { hi: "कोई ऑपरेटर असाइन नहीं है", gu: "કોઈ ઓપરેટર સોંપેલ નથી" },
+  "Add an operator here, then assign them to one or more buses.": {
+    hi: "यहाँ ऑपरेटर जोड़ें, फिर उन्हें एक या अधिक बसों से जोड़ें।",
+    gu: "અહીં ઓપરેટર ઉમેરો, પછી તેમને એક અથવા વધુ બસો સાથે જોડો.",
   },
+  "Manage the companies or owners responsible for your buses.": {
+    hi: "अपनी बसों के लिए ज़िम्मेदार कंपनियों या मालिकों को प्रबंधित करें।",
+    gu: "તમારી બસો માટે જવાબદાર કંપનીઓ અથવા માલિકોનું સંચાલન કરો.",
+  },
+  "No operators yet. Add an operator, then assign it to this bus.": {
+    hi: "अभी कोई ऑपरेटर नहीं है। ऑपरेटर जोड़ें, फिर इसे इस बस से जोड़ें।",
+    gu: "હજુ કોઈ ઓપરેટર નથી. ઓપરેટર ઉમેરો, પછી તેને આ બસ સાથે જોડો.",
+  },
+  "Add an operator before assigning buses to them.": {
+    hi: "बसें असाइन करने से पहले ऑपरेटर जोड़ें।",
+    gu: "બસો સોંપતા પહેલાં ઓપરેટર ઉમેરો.",
+  },
+  "Unable to add operator": { hi: "ऑपरेटर नहीं जोड़ा जा सका", gu: "ઓપરેટર ઉમેરી શકાયો નથી" },
   "Trip status": { hi: "यात्रा की स्थिति", gu: "મુસાફરીની સ્થિતિ" },
   "Cancel this trip if it will no longer operate.": {
     hi: "यदि यह यात्रा अब संचालित नहीं होगी तो इसे रद्द करें।",

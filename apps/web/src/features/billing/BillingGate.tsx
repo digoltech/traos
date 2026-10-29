@@ -6,7 +6,9 @@ import { ArrowRight, Clock3, X } from "lucide-react";
 import { useAuth } from "../auth/components/AuthProvider";
 import { BillingSetup } from "./BillingSetup";
 import {
-  BILLING_ACTIVITY_EVENT,
+  consumeBillingLogin,
+  readBillingLogin,
+  startBillingReminder,
   isBillingRecoveryPage,
   previewDaysLeft,
 } from "./preview-policy";
@@ -14,10 +16,11 @@ import "../../styles/billing-setup.css";
 
 export function BillingGate({ children }: { children: ReactNode }) {
   const { user, refreshUser } = useAuth();
+  const userId = user?.id;
   const pathname = usePathname();
   const [now, setNow] = useState(() => Date.now());
-  const [readyRoute, setReadyRoute] = useState<string | null>(null);
-  const [dismissedRoute, setDismissedRoute] = useState<string | null>(null);
+  const [showModal, setShowModal] = useState(false);
+  const [reminderUntil, setReminderUntil] = useState(0);
   const modal = useRef<HTMLDivElement>(null);
   const previewEndsAt = user?.billingPreviewEndsAt;
   const daysLeft = previewDaysLeft(previewEndsAt, now);
@@ -32,47 +35,54 @@ export function BillingGate({ children }: { children: ReactNode }) {
     user?.onboardingCompleted === true &&
     user?.emailVerified === true &&
     !isBillingRecoveryPage(pathname);
-  const routeKey = `${user?.agencyId ?? user?.id}:${pathname}`;
-  const open =
-    eligible &&
-    (!canDismiss || (readyRoute === routeKey && dismissedRoute !== routeKey));
+  const open = eligible && showModal;
 
   useEffect(() => {
-    if (!eligible || !canDismiss) return;
     const timer = window.setTimeout(() => {
-      setReadyRoute(routeKey);
-      setDismissedRoute(null);
-    }, 2200);
+      if (!eligible || !userId) {
+        setShowModal(false);
+        return;
+      }
+      setShowModal(consumeBillingLogin(userId));
+      setReminderUntil(readBillingLogin(userId)?.reminderUntil ?? 0);
+    }, 0);
     return () => window.clearTimeout(timer);
-  }, [eligible, canDismiss, routeKey]);
+  }, [eligible, userId, pathname]);
+
+  useEffect(() => {
+    if (!reminderUntil) return;
+    const timer = window.setTimeout(
+      () => setNow(Date.now()),
+      Math.max(0, reminderUntil - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [reminderUntil]);
 
   useEffect(() => {
     if (user?.billingAccess !== "PREVIEW" || !previewEndsAt) return;
-    const remaining = Date.parse(previewEndsAt) - Date.now();
+    const deadline = Date.parse(previewEndsAt);
+    if (!Number.isFinite(deadline)) return;
     // The API enforces the deadline on every request; also lock an open tab.
-    const expire = window.setTimeout(
-      () => {
+    let expire: number;
+    const scheduleExpiry = () => {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) {
         setNow(Date.now());
         void refreshUser().catch(() => undefined);
-      },
-      Math.max(0, remaining) + 50,
-    );
+      } else {
+        expire = window.setTimeout(
+          scheduleExpiry,
+          Math.min(2_147_483_647, remaining + 50),
+        );
+      }
+    };
+    scheduleExpiry();
     const clock = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => {
       window.clearTimeout(expire);
       window.clearInterval(clock);
     };
   }, [user?.billingAccess, previewEndsAt, refreshUser]);
-
-  useEffect(() => {
-    if (!eligible || !canDismiss) return;
-    const remind = () => {
-      setDismissedRoute(null);
-      setReadyRoute(routeKey);
-    };
-    window.addEventListener(BILLING_ACTIVITY_EVENT, remind);
-    return () => window.removeEventListener(BILLING_ACTIVITY_EVENT, remind);
-  }, [eligible, canDismiss, routeKey]);
 
   useEffect(() => {
     if (!open) return;
@@ -88,20 +98,27 @@ export function BillingGate({ children }: { children: ReactNode }) {
   }, [open]);
 
   function dismiss() {
-    if (canDismiss) setDismissedRoute(routeKey);
+    setShowModal(false);
+    if (user && canDismiss) {
+      setNow(Date.now());
+      setReminderUntil(startBillingReminder(user.id));
+    }
   }
 
   return (
     <>
       <div inert={open}>{children}</div>
-      {eligible && canDismiss && !open && (
+      {eligible && canDismiss && !open && reminderUntil > now && (
         <div className="billing-preview-reminder" role="status">
           <span className="billing-preview-reminder-icon">
             <Clock3 size={19} aria-hidden="true" />
           </span>
           <span>
             <strong>
-              {daysLeft} {daysLeft === 1 ? "day" : "days"} of free access left
+              {daysLeft >= 28
+                ? "1 month"
+                : `${daysLeft} ${daysLeft === 1 ? "day" : "days"}`}{" "}
+              of free trial left
             </strong>
             <small>
               Make yourself at home. Choose a plan when you’re ready.
@@ -110,8 +127,7 @@ export function BillingGate({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={() => {
-              setDismissedRoute(null);
-              setReadyRoute(routeKey);
+              setShowModal(true);
             }}
           >
             View plans <ArrowRight size={16} aria-hidden="true" />
@@ -171,16 +187,14 @@ export function BillingGate({ children }: { children: ReactNode }) {
               }
             }}
           >
-            {canDismiss && (
-              <button
-                type="button"
-                className="billing-setup-close"
-                aria-label="Close subscription setup and explore dashboard"
-                onClick={dismiss}
-              >
-                <X size={20} aria-hidden="true" />
-              </button>
-            )}
+            <button
+              type="button"
+              className="billing-setup-close"
+              aria-label="Close subscription setup and explore dashboard"
+              onClick={dismiss}
+            >
+              <X size={20} aria-hidden="true" />
+            </button>
             <BillingSetup
               previewEndsAt={previewEndsAt}
               daysLeft={canDismiss ? daysLeft : 0}

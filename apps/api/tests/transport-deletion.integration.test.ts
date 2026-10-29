@@ -4,6 +4,7 @@ type Row = Record<string, any>;
 const state: Record<string, Row[]> = {};
 const models = [
   "bus",
+  "operator",
   "driver",
   "route",
   "stop",
@@ -101,7 +102,14 @@ beforeEach(() => {
     branchId: "b",
     busNumber: "A-01",
     operatorName: "Operator",
+    operatorId: "operator",
     status: "ACTIVE",
+    updatedAt: new Date("2026-01-01"),
+  });
+  state.operator.push({
+    id: "operator",
+    agencyId: "a",
+    name: "Operator",
     updatedAt: new Date("2026-01-01"),
   });
   state.trip.push({
@@ -295,28 +303,37 @@ describe("transport deletion with reviewed impact", () => {
       previewTransportDeletion({ ...context, permissions: [] }, "buses", "bus"),
     ).rejects.toThrow("permission");
   });
-  test("operator deletion unassigns scoped buses and keeps vehicles and trips", async () => {
+  test("operator deletion removes its record and unassigns agency buses", async () => {
     state.bus.push({
       id: "foreign",
       agencyId: "foreign",
       branchId: "foreign",
       operatorName: "Operator",
+      operatorId: "foreign-operator",
+      updatedAt: new Date("2026-01-01"),
+    });
+    state.operator.push({
+      id: "foreign-operator",
+      agencyId: "foreign",
+      name: "Operator",
       updatedAt: new Date("2026-01-01"),
     });
     const plan = await previewTransportDeletion(
       context,
       "operators",
-      "Operator",
+      "operator",
     );
     expect(plan.associations[0].count).toBe(1);
-    await deleteTransportRecord(context, "operators", "Operator", {
+    await deleteTransportRecord(context, "operators", "operator", {
       version: plan.version,
       acknowledged: true,
     });
     expect(state.bus.find((row) => row.id === "bus")?.operatorName).toBeNull();
+    expect(state.bus.find((row) => row.id === "bus")?.operatorId).toBeNull();
     expect(state.bus.find((row) => row.id === "foreign")?.operatorName).toBe(
       "Operator",
     );
+    expect(state.operator.map((row) => row.id)).toEqual(["foreign-operator"]);
     expect(state.bus).toHaveLength(2);
     expect(state.trip).toHaveLength(1);
   });

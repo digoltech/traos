@@ -35,6 +35,7 @@ export function LocationInput({
     query: string;
     options: LocationSuggestion[];
     message: string;
+    attribution?: string;
   } | null>(null);
   const query = value.trim();
   const options = result?.query === query ? result.options : [];
@@ -65,6 +66,7 @@ export function LocationInput({
           setResult({
             query,
             options: data.locations ?? [],
+            attribution: data.attribution,
             message: data.unavailable
               ? "Location lookup is unavailable. Try again or enter the location manually."
               : /^\d{1,5}$/.test(query)
@@ -80,14 +82,14 @@ export function LocationInput({
               "Location lookup is unavailable. Try again or enter the location manually.",
           });
       }
-    }, 200);
+    }, 350);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
   }, [query, kind, open]);
   function choose(option: LocationSuggestion) {
-    onValueChange(kind === "state" ? option.state : option.city);
+    onValueChange(kind === "state" || option.kind === "state" ? option.state : option.city || option.state);
     setDismissed(true);
     setActive(-1);
     inputRef.current?.focus();
@@ -180,7 +182,8 @@ export function LocationInput({
                   choose(option);
                 }}
               >
-                <strong>{kind === "state" ? option.state : option.city}</strong>
+                <strong>{kind === "state" || option.kind === "state" ? option.state : option.city}</strong>
+                {option.kind === "state" && <small className="location-kind">State</small>}
                 <span>{option.label}</span>
               </span>
             ))
@@ -191,6 +194,7 @@ export function LocationInput({
                 : "Searching locations…"}
             </span>
           )}
+          {result?.query === query && result.attribution && <small className="location-attribution">{result.attribution}</small>}
         </span>
       )}
     </span>

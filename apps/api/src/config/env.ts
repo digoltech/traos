@@ -7,6 +7,8 @@ const environmentSchema = z
       .enum(["development", "test", "production"])
       .default("development"),
     PORT: z.coerce.number().int().positive().default(4000),
+    BUS_UPLOAD_DIR: z.string().trim().min(1).optional(),
+    BUS_ASSET_PUBLIC_BASE_URL: z.url().optional(),
     DATABASE_URL: z.string().url().optional(),
     DIRECT_URL: z.string().url().optional(),
     COOKIE_DOMAIN: z.string().trim().min(1).optional(),
@@ -63,6 +65,8 @@ const environmentSchema = z
         path: ["WEB_URL"],
         message: "WEB_URL must use HTTPS in production",
       });
+    if (value.BUS_ASSET_PUBLIC_BASE_URL && !value.BUS_ASSET_PUBLIC_BASE_URL.startsWith("https://"))
+      context.addIssue({ code: "custom", path: ["BUS_ASSET_PUBLIC_BASE_URL"], message: "BUS_ASSET_PUBLIC_BASE_URL must use HTTPS in production" });
     if (value.CORS_ORIGIN && !value.CORS_ORIGIN.startsWith("https://"))
       context.addIssue({
         code: "custom",

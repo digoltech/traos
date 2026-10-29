@@ -143,7 +143,7 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
   const accessLabels: Record<string, string> = {
     ACTIVE: "Active",
     TRIAL: "Free trial",
-    PREVIEW: "Free exploration · 7 days",
+    PREVIEW: "Free trial · 1 month",
     GRACE: "Payment needs attention",
     LEGACY: "Legacy plan",
     SETUP_REQUIRED: "Setup required",

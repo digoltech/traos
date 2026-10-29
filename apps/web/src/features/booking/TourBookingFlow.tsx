@@ -51,7 +51,7 @@ import "../../styles/tour-booking.css";
 
 type Availability = Awaited<ReturnType<typeof getTourAvailability>>;
 
-const formatDateTime = (value: string | null) =>
+const formatDateTime = (value: string | null | undefined) =>
   value
     ? new Intl.DateTimeFormat("en-IN", {
         timeZone: "Asia/Kolkata",
@@ -63,8 +63,10 @@ const formatDateTime = (value: string | null) =>
         hour12: true,
       }).format(new Date(value))
     : "Not set";
+const formatTourDate = (value:string) => new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeZone:"UTC"}).format(new Date(`${value.slice(0,10)}T00:00:00Z`));
 
 function tourDay(start: string, visit: string) {
+  if (!visit) return 1;
   const day = (value: string) => {
     const parts = new Intl.DateTimeFormat("en-GB", {
       timeZone: "Asia/Kolkata",
@@ -82,14 +84,14 @@ function tourDay(start: string, visit: string) {
 function getTourDuration(
   start: string,
   end: string | null,
-  itinerary?: { arrivalTime: string; departureTime: string }[],
+  itinerary?: { arrivalTime?: string | null; departureTime?: string | null }[],
 ) {
   if (!start) return "Tour Package";
   const d1 = new Date(start);
   let d2 = end ? new Date(end) : null;
   if (!d2 && itinerary?.length) {
     const lastStop = itinerary[itinerary.length - 1];
-    d2 = new Date(lastStop.departureTime || lastStop.arrivalTime);
+    { const date = lastStop.departureTime || lastStop.arrivalTime; if (date) d2 = new Date(date); }
   }
   if (!d2) return "1 Day Tour";
   const diffDays = Math.max(
@@ -380,9 +382,9 @@ export function TourBookingFlow({
       </>
     );
 
-  const durationStr = getTourDuration(
-    selected.departureTime,
-    selected.arrivalTime,
+  const durationStr = selected.durationDays ? `${selected.durationDays} Day${selected.durationDays===1?"":"s"}` : getTourDuration(
+    selected.departureTime ?? selected.travelDate,
+    selected.returnDate ?? selected.arrivalTime,
     selected.itinerary,
   );
 
@@ -496,11 +498,11 @@ export function TourBookingFlow({
             {/* Route & Timing Grid */}
             <div className="tour-route-box">
               <div className="tour-route-point">
-                <span className="label">Departure</span>
+                  <span className="label">Travel date</span>
                 <strong className="city">{selected.route.source}</strong>
                 <span className="time">
                   <CalendarDays size={13} style={{ display: "inline", marginRight: "4px" }} />
-                  {formatDateTime(selected.departureTime)}
+                  {selected.departureTime ? formatDateTime(selected.departureTime) : formatTourDate(selected.travelDate)}
                 </span>
               </div>
 
@@ -537,11 +539,11 @@ export function TourBookingFlow({
                       <div className="tour-timeline-header-row">
                         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                           <span className="tour-day-pill">
-                            Day {tourDay(selected.departureTime, stop.arrivalTime)}
+                            Day {stop.dayNumber ?? tourDay(selected.departureTime ?? selected.travelDate, stop.visitDate ?? stop.arrivalTime ?? "")}
                           </span>
                           <strong className="tour-node-place">
                             <MapPin size={14} style={{ display: "inline", marginRight: "4px", color: "var(--brand)" }} />
-                            {stop.place}
+                            {stop.title || stop.place || stop.kind || "Schedule item"}
                           </strong>
                         </div>
                         <div className="tour-node-times">
@@ -1045,7 +1047,7 @@ export function TourBookingFlow({
                   </span>
                 </div>
                 <p style={{ margin: "0 0 16px", fontSize: "13px", color: "var(--muted)" }}>
-                  {selected.route.source} → {selected.route.destination} · Departure: {formatDateTime(selected.departureTime)}
+                  {selected.route.source} → {selected.route.destination} · Travel date: {selected.departureTime ? formatDateTime(selected.departureTime) : formatTourDate(selected.travelDate)}
                 </p>
 
                 {/* Table of Attendees */}

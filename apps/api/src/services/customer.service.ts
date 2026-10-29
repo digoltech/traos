@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "../config/prisma.js";
 import type { AuthContext } from "../types/auth.js";
 import { isBranchScoped } from "../middleware/tenant-policy.js";
+import { notifyAgencyActivity } from "./activity-notifications.service.js";
 
 export const customerInput = z.object({
   firstName: z.string().trim().min(1).max(80),
@@ -53,7 +54,7 @@ export async function createCustomer(context: AuthContext, body: unknown) {
     branchId = trip.branchId;
   }
   try {
-    return await prisma.$transaction(async (tx) => {
+    const customer = await prisma.$transaction(async (tx) => {
       const customer = await tx.customer.create({
         data: {
           ...input,
@@ -75,6 +76,8 @@ export async function createCustomer(context: AuthContext, body: unknown) {
       });
       return customer;
     });
+    await notifyAgencyActivity({ agencyId: context.agencyId!, branchId, entityType: "customer", entityId: customer.id, label: `${customer.firstName} ${customer.lastName}`.trim(), path: `/dashboard/customers/${customer.id}` });
+    return customer;
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&

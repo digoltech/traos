@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -17,7 +17,10 @@ import { Card } from "../../ui/Card";
 import { SectionHeader } from "../../ui/SectionHeader";
 import { SkeletonList } from "../../ui/Skeleton";
 import { getTrips, type Trip } from "../auth/services/api-client";
+import { isUpcomingDeparture } from "./upcoming-trip";
 import "../../styles/experience.css";
+
+type UpcomingType = "TRANSPORT" | "TOUR";
 
 export function UpcomingTrips({
   initialTrips,
@@ -27,27 +30,39 @@ export function UpcomingTrips({
   initialError?: string;
 }) {
   const locale = useFormattingLocale();
+  const [type, setType] = useState<UpcomingType>("TRANSPORT");
   const [trips, setTrips] = useState<Trip[]>(initialTrips ?? []);
   const [loading, setLoading] = useState(initialTrips === undefined);
   const [error, setError] = useState(initialError);
+  const skipInitialFetch = useRef(initialTrips !== undefined && !initialError);
 
   useEffect(() => {
-    if (initialTrips !== undefined) return;
+    if (skipInitialFetch.current) {
+      skipInitialFetch.current = false;
+      return;
+    }
+    let active = true;
+    setLoading(true);
+    setError("");
     getTrips({
       status: "SCHEDULED",
-      departureAfter: new Date().toISOString(),
+      type,
+      departureAfter: type === "TRANSPORT" ? new Date().toISOString() : undefined,
       limit: "6",
     })
-      .then((result) => setTrips(result.data))
-      .catch((cause) =>
-        setError(
+      .then((result) => {
+        if (active) setTrips(result.data.filter((trip) => isUpcomingDeparture(trip)));
+      })
+      .catch((cause) => {
+        if (active) setError(
           cause instanceof Error
             ? cause.message
             : localizeText("Unable to load upcoming trips"),
-        ),
-      )
-      .finally(() => setLoading(false));
-  }, [initialTrips]);
+        );
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [type]);
 
   return (
     <Card className="journey-section">
@@ -57,13 +72,15 @@ export function UpcomingTrips({
         title={<Translate text="Upcoming trips" />}
         description={<Translate text="Your next scheduled departures." />}
         action={
-          <Link
-            prefetch={false}
-            href="/dashboard/trips"
-            className="button button-secondary"
-          >
-            <Translate text="All trips" /> <ArrowRight size={16} />
-          </Link>
+          <div className="journey-section-actions">
+            <div className="journey-type-switch" role="group" aria-label="Upcoming trip type">
+              <button type="button" aria-pressed={type === "TRANSPORT"} onClick={() => setType("TRANSPORT")}><Translate text="Trips" /></button>
+              <button type="button" aria-pressed={type === "TOUR"} onClick={() => setType("TOUR")}><Translate text="Tour packages" /></button>
+            </div>
+            <Link prefetch={false} href="/dashboard/trips" className="button button-secondary">
+              <Translate text="All trips" /> <ArrowRight size={16} />
+            </Link>
+          </div>
         }
       />
       {error ? (
@@ -76,10 +93,10 @@ export function UpcomingTrips({
         <div className="journey-empty">
           <CalendarDays size={28} />
           <strong>
-            <Translate text="No upcoming trips scheduled" />
+            <Translate text={type === "TOUR" ? "No upcoming tour packages" : "No upcoming trips scheduled"} />
           </strong>
           <span>
-            <Translate text="New scheduled departures will appear here." />
+            <Translate text={type === "TOUR" ? "New tour packages will appear here." : "New scheduled departures will appear here."} />
           </span>
         </div>
       ) : (
@@ -103,7 +120,7 @@ export function UpcomingTrips({
                   <BusFront size={54} strokeWidth={1.3} aria-hidden="true" />
                 )}
                 <span className="journey-tile-bus">
-                  {trip.bus?.busNumber ?? "Whole tour"}
+                  {trip.type === "TOUR" ? "Whole tour" : trip.bus?.busNumber ?? "Bus pending"}
                 </span>
               </div>
               <div className="journey-tile-body">
@@ -128,11 +145,11 @@ export function UpcomingTrips({
                   </span>
                   <span>
                     <Clock3 size={15} />
-                    {new Date(trip.departureTime).toLocaleTimeString(locale, {
+                    {trip.departureTime ? new Date(trip.departureTime).toLocaleTimeString(locale, {
                       hour: "numeric",
                       minute: "2-digit",
                       timeZone: "Asia/Kolkata",
-                    })}
+                    }) : "Tour package"}
                   </span>
                 </div>
                 <div className="journey-tile-foot">

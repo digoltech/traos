@@ -62,6 +62,7 @@ export function RecordPage({
   description,
   backHref,
   backLabel = "Back to list",
+  onBack,
   eyebrow = "Record details",
   actions,
   children,
@@ -71,6 +72,7 @@ export function RecordPage({
   description: string;
   backHref: string;
   backLabel?: string;
+  onBack?: () => void;
   eyebrow?: string;
   actions?: ReactNode;
   children: ReactNode;
@@ -108,10 +110,7 @@ export function RecordPage({
     >
       <PageHeader eyebrow={eyebrow} title={title} description={description} />
       <div className="record-toolbar">
-        <Link prefetch={false} href={backHref} className="record-back">
-          <ArrowLeft size={16} aria-hidden="true" />
-          {t(backLabel)}
-        </Link>
+        {onBack ? <button type="button" onClick={onBack} className="record-back"><ArrowLeft size={16} aria-hidden="true" />{t(backLabel)}</button> : <Link prefetch={false} href={backHref} className="record-back"><ArrowLeft size={16} aria-hidden="true" />{t(backLabel)}</Link>}
         <span className="record-mode">
           <span aria-hidden="true" />
           {t(

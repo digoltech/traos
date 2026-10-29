@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   ChevronLeft,
   ChevronRight,
+  Download,
   Search,
   SlidersHorizontal,
   X,
@@ -13,6 +14,9 @@ import { SkeletonTableRows } from "./Skeleton";
 import "../styles/data-table.css";
 import { SortHeader } from "./SortableTable";
 import { compareSortValues, tableText } from "./table-sort";
+import { BulkDeleteButton } from "./BulkDeleteButton";
+import { downloadTable, type ExportFormat } from "./table-export";
+import type { DeletionResource } from "../features/auth/services/api-client";
 
 export type TableColumn<T> = {
   id: string;
@@ -45,7 +49,7 @@ type DataTableProps<T> = {
   rowKey: (row: T) => string | number;
   rowClassName?: (row: T) => string | undefined;
   /** For complex existing rows; otherwise provide a render function on each column. */
-  renderRow?: (row: T) => ReactNode;
+  renderRow?: (row: T, selectionCell: ReactNode) => ReactNode;
   title: string;
   searchPlaceholder?: string;
   searchValue?: string;
@@ -63,9 +67,19 @@ type DataTableProps<T> = {
   hideSorting?: boolean;
   sort?: { id: string; direction: "asc" | "desc" };
   onSortChange?: (sort: { id: string; direction: "asc" | "desc" }) => void;
+  deletionResource?: DeletionResource;
+  onBulkDeleteComplete?: () => void;
+  selectionActions?: (rows: T[], clearSelection: () => void) => ReactNode;
+  /** Fetch every permitted row for server-backed tables; called with active filters or no filters. */
+  exportRows?: (scope: "all" | "filtered") => Promise<T[]>;
 };
 
 const emptyTableFilters: TableFilter<unknown>[] = [];
+
+function isActionColumn<T>(column: TableColumn<T>) {
+  return /^(actions?|open)$/i.test(column.id.trim()) ||
+    /^(actions?|open)$/i.test(column.header.trim());
+}
 
 export function DataTable<T>({
   data,
@@ -89,11 +103,21 @@ export function DataTable<T>({
   hideSorting = false,
   sort,
   onSortChange,
+  deletionResource,
+  onBulkDeleteComplete,
+  selectionActions,
+  exportRows,
 }: DataTableProps<T>) {
   const t = useTranslations();
   const [localSearch, setLocalSearch] = useState("");
   const [localFilters, setLocalFilters] = useState<Record<string, string>>({});
   const [pageSize, setPageSize] = useState(initialPageSize);
+  const [selection, setSelection] = useState<{ scope: string; page: number; ids: string[] }>({ scope: "", page: 1, ids: [] });
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportScope, setExportScope] = useState<"all" | "filtered" | "page" | "selected">("all");
+  const [exportFormat, setExportFormat] = useState<ExportFormat>("csv");
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportError, setExportError] = useState("");
   useEffect(() => {
     const saved = Number(localStorage.getItem("digol-table-size"));
     const timer = window.setTimeout(() => {
@@ -128,6 +152,12 @@ export function DataTable<T>({
     onSortChange?.({ id, direction });
   }
   const search = searchValue ?? localSearch;
+  // Keep action/navigation controls at the far edge of every shared table,
+  // even when a feature adds its columns in a different order.
+  const displayColumns = [
+    ...columns.filter((column) => !isActionColumn(column)),
+    ...columns.filter(isActionColumn),
+  ];
   const columnValue = (row: T, column: TableColumn<T>) => {
     const value =
       column.sortValue?.(row) ??
@@ -145,15 +175,14 @@ export function DataTable<T>({
     : columns.filter(
         (column) =>
           column.sortable !== false &&
-          column.id !== "actions" &&
-          !/^(actions|open)$/i.test(column.header),
+          !isActionColumn(column),
       );
   const autoFilters: TableFilter<T>[] = columns
     .filter((column) => {
       if (
         pagination ||
         manualFiltering ||
-        column.id === "actions" ||
+        isActionColumn(column) ||
         filters.some((filter) => filter.id === column.id)
       )
         return false;
@@ -241,6 +270,47 @@ export function DataTable<T>({
   const hasFilters = Boolean(
     search || activeFilters.some((filter) => filter.current),
   );
+  const selectedIds = selection.scope === scope && selection.page === page ? selection.ids : [];
+  const selectedRows = data.filter((row) => selectedIds.includes(String(rowKey(row))));
+  const visibleIds = visible.map((row) => String(rowKey(row)));
+  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
+  function toggleSelected(id: string, checked: boolean) {
+    setSelection((current) => {
+      const ids = current.scope === scope && current.page === page ? current.ids : [];
+      return { scope, page, ids: checked ? (ids.includes(id) ? ids : [...ids, id]) : ids.filter((item) => item !== id) };
+    });
+  }
+  function toggleVisible(checked: boolean) {
+    setSelection((current) => {
+      const ids = current.scope === scope && current.page === page ? current.ids : [];
+      return { scope, page, ids: checked ? [...new Set([...ids, ...visibleIds])] : ids.filter((id) => !visibleIds.includes(id)) };
+    });
+  }
+  function openExport(selected = false) {
+    setExportScope(selected ? "selected" : hasFilters ? "filtered" : pagination && !exportRows ? "page" : "all");
+    setExportError("");
+    setExportOpen(true);
+  }
+  async function submitExport() {
+    setExportBusy(true);
+    setExportError("");
+    try {
+      const rows = exportScope === "selected" ? selectedRows
+        : exportScope === "page" ? visible
+        : (pagination || manualFiltering) && exportRows ? await exportRows(exportScope)
+        : exportScope === "filtered" ? sorted : data;
+      const exportColumns = displayColumns.filter((column) => !isActionColumn(column));
+      await downloadTable(t(title), exportColumns.map((column) => ({
+        header: t(column.header),
+        values: rows.map((row) => String(columnValue(row, column) ?? "")),
+      })), exportFormat, exportScope);
+      setExportOpen(false);
+    } catch (cause) {
+      setExportError(cause instanceof Error ? cause.message : "Unable to download data.");
+    } finally {
+      setExportBusy(false);
+    }
+  }
   function changePage(next: number) {
     if (pagination) pagination.onPageChange(next);
     else setPosition({ scope, page: next });
@@ -292,6 +362,9 @@ export function DataTable<T>({
           {toolbarActions && (
             <div className="data-table-toolbar-actions">{toolbarActions}</div>
           )}
+          <button type="button" className="data-table-download" onClick={() => openExport()} disabled={loading}>
+            <Download size={16} /> {t("Download data")}
+          </button>
         </div>
         {(allFilters.length > 0 || sortableColumns.length > 0) && (
           <div className="data-table-filters">
@@ -371,6 +444,17 @@ export function DataTable<T>({
             ))}
           </div>
         )}
+        {selectedRows.length > 0 && (
+          <div className="data-table-selection-bar" role="region" aria-label="Selected row actions">
+            <div className="data-table-selection-actions">
+              <button type="button" className="data-table-selection-action" onClick={() => openExport(true)}><Download size={16} /> {t("Download selected")}</button>
+              {deletionResource && <BulkDeleteButton resource={deletionResource} ids={selectedRows.map((row) => String(rowKey(row)))} onComplete={() => { setSelection({ scope, page, ids: [] }); if (onBulkDeleteComplete) onBulkDeleteComplete(); else window.location.reload(); }} />}
+              {selectionActions?.(selectedRows, () => setSelection({ scope, page, ids: [] }))}
+              <button type="button" className="data-table-selection-clear" onClick={() => setSelection({ scope, page, ids: [] })}>Clear selection</button>
+            </div>
+            <strong>{selectedIds.length} selected</strong>
+          </div>
+        )}
         {hasFilters && (
           <div className="data-table-applied" aria-label={t("Applied filters")}>
             {search && (
@@ -423,7 +507,10 @@ export function DataTable<T>({
           <caption className="visually-hidden">{t(title)}</caption>
           <thead>
             <tr>
-              {columns.map((column) => (
+              <th scope="col" className="data-table-select-cell">
+                <input type="checkbox" aria-label="Select all rows on this page" checked={allVisibleSelected} onChange={(event) => toggleVisible(event.target.checked)} />
+              </th>
+              {displayColumns.map((column) => (
                 <th
                   scope="col"
                   key={column.id}
@@ -455,14 +542,15 @@ export function DataTable<T>({
           </thead>
           <tbody>
             {loading ? (
-              <SkeletonTableRows columns={columns.length} />
+              <SkeletonTableRows columns={displayColumns.length + 1} />
             ) : visible.length ? (
               visible.map((row) =>
                 renderRow ? (
-                  renderRow(row)
+                  renderRow(row, <td className="data-table-select-cell"><input type="checkbox" aria-label={`Select row ${rowKey(row)}`} checked={selectedIds.includes(String(rowKey(row)))} onChange={(event) => toggleSelected(String(rowKey(row)), event.target.checked)} /></td>)
                 ) : (
                   <tr key={rowKey(row)} className={rowClassName?.(row)}>
-                    {columns.map((column) => (
+                    <td className="data-table-select-cell"><input type="checkbox" aria-label={`Select row ${rowKey(row)}`} checked={selectedIds.includes(String(rowKey(row)))} onChange={(event) => toggleSelected(String(rowKey(row)), event.target.checked)} /></td>
+                    {displayColumns.map((column) => (
                       <td key={column.id}>{column.render?.(row)}</td>
                     ))}
                   </tr>
@@ -470,7 +558,7 @@ export function DataTable<T>({
               )
             ) : (
               <tr>
-                <td colSpan={columns.length}>
+                <td colSpan={displayColumns.length + 1}>
                   <div className="data-table-state" role="status">
                     {t(emptyMessage)}
                     {hasFilters && (
@@ -556,6 +644,33 @@ export function DataTable<T>({
           </span>
         </div>
       </div>
+      {exportOpen && (
+        <div className="data-table-export-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !exportBusy) setExportOpen(false); }}>
+          <section className="data-table-export-dialog" role="dialog" aria-modal="true" aria-label={`${t("Download data")} — ${t(title)}`}>
+            <div className="data-table-export-heading">
+              <div><h2>{t("Download data")}</h2><p>{t(title)} · {total.toLocaleString()} {t("records")}</p></div>
+              <button type="button" aria-label={t("Close")} disabled={exportBusy} onClick={() => setExportOpen(false)}><X size={19} /></button>
+            </div>
+            <fieldset className="data-table-export-options">
+              <legend>{t("File format")}</legend>
+              {(["csv", "xlsx", "pdf"] as const).map((format) => <label key={format} className={exportFormat === format ? "active" : ""}>
+                <input type="radio" name="table-export-format" value={format} checked={exportFormat === format} onChange={() => setExportFormat(format)} />
+                {format === "xlsx" ? "Excel (.xlsx)" : format.toUpperCase() + ` (.${format})`}
+              </label>)}
+            </fieldset>
+            <fieldset className="data-table-export-options scope-options">
+              <legend>{t("Rows to download")}</legend>
+              {hasFilters && <label className={exportScope === "filtered" ? "active" : ""}><input type="radio" name="table-export-scope" checked={exportScope === "filtered"} onChange={() => setExportScope("filtered")} disabled={Boolean(pagination && !exportRows)} />{t("Filtered results")} <small>{pagination?.total ?? filtered.length} {t("records")}</small></label>}
+              <label className={exportScope === "all" ? "active" : ""}><input type="radio" name="table-export-scope" checked={exportScope === "all"} onChange={() => setExportScope("all")} disabled={Boolean((pagination || manualFiltering) && !exportRows)} />{t("All data")}</label>
+              <label className={exportScope === "page" ? "active" : ""}><input type="radio" name="table-export-scope" checked={exportScope === "page"} onChange={() => setExportScope("page")} />{t("Current page")} <small>{visible.length} {t("records")}</small></label>
+              {selectedRows.length > 0 && <label className={exportScope === "selected" ? "active" : ""}><input type="radio" name="table-export-scope" checked={exportScope === "selected"} onChange={() => setExportScope("selected")} />{t("Selected rows")} <small>{selectedRows.length} {t("records")}</small></label>}
+            </fieldset>
+            {hasFilters && <p className="data-table-export-hint">{t("Current search and filters are applied to filtered results.")}</p>}
+            {exportError && <p className="data-table-export-error" role="alert">{exportError}</p>}
+            <div className="data-table-export-actions"><button type="button" disabled={exportBusy} onClick={() => setExportOpen(false)}>{t("Cancel")}</button><button type="button" disabled={exportBusy || !displayColumns.some((column) => !isActionColumn(column))} onClick={() => void submitExport()}><Download size={16} /> {exportBusy ? t("Preparing download…") : t("Download")}</button></div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

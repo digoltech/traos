@@ -11,7 +11,7 @@ export default async function EditBusPage({
   return (
     <BusFormWorkspace
       busId={id}
-      initialStep={query.step === "layout" ? 2 : 0}
+      initialStep={query.step === "layout" ? 2 : query.step === "seats" ? 1 : 0}
     />
   );
 }

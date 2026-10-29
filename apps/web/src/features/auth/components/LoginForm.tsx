@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { z } from "zod";
 import { LogIn } from "lucide-react";
 import { login } from "../services/api-client";
+import { markBillingLogin } from "../../billing/preview-policy";
 import { Button } from "../../../ui/Button";
 import { Card } from "../../../ui/Card";
 import { Input } from "../../../ui/Input";
@@ -42,6 +43,7 @@ export function LoginForm() {
     setLoading(true);
     try {
       const result = await login(email, password);
+      markBillingLogin(result.user.id);
       router.push(
         result.user.emailVerified === false
           ? "/auth/verify-email"

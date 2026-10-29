@@ -5,8 +5,8 @@ import { Translate } from "../../i18n/Translate";
 import "../../styles/transport.css";
 
 import { useConfirmation } from "../../ui/ConfirmationModal";
-import { useState } from "react";
-import { Armchair, Bed } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Accessibility, Armchair, Bed, Venus, X } from "lucide-react";
 import { Badge } from "../../ui/Badge";
 import { Card } from "../../ui/Card";
 import { SectionHeader } from "../../ui/SectionHeader";
@@ -50,13 +50,21 @@ export function SeatLayoutEditor({
   totalSeats,
   value,
   onChange,
+  showGeometryControls = true,
 }: {
   totalSeats: number;
   value: SeatLayoutData;
   onChange: (layout: SeatLayoutData) => void;
+  showGeometryControls?: boolean;
 }) {
   const confirm = useConfirmation();
   const [selectedSeat, setSelectedSeat] = useState("");
+  useEffect(() => {
+    if (!selectedSeat) return;
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") setSelectedSeat(""); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [selectedSeat]);
   const update = (changes: Partial<SeatLayoutData>) =>
     onChange({ ...value, ...changes });
   const seatCount = Math.max(1, totalSeats || value.rows * value.columns);
@@ -86,16 +94,14 @@ export function SeatLayoutEditor({
       confirmLabel: "Change layout",
     });
   }
-  async function selectSleeperLayout(columns = value.columns) {
+  async function selectSleeperLayout() {
     if (!(await confirmReset())) return;
     setSelectedSeat("");
     update({
-      columns,
-      rows: Math.ceil(seatCount / columns),
       disabledSeats: [],
       seatDetails: Object.fromEntries(
         Array.from({ length: seatCount }, (_, index) => [
-          seatName(index, columns),
+          seatName(index, value.columns),
           {
             ...defaultDetail,
             type: index % 2 === 0 ? "SLEEPER_LOWER" : "SLEEPER_UPPER",
@@ -117,6 +123,7 @@ export function SeatLayoutEditor({
             </span>
           }
         />
+        {showGeometryControls && <>
         <div className={cn("form-grid")}>
           <label>
             <Translate text={"Rows"} />
@@ -184,7 +191,7 @@ export function SeatLayoutEditor({
             <button
               type="button"
               className={cn(value.columns === 2 ? "active" : "")}
-              onClick={() => void selectSleeperLayout(2)}
+              onClick={() => void selectSleeperLayout()}
             >
               <Bed size={15} /> <Translate text={"Sleeper coach"} />
             </button>
@@ -197,6 +204,7 @@ export function SeatLayoutEditor({
             />
           </span>
         </div>
+        </>}
       </Card>
 
       <Card className="seat-layout-card">
@@ -251,7 +259,7 @@ export function SeatLayoutEditor({
                     <button
                       type="button"
                       className={cn(
-                        `seat-button seat-${type.toLowerCase().replaceAll("_", "-")} ${selected ? "is-selected" : ""}`,
+                        `seat-button seat-${type.toLowerCase().replaceAll("_", "-")} ${unavailable ? "seat-unavailable" : ""} ${detail.restriction === "FEMALE" ? "seat-female-only" : ""} ${detail.restriction === "SENIOR" ? "seat-senior-only" : ""} ${selected ? "is-selected" : ""}`,
                       )}
                       aria-pressed={selected}
                       aria-label={`${name}, ${typeNames[type]}`}
@@ -265,6 +273,8 @@ export function SeatLayoutEditor({
                         {type === "SLEEPER_LOWER" && (
                           <span className="seat-berth-badge berth-lower" title="Lower berth (B)">B</span>
                         )}
+                        {detail.restriction === "FEMALE" && <Venus size={13} className="seat-restriction-icon" aria-label="Female only" />}
+                        {detail.restriction === "SENIOR" && <Accessibility size={13} className="seat-restriction-icon" aria-label="Senior only" />}
                       </div>
                       <small>
                         <LocalizedValue
@@ -289,13 +299,14 @@ export function SeatLayoutEditor({
               })}
             </div>
           </div>
-          <aside className={cn("seat-inspector")}>
+          {selectedSeat && <div className="seat-editor-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedSeat(""); }}><section className={cn("seat-inspector", "seat-editor-modal")} role="dialog" aria-modal="true" aria-labelledby="seat-editor-title">
+            <button type="button" className="seat-editor-close" aria-label="Close seat editor" onClick={() => setSelectedSeat("")}><X size={18} /></button>
             {selectedSeat ? (
               <>
                 <SectionHeader
                   level={3}
                   eyebrow={<Translate text={"EDIT SEAT"} />}
-                  title={selectedSeat}
+                  title={<span id="seat-editor-title">{selectedSeat}</span>}
                 />
                 <label>
                   <Translate text={"Seat or berth type"} />
@@ -395,7 +406,7 @@ export function SeatLayoutEditor({
                 </span>
               </div>
             )}
-          </aside>
+          </section></div>}
         </div>
         <div className={cn("seat-legend")}>
           <span>

@@ -407,6 +407,28 @@ describe("booking service", () => {
     });
     expect(reverse).toHaveLength(0);
   });
+  test("state selections match route cities in that state", async () => {
+    const stateRoute = {
+      ...trip,
+      route: {
+        ...trip.route,
+        source: "Ahmedabad",
+        destination: "Mumbai",
+        stops: [
+          { ...stops[0], city: "Ahmedabad" },
+          { ...stops[1], city: "Mumbai" },
+        ],
+      },
+    };
+    prisma.trip.findMany.mockImplementationOnce(async () => [stateRoute]);
+    const results = await searchTrips(agent, {
+      source: "Gujarat",
+      destination: "MH",
+      date: "2099-06-01",
+      type: "TRANSPORT",
+    });
+    expect(results.map((row) => row.id)).toEqual([stateRoute.id]);
+  });
   test("only one concurrent agent can hold the same seat", async () => {
     const results = await Promise.allSettled([
       holdSeats(agent, { tripId: trip.id, seats: ["A1"] }),

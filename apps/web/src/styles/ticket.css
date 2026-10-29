@@ -6,6 +6,193 @@
 .ticket-document {
   box-shadow: 0 12px 34px #102a360a;
 }
+.tour-ticket {
+  --tour-ticket-accent: #c62828;
+  overflow: hidden;
+  width: 100%;
+  border: 1px solid #dce5e8;
+  border-radius: 20px;
+  background: #fff;
+  color: #102a36;
+  box-shadow: 0 18px 48px rgb(16 42 54 / 9%);
+  font-family: Inter, Arial, sans-serif;
+  line-height: 1.45;
+}
+.tour-ticket-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 92px;
+  padding: 20px 28px;
+  border-top: 5px solid var(--tour-ticket-accent);
+  background: linear-gradient(110deg, #102a36, #183f4a);
+  color: white;
+}
+.tour-ticket-logo {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  padding: 5px;
+  border-radius: 12px;
+  background: white;
+}
+.tour-ticket-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--tour-ticket-accent);
+  color: white;
+  font-size: 22px;
+  font-weight: 800;
+}
+.tour-ticket-brand-name {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.tour-ticket-brand-name strong {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.tour-ticket-brand-name span {
+  color: #bfd0d5;
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.tour-ticket-confirmed {
+  margin-left: auto;
+  padding: 7px 12px;
+  border: 1px solid rgb(125 232 183 / 34%);
+  border-radius: 999px;
+  background: rgb(27 145 93 / 20%);
+  color: #a8f0cc;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.tour-ticket-confirmed.is-cancelled {
+  border-color: rgb(255 168 168 / 45%);
+  background: rgb(198 40 40 / 20%);
+  color: #ffc1c1;
+}
+.tour-ticket-main { padding: 24px 28px 22px; }
+.tour-ticket-reference {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 0 0 20px;
+  border-bottom: 1px dashed #cbd7db;
+}
+.tour-ticket-reference > div { display: grid; gap: 4px; min-width: 0; }
+.tour-ticket-label {
+  display: block;
+  color: #687d85;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+.tour-ticket-reference > div > strong {
+  color: #102a36;
+  font-size: 20px;
+  letter-spacing: .04em;
+  overflow-wrap: anywhere;
+}
+.tour-ticket-code { text-align: right; }
+.tour-ticket-code > strong { font-size: 14px !important; }
+.tour-ticket-route {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(38px, .28fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 24px 0;
+}
+.tour-ticket-route-stop { display: flex; align-items: flex-start; gap: 11px; min-width: 0; }
+.tour-ticket-route-stop > div { display: grid; gap: 5px; min-width: 0; }
+.tour-ticket-route-stop strong { font-size: clamp(17px, 2vw, 23px); line-height: 1.2; overflow-wrap: anywhere; }
+.tour-ticket-route-destination { justify-content: flex-end; text-align: right; }
+.tour-ticket-route-dot {
+  flex: 0 0 12px;
+  width: 12px;
+  height: 12px;
+  margin-top: 5px;
+  border: 3px solid var(--tour-ticket-accent);
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--tour-ticket-accent) 12%, white);
+}
+.tour-ticket-route-line { height: 1px; background: linear-gradient(90deg, color-mix(in srgb, var(--tour-ticket-accent) 25%, white), var(--tour-ticket-accent), color-mix(in srgb, var(--tour-ticket-accent) 25%, white)); }
+.tour-ticket-dates {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid #e1e9eb;
+  border-radius: 13px;
+  background: #f7f9fa;
+}
+.tour-ticket-dates > div { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 14px; }
+.tour-ticket-dates > div + div { border-left: 1px solid #e1e9eb; }
+.tour-ticket-dates > div > div { display: grid; gap: 4px; min-width: 0; }
+.tour-ticket-dates strong { font-size: 13px; overflow-wrap: anywhere; }
+.tour-ticket-date-symbol {
+  display: grid;
+  flex: 0 0 34px;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tour-ticket-accent) 9%, white);
+  color: var(--tour-ticket-accent);
+  font-size: 17px;
+}
+.tour-ticket-section { margin-top: 24px; }
+.tour-ticket-section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 11px; }
+.tour-ticket-section-heading h3 { margin: 4px 0 0; color: #102a36; font-size: 17px; }
+.tour-ticket-section-count { padding: 5px 9px; border-radius: 999px; background: #eef3f4; color: #526b73; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.tour-ticket-stops { display: grid; gap: 8px; }
+.tour-ticket-stop {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 13px;
+  padding: 13px 14px;
+  border: 1px solid #e3eaec;
+  border-radius: 11px;
+  background: #fff;
+  break-inside: avoid;
+}
+.tour-ticket-stop-day { padding: 5px 7px; border-radius: 7px; background: color-mix(in srgb, var(--tour-ticket-accent) 9%, white); color: var(--tour-ticket-accent); font-size: 10px; font-weight: 800; text-align: center; }
+.tour-ticket-stop-content { display: grid; gap: 4px; min-width: 0; }
+.tour-ticket-stop-content > strong { font-size: 13px; }
+.tour-ticket-muted,.tour-ticket-stop-meta { color: #647780; font-size: 11px; overflow-wrap: anywhere; }
+.tour-ticket-stop-kind { color: #647780; font-size: 10px; text-transform: capitalize; }
+.tour-ticket-stop-notes { margin: 3px 0 0; color: #526b73; font-size: 11px; line-height: 1.5; }
+.tour-ticket-empty-plan { display: grid; gap: 5px; padding: 16px; border: 1px dashed #cbd7db; border-radius: 11px; background: #f8fafb; }
+.tour-ticket-empty-plan span { color: #647780; font-size: 12px; }
+.tour-ticket-travelers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tour-ticket-traveler { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 11px; border: 1px solid #e3eaec; border-radius: 10px; }
+.tour-ticket-traveler-index { display: grid; flex: 0 0 32px; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: #eef3f4; color: #526b73; font-size: 10px; font-weight: 800; }
+.tour-ticket-traveler > div { display: grid; gap: 3px; min-width: 0; }
+.tour-ticket-traveler strong { font-size: 12px; overflow-wrap: anywhere; }
+.tour-ticket-traveler small { color: #647780; font-size: 10px; overflow-wrap: anywhere; }
+.tour-ticket-seat { margin-left: auto; padding: 5px 7px; border-radius: 7px; background: #f7f9fa; color: #526b73; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.tour-ticket-total { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-top: 22px; padding: 16px 18px; border: 1px solid color-mix(in srgb, var(--tour-ticket-accent) 20%, white); border-radius: 13px; background: color-mix(in srgb, var(--tour-ticket-accent) 5%, white); }
+.tour-ticket-total > div:first-child { display: grid; gap: 4px; }
+.tour-ticket-total > div:first-child > strong { color: var(--tour-ticket-accent); font-size: 23px; }
+.tour-ticket-total-breakdown { color: #647780; font-size: 10px; text-align: right; line-height: 1.6; }
+.tour-ticket-notice { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: #eff8f3; color: #286546; }
+.tour-ticket-notice.is-cancelled { background: #fff2f1; color: #a52a2a; }
+.tour-ticket-notice-mark { display: grid; flex: 0 0 22px; place-items: center; width: 22px; height: 22px; border: 1px solid currentColor; border-radius: 50%; font-size: 12px; font-weight: 800; }
+.tour-ticket-notice p { margin: 0; font-size: 11px; line-height: 1.5; }
+.tour-ticket-footer { display: grid; gap: 3px; padding: 14px 28px; border-top: 1px solid #e3eaec; background: #f8fafb; }
+.tour-ticket-footer > span,.tour-ticket-footer small { color: #647780; font-size: 10px; }
+.tour-ticket-footer strong { font-size: 12px; overflow-wrap: anywhere; }
 .ticket-success {
   display: flex;
   align-items: center;
@@ -376,4 +563,28 @@
   .ticket-lookup-filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+@media (max-width: 640px) {
+  .tour-ticket { border-radius: 14px; }
+  .tour-ticket-brand { gap: 10px; min-height: 76px; padding: 14px 16px; }
+  .tour-ticket-logo,.tour-ticket-brand-mark { width: 40px; height: 40px; }
+  .tour-ticket-brand-name strong { font-size: 15px; }
+  .tour-ticket-brand-name span { font-size: 8px; }
+  .tour-ticket-confirmed { padding: 6px 8px; font-size: 8px; }
+  .tour-ticket-main { padding: 18px 16px; }
+  .tour-ticket-reference > div > strong { font-size: 16px; }
+  .tour-ticket-route { grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr); gap: 8px; padding: 19px 0; }
+  .tour-ticket-route-stop { gap: 8px; }
+  .tour-ticket-route-stop strong { font-size: 16px; }
+  .tour-ticket-route-dot { flex-basis: 10px; width: 10px; height: 10px; }
+  .tour-ticket-dates { grid-template-columns: 1fr; }
+  .tour-ticket-dates > div { padding: 10px 12px; }
+  .tour-ticket-dates > div + div { border-top: 1px solid #e1e9eb; border-left: 0; }
+  .tour-ticket-date-symbol { flex-basis: 30px; width: 30px; height: 30px; }
+  .tour-ticket-stop { grid-template-columns: 52px minmax(0, 1fr); gap: 9px; padding: 10px; }
+  .tour-ticket-stop-kind { grid-column: 2; }
+  .tour-ticket-travelers { grid-template-columns: 1fr; }
+  .tour-ticket-total { align-items: flex-start; flex-direction: column; gap: 8px; padding: 13px; }
+  .tour-ticket-total-breakdown { text-align: left; }
+  .tour-ticket-footer { padding: 13px 16px; }
 }

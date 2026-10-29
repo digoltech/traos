@@ -60,6 +60,8 @@ function authorize(context: AuthContext, resource: DeletionResource) {
       "FORBIDDEN",
       "Only agency owners can delete shared routes and stops",
     );
+  if (resource === "operators" && !isAgencyOwner(context.role))
+    fail(403, "FORBIDDEN", "Only agency owners can remove shared operators");
 }
 export async function buildDeletionPlan(
   context: AuthContext,
@@ -72,12 +74,14 @@ export async function buildDeletionPlan(
     context.role === "SUPER_ADMIN"
       ? {}
       : { agencyId: context.agencyId ?? "__missing__" };
-  const branch = isBranchScoped(context)
+  const branch = resource !== "operators" && isBranchScoped(context)
     ? { branchId: context.branchId ?? "__missing__" }
     : {};
   if (resource === "operators") {
+    const operator = await db.operator.findFirst({ where: { id, ...tenant } });
+    if (!operator) fail(404, "NOT_FOUND", "Operator not found in your workspace");
     const buses = await db.bus.findMany({
-      where: { ...tenant, ...branch, operatorName: id },
+      where: { ...tenant, ...branch, operatorId: id },
       select: {
         id: true,
         agencyId: true,
@@ -87,16 +91,14 @@ export async function buildDeletionPlan(
       },
       orderBy: { id: "asc" },
     });
-    if (!buses.length)
-      fail(404, "NOT_FOUND", "Operator not found in your workspace");
     const preview: DeletionPreview = {
       resource,
       id,
-      name: id,
+      name: operator.name,
       kind: "operator",
       mode: "delete",
       message:
-        "Remove this operator name from the linked buses. The buses, trips, bookings, and historical financial records will be retained.",
+        "Remove this operator and its assignments. Linked buses and their trip, booking, and financial history will be retained.",
       associations: [
         {
           label: "Linked buses",
@@ -108,11 +110,11 @@ export async function buildDeletionPlan(
       version: "",
     };
     preview.version = createHash("sha256")
-      .update(JSON.stringify({ actor: context.userId, resource, id, buses }))
+      .update(JSON.stringify({ actor: context.userId, resource, id, operator, buses }))
       .digest("hex");
     return {
       preview,
-      root: null,
+      root: operator,
       trips: [],
       stops: [],
       operatorBuses: buses,
@@ -359,8 +361,9 @@ export async function deleteTransportRecord(
         if (resource === "operators") {
           await db.bus.updateMany({
             where: { id: { in: plan.operatorBuses.map((bus) => bus.id) } },
-            data: { operatorName: null },
+            data: { operatorId: null, operatorName: null },
           });
+          await db.operator.delete({ where: { id } });
         } else if (plan.preview.mode === "archive") {
           if (resource === "buses")
             await db.bus.update({
@@ -399,7 +402,7 @@ export async function deleteTransportRecord(
         }
         const agencyIds =
           resource === "operators"
-            ? [...new Set(plan.operatorBuses.map((bus) => bus.agencyId))]
+            ? [(plan.root as { agencyId: string }).agencyId]
             : [
                 "agencyId" in plan.root!
                   ? plan.root.agencyId

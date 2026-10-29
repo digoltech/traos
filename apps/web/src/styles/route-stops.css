@@ -1,0 +1,35 @@
+.route-stops-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+.route-stops-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+.route-stops-table th, .route-stops-table td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.route-stops-table th { background: var(--surface-subtle, #f6f8f8); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+.route-stops-table tbody tr:last-child td { border-bottom: 0; }
+.route-stops-table tbody tr[draggable=true] { cursor: grab; }
+.route-stops-table tbody tr.is-dragging { opacity: .45; }
+.data-table tr.route-stop-dragging { opacity: .45; }
+.data-table tr[draggable=true] { cursor: grab; }
+.route-stops-table td a { color: var(--ink); font-weight: 700; }
+.route-stop-order, .route-stop-row-actions { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.route-stop-order svg { color: var(--muted); }
+.route-stop-row-actions button { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface, #fff); color: var(--ink); }
+.route-stop-row-actions button:disabled { opacity: .4; cursor: not-allowed; }
+.route-stop-row-actions .route-stop-remove { color: var(--brand); }
+.route-stop-row-actions button:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); }
+.route-stop-row-actions button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.route-stop-backdrop { position: fixed; inset: 0; z-index: 1300; display: grid; place-items: center; padding: 16px; background: rgb(15 23 42 / 50%); }
+.route-stop-dialog { width: min(490px, 100%); max-height: calc(100dvh - 32px); overflow: auto; padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface, #fff); box-shadow: 0 20px 70px rgb(15 23 42 / 25%); }
+.route-stop-dialog header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
+.route-stop-dialog h2 { margin: 0 0 4px; font-size: 21px; }
+.route-stop-dialog p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.route-stop-dialog header button { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border: 0; border-radius: 7px; background: transparent; color: var(--ink); }
+.route-stop-dialog form { display: grid; gap: 16px; }
+.route-stop-dialog label { display: grid; gap: 6px; font-size: 13px; font-weight: 700; }
+.route-stop-dialog label b { color: var(--brand); }
+.route-stop-dialog input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface, #fff); color: var(--ink); font: inherit; font-weight: 400; }
+.route-stop-dialog small { color: var(--muted); font-size: 11px; font-weight: 400; }
+.route-stop-dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.route-stop-dialog :is(button, input):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.route-create-wide { grid-column: 1 / -1; }
+.route-create-stops-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.route-create-stops-heading p { margin: 0; color: var(--muted); font-size: 13px; }
+.route-stops-empty { padding: 26px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); text-align: center; font-size: 13px; }
+@media (max-width: 640px) { .route-create-wide { grid-column: auto; } .route-stops-table { min-width: 650px; } }
