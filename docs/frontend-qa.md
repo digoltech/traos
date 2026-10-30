@@ -42,11 +42,12 @@ These are local lab measurements, not a site-wide field score. LCP remains above
 
 ## Repeatable layout check
 
-Use PowerShell 7.3 or later with `agent-browser`, the web server on port 3000, and API on port 4000. Authenticate the browser session before protected checks.
+Use PowerShell 7.3 or later with `agent-browser`, the web server on port 3000, and API on port 4000. Authenticate the named browser session before protected checks. The audit script checks 320, 375, 390, 768, 1024, and 1440 pixels by default, discovers static dashboard routes from the App Router tree, and follows available in-app dashboard links to populated record pages.
 
 ```powershell
 ./scripts/check-responsive.ps1 -PublicOnly -Session public-qa -Output public-layout.json
 ./scripts/check-responsive.ps1 -Session owner-qa -Paths /dashboard/home,/dashboard/finance -Output dashboard-layout.json
+./scripts/check-responsive.ps1 -Session platform-qa -Paths /super-admin/dashboard,/super-admin/dashboard/reports -Output platform-layout.json
 ```
 
-The default protected scan also discovers available record links. Run authenticated scans in paced batches: aggressive parallel reloads can exceed the API rate limit. The script rejects authentication redirects so a login screen cannot count as a passing protected route. Overflow inside intentionally scrollable tables, tabs and seat maps is allowed; document overflow is not.
+The default protected scan also discovers available record links. Use separate authenticated sessions for workspace and super-admin scans. Run authenticated scans in paced batches: aggressive parallel reloads can exceed the API rate limit. The script rejects authentication redirects so a login screen cannot count as a passing protected route. Overflow inside intentionally scrollable tables, tabs and seat maps is allowed; document overflow is not.

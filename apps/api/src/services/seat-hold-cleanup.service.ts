@@ -2,6 +2,7 @@ import { prisma } from "../config/prisma.js";
 
 const CLEANUP_INTERVAL_MS = 60_000;
 let cleanupTimer: ReturnType<typeof setInterval> | undefined;
+let cleanupRunning = false;
 
 export async function releaseExpiredSeatHolds(now = new Date()) {
   return prisma.tripSeat.updateMany({
@@ -18,9 +19,15 @@ export async function releaseExpiredSeatHolds(now = new Date()) {
 export function startSeatHoldCleanup() {
   if (cleanupTimer) return cleanupTimer;
   const clean = () => {
-    void releaseExpiredSeatHolds().catch((error) => {
-      console.error("Unable to release expired seat holds", error);
-    });
+    if (cleanupRunning) return;
+    cleanupRunning = true;
+    void releaseExpiredSeatHolds()
+      .catch((error) =>
+        console.error("Unable to release expired seat holds", error),
+      )
+      .finally(() => {
+        cleanupRunning = false;
+      });
   };
   clean();
   cleanupTimer = setInterval(clean, CLEANUP_INTERVAL_MS);

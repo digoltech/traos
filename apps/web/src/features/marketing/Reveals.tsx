@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { playIntro, playParallax, revealOnScroll } from "./motion";
 import "../../styles/public-motion.css";
 
 /**
@@ -12,15 +11,24 @@ import "../../styles/public-motion.css";
 export function Reveals() {
   const pathname = usePathname();
   useEffect(() => {
-    const cleanReveal = revealOnScroll(document.body);
-    const cleanIntro = playIntro(
-      document.querySelector<HTMLElement>("[data-intro-root]"),
-    );
-    const cleanParallax = playParallax(document.body);
+    let active = true;
+    let cleanup = () => {};
+    void import("./motion")
+      .then(({ playIntro, playParallax, revealOnScroll }) => {
+        if (!active) return;
+        const cleanReveal = revealOnScroll(document.body);
+        const cleanIntro = playIntro(document.querySelector<HTMLElement>("[data-intro-root]"));
+        const cleanParallax = playParallax(document.body);
+        cleanup = () => {
+          cleanReveal();
+          cleanIntro();
+          cleanParallax();
+        };
+      })
+      .catch(() => undefined);
     return () => {
-      cleanReveal();
-      cleanIntro();
-      cleanParallax();
+      active = false;
+      cleanup();
     };
   }, [pathname]);
   return null;

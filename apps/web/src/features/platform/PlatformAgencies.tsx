@@ -196,7 +196,7 @@ export function PlatformAgencies() {
             Loading agencies…
           </div>
         ) : agencies.length ? (
-          <div className="platform-table-wrap">
+          <div className="platform-table-wrap" role="region" aria-label="Agencies table" tabIndex={0}>
             <SortableTable className="platform-table">
               <thead>
                 <tr>

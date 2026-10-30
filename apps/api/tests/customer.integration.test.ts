@@ -44,7 +44,7 @@ const db: any = {
   $transaction: async (callback: any) => callback(db),
 };
 mock.module("../src/config/prisma.js", () => ({ prisma: db }));
-const { createCustomer, customerInput } =
+const { createCustomer, customerInput, listCustomers } =
   await import("../src/services/customer.service.js");
 const context: any = {
   userId: "owner",
@@ -129,5 +129,43 @@ describe("customer creation", () => {
     ).rejects.toThrow("agency");
     expect(profiles).toHaveLength(0);
     expect(events).toHaveLength(0);
+  });
+});
+
+describe("customer list pagination", () => {
+  test("uses one aggregate query for a populated page and keeps total metadata", async () => {
+    const statements: string[] = [];
+    const queryDb = {
+      $queryRaw: async (query: Prisma.Sql) => {
+        statements.push(query.sql);
+        return [{ id: "customer-1", firstName: "Aarav", __total: 42n }];
+      },
+    };
+    const result = await listCustomers(
+      context,
+      { page: 1, limit: 20 },
+      queryDb as any,
+    );
+    expect(statements).toHaveLength(1);
+    expect(result.data[0]).toEqual({ id: "customer-1", firstName: "Aarav" });
+    expect(result.meta.total).toBe(42);
+  });
+
+  test("counts separately when the requested page is empty", async () => {
+    const statements: string[] = [];
+    const queryDb = {
+      $queryRaw: async (query: Prisma.Sql) => {
+        statements.push(query.sql);
+        return statements.length === 1 ? [] : [{ total: 42n }];
+      },
+    };
+    const result = await listCustomers(
+      context,
+      { page: 9, limit: 20 },
+      queryDb as any,
+    );
+    expect(statements).toHaveLength(2);
+    expect(result.data).toEqual([]);
+    expect(result.meta.total).toBe(42);
   });
 });

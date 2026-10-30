@@ -130,12 +130,17 @@ export async function platformReportCsv(request: Request, response: Response) {
     );
     response.write(`\uFEFF${headers.map(csvCell).join(",")}\r\n`);
     let page = 1;
+    let total: number | undefined;
     while (true) {
-      const report = await getPlatformReportRows({
-        ...filters,
-        page,
-        limit: 100,
-      });
+      const report = await getPlatformReportRows(
+        {
+          ...filters,
+          page,
+          limit: 100,
+        },
+        { validatedScope: true, knownTotal: total },
+      );
+      total = report.meta.total;
       for (const row of report.rows) {
         for (const money of row.currencies.length ? row.currencies : [null]) {
           const values = [

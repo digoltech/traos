@@ -76,7 +76,14 @@ export async function createCustomer(context: AuthContext, body: unknown) {
       });
       return customer;
     });
-    await notifyAgencyActivity({ agencyId: context.agencyId!, branchId, entityType: "customer", entityId: customer.id, label: `${customer.firstName} ${customer.lastName}`.trim(), path: `/dashboard/customers/${customer.id}` });
+    await notifyAgencyActivity({
+      agencyId: context.agencyId!,
+      branchId,
+      entityType: "customer",
+      entityId: customer.id,
+      label: `${customer.firstName} ${customer.lastName}`.trim(),
+      path: `/dashboard/customers/${customer.id}`,
+    });
     return customer;
   } catch (error) {
     if (
@@ -183,15 +190,23 @@ export async function listCustomers(
   const order = sorting[query.sortBy ?? "name"] ?? sorting.name;
   const direction =
     query.sortDirection === "desc" ? Prisma.sql`DESC` : Prisma.sql`ASC`;
-  const [data, totals] = await Promise.all([
-    db.$queryRaw<CustomerRow[]>(
-      Prisma.sql`${cte} SELECT c.* FROM combined c WHERE ${where} ORDER BY ${order} ${direction} NULLS LAST, c.id ASC LIMIT ${limit} OFFSET ${(page - 1) * limit}`,
-    ),
-    db.$queryRaw<{ total: bigint }[]>(
-      Prisma.sql`${cte} SELECT COUNT(*) AS total FROM combined c WHERE ${where}`,
-    ),
-  ]);
-  const total = Number(totals[0]?.total ?? 0);
+  const rows = await db.$queryRaw<(CustomerRow & { __total: bigint })[]>(
+    Prisma.sql`${cte} SELECT c.*, COUNT(*) OVER() AS "__total" FROM combined c WHERE ${where} ORDER BY ${order} ${direction} NULLS LAST, c.id ASC LIMIT ${limit} OFFSET ${(page - 1) * limit}`,
+  );
+  // An out-of-range page has no row to carry the window count.
+  const total = rows.length
+    ? Number(rows[0].__total)
+    : Number(
+        (
+          await db.$queryRaw<{ total: bigint }[]>(
+            Prisma.sql`${cte} SELECT COUNT(*) AS total FROM combined c WHERE ${where}`,
+          )
+        )[0]?.total ?? 0,
+      );
+  const data = rows.map(({ __total, ...customer }) => {
+    void __total;
+    return customer;
+  });
   return {
     data,
     meta: {

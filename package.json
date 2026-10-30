@@ -38,7 +38,9 @@
     "styles:check": "node scripts/check-css-classes.cjs",
     "i18n:check": "node scripts/check-i18n.cjs",
     "test": "bun --cwd apps/api test",
-    "test:admin-security": "bun test apps/api/tests/admin-auth.integration.test.ts"
+    "test:admin-security": "bun test apps/api/tests/admin-auth.integration.test.ts",
+    "perf:api": "bun scripts/benchmark-api.ts",
+    "perf:db": "bun scripts/perf-db-diagnostics.ts"
   },
   "devDependencies": {
     "concurrently": "^9.2.5",

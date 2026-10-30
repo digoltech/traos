@@ -545,6 +545,8 @@ function moneySearch(value: number | string) {
 export function Shell({ children }: { children: ReactNode }) {
   const t = useTranslations();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const mobileMenuRef = useRef<HTMLButtonElement>(null);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
@@ -556,6 +558,60 @@ export function Shell({ children }: { children: ReactNode }) {
   );
   const pathname = usePathname();
   const { user, logout } = useAuth();
+  useEffect(() => {
+    if (!mobileOpen) return;
+
+    const mobileViewport = window.matchMedia("(max-width: 900px)");
+    if (!mobileViewport.matches) return;
+
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const getFocusableNodes = () =>
+      Array.from(
+        sidebarRef.current?.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])',
+        ) ?? [],
+      ).filter((node) => node.getClientRects().length > 0);
+
+    getFocusableNodes()[0]?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+
+      if (event.key === "Escape") {
+        setMobileOpen(false);
+        mobileMenuRef.current?.focus();
+        return;
+      }
+
+      if (event.key !== "Tab") return;
+
+      const nodes = getFocusableNodes();
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    };
+    const handleViewportChange = (event: MediaQueryListEvent) => {
+      if (!event.matches) setMobileOpen(false);
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    mobileViewport.addEventListener("change", handleViewportChange);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+      mobileViewport.removeEventListener("change", handleViewportChange);
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, [mobileOpen]);
   function openLogout() {
     setMobileOpen(false);
     setLogoutError("");
@@ -641,12 +697,20 @@ export function Shell({ children }: { children: ReactNode }) {
           `app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`,
         )}
       >
-        <aside className={cn(`sidebar ${mobileOpen ? "sidebar-open" : ""}`)}>
+        <aside
+          ref={sidebarRef}
+          id="workspace-navigation"
+          aria-label={mobileOpen ? t("Navigation menu") : undefined}
+          role={mobileOpen ? "dialog" : undefined}
+          aria-modal={mobileOpen ? true : undefined}
+          className={cn(`sidebar ${mobileOpen ? "sidebar-open" : ""}`)}
+        >
           <div className={cn("brand")}>
             <Brand className="sidebar-digol-brand" />
             <button
               className={cn("icon-button mobile-close")}
               aria-label="Close navigation"
+              aria-controls="workspace-navigation"
               onClick={() => setMobileOpen(false)}
             >
               <X size={20} />
@@ -803,6 +867,9 @@ export function Shell({ children }: { children: ReactNode }) {
             <button
               className={cn("icon-button mobile-menu")}
               aria-label="Open navigation"
+              aria-expanded={mobileOpen}
+              aria-controls="workspace-navigation"
+              ref={mobileMenuRef}
               onClick={() => setMobileOpen(true)}
             >
               <Menu size={21} />

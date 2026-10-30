@@ -17,6 +17,7 @@ import type { NotificationEvent } from "./notification-events.js";
 
 let running = false;
 let nextAdminCleanup = 0;
+let nextReconcileSweep = 0;
 let timer: ReturnType<typeof setInterval> | undefined;
 export async function runBillingJobs() {
   if (running) return;
@@ -140,7 +141,10 @@ export async function runBillingJobs() {
         clearInterval(heartbeat);
       }
     }
-    if (razorpayConfigured()) {
+    if (razorpayConfigured() && Date.now() >= nextReconcileSweep) {
+      // Pending checkouts need minute-level reconciliation. Scanning every
+      // five-second worker tick only adds repeated reads and job upserts.
+      nextReconcileSweep = Date.now() + 60_000;
       // Stable hourly keys make restart/multi-process scheduling safe.
       const hour = Math.floor(Date.now() / 3600000);
       const subscriptions = await prisma.subscription.findMany({

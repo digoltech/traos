@@ -89,6 +89,8 @@ export function PlatformShell({ children }: { children: ReactNode }) {
         ref={sidebar}
         id="admin-navigation"
         aria-label="Super-admin navigation"
+        role={open ? "dialog" : undefined}
+        aria-modal={open ? true : undefined}
         className={"platform-sidebar" + (open ? " platform-sidebar-open" : "")}
       >
         <div className="platform-brand-row">

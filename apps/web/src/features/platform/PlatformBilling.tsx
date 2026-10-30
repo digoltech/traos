@@ -322,7 +322,7 @@ export function PlatformBilling({
               </div>
             </div>
             {invoices.length ? (
-              <div className="platform-table-wrap">
+              <div className="platform-table-wrap" role="region" aria-label="Invoices table" tabIndex={0}>
                 <SortableTable className="platform-table">
                   <thead>
                     <tr>

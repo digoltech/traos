@@ -273,7 +273,7 @@ export function PlatformAgencyDetail({ agencyId }: { agencyId: string }) {
           <span className="platform-readonly-chip">Read only</span>
         </div>
         {members.length ? (
-          <div className="platform-table-wrap">
+          <div className="platform-table-wrap" role="region" aria-label="Agency team table" tabIndex={0}>
             <SortableTable className="platform-table">
               <thead>
                 <tr>

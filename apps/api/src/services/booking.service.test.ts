@@ -362,12 +362,19 @@ describe("booking service", () => {
       date: "2099-06-01",
     });
     expect(result.map((row) => row.availableSeats)).toEqual([0, 4]);
+    expect(prisma.trip.findMany.mock.calls).toHaveLength(2);
     expect(prisma.tripSeat.groupBy.mock.calls).toHaveLength(2);
     const query = prisma.trip.findMany.mock.calls[0][0] as {
       where: { agencyId: string; branchId: string };
     };
     expect(query.where.agencyId).toBe(agent.agencyId);
     expect(query.where.branchId).toBe(agent.branchId);
+    const hydration = prisma.trip.findMany.mock.calls[1][0] as {
+      where: { id: { in: string[] }; agencyId: string; branchId: string };
+    };
+    expect(hydration.where.id.in).toEqual(["trip-1", "trip-2"]);
+    expect(hydration.where.agencyId).toBe(agent.agencyId);
+    expect(hydration.where.branchId).toBe(agent.branchId);
   });
   test("trip search includes ordered intermediate cities and rejects reverse travel", async () => {
     const via = {
@@ -392,6 +399,7 @@ describe("booking service", () => {
         ],
       },
     };
+    prisma.trip.findMany.mockImplementationOnce(async () => [via]);
     prisma.trip.findMany.mockImplementationOnce(async () => [via]);
     const forward = await searchTrips(agent, {
       source: "Delhi",
@@ -420,6 +428,7 @@ describe("booking service", () => {
         ],
       },
     };
+    prisma.trip.findMany.mockImplementationOnce(async () => [stateRoute]);
     prisma.trip.findMany.mockImplementationOnce(async () => [stateRoute]);
     const results = await searchTrips(agent, {
       source: "Gujarat",
@@ -618,7 +627,12 @@ describe("booking service", () => {
   });
   test("booking history is paginated", async () => {
     state.bookings = [
-      { id: "booking-1", agencyId: agent.agencyId, branchId: agent.branchId },
+      {
+        id: "booking-1",
+        agencyId: agent.agencyId,
+        branchId: agent.branchId,
+        passengers: [],
+      },
     ];
     const result = await listBookings(agent, { page: 1, limit: 10 });
     expect(result.meta).toMatchObject({

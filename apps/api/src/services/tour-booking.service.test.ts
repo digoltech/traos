@@ -226,7 +226,7 @@ describe("whole-tour booking", () => {
       },
     });
     const html = renderTicketMarkup(document);
-    expect(html).toContain("Tour confirmation");
+    expect(html).toContain("Tour package confirmation");
     expect(html).toContain("Jaipur");
     expect(html).toContain("Riya Shah");
     expect(html).not.toContain("SEAT");

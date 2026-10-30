@@ -663,6 +663,17 @@
   outline-offset: 2px;
 }
 
+@media (max-width: 700px) {
+  .platform-shell .platform-table-wrap {
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .platform-shell .platform-table-wrap:focus-visible {
+    outline: 2px solid #c62828;
+    outline-offset: 3px;
+  }
+}
+
 @media (max-width: 1024px) {
   .platform-sidebar {
     transform: translateX(-100%);
@@ -760,6 +771,7 @@
 }
 .platform-report-tabs button {
   flex: 0 0 auto;
+  min-height: 44px;
   border: 1px solid #dce5e8;
   border-radius: 9px;
   padding: 10px 14px;
@@ -790,7 +802,7 @@
 .platform-report-filters :is(input, select) {
   width: 100%;
   min-width: 0;
-  min-height: 42px;
+  min-height: 44px;
   border: 1px solid #cbd8dc;
   border-radius: 9px;
   padding: 8px 10px;
@@ -853,6 +865,7 @@
   font-size: 12px;
 }
 .platform-report-pagination button {
+  min-height: 44px;
   border: 1px solid #cbd8dc;
   border-radius: 8px;
   padding: 8px 12px;
@@ -932,6 +945,13 @@
 }
 .platform-table-wrap {
   max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.platform-table-wrap:focus-visible {
+  outline: 2px solid #c62828;
+  outline-offset: 3px;
 }
 .platform-sidebar,
 .platform-main {

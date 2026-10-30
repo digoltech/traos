@@ -41,14 +41,64 @@ These small-data lab samples demonstrate removed work, not production capacity o
 
 ## Repeatable checks
 
-With the local API running and an authenticated `agent-browser` test session:
+The earlier benchmark and verification scripts have been replaced by the
+read-only commands below. Run the API with `PERF_DIAGNOSTICS=1` to add per-request
+database query count, summed query time, and process RSS to its existing
+route-pattern logs. SQL and parameters remain excluded from those logs.
 
 ```powershell
-./scripts/benchmark-api.ps1 -Session team-qa -Output api-benchmark.json
-bun scripts/verify-performance.ts
-bun scripts/verify-team-access.ts
+$env:PERF_BASE_URL = "http://127.0.0.1:4000"
+$env:PERF_COOKIE = "<test-session-cookie>"
+$env:PERF_OUTPUT = "api-benchmark.json"
+bun run perf:api
 ```
 
-`verify-performance.ts` reads the seeded owner account by default; set `PERF_EMAIL` for another test owner. Benchmark output contains timing/size metrics, not credentials. Pace repeated browser/API sweeps to respect the existing rate limit.
+The API benchmark runs 30 requests per selected endpoint at concurrency 1, 10,
+and 30, recording p50/p95, response bytes, and errors. Its three default GET
+paths stay below the 300-request API rate-limit window. Set `PERF_PATHS` to a
+comma-separated list of at most three authenticated GET paths. For a remote
+staging API, set `PERF_STAGING_HOST` to its exact hostname; HTTPS is required.
+Restart a local API or wait for the rate-limit window before a second run.
+
+For a read-only database snapshot on staging, set `PERF_DATABASE_URL` and
+`PERF_STAGING_DB_HOST` to an explicitly designated staging database and run
+`bun run perf:db`. The output contains connection states, estimated table rows,
+table and index sizes and scans, and top `pg_stat_statements` query IDs when the
+extension is available. It excludes SQL text and row data. Use representative
+staging data, capture snapshots before and after, and run
+`EXPLAIN (ANALYZE, BUFFERS)` on the top fingerprints in a read-only SQL session
+before choosing indexes.
+
+## Follow-up review, 29 October 2026
+
+The current code pass reduces avoidable work in location-filtered trip search,
+customer pagination, booking-to-customer matching, seat availability mapping,
+platform report overview queries, billing reconciliation polling, and seat-hold
+cleanup. Finance reports reuse the existing branch summary for the unfiltered
+booking count, avoiding one database count on the default view. Trip search now loads a narrow route/itinerary projection before
+hydrating matches, while retaining the existing city/state matching behavior
+and response shape. The platform report overview combines summary and trend
+aggregation into one SQL statement, reducing its request from four database
+statements to three. Populated customer pages use one aggregate statement;
+out-of-range pages use a second count statement.
+
+Runtime before/after timings and query plans were waived for this pass at the
+user's request. The
+configured application database is hosted Supabase, while this checkout has no
+running local PostgreSQL service or designated staging URL. The benchmark and
+database diagnostic commands enforce an explicit staging host for remote runs.
+No new index migration or connection-pool change is justified without those
+measurements. In particular, inspect trip-date and search plans, the customer
+grouping query, pending billing jobs, and expired seat holds on representative
+data before adding indexes; compare index size and write costs as well as read
+latency.
+
+The static review also covered authentication, management lists, finance,
+notifications, bulk import/export, and background jobs. Authentication keeps a
+fresh session check per request by design. Finance reports still launch eight
+independent reads by default (nine with search or status filters), and bulk imports validate up to 500 rows sequentially; both
+need staging timings before changing their data flow. Bulk exports remain capped
+at 10,000 rows. The benchmark paths should include finance reports and customer
+search in separate runs when those areas are the measured bottleneck.
 
 Pool settings: `DB_POOL_MAX` (default 10), `DB_CONNECTION_TIMEOUT_MS` (default 10000), and `DB_SLOW_QUERY_MS` (default 500). Size the total across API instances against the database connection budget. Long full exports still scale with the requested record count. The index migration must be applied to each deployment database; large production tables need an index-build deployment window or prebuilt concurrent indexes before migration.

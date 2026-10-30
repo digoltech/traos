@@ -91,7 +91,9 @@ function cancellationQuote(
       ) * 100,
     ) / 100;
   const hoursBeforeDeparture =
-    ((booking.trip.departureTime ?? booking.trip.travelDate).getTime() - Date.now()) / 3600000;
+    ((booking.trip.departureTime ?? booking.trip.travelDate).getTime() -
+      Date.now()) /
+    3600000;
   const { feeAmount, feePercent, eligibleRefund } =
     calculateCancellationSettlement(
       totalAmount,
@@ -901,7 +903,7 @@ export async function getReports(
     ledger,
     commissions,
     summary,
-    total,
+    filteredTotal,
   ] = await Promise.all([
     prisma.booking.findMany({
       where: bookingWhere,
@@ -968,14 +970,23 @@ export async function getReports(
       _sum: { amount: true, reversedAmount: true },
     }),
     financeBookingSummary(scope, from, to, options.timezone),
-    prisma.booking.count({ where: bookingWhere }),
+    options.search || options.status
+      ? prisma.booking.count({ where: bookingWhere })
+      : Promise.resolve(null),
   ]);
   const sold = seats;
   const capacity = Number(capacityRows[0]?.capacity ?? 0);
+  // The branch summary covers the same booking scope when the page has no
+  // search or status filter, so a separate COUNT would repeat that scan.
+  const summaryBookings = summary.branches.reduce(
+    (sum, branch) => sum + branch.count,
+    0,
+  );
+  const total = filteredTotal ?? summaryBookings;
 
   return {
     totals: {
-      bookings: summary.branches.reduce((sum, branch) => sum + branch.count, 0),
+      bookings: summaryBookings,
       revenue: payments._sum.amount ?? 0,
       refunds: refunds._sum.amount ?? 0,
       cancellations: summary.branches.reduce(

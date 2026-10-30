@@ -293,12 +293,15 @@ function loadReportRows(
         LEFT JOIN trip_agg t ON t."entityId" = p.id ORDER BY p.name, p.id`);
 }
 
-export async function getPlatformReportRows(filters: ReportFilters) {
-  await validateReportScope(filters);
+export async function getPlatformReportRows(
+  filters: ReportFilters,
+  options: { validatedScope?: boolean; knownTotal?: number } = {},
+) {
+  if (!options.validatedScope) await validateReportScope(filters);
   const entities = Prisma.sql`SELECT * FROM (${entitySql[filters.section]}) e WHERE ${entityScope(filters)}`;
   const [rows, total] = await Promise.all([
     loadReportRows(filters, entities, facts(filters), tripFacts(filters)),
-    getReportEntityCount(filters),
+    options.knownTotal ?? getReportEntityCount(filters),
   ]);
   return {
     rows: entityRows(rows),
@@ -311,14 +314,21 @@ export async function getPlatformReport(filters: ReportFilters) {
   const entities = Prisma.sql`SELECT * FROM (${entitySql[filters.section]}) e WHERE ${entityScope(filters)}`;
   const eventRows = facts(filters);
   const trips = tripFacts(filters);
-  const [rows, summaryRows, trendRows, total] = await Promise.all([
+  const [rows, overviewRows, total] = await Promise.all([
     loadReportRows(filters, entities, eventRows, trips),
-    prisma.$queryRaw<RawSummary[]>(Prisma.sql`
+    prisma.$queryRaw<
+      Array<{ summary: RawSummary; trend: RawTrend[] }>
+    >(Prisma.sql`
       WITH entities AS (${entities}), all_events AS (${eventRows}), all_trips AS (${trips}),
       events AS (SELECT * FROM all_events WHERE "entityId" IN (SELECT id FROM entities)),
       trip_events AS (SELECT * FROM all_trips WHERE "entityId" IN (SELECT id FROM entities)),
-      amounts AS (SELECT currency, SUM("grossBooked") AS "grossBooked", SUM(payments) AS payments, SUM(refunds) AS refunds FROM events GROUP BY currency)
-      SELECT (SELECT COALESCE(SUM(bookings), 0)::int FROM events) AS bookings,
+      amounts AS (SELECT currency, SUM("grossBooked") AS "grossBooked", SUM(payments) AS payments, SUM(refunds) AS refunds FROM events GROUP BY currency),
+      event_days AS (SELECT to_char(("eventAt" AT TIME ZONE 'UTC') AT TIME ZONE ${filters.timezone}, 'YYYY-MM-DD') AS day, currency,
+        SUM(bookings)::int AS bookings, SUM(payments) AS payments, SUM(refunds) AS refunds FROM events GROUP BY day, currency),
+      trip_days AS (SELECT to_char("eventAt", 'YYYY-MM-DD') AS day, SUM(sold)::int AS sold, SUM(capacity)::int AS capacity FROM trip_events GROUP BY day),
+      trends AS (SELECT e.day, e.currency, e.bookings, e.payments, e.refunds, 0::int AS sold, 0::int AS capacity FROM event_days e
+        UNION ALL SELECT t.day, '' AS currency, 0, 0, 0, t.sold, t.capacity FROM trip_days t),
+      summary AS (SELECT (SELECT COALESCE(SUM(bookings), 0)::int FROM events) AS bookings,
         (SELECT COALESCE(SUM(confirmed), 0)::int FROM events) AS confirmed,
         (SELECT COALESCE(SUM(cancellations), 0)::int FROM events) AS cancellations,
         (SELECT COALESCE(SUM(trips), 0)::int FROM trip_events) AS trips,
@@ -326,20 +336,14 @@ export async function getPlatformReport(filters: ReportFilters) {
         (SELECT COALESCE(SUM(capacity), 0)::int FROM trip_events) AS capacity,
         (SELECT COUNT(*)::int FROM entities WHERE status = 'ACTIVE') AS active,
         (SELECT COUNT(*)::int FROM entities WHERE status = 'INACTIVE') AS inactive,
-        COALESCE((SELECT jsonb_agg(jsonb_build_object('currency', currency, 'grossBooked', "grossBooked", 'payments', payments, 'refunds', refunds) ORDER BY currency) FROM amounts), '[]'::jsonb) AS currencies`),
-    prisma.$queryRaw<RawTrend[]>(Prisma.sql`
-      WITH entities AS (${entities}), all_events AS (${eventRows}), all_trips AS (${trips}),
-      events AS (SELECT * FROM all_events WHERE "entityId" IN (SELECT id FROM entities)),
-      trip_events AS (SELECT * FROM all_trips WHERE "entityId" IN (SELECT id FROM entities)),
-      event_days AS (SELECT to_char(("eventAt" AT TIME ZONE 'UTC') AT TIME ZONE ${filters.timezone}, 'YYYY-MM-DD') AS day, currency,
-        SUM(bookings)::int AS bookings, SUM(payments) AS payments, SUM(refunds) AS refunds FROM events GROUP BY day, currency),
-      trip_days AS (SELECT to_char("eventAt", 'YYYY-MM-DD') AS day, SUM(sold)::int AS sold, SUM(capacity)::int AS capacity FROM trip_events GROUP BY day)
-      SELECT e.day, e.currency, e.bookings, e.payments, e.refunds, 0::int AS sold, 0::int AS capacity FROM event_days e
-      UNION ALL SELECT t.day, '' AS currency, 0, 0, 0, t.sold, t.capacity FROM trip_days t
-      ORDER BY day, currency`),
+        COALESCE((SELECT jsonb_agg(jsonb_build_object('currency', currency, 'grossBooked', "grossBooked", 'payments', payments, 'refunds', refunds) ORDER BY currency) FROM amounts), '[]'::jsonb) AS currencies)
+      SELECT to_jsonb(summary) AS summary,
+        COALESCE((SELECT jsonb_agg(to_jsonb(trends) ORDER BY day, currency) FROM trends), '[]'::jsonb) AS trend
+      FROM summary`),
     getReportEntityCount(filters),
   ]);
-  const summary = summaryRows[0]!;
+  const summary = overviewRows[0]!.summary;
+  const trendRows = overviewRows[0]!.trend;
   return {
     section: filters.section,
     filters: {

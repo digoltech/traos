@@ -130,13 +130,9 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
   const tablePageSize = useTablePageSize();
   const { user } = useAuth();
   const confirm = useConfirmation();
-  const [tab, setTab] = useState(() => {
-    if (typeof window !== "undefined") {
-      const urlTab = new URLSearchParams(window.location.search).get("tab");
-      if (urlTab && validTabs.includes(urlTab)) return urlTab;
-    }
-    return initialTab && validTabs.includes(initialTab) ? initialTab : "overview";
-  });
+  const [tab, setTab] = useState(
+    initialTab && validTabs.includes(initialTab) ? initialTab : "overview",
+  );
 
   useEffect(() => {
     const current = new URL(window.location.href);

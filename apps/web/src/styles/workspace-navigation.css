@@ -409,12 +409,33 @@ html[data-focus="enhanced"]
   }
 }
 @media (max-width: 900px) {
+  .app-shell .sidebar:not(.sidebar-open) {
+    visibility: hidden;
+  }
+  .app-shell .sidebar.sidebar-open {
+    visibility: visible;
+  }
+  .app-shell .sidebar-open .mobile-close {
+    display: grid;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
   .app-shell .sidebar {
     z-index: 80;
   }
   .app-shell .mobile-backdrop {
     z-index: 70;
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell > .sidebar {
+    transition: none;
+  }
+}
+html[data-motion="reduced"] .app-shell > .sidebar {
+  transition: none;
 }
 @media (max-width: 640px) {
   .app-shell .topbar-actions {

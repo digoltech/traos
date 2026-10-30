@@ -495,7 +495,7 @@ export function PlatformReports() {
               </div>
               <small>{number.format(report.meta.total)} rows</small>
             </div>
-            <div className="platform-table-wrap">
+            <div className="platform-table-wrap" role="region" aria-label="Report data table" tabIndex={0}>
               <SortableTable className="platform-table platform-report-table">
                 <thead>
                   <tr>

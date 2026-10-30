@@ -76,7 +76,7 @@
 .data-table-export-heading { display:flex; align-items:start; justify-content:space-between; gap:16px; margin-bottom:22px; }
 .data-table-export-heading h2 { margin:0 0 5px; font-size:20px; }
 .data-table-export-heading p { margin:0; color:var(--muted); font-size:13px; }
-.data-table-export-heading button { display:grid; place-items:center; width:32px; height:32px; border:0; border-radius:8px; background:transparent; color:var(--ink); }
+.data-table-export-heading button { display:grid; place-items:center; width:44px; min-width:44px; height:44px; border:0; border-radius:8px; background:transparent; color:var(--ink); }
 .data-table-export-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0 0 20px; padding:0; border:0; }
 .data-table-export-options legend { margin-bottom:9px; font-size:13px; font-weight:700; }
 .data-table-export-options label { display:flex; align-items:center; gap:7px; min-height:43px; padding:9px 10px; border:1px solid var(--line); border-radius:9px; font-size:12px; cursor:pointer; }
@@ -89,7 +89,7 @@
 .data-table-export-hint { margin:0 0 14px; color:var(--muted); font-size:12px; }
 .data-table-export-error { margin:0 0 12px; color:#b42318; font-size:13px; }
 .data-table-export-actions { display:flex; justify-content:flex-end; gap:9px; padding-top:16px; border-top:1px solid var(--line); }
-.data-table-export-actions button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:40px; padding:8px 14px; border:1px solid var(--line); border-radius:8px; background:hsl(var(--card)); color:var(--ink); font:inherit; font-size:13px; font-weight:700; }
+.data-table-export-actions button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; padding:8px 14px; border:1px solid var(--line); border-radius:8px; background:hsl(var(--card)); color:var(--ink); font:inherit; font-size:13px; font-weight:700; }
 .data-table-export-actions button:last-child { border-color:var(--teal); background:var(--teal); color:#fff; }
 @media (max-width:520px) { .data-table-export-dialog { padding:18px; } .data-table-export-options { grid-template-columns:1fr; } .data-table-export-options.scope-options { grid-template-columns:1fr; } .data-table .data-table-download { margin-left:0; } }
 .data-table-selection-bar {
@@ -114,7 +114,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  min-height: 36px;
+  min-height: 44px;
   padding: 0.4rem 0.7rem;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -229,7 +229,7 @@
   flex-shrink: 0;
 }
 .data-table .data-table-clear {
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 10px;
   border: 0;
   background: transparent;
@@ -346,8 +346,8 @@
   font-size: 12px;
 }
 .data-table .data-table-pagination nav button {
-  min-width: 38px;
-  min-height: 38px;
+  min-width: 44px;
+  min-height: 44px;
   display: grid;
   place-items: center;
   padding: 6px;
@@ -403,6 +403,12 @@
   .data-table .data-table-search {
     flex-basis: 100%;
   }
+  .data-table .data-table-filters :is(input, select),
+  .data-table .data-table-toolbar-actions select,
+  .data-table table td select,
+  .data-table .data-table-download {
+    min-height: 44px;
+  }
   .data-table .data-table-filters label {
     flex: 1 1 100%;
     justify-content: space-between;
@@ -418,7 +424,7 @@
     gap: 8px;
   }
   .data-table .data-table-pagination nav button {
-    min-width: 36px;
+    min-width: 44px;
     min-height: 44px;
   }
   .data-table .data-table-page-count {

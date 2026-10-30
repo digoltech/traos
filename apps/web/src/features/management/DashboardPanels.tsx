@@ -1,7 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useState,
+} from "react";
 import { ArrowUpRight, Bell, X, type LucideIcon } from "lucide-react";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { useFormattingLocale } from "../../i18n/format-client";
@@ -140,7 +146,7 @@ export function DashboardStats({
     return "/dashboard/bookings";
   };
 
-  const closeDialog = () => {
+  const closeDialog = useCallback(() => {
     if (openedMetric) {
       const opened = noticesForMetric(openedMetric);
       setSeenNoticeIds((current) => new Set([...current, ...opened.map((notice) => notice.id)]));
@@ -153,11 +159,12 @@ export function DashboardStats({
       void Promise.all(unread.map((notice) => markNotificationRead(notice.id))).catch(() => undefined);
     }
     setOpenedMetric(null);
-  };
+  }, [openedMetric, noticesForMetric]);
+  const closeDialogOnEscape = useEffectEvent(() => closeDialog());
   useEffect(() => {
     if (!openedMetric) return;
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeDialog();
+      if (event.key === "Escape") closeDialogOnEscape();
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);

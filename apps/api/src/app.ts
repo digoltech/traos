@@ -26,6 +26,7 @@ import { privacyRouter } from "./routes/privacy.routes.js";
 import { platformReportsRouter } from "./routes/platform-reports.routes.js";
 
 import { adminAuthRouter } from "./routes/admin-auth.routes.js";
+import { requestPerformance } from "./config/performance.js";
 
 export const app = express();
 export default app;
@@ -33,17 +34,23 @@ export default app;
 app.disable("x-powered-by");
 app.set("trust proxy", "loopback");
 app.use(helmet());
-app.use("/bus-assets", express.static(busAssetStorageRoot, {
-  dotfiles: "deny",
-  index: false,
-  fallthrough: false,
-  maxAge: "1y",
-  immutable: true,
-  setHeaders(response) {
-    response.setHeader("X-Content-Type-Options", "nosniff");
-    response.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-  },
-}));
+app.use(
+  "/bus-assets",
+  express.static(busAssetStorageRoot, {
+    dotfiles: "deny",
+    index: false,
+    fallthrough: false,
+    maxAge: "1y",
+    immutable: true,
+    setHeaders(response) {
+      response.setHeader("X-Content-Type-Options", "nosniff");
+      response.setHeader(
+        "Cache-Control",
+        "public, max-age=31536000, immutable",
+      );
+    },
+  }),
+);
 app.use(cors({ origin: environment.CORS_ORIGIN, credentials: true }));
 app.use((_request, response, next) => {
   response.setHeader("Cache-Control", "no-store");
@@ -62,6 +69,7 @@ app.use(express.json({ limit: "2mb" }));
 app.use("/api", auditPlatformMutation);
 app.use((request, response, next) => {
   const startedAt = performance.now();
+  const metrics = { queries: 0, dbMs: 0 };
   response.on("finish", () => {
     const durationMs = Math.round(performance.now() - startedAt);
     // Route patterns keep invitation tokens, record IDs and query data out of logs.
@@ -69,11 +77,15 @@ app.use((request, response, next) => {
       typeof request.route?.path === "string"
         ? request.route.path
         : "unmatched-route";
-    const message = `${request.method} ${routePattern} ${response.statusCode} ${durationMs}ms`;
+    const diagnostic =
+      process.env.PERF_DIAGNOSTICS === "1"
+        ? ` dbQueries=${metrics.queries} dbMs=${Math.round(metrics.dbMs)} rssMb=${Math.round(process.memoryUsage().rss / 1048576)}`
+        : "";
+    const message = `${request.method} ${routePattern} ${response.statusCode} ${durationMs}ms${diagnostic}`;
     if (durationMs >= 1000) console.warn(`[slow api] ${message}`);
     else console.info(`[api] ${message}`);
   });
-  next();
+  requestPerformance.run(metrics, next);
 });
 app.use("/api/health", healthRouter);
 app.use("/api/super-admin/auth", adminAuthRouter);

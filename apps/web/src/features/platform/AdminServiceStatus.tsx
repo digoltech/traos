@@ -87,7 +87,7 @@ export function AdminServiceStatus() {
               {data.pending} pending · {data.failed} with recorded failures
             </p>
             {data.jobs.length ? (
-              <div className="platform-table-wrap">
+              <div className="platform-table-wrap" role="region" aria-label="Billing jobs table" tabIndex={0}>
                 <SortableTable className="platform-table">
                   <thead>
                     <tr>

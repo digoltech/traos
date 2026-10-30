@@ -55,8 +55,11 @@ async function loadTrip(context: AuthContext, tripId: string) {
   assertAccess(context, trip.agencyId, trip.branchId);
   if (
     trip.status !== "SCHEDULED" ||
-    (trip.type === "TRANSPORT" && (!trip.departureTime || trip.departureTime <= new Date())) ||
-    (trip.type === "TOUR" && trip.travelDate < new Date(`${new Date().toISOString().slice(0,10)}T00:00:00.000Z`)) ||
+    (trip.type === "TRANSPORT" &&
+      (!trip.departureTime || trip.departureTime <= new Date())) ||
+    (trip.type === "TOUR" &&
+      trip.travelDate <
+        new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`)) ||
     (trip.type === "TRANSPORT" && trip.bus?.status !== "ACTIVE") ||
     trip.branch.status !== "ACTIVE" ||
     trip.agency.status !== "ACTIVE"
@@ -109,12 +112,27 @@ async function ensureInventory(
   });
 }
 
-const normalizeLocation = (value: string) => value.normalize("NFKD").replace(/\p{M}/gu, "").toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+const normalizeLocation = (value: string) =>
+  value
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLocaleLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
 const stateIndex = new Map<string, string>();
 const cityStateIndex = new Map<string, Set<string>>();
-const stateAliases: Record<string, string[]> = { Odisha: ["Orissa"], Uttarakhand: ["Uttaranchal"], Puducherry: ["Pondicherry"], Delhi: ["NCT of Delhi", "National Capital Territory of Delhi"] };
+const stateAliases: Record<string, string[]> = {
+  Odisha: ["Orissa"],
+  Uttarakhand: ["Uttaranchal"],
+  Puducherry: ["Pondicherry"],
+  Delhi: ["NCT of Delhi", "National Capital Territory of Delhi"],
+};
 for (const state of State.getStatesOfCountry("IN")) {
-  for (const term of [state.name, state.isoCode, ...(stateAliases[state.name] ?? [])]) stateIndex.set(normalizeLocation(term), state.name);
+  for (const term of [
+    state.name,
+    state.isoCode,
+    ...(stateAliases[state.name] ?? []),
+  ])
+    stateIndex.set(normalizeLocation(term), state.name);
   for (const city of City.getCitiesOfState("IN", state.isoCode)) {
     const key = normalizeLocation(city.name);
     const states = cityStateIndex.get(key) ?? new Set<string>();
@@ -145,56 +163,110 @@ export async function searchTrips(
   nextDate?.setUTCDate(nextDate.getUTCDate() + 1);
   const sourceMatcher = locationMatcher(query.source);
   const destinationMatcher = locationMatcher(query.destination);
-  const trips = await prisma.trip.findMany({
-    where: {
-      status: "SCHEDULED",
-      OR: [
-        { type: "TOUR", travelDate: { gte: new Date(`${new Date().toISOString().slice(0,10)}T00:00:00.000Z`) } },
-        { type: "TRANSPORT", departureTime: { gt: new Date() }, bus: { status: "ACTIVE" } },
-      ],
-      branch: { status: "ACTIVE" },
-      agency: { status: "ACTIVE" },
-      ...(date && nextDate ? { travelDate: { gte: date, lt: nextDate } } : {}),
-      ...(query.type ? { type: query.type } : {}),
-      ...(context.role === "SUPER_ADMIN"
-        ? {}
-        : {
-            agencyId: context.agencyId ?? "__missing__",
-            ...(isBranchScoped(context)
-              ? { branchId: context.branchId ?? "__missing__" }
-              : {}),
-          }),
-      route: { status: "ACTIVE" },
-    },
-    include: {
-      route: {
-        include: {
-          stops: {
-            where: { status: "ACTIVE" },
-            orderBy: { sequence: "asc" },
-            include: { points: { where: { status: "ACTIVE" } } },
-          },
+  const where: Prisma.TripWhereInput = {
+    status: "SCHEDULED",
+    OR: [
+      {
+        type: "TOUR",
+        travelDate: {
+          gte: new Date(
+            `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`,
+          ),
         },
       },
-      itinerary: { orderBy: { sequence: "asc" } },
-      bus: { include: { seatLayout: true } },
-      branch: true,
+      {
+        type: "TRANSPORT",
+        departureTime: { gt: new Date() },
+        bus: { status: "ACTIVE" },
+      },
+    ],
+    branch: { status: "ACTIVE" },
+    agency: { status: "ACTIVE" },
+    ...(date && nextDate ? { travelDate: { gte: date, lt: nextDate } } : {}),
+    ...(query.type ? { type: query.type } : {}),
+    ...(context.role === "SUPER_ADMIN"
+      ? {}
+      : {
+          agencyId: context.agencyId ?? "__missing__",
+          ...(isBranchScoped(context)
+            ? { branchId: context.branchId ?? "__missing__" }
+            : {}),
+        }),
+    route: { status: "ACTIVE" },
+  };
+  const include = {
+    route: {
+      include: {
+        stops: {
+          where: { status: "ACTIVE" },
+          orderBy: { sequence: "asc" },
+          include: { points: { where: { status: "ACTIVE" } } },
+        },
+      },
     },
-    orderBy: [{ travelDate: "asc" }, { departureTime: "asc" }],
-  });
-  const matches = (value: string | null | undefined, needle: ReturnType<typeof locationMatcher>) => {
+    itinerary: { orderBy: { sequence: "asc" } },
+    bus: { include: { seatLayout: true } },
+    branch: true,
+  } satisfies Prisma.TripInclude;
+  const orderBy = [
+    { travelDate: "asc" as const },
+    { departureTime: "asc" as const },
+  ];
+  const filterLocations = Boolean(
+    sourceMatcher.normalized || destinationMatcher.normalized,
+  );
+  // Match against a narrow candidate projection, then hydrate only matching
+  // trips. This retains the exact city/state normalization and response shape.
+  const candidates = filterLocations
+    ? await prisma.trip.findMany({
+        where,
+        select: {
+          id: true,
+          type: true,
+          route: {
+            select: {
+              source: true,
+              destination: true,
+              stops: {
+                where: { status: "ACTIVE" },
+                orderBy: { sequence: "asc" },
+                select: {
+                  city: true,
+                  name: true,
+                  sequence: true,
+                  points: {
+                    where: { status: "ACTIVE" },
+                    select: { pointType: true },
+                  },
+                },
+              },
+            },
+          },
+          itinerary: { select: { place: true } },
+        },
+        orderBy,
+      })
+    : await prisma.trip.findMany({ where, include, orderBy });
+  const matches = (
+    value: string | null | undefined,
+    needle: ReturnType<typeof locationMatcher>,
+  ) => {
     if (!value || !needle.normalized) return false;
     const normalized = normalizeLocation(value.trim());
-    if (needle.stateName) return cityStateIndex.get(normalized)?.has(needle.stateName) ?? false;
+    if (needle.stateName)
+      return cityStateIndex.get(normalized)?.has(needle.stateName) ?? false;
     return normalized.includes(needle.normalized);
   };
-  const availableTrips = trips.filter((trip) => {
+  const matchingCandidates = candidates.filter((trip) => {
     if (trip.type === "TOUR")
       return (
-        (!sourceMatcher.normalized || matches(trip.route.source, sourceMatcher)) &&
+        (!sourceMatcher.normalized ||
+          matches(trip.route.source, sourceMatcher)) &&
         (!destinationMatcher.normalized ||
           matches(trip.route.destination, destinationMatcher) ||
-          trip.itinerary.some((stop) => matches(stop.place, destinationMatcher)))
+          trip.itinerary.some((stop) =>
+            matches(stop.place, destinationMatcher),
+          ))
       );
     const stops = trip.route.stops;
     const sourcePositions = [
@@ -227,13 +299,33 @@ export async function searchTrips(
         ? [Number.MAX_SAFE_INTEGER]
         : []),
     ];
-    if (!sourceMatcher.normalized && !destinationMatcher.normalized) return true;
+    if (!sourceMatcher.normalized && !destinationMatcher.normalized)
+      return true;
     if (!sourceMatcher.normalized) return destinationPositions.length > 0;
     if (!destinationMatcher.normalized) return sourcePositions.length > 0;
     return sourcePositions.some((source) =>
       destinationPositions.some((destination) => source < destination),
     );
   });
+  if (!matchingCandidates.length) return [];
+  const availableTrips = filterLocations
+    ? await prisma.trip.findMany({
+        where: {
+          ...where,
+          id: { in: matchingCandidates.map((trip) => trip.id) },
+        },
+        include,
+        orderBy,
+      })
+    : (matchingCandidates as Awaited<
+        ReturnType<
+          typeof prisma.trip.findMany<{
+            where: typeof where;
+            include: typeof include;
+            orderBy: typeof orderBy;
+          }>
+        >
+      >);
   if (!availableTrips.length) return [];
   // Two aggregate queries for the result set, rather than two queries per trip.
   const tripIds = availableTrips.map((trip) => trip.id);
@@ -326,12 +418,15 @@ export async function tripAvailability(context: AuthContext, tripId: string) {
   const settings = await prisma.financeSettings.findUnique({
     where: { agencyId: trip.agencyId },
   });
+  const inventoryByName = new Map(
+    inventory.map((seat) => [seat.seatName, seat]),
+  );
   return {
     trip,
     rows,
     columns,
     seats: names.map((name) => {
-      const item = inventory.find((entry) => entry.seatName === name);
+      const item = inventoryByName.get(name);
       return {
         name,
         type: seatDetails[name]?.type ?? "SINGLE",
@@ -560,8 +655,7 @@ export async function confirmBooking(
   )
     fail(400, "INVALID_REQUEST", "Each selected seat needs one passenger");
 
-  const leadPhone =
-    input.passengers[0]?.phone?.replace(/[ ()-]/g, "") || "";
+  const leadPhone = input.passengers[0]?.phone?.replace(/[ ()-]/g, "") || "";
   if (!leadPhone || !/^\+?\d{7,15}$/.test(leadPhone)) {
     fail(
       400,
@@ -573,9 +667,7 @@ export async function confirmBooking(
   const normalizedPassengers = input.passengers.map((passenger, index) => {
     const fn = passenger.firstName?.trim();
     const ln = passenger.lastName?.trim();
-    const ph = passenger.phone
-      ? passenger.phone.replace(/[ ()-]/g, "")
-      : "";
+    const ph = passenger.phone ? passenger.phone.replace(/[ ()-]/g, "") : "";
 
     if (index === 0 && (!fn || !ln)) {
       fail(
@@ -641,8 +733,7 @@ export async function confirmBooking(
     return {
       ...passenger,
       firstName:
-        fn ||
-        (index === 0 ? "Passenger 1" : `Passenger ${passenger.seatName}`),
+        fn || (index === 0 ? "Passenger 1" : `Passenger ${passenger.seatName}`),
       lastName:
         ln ||
         (index === 0
@@ -1123,24 +1214,64 @@ export async function listBookings(
       take: limit,
     }),
   ]);
-  const passengerPhones = [...new Set(data.flatMap((booking) => booking.passengers.map((passenger) => passenger.phone).filter(Boolean)))];
+  const passengerPhones = [
+    ...new Set(
+      data.flatMap((booking) =>
+        booking.passengers.map((passenger) => passenger.phone).filter(Boolean),
+      ),
+    ),
+  ];
   const agencyIds = [...new Set(data.map((booking) => booking.agencyId))];
   const customerMatches = passengerPhones.length
     ? await prisma.customer.findMany({
         where: { agencyId: { in: agencyIds }, phone: { in: passengerPhones } },
-        select: { id: true, agencyId: true, firstName: true, lastName: true, phone: true },
+        select: {
+          id: true,
+          agencyId: true,
+          firstName: true,
+          lastName: true,
+          phone: true,
+        },
       })
     : [];
+  const customerKey = (
+    agencyId: string,
+    phone: string,
+    firstName: string,
+    lastName: string,
+  ) =>
+    JSON.stringify([
+      agencyId,
+      phone.replace(/[ ()-]/g, ""),
+      firstName.trim().toLocaleLowerCase(),
+      lastName.trim().toLocaleLowerCase(),
+    ]);
+  const customersByIdentity = new Map(
+    customerMatches.map((customer) => [
+      customerKey(
+        customer.agencyId,
+        customer.phone,
+        customer.firstName,
+        customer.lastName,
+      ),
+      customer.id,
+    ]),
+  );
   const dataWithCustomerIds = data.map((booking) => ({
     ...booking,
     passengers: booking.passengers.map((passenger) => {
-      const customer = customerMatches.find((candidate) =>
-        candidate.agencyId === booking.agencyId &&
-        candidate.phone.replace(/[ ()-]/g, "") === passenger.phone.replace(/[ ()-]/g, "") &&
-        candidate.firstName.trim().toLocaleLowerCase() === passenger.firstName.trim().toLocaleLowerCase() &&
-        candidate.lastName.trim().toLocaleLowerCase() === passenger.lastName.trim().toLocaleLowerCase(),
-      );
-      return { ...passenger, customerId: customer?.id ?? null };
+      return {
+        ...passenger,
+        customerId:
+          customersByIdentity.get(
+            customerKey(
+              booking.agencyId,
+              passenger.phone,
+              passenger.firstName,
+              passenger.lastName,
+            ),
+          ) ?? null,
+      };
     }),
   }));
   return {

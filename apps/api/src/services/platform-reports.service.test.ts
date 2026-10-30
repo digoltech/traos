@@ -15,41 +15,48 @@ const prisma = {
   },
   $queryRaw: async (query: Prisma.Sql) => {
     statements.push(query);
-    if (query.sql.includes("AS active,"))
+    if (query.sql.includes("SELECT to_jsonb(summary)"))
       return [
         {
-          bookings: empty ? 0 : 2,
-          confirmed: empty ? 0 : 1,
-          cancellations: empty ? 0 : 1,
-          trips: empty ? 0 : 1,
-          sold: empty ? 0 : 2,
-          capacity: empty ? 0 : 4,
-          active: empty ? 0 : 1,
-          inactive: 0,
-          currencies: empty
+          summary: {
+            bookings: empty ? 0 : 2,
+            confirmed: empty ? 0 : 1,
+            cancellations: empty ? 0 : 1,
+            trips: empty ? 0 : 1,
+            sold: empty ? 0 : 2,
+            capacity: empty ? 0 : 4,
+            active: empty ? 0 : 1,
+            inactive: 0,
+            currencies: empty
+              ? []
+              : [
+                  {
+                    currency: "INR",
+                    grossBooked: 150,
+                    payments: 100,
+                    refunds: 30,
+                  },
+                  {
+                    currency: "USD",
+                    grossBooked: 10,
+                    payments: 10,
+                    refunds: 0,
+                  },
+                ],
+          },
+          trend: empty
             ? []
             : [
                 {
+                  day: "2026-10-10",
                   currency: "INR",
-                  grossBooked: 150,
+                  bookings: 2,
                   payments: 100,
                   refunds: 30,
+                  sold: 0,
+                  capacity: 0,
                 },
-                { currency: "USD", grossBooked: 10, payments: 10, refunds: 0 },
               ],
-        },
-      ];
-    if (query.sql.includes("event_days")) if (empty) return [];
-    if (query.sql.includes("event_days"))
-      return [
-        {
-          day: "2026-10-10",
-          currency: "INR",
-          bookings: 2,
-          payments: 100,
-          refunds: 30,
-          sold: 0,
-          capacity: 0,
         },
       ];
     if (query.sql.includes("COUNT(*)::bigint AS total"))
@@ -118,6 +125,7 @@ describe("platform reports", () => {
     expect(result.summary.occupancyPercent).toBe(50);
     expect(result.rows[0]?.occupancyPercent).toBe(50);
     expect(result.meta.total).toBe(1);
+    expect(statements).toHaveLength(3);
     expect(occupancyPercent(0, 0)).toBeNull();
   });
 
@@ -161,6 +169,18 @@ describe("platform reports", () => {
     expect(exportPage.rows).toEqual(report.rows);
     expect(exportPage.meta).toEqual(report.meta);
     expect(statements).toHaveLength(2);
+  });
+
+  test("later export pages reuse the validated scope and total", async () => {
+    const page = await getPlatformReportRows(
+      { ...filters, page: 2 },
+      {
+        validatedScope: true,
+        knownTotal: 220,
+      },
+    );
+    expect(page.meta.total).toBe(220);
+    expect(statements).toHaveLength(1);
   });
 
   test("empty periods have zero totals and unavailable occupancy", async () => {

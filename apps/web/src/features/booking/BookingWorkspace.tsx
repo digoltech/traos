@@ -80,8 +80,14 @@ const emptyPassenger = (seatName: string): Passenger => ({
 
 export function BookingWorkspace({
   hideHistory = false,
+  initialType = null,
+  tourId,
+  pnr,
 }: {
   hideHistory?: boolean;
+  initialType?: "TRANSPORT" | "TOUR" | null;
+  tourId?: string;
+  pnr?: string;
 }) {
   const router = useRouter();
   const t = useTranslations();
@@ -90,23 +96,13 @@ export function BookingWorkspace({
     user?.role === "SUPER_ADMIN" ||
     user?.permissions.includes("finance:payment");
   const [step, setStep] = useState(0);
-  const [bookingType, setBookingType] = useState<"TRANSPORT" | "TOUR" | null>(() => {
-    if (typeof window !== "undefined") {
-      const typeParam = new URLSearchParams(window.location.search).get("type");
-      if (typeParam === "tour" || typeParam === "tour-packages" || typeParam === "packages") {
-        return "TOUR";
-      }
-      if (typeParam === "standard" || typeParam === "transport" || typeParam === "trip" || typeParam === "bus") {
-        return "TRANSPORT";
-      }
-    }
-    return null;
-  });
+  const [bookingType, setBookingType] = useState<"TRANSPORT" | "TOUR" | null>(initialType);
 
   useEffect(() => {
     const onPop = () => {
-      const typeParam = new URLSearchParams(window.location.search).get("type");
-      if (typeParam === "tour" || typeParam === "tour-packages" || typeParam === "packages") {
+      const params = new URLSearchParams(window.location.search);
+      const typeParam = params.get("type");
+      if (params.has("tourId") || typeParam === "tour" || typeParam === "tour-packages" || typeParam === "packages") {
         setBookingType("TOUR");
       } else if (typeParam === "standard" || typeParam === "transport" || typeParam === "trip" || typeParam === "bus") {
         setBookingType("TRANSPORT");
@@ -172,10 +168,7 @@ export function BookingWorkspace({
   const [date, setDate] = useState(today);
   const [trips, setTrips] = useState<BookingTrip[]>([]);
   const [tourTrip, setTourTrip] = useState<BookingTrip | null>(null);
-  const [tourPrefillLoading, setTourPrefillLoading] = useState(() =>
-    typeof window !== "undefined" &&
-    new URLSearchParams(window.location.search).has("tourId"),
-  );
+  const [tourPrefillLoading, setTourPrefillLoading] = useState(Boolean(tourId));
   const [availability, setAvailability] = useState<SeatAvailability | null>(
     null,
   );
@@ -197,7 +190,6 @@ export function BookingWorkspace({
   const availabilityTripId = availability?.trip.id;
 
   useEffect(() => {
-    const pnr = new URLSearchParams(window.location.search).get("pnr");
     if (!pnr) return;
     void getBookingByPnr(pnr)
       .then(setBooking)
@@ -208,16 +200,12 @@ export function BookingWorkspace({
             : localizeText("Unable to load booking"),
         ),
       );
-  }, []);
+  }, [pnr]);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const tourId = params.get("tourId");
     if (!tourId) return;
 
     let active = true;
-    setBookingType("TOUR");
-    setTourPrefillLoading(true);
     void getTourAvailability(tourId)
       .then(({ trip, availablePlaces }) => {
         if (!active) return;
@@ -243,7 +231,7 @@ export function BookingWorkspace({
     return () => {
       active = false;
     };
-  }, []);
+  }, [tourId]);
 
   const loadAvailability = useCallback(async (tripId: string) => {
     try {

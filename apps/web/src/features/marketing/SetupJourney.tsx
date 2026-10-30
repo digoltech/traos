@@ -4,8 +4,6 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 const SetupScene = dynamic(() => import("./SetupScene"), {
   ssr: false,
@@ -82,12 +80,65 @@ export function SetupJourney() {
   const stage = useRef<HTMLDivElement>(null);
   const progress = useRef(0);
   const invalidate = useRef<(() => void) | null>(null);
+  const visitedRef = useRef(false);
   const [ready, setReady] = useState(false);
   const [visited, setVisited] = useState(false);
   const [active, setActive] = useState(0);
 
   useEffect(() => {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let active = true;
+    let motionLoading = false;
+    let mediaContext: { revert: () => void } | null = null;
+    const initializeMotion = async () => {
+      if (motion.matches || motionLoading || mediaContext) return;
+      motionLoading = true;
+      try {
+        const [{ gsap }, { ScrollTrigger }] = await Promise.all([
+          import("gsap"),
+          import("gsap/ScrollTrigger"),
+        ]);
+        if (!active) return;
+        gsap.registerPlugin(ScrollTrigger);
+        const media = gsap.matchMedia();
+        mediaContext = media;
+        media.add("(prefers-reduced-motion: no-preference)", () => {
+          const chapters = journey.current?.querySelectorAll(".setup-chapter");
+          if (!chapters?.length) return;
+          const tween = gsap.fromTo(
+            progress,
+            { current: 0 },
+            {
+              current: steps.length - 1,
+              ease: "none",
+              scrollTrigger: {
+                trigger: chapters[0],
+                start: () => window.innerWidth <= 760 ? "center 73%" : "center center",
+                endTrigger: chapters[chapters.length - 1],
+                end: () => window.innerWidth <= 760 ? "center 73%" : "center center",
+                scrub: 0.65,
+                invalidateOnRefresh: true,
+              },
+              onUpdate: () => {
+                invalidate.current?.();
+                setActive((previous) => {
+                  const next = Math.round(progress.current);
+                  return previous === next ? previous : next;
+                });
+              },
+            },
+          );
+          return () => {
+            tween.scrollTrigger?.kill();
+            tween.kill();
+          };
+        });
+      } catch {
+        // The static story content remains usable if optional motion fails to load.
+      } finally {
+        motionLoading = false;
+      }
+    };
     const update = () => {
       const probe = document.createElement("canvas");
       const context = probe.getContext("webgl2");
@@ -95,55 +146,28 @@ export function SetupJourney() {
       context?.getExtension("WEBGL_lose_context")?.loseContext();
     };
     update();
-    motion.addEventListener("change", update);
-    gsap.registerPlugin(ScrollTrigger);
-    const media = gsap.matchMedia();
-    media.add("(prefers-reduced-motion: no-preference)", () => {
-      const chapters = journey.current?.querySelectorAll(".setup-chapter");
-      if (!chapters?.length) return;
-      const tween = gsap.fromTo(
-        progress,
-        { current: 0 },
-        {
-          current: steps.length - 1,
-          ease: "none",
-          scrollTrigger: {
-            trigger: chapters[0],
-            start: () =>
-              window.innerWidth <= 760 ? "center 73%" : "center center",
-            endTrigger: chapters[chapters.length - 1],
-            end: () =>
-              window.innerWidth <= 760 ? "center 73%" : "center center",
-            scrub: 0.65,
-            invalidateOnRefresh: true,
-          },
-          onUpdate: () => {
-            invalidate.current?.();
-            setActive((previous) => {
-              const next = Math.round(progress.current);
-              return previous === next ? previous : next;
-            });
-          },
-        },
-      );
-      return () => {
-        tween.scrollTrigger?.kill();
-        tween.kill();
-      };
-    });
+    const onMotionChange = () => {
+      update();
+      if (!motion.matches && visitedRef.current) void initializeMotion();
+    };
+    motion.addEventListener("change", onMotionChange);
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
+          visitedRef.current = true;
           setVisited(true);
           invalidate.current?.();
+          if (!motion.matches) void initializeMotion();
+          observer.disconnect();
         }
       },
       { rootMargin: "300px" },
     );
     if (stage.current) observer.observe(stage.current);
     return () => {
-      motion.removeEventListener("change", update);
-      media.revert();
+      active = false;
+      motion.removeEventListener("change", onMotionChange);
+      mediaContext?.revert();
       observer.disconnect();
     };
   }, []);
@@ -258,51 +282,62 @@ export function SetupJourney() {
 export function OperationShift() {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    gsap.registerPlugin(ScrollTrigger);
-    const media = gsap.matchMedia();
-    media.add("(prefers-reduced-motion: no-preference)", () => {
-      const context = gsap.context(() => {
-        gsap.fromTo(
-          ".shift-record",
-          { rotateY: -18, rotateX: 8, y: 28 },
-          {
-            rotateY: 0,
-            rotateX: 0,
-            y: 0,
-            ease: "none",
-            scrollTrigger: {
-              trigger: root.current,
-              start: "top 85%",
-              end: "bottom 55%",
-              scrub: 1,
-            },
-          },
-        );
-        gsap.fromTo(
-          ".shift-note",
-          {
-            rotateZ: (index) => [-9, 7, -4][index],
-            x: (index) => [-15, 20, -8][index],
-            y: 20,
-          },
-          {
-            rotateZ: 0,
-            x: 0,
-            y: 0,
-            stagger: 0.08,
-            ease: "none",
-            scrollTrigger: {
-              trigger: root.current,
-              start: "top 85%",
-              end: "bottom 50%",
-              scrub: 1,
-            },
-          },
-        );
-      }, root);
-      return () => context.revert();
-    });
-    return () => media.revert();
+    let active = true;
+    let cleanup = () => {};
+    void Promise.all([import("gsap"), import("gsap/ScrollTrigger")]).then(
+      ([{ gsap }, { ScrollTrigger }]) => {
+        if (!active) return;
+        gsap.registerPlugin(ScrollTrigger);
+        const media = gsap.matchMedia();
+        media.add("(prefers-reduced-motion: no-preference)", () => {
+          const context = gsap.context(() => {
+            gsap.fromTo(
+              ".shift-record",
+              { rotateY: -18, rotateX: 8, y: 28 },
+              {
+                rotateY: 0,
+                rotateX: 0,
+                y: 0,
+                ease: "none",
+                scrollTrigger: {
+                  trigger: root.current,
+                  start: "top 85%",
+                  end: "bottom 55%",
+                  scrub: 1,
+                },
+              },
+            );
+            gsap.fromTo(
+              ".shift-note",
+              {
+                rotateZ: (index) => [-9, 7, -4][index],
+                x: (index) => [-15, 20, -8][index],
+                y: 20,
+              },
+              {
+                rotateZ: 0,
+                x: 0,
+                y: 0,
+                stagger: 0.08,
+                ease: "none",
+                scrollTrigger: {
+                  trigger: root.current,
+                  start: "top 85%",
+                  end: "bottom 50%",
+                  scrub: 1,
+                },
+              },
+            );
+          }, root);
+          return () => context.revert();
+        });
+        cleanup = () => media.revert();
+      },
+    );
+    return () => {
+      active = false;
+      cleanup();
+    };
   }, []);
   return (
     <div className="shift-comparison" ref={root}>
