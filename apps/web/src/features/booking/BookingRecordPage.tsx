@@ -172,7 +172,7 @@ export function BookingRecordPage({
           <>
             <Badge>{booking.status}</Badge>
             {mode === "detail" && <EditRecordLink href={`${href}/edit`} />}
-            <TicketExportMenu booking={booking} />
+            <TicketExportMenu booking={booking} autoOpenOnConfirm={confirmed && mode === "detail"} />
           </>
         )
       }

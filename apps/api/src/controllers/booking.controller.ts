@@ -160,6 +160,7 @@ const bookingPayload = z.object({
 const tourBookingPayload = bookingPayload
   .omit({ boardingStopId: true, dropOffStopId: true })
   .extend({
+    applyGst: z.boolean().optional().default(false),
     passengers: passengerInputSchema
       .omit({ seatName: true })
       .array()

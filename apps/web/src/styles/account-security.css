@@ -1,0 +1,248 @@
+.account-security-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(7, 31, 43, 0.67);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  overflow: auto;
+}
+.account-security-dialog {
+  width: min(100%, 520px);
+  max-height: min(90vh, 820px);
+  overflow: auto;
+  background: #fff;
+  border: 1px solid #dce9e7;
+  border-radius: 22px;
+  box-shadow: 0 28px 85px rgba(4, 28, 37, 0.3);
+  color: #12313e;
+}
+.account-security-dialog > header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 24px 28px 18px;
+  border-bottom: 1px solid #e7efee;
+}
+.account-security-dialog header small {
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  color: #a52828;
+  font-weight: 700;
+}
+.account-security-dialog h2 {
+  font-size: 22px;
+  line-height: 1.2;
+  margin: 4px 0 0;
+}
+.account-security-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #e7f3ee;
+  color: #046c43;
+  flex: none;
+}
+.account-security-close {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: #41616e;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 8px;
+}
+.account-security-close:hover,
+.account-security-close:focus-visible {
+  background: #eef4f4;
+}
+.account-security-progress {
+  display: flex;
+  gap: 6px;
+  padding: 18px 28px 0;
+}
+.account-security-progress span {
+  height: 5px;
+  flex: 1;
+  border-radius: 10px;
+  background: #e7eeee;
+}
+.account-security-progress span.active {
+  background: #087653;
+}
+.account-security-dialog form {
+  padding: 18px 28px 26px;
+  display: grid;
+  gap: 16px;
+}
+.account-security-dialog form > p {
+  margin: 0;
+  color: #4b6470;
+  line-height: 1.5;
+  font-size: 14px;
+}
+.account-security-dialog form .field-label {
+  margin: 0;
+}
+.account-security-dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 6px;
+}
+.account-security-error {
+  color: #aa2525 !important;
+  background: #fff1ef;
+  border: 1px solid #f4cfca;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.account-security-methods {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.account-security-methods button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  text-align: left;
+  border: 1px solid #d9e5e4;
+  border-radius: 14px;
+  background: #f8fbfa;
+  padding: 16px;
+  color: #12313e;
+  cursor: pointer;
+}
+.account-security-methods button.selected {
+  border: 2px solid #087653;
+  background: #eef8f2;
+}
+.account-security-methods small {
+  color: #5c717b;
+  line-height: 1.35;
+}
+.account-security-qr {
+  text-align: center;
+  background: #f8fbfa;
+  border: 1px solid #e3ece9;
+  border-radius: 14px;
+  padding: 14px;
+}
+.account-security-qr img {
+  width: 190px;
+  height: 190px;
+  max-width: 100%;
+}
+.account-security-qr details {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.account-security-qr code {
+  display: block;
+  padding: 8px;
+  background: #edf4f1;
+  margin-top: 8px;
+}
+.account-security-done {
+  text-align: center;
+  padding: 30px 28px 34px;
+}
+.account-security-done > svg {
+  color: #087653;
+}
+.account-security-done h3 {
+  margin: 10px 0;
+}
+.account-security-done p {
+  color: #526c76;
+  line-height: 1.5;
+}
+.account-security-done .button {
+  margin-top: 12px;
+}
+.account-security-recovery {
+  border: 1px solid #dce8e4;
+  background: #f7faf9;
+  border-radius: 12px;
+  padding: 14px;
+  margin: 16px 0;
+}
+.account-security-recovery > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  text-align: left;
+}
+.account-security-recovery code {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  background: #eaf3ef;
+  padding: 7px;
+  border-radius: 5px;
+}
+.account-security-recovery-toggle {
+  border: 0;
+  background: none;
+  color: #086f50;
+  text-align: left;
+  padding: 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.account-security-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+.account-security-action {
+  flex: 1;
+  min-width: 220px;
+  border: 1px solid #dae6e4;
+  background: #f8fbfa;
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+  color: #12313e;
+}
+.account-security-action:hover,
+.account-security-action:focus-visible {
+  border-color: #087653;
+  background: #f0f8f3;
+}
+.account-security-action span {
+  display: grid;
+  gap: 4px;
+}
+.account-security-action small {
+  color: #59727b;
+}
+.account-security-action:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+@media (max-width: 560px) {
+  .account-security-dialog > header,
+  .account-security-dialog form {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+  .account-security-methods {
+    grid-template-columns: 1fr;
+  }
+  .account-security-dialog footer {
+    flex-direction: column-reverse;
+  }
+  .account-security-dialog footer .button {
+    width: 100%;
+  }
+}

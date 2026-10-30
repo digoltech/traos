@@ -42,12 +42,12 @@ const date = (value: string) =>
     }).format(new Date(`${value.slice(0,10)}T00:00:00Z`))
     : "Not set";
 const time = (value: string) =>
-  value
+  value.length > 10
     ? new Intl.DateTimeFormat("en-IN", {
         hour: "numeric",
         minute: "2-digit",
       timeZone: "Asia/Kolkata",
-    }).format(new Date(value.length > 10 ? `${value}:00+05:30` : "Invalid"))
+    }).format(new Date(`${value}:00+05:30`))
     : "Not set";
 
 export function TripReview({
@@ -130,7 +130,7 @@ export function TripReview({
           </div>
           <dl className="trip-summary-fields">
             <div>
-              <dt>{tour ? "Travel date" : "Departure · IST"}</dt>
+              <dt>Travel date</dt>
               <dd>
                 {date(d.departure)}
                 {!tour && <span>{time(d.departure)}</span>}

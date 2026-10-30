@@ -331,6 +331,40 @@
   font-size: 13px;
   color: var(--muted, #64748b);
 }
+.tour-gst-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tour-gst-option input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--brand, #c62828);
+}
+.tour-gst-option:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+.tour-fare-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 14px 16px;
+  border: 1px solid var(--line, #e2e8f0);
+  border-radius: 11px;
+  background: var(--surface-subtle, #f8fafc);
+}
+.tour-fare-options > small { color: var(--muted, #64748b); font-size: 11px; }
+.tour-discount-field { display: grid; gap: 4px; min-width: 180px; font-size: 12px; font-weight: 700; }
+.tour-discount-field small { color: var(--muted, #64748b); font-size: 11px; font-weight: 400; }
+.tour-discount-input { display: flex; align-items: center; overflow: hidden; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
+.tour-discount-input > span { padding-left: 10px; color: var(--muted, #64748b); }
+.tour-discount-input input { width: 100%; min-width: 0; min-height: 38px; padding: 7px 10px; border: 0; background: transparent; }
+.tour-discount-input:focus-within { border-color: var(--brand, #c62828); outline: 2px solid color-mix(in srgb, var(--brand, #c62828) 25%, transparent); }
+.tour-discount-error { width: 100%; color: #a52a2a; font-size: 12px; }
 
 .tour-stepper-control {
   display: flex;

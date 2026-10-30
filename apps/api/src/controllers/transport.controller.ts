@@ -286,6 +286,7 @@ export const deleteRouteController = wrap(async (r) =>
 
 const stopPayload = z.object({
   name: z.string().min(1),
+  pointType: z.enum(["BOARDING", "DROP_OFF", "BOTH"]).optional(),
   address: z.string().optional(),
   city: z.string().optional(),
   sequence: z.coerce.number().int().min(1).optional(),
@@ -316,7 +317,7 @@ export const updateStopController = wrap(async (r) =>
   service.updateStop(
     r.auth!,
     id.parse(param(r.params.id)),
-    stopPayload.partial().extend({ status }).parse(r.body),
+    stopPayload.partial().omit({ pointType: true }).extend({ status }).parse(r.body),
   ),
 );
 export const deleteStopController = wrap(async (r) =>
@@ -341,7 +342,14 @@ const tripPayload = z.object({
   routeId: id.optional(),
   newRoute: routePayload
     .omit({ agencyId: true })
-    .extend({ destination: z.string().trim().default("") })
+    .extend({
+      destination: z.string().trim().default(""),
+      stops: z.array(z.object({
+        name: z.string().trim().min(1).max(160),
+        city: z.string().trim().max(160).optional(),
+        pointType: z.enum(["BOARDING", "DROP_OFF", "BOTH"]),
+      })).max(98).optional(),
+    })
     .optional(),
   busId: id.nullish(),
   driverId: id.nullish(),

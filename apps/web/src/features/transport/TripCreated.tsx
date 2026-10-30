@@ -133,7 +133,7 @@ export function TripCreated({
             {result.count > 1 && "Starts "}
             {departure && new Intl.DateTimeFormat("en-IN", {
               dateStyle: "medium",
-              timeStyle: "short",
+              ...(departure.length > 10 ? { timeStyle: "short" as const } : {}),
               timeZone: "Asia/Kolkata",
             }).format(new Date(departure.length > 10 ? `${departure}:00+05:30` : `${departure}T00:00:00+05:30`))}{departure.length > 10 ? " IST" : ""}
           </p>

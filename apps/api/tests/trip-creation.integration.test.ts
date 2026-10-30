@@ -14,6 +14,7 @@ const createTrip = mock(
     ...data,
   }),
 );
+const createStop = mock(async ({ data }: { data: Record<string, unknown> }) => ({ id: "stop-3", ...data }));
 const tx = { route: { create: createRoute }, trip: { create: createTrip } };
 mock.module("../src/config/prisma.js", () => ({
   prisma: {
@@ -24,6 +25,8 @@ mock.module("../src/config/prisma.js", () => ({
         status: "ACTIVE",
       }),
     },
+    route: { findUnique: async () => ({ id: "route-1", agencyId: "agency-1", name: "Delhi to Jaipur", stops: [] }) },
+    stop: { aggregate: async () => ({ _max: { sequence: 2 } }), create: createStop },
     $transaction: async (work: (client: typeof tx) => Promise<unknown>) =>
       work(tx),
   },
@@ -31,13 +34,15 @@ mock.module("../src/config/prisma.js", () => ({
 mock.module("../src/services/stage4.service.js", () => ({
   audit: async () => {},
 }));
-const { createTripController } =
+const { createTripController, createStopController } =
   await import("../src/controllers/transport.controller.js");
 
 async function submit(
   type: "TOUR" | "TRANSPORT",
   destination?: string,
   capacity: number | null | undefined = 20,
+  stops?: { name: string; city: string; pointType: "BOARDING" | "DROP_OFF" | "BOTH" }[],
+  departureTime: string | null = "2099-06-01T04:00:00Z",
 ) {
   let status = 200;
   let body: any;
@@ -68,10 +73,11 @@ async function submit(
           code: "DEL-TOUR",
           source: "Delhi",
           ...(destination === undefined ? {} : { destination }),
+          ...(stops ? { stops } : {}),
         },
         tripCode: "TRP-TEST",
         travelDate: "2099-06-01T00:00:00Z",
-        departureTime: "2099-06-01T04:00:00Z",
+        departureTime,
         itinerary:
           type === "TOUR"
             ? [
@@ -97,6 +103,7 @@ async function submit(
 beforeEach(() => {
   createRoute.mockClear();
   createTrip.mockClear();
+  createStop.mockClear();
 });
 
 describe("trip creation destination", () => {
@@ -130,6 +137,37 @@ describe("trip creation destination", () => {
     expect((await submit("TRANSPORT", "Jaipur")).status).toBe(201);
     expect(createRoute.mock.calls[0][0].data.stops).toMatchObject({
       create: [{ name: "Delhi" }, { name: "Jaipur" }],
+    });
+  });
+  test("creates a transport trip using its travel date without a departure time", async () => {
+    expect((await submit("TRANSPORT", "Jaipur", 20, undefined, null)).status).toBe(201);
+    expect(createTrip.mock.calls[0][0].data.departureTime).toBeNull();
+    expect(createTrip.mock.calls[0][0].data.travelDate).toEqual(new Date("2099-06-01T00:00:00Z"));
+  });
+  test("saves extra transport stops between the route endpoints", async () => {
+    const result = await submit("TRANSPORT", "Jaipur", 20, [
+      { name: "Central bus stand", city: "Gurugram", pointType: "BOTH" },
+    ]);
+    expect(result.status).toBe(201);
+    const stops = (createRoute.mock.calls[0][0].data.stops as { create: { name: string; sequence: number; points: { create: { pointType: string }[] } }[] }).create;
+    expect(stops.map((stop) => [stop.name, stop.sequence, stop.points.create[0]?.pointType])).toEqual([
+      ["Delhi", 1, "BOARDING"],
+      ["Central bus stand", 2, "BOTH"],
+      ["Jaipur", 3, "DROP_OFF"],
+    ]);
+  });
+  test("creates a boarding and drop-off point with a saved-route stop", async () => {
+    let status = 200;
+    const response = { status(value: number) { status = value; return this; }, json() { return this; } } as Response;
+    await createStopController({
+      auth: { userId: "owner-1", role: "AGENCY_ADMIN", agencyId: "agency-1", roleScope: "AGENCY" },
+      params: { routeId: "route-1" },
+      body: { name: "Central bus stand", city: "Gurugram", pointType: "BOTH" },
+    } as unknown as Request, response);
+    expect(status).toBe(201);
+    expect(createStop.mock.calls[0][0].data).toMatchObject({
+      name: "Central bus stand", city: "Gurugram", sequence: 3,
+      points: { create: [{ pointType: "BOTH" }] },
     });
   });
 });

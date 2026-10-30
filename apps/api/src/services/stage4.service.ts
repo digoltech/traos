@@ -322,31 +322,49 @@ export function notificationScope(
     ],
   };
 }
-export async function listNotifications(context: AuthContext, cursor?: string) {
-  const where = notificationScope(context);
-  const [rows, unreadCount] = await Promise.all([
+export async function listNotifications(
+  context: AuthContext,
+  query: { cursor?: string; search?: string; read?: "all" | "read" | "unread"; category?: string } = {},
+) {
+  const scope = notificationScope(context);
+  const search = query.search?.trim();
+  const where: Prisma.NotificationWhereInput = {
+    AND: [
+      scope,
+      ...(search ? [{ OR: [
+        { subject: { contains: search, mode: "insensitive" as const } },
+        { message: { contains: search, mode: "insensitive" as const } },
+        { booking: { pnr: { contains: search, mode: "insensitive" as const } } },
+      ] }] : []),
+      ...(query.read === "read" ? [{ userId: context.userId, channel: "IN_APP" as const, readAt: { not: null } }] : []),
+      ...(query.read === "unread" ? [{ userId: context.userId, channel: "IN_APP" as const, readAt: null }] : []),
+      ...(query.category ? [{ category: query.category === "general" ? null : query.category }] : []),
+    ],
+  };
+  const [rows, unreadCount, totalCount] = await Promise.all([
     prisma.notification.findMany({
-      where: {
-        ...where,
-      },
+      where,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       include: { booking: { select: { pnr: true } } },
-      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
       take: 51,
     }),
     prisma.notification.count({
       where: {
-        ...where,
+        AND: [scope, {
         userId: context.userId,
         channel: "IN_APP",
         readAt: null,
+        }],
       },
     }),
+    prisma.notification.count({ where }),
   ]);
   return {
     items: rows.slice(0, 50),
     nextCursor: rows.length > 50 ? rows[49].id : null,
     unreadCount,
+    totalCount,
   };
 }
 export async function markNotificationRead(context: AuthContext, id: string) {

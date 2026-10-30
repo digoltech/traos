@@ -724,6 +724,7 @@ export async function createStop(
     sequence?: number;
     estimatedMinutesFromOrigin?: number;
     estimatedMinutesToDestination?: number | null;
+    pointType?: "BOARDING" | "DROP_OFF" | "BOTH";
   },
 ) {
   if (!isAgencyOwner(context.role))
@@ -734,15 +735,18 @@ export async function createStop(
     );
   const route = await getRoute(context, routeId);
   try {
+    const { pointType, ...details } = input;
     const sequence = input.sequence ?? ((await prisma.stop.aggregate({ where: { routeId }, _max: { sequence: true } }))._max.sequence ?? 0) + 1;
     const created = await prisma.stop.create({
       data: {
-        ...input,
+        ...details,
         sequence,
         routeId,
         address: input.address?.trim() || null,
         city: input.city?.trim() || null,
+        ...(pointType ? { points: { create: [{ pointType }] } } : {}),
       },
+      include: { points: true },
     });
     await audit(context, route.agencyId, "STOP_CREATED", "Stop", created.id, {
       routeId: route.id,
@@ -948,7 +952,13 @@ async function validateTripResources(
       fail(
         400,
         "INVALID_REQUEST",
-        "Transport route needs ordered boarding and drop-off stops",
+        !boarding.length
+          ? `Route "${route.name}" has no active boarding stop. Add one under Route stops before saving this trip.`
+          : !dropOff.length
+            ? `Route "${route.name}" has no active drop-off stop. Add one under Route stops before saving this trip.`
+            : boarding.length === 1 && dropOff.length === 1 && boarding[0].id === dropOff[0].id
+              ? `Route "${route.name}" has only one stop for both boarding and drop-off. Add a second stop, then put boarding before drop-off.`
+              : `Route "${route.name}" needs a boarding stop before a drop-off stop. Reorder its stops under Route stops.`,
       );
   }
   if (
@@ -985,13 +995,10 @@ async function validateTripResources(
     );
   const departure = input.departureTime ? new Date(input.departureTime) : null;
   const arrival = input.arrivalTime ? new Date(input.arrivalTime) : null;
-  if (
-    (!departure && input.type !== "TOUR") ||
-    (departure && !Number.isFinite(departure.getTime())) ||
-    (arrival !== null &&
-      (!Number.isFinite(arrival.getTime()) || !departure || departure >= arrival))
-  )
-    fail(400, "INVALID_REQUEST", "Departure and arrival times are invalid");
+  if (departure && !Number.isFinite(departure.getTime()))
+    fail(400, "INVALID_REQUEST", "Departure time is invalid");
+  if (arrival && (!Number.isFinite(arrival.getTime()) || !departure || departure >= arrival))
+    fail(400, "INVALID_REQUEST", "Arrival time needs a valid, earlier departure time");
   const overlap = departure ? {
     ...(arrival ? { departureTime: { lt: arrival } } : {}),
     OR: [{ arrivalTime: { gt: departure } }, { arrivalTime: null }],
@@ -1188,6 +1195,7 @@ export async function createTrip(
       source: string;
       destination?: string;
       description?: string;
+      stops?: { name: string; city?: string; pointType: "BOARDING" | "DROP_OFF" | "BOTH" }[];
     };
     busId?: string | null;
     driverId?: string | null;
@@ -1221,12 +1229,15 @@ export async function createTrip(
   const itinerary = itineraryRows(input.itinerary, input.durationDays);
   try {
     const created = await prisma.$transaction(async (tx) => {
+      const extraStops = input.newRoute?.stops ?? [];
       const routeId =
         input.routeId ??
         (
           await tx.route.create({
             data: {
-              ...input.newRoute!,
+              name: input.newRoute!.name.trim(),
+              source: input.newRoute!.source.trim(),
+              description: input.newRoute!.description?.trim() || null,
               destination: input.newRoute!.destination?.trim() ?? "",
               agencyId: resources.agencyId,
               code: input.newRoute!.code.trim().toUpperCase(),
@@ -1240,10 +1251,16 @@ export async function createTrip(
                           sequence: 1,
                           points: { create: [{ pointType: "BOARDING" }] },
                         },
+                        ...extraStops.map((stop, index) => ({
+                          name: stop.name.trim(),
+                          city: stop.city?.trim() || null,
+                          sequence: index + 2,
+                          points: { create: [{ pointType: stop.pointType }] },
+                        })),
                         {
                           name: input.newRoute!.destination!.trim(),
                           city: input.newRoute!.destination!.trim(),
-                          sequence: 2,
+                          sequence: extraStops.length + 2,
                           points: { create: [{ pointType: "DROP_OFF" }] },
                         },
                       ],

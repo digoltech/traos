@@ -56,7 +56,9 @@ async function loadTrip(context: AuthContext, tripId: string) {
   if (
     trip.status !== "SCHEDULED" ||
     (trip.type === "TRANSPORT" &&
-      (!trip.departureTime || trip.departureTime <= new Date())) ||
+      (trip.departureTime
+        ? trip.departureTime <= new Date()
+        : trip.travelDate < new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`))) ||
     (trip.type === "TOUR" &&
       trip.travelDate <
         new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`)) ||
@@ -154,8 +156,6 @@ export async function searchTrips(
     type?: "TRANSPORT" | "TOUR";
   },
 ) {
-  if (!query.date && query.type !== "TOUR")
-    fail(400, "INVALID_REQUEST", "Travel date is required");
   const date = query.date ? new Date(`${query.date}T00:00:00.000Z`) : null;
   if (date && !Number.isFinite(date.getTime()))
     fail(400, "INVALID_REQUEST", "Travel date is invalid");
@@ -176,7 +176,15 @@ export async function searchTrips(
       },
       {
         type: "TRANSPORT",
-        departureTime: { gt: new Date() },
+        OR: [
+          { departureTime: { gt: new Date() } },
+          {
+            departureTime: null,
+            travelDate: {
+              gte: new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`),
+            },
+          },
+        ],
         bus: { status: "ACTIVE" },
       },
     ],
@@ -1139,6 +1147,18 @@ export async function listBookings(
             {
               passengers: {
                 some: {
+                  AND: query.search.trim().split(/\s+/).map((part) => ({
+                    OR: [
+                      { firstName: { contains: part, mode: "insensitive" as const } },
+                      { lastName: { contains: part, mode: "insensitive" as const } },
+                    ],
+                  })),
+                },
+              },
+            },
+            {
+              passengers: {
+                some: {
                   email: {
                     contains: query.search,
                     mode: "insensitive" as const,
@@ -1150,8 +1170,7 @@ export async function listBookings(
               passengers: {
                 some: {
                   phone: {
-                    contains:
-                      query.search.replace(/[ ()-]/g, "") || query.search,
+                    contains: query.search.replace(/\D/g, "").slice(-10) || query.search,
                     mode: "insensitive" as const,
                   },
                 },
@@ -1325,7 +1344,13 @@ export async function getBookingDashboardSummary(context: AuthContext) {
       where: {
         ...tripScope,
         status: "SCHEDULED",
-        departureTime: { gt: now },
+        OR: [
+          { departureTime: { gt: now } },
+          {
+            departureTime: null,
+            travelDate: { gte: new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`) },
+          },
+        ],
         agency: { status: "ACTIVE" },
         branch: { status: "ACTIVE" },
         bus: { status: "ACTIVE" },

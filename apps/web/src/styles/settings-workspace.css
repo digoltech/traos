@@ -24,6 +24,54 @@
   min-width: 0;
   max-width: 1100px;
 }
+.settings-page .ui-preferences {
+  width: 100%;
+  max-width: none;
+}
+.ui-preference-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 16px 0 12px;
+  border-top: 1px solid var(--line);
+}
+.ui-preference-group > span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 9px;
+  background: var(--pale);
+  color: var(--teal);
+  font-size: 11px;
+  font-weight: 800;
+}
+.ui-preference-group h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.ui-preference-group p {
+  margin: 2px 0 0;
+}
+.ui-preference-group + .preference-row {
+  border-top: 0;
+}
+.ui-preference-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.ui-preference-footer p { margin: 0; }
+.ui-preference-footer .button { display: inline-flex; align-items: center; gap: 8px; }
+@media (max-width: 680px) {
+  .ui-preference-footer { align-items: flex-start; flex-direction: column; }
+  .ui-preferences .preference-row { align-items: flex-start; }
+}
 .settings-hero.profile-hero {
   display: block;
   min-height: 0;

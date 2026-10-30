@@ -349,7 +349,7 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
             <td>
               <Badge>{row.status}</Badge>
             </td>
-            <td>
+            <td className="data-table-actions-cell">
               {can("update") ? (
                 <EditRecordLink
                   href={`/dashboard/${resource}/${row.id}/edit`}

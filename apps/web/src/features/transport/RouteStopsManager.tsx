@@ -11,6 +11,16 @@ import { createStop, getRoute, reorderRouteStops, type Stop } from "../auth/serv
 import { StopEditorDialog } from "./StopEditorDialog";
 import "../../styles/route-stops.css";
 
+function stopUse(stop: Stop) {
+  const points = stop.points.filter((point) => point.status === "ACTIVE");
+  if (points.some((point) => point.pointType === "BOTH") ||
+      (points.some((point) => point.pointType === "BOARDING") && points.some((point) => point.pointType === "DROP_OFF")))
+    return "Boarding & drop-off";
+  if (points.some((point) => point.pointType === "BOARDING")) return "Boarding";
+  if (points.some((point) => point.pointType === "DROP_OFF")) return "Drop-off";
+  return "Not set";
+}
+
 export function RouteStopsManager({
   routeId,
   initialStops,
@@ -86,6 +96,7 @@ export function RouteStopsManager({
         { id: "order", header: "Order", exportValue: (stop) => stops.findIndex((row) => row.id === stop.id) + 1 },
         { id: "stop", header: "Stop", exportValue: (stop) => stop.name },
         { id: "city", header: "City", exportValue: (stop) => stop.city ?? "" },
+        { id: "use", header: "Stop use", exportValue: stopUse },
         { id: "time", header: "Approx. to destination", exportValue: (stop) => stop.estimatedMinutesToDestination == null ? "" : `${stop.estimatedMinutesToDestination} min` },
         { id: "status", header: "Status", exportValue: (stop) => stop.status },
         { id: "actions", header: "Actions" },
@@ -116,9 +127,10 @@ export function RouteStopsManager({
           <td><span className="route-stop-order"><GripVertical size={16} aria-hidden="true" /> {index + 1}</span></td>
           <td><Link className="text-link" href={`/dashboard/stops/${stop.id}`}>{stop.name}</Link></td>
           <td>{stop.city || "—"}</td>
+          <td>{stopUse(stop)}</td>
           <td>{stop.estimatedMinutesToDestination == null ? "—" : `${stop.estimatedMinutesToDestination} min`}</td>
           <td><Badge>{stop.status}</Badge></td>
-          <td><div className="route-stop-row-actions">
+          <td className="data-table-actions-cell"><div className="route-stop-row-actions">
             {canUpdate && <>
               <button type="button" aria-label={`Move ${stop.name} up`} title="Move up" disabled={busy || index === 0} onClick={() => move(index, index - 1)}><ArrowUp size={15} /></button>
               <button type="button" aria-label={`Move ${stop.name} down`} title="Move down" disabled={busy || index === stops.length - 1} onClick={() => move(index, index + 1)}><ArrowDown size={15} /></button>

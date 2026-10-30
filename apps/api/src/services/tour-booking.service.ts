@@ -152,6 +152,7 @@ export type TourBookingInput = {
   tripId: string;
   holdToken: string;
   idempotencyKey: string;
+  applyGst?: boolean;
   discountType?: DiscountType;
   discountValue?: number;
   initialPayment?: {
@@ -216,7 +217,7 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
   const settings = await prisma.financeSettings.findUnique({
     where: { agencyId: trip.agencyId },
   });
-  const taxRate = Number(settings?.gstRate ?? 0);
+  const taxRate = input.applyGst ? Number(settings?.gstRate ?? 0) : 0;
   const taxAmount = calculateTax(
     baseFare,
     discountAmount,

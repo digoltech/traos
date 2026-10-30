@@ -319,10 +319,24 @@ describe("booking service", () => {
     expect(query.where.branchId).toBe(agent.branchId);
     expect(query.where.status).toBe("SCHEDULED");
   });
-  test("normal booking requires a date and restricts the search to transport", async () => {
-    await expect(
-      searchTrips(agent, { type: "TRANSPORT" }),
-    ).rejects.toMatchObject({ code: "INVALID_REQUEST" });
+  test("normal booking browses upcoming transport trips and optionally filters by date", async () => {
+    prisma.trip.findMany.mockClear();
+    await searchTrips(agent, { type: "TRANSPORT" });
+    const browseQuery = prisma.trip.findMany.mock.calls[0][0] as {
+      where: Record<string, unknown>;
+    };
+    expect(browseQuery.where.type).toBe("TRANSPORT");
+    expect(browseQuery.where.travelDate).toBeUndefined();
+    expect(browseQuery.where.agencyId).toBe(agent.agencyId);
+    expect(browseQuery.where.branchId).toBe(agent.branchId);
+    expect(browseQuery.where.OR).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        type: "TRANSPORT",
+        OR: expect.arrayContaining([
+          expect.objectContaining({ departureTime: null, travelDate: { gte: expect.any(Date) } }),
+        ]),
+      }),
+    ]));
     prisma.trip.findMany.mockClear();
     await searchTrips(agent, {
       type: "TRANSPORT",
@@ -602,8 +616,8 @@ describe("booking service", () => {
     }
     expect(state.bookings).toHaveLength(0);
   });
-  test("ticket search applies PNR, email and phone matching inside branch scope", async () => {
-    await listBookings(agent, { page: 1, limit: 20, search: "9800002002" });
+  test("booking search matches passenger names and normalized phone inside branch scope", async () => {
+    await listBookings(agent, { page: 1, limit: 20, search: "+91 (98000) 02002" });
     const call = prisma.booking.findMany.mock.calls.at(-1)?.[0] as {
       where: Record<string, unknown>;
     };
@@ -612,10 +626,36 @@ describe("booking service", () => {
       branchId: "branch-1",
     });
     expect(call.where.OR).toEqual([
-      { pnr: { contains: "9800002002", mode: "insensitive" } },
+      { pnr: { contains: "+91 (98000) 02002", mode: "insensitive" } },
       {
         passengers: {
-          some: { email: { contains: "9800002002", mode: "insensitive" } },
+          some: {
+            AND: [
+              {
+                OR: [
+                  { firstName: { contains: "+91", mode: "insensitive" } },
+                  { lastName: { contains: "+91", mode: "insensitive" } },
+                ],
+              },
+              {
+                OR: [
+                  { firstName: { contains: "(98000)", mode: "insensitive" } },
+                  { lastName: { contains: "(98000)", mode: "insensitive" } },
+                ],
+              },
+              {
+                OR: [
+                  { firstName: { contains: "02002", mode: "insensitive" } },
+                  { lastName: { contains: "02002", mode: "insensitive" } },
+                ],
+              },
+            ],
+          },
+        },
+      },
+      {
+        passengers: {
+          some: { email: { contains: "+91 (98000) 02002", mode: "insensitive" } },
         },
       },
       {
@@ -623,6 +663,20 @@ describe("booking service", () => {
           some: { phone: { contains: "9800002002", mode: "insensitive" } },
         },
       },
+    ]);
+    await listBookings(agent, { page: 1, limit: 20, search: "Rahul Vohra" });
+    const nameWhere = (prisma.booking.findMany.mock.calls.at(-1)?.[0] as {
+      where: { OR: Array<{ passengers?: { some?: { AND?: unknown[] } } }> };
+    }).where;
+    expect(nameWhere.OR[1]?.passengers?.some?.AND).toEqual([
+      { OR: [
+        { firstName: { contains: "Rahul", mode: "insensitive" } },
+        { lastName: { contains: "Rahul", mode: "insensitive" } },
+      ] },
+      { OR: [
+        { firstName: { contains: "Vohra", mode: "insensitive" } },
+        { lastName: { contains: "Vohra", mode: "insensitive" } },
+      ] },
     ]);
   });
   test("booking history is paginated", async () => {

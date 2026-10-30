@@ -34,6 +34,8 @@ function matches(row: Row, where: Row = {}): boolean {
     if (key === "AND")
       return value.every((condition: Row) => matches(row, condition));
     if (value && typeof value === "object" && !(value instanceof Date)) {
+      if ("contains" in value)
+        return String(row[key] ?? "").toLowerCase().includes(String(value.contains).toLowerCase());
       if ("lt" in value) return row[key] < value.lt;
       if ("lte" in value) return row[key] <= value.lte;
       if ("in" in value) return value.in.includes(row[key]);
@@ -1445,6 +1447,24 @@ describe("notification delivery and preferences", () => {
     ).toBe(0);
     expect(tables.notification).toHaveLength(1);
     expect(tables.notification[0].deletedAt).toBeInstanceOf(Date);
+  });
+  test("inbox search and filters match notification content and read status", async () => {
+    staff("employee");
+    bookingFixture();
+    await notices.queueUserNotice(db, notice());
+    const employee = {
+      ...context,
+      userId: "employee",
+      role: "AGENT",
+      roleScope: "BRANCH" as const,
+      permissions: ["booking:read"],
+    };
+    expect((await notificationService.listNotifications(employee, { search: "pnr123" })).items).toHaveLength(1);
+    expect((await notificationService.listNotifications(employee, { search: "missing" })).items).toHaveLength(0);
+    expect((await notificationService.listNotifications(employee, { category: "bookings", read: "unread" })).items).toHaveLength(1);
+    await notificationService.markNotificationRead(employee, tables.notification[0].id);
+    expect((await notificationService.listNotifications(employee, { read: "read" })).items).toHaveLength(1);
+    expect((await notificationService.listNotifications(employee, { read: "unread" })).items).toHaveLength(0);
   });
   test("unconfigured browser push never blocks email or inbox generation", async () => {
     staff("employee");

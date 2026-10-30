@@ -333,6 +333,21 @@ html[data-focus="enhanced"]
   grid-row: span 2;
   color: var(--brand);
 }
+html[data-table-stripes="on"] .app-shell .table-wrapper tbody tr:nth-child(even):not(:hover) {
+  background: color-mix(in srgb, var(--pale) 42%, hsl(var(--card)));
+}
+html[data-row-hover="off"] .app-shell .table-wrapper tbody tr:hover,
+html[data-theme="dark"][data-row-hover="off"] .app-shell .table-wrapper tbody tr:hover {
+  background: transparent;
+}
+html[data-row-hover="off"][data-table-stripes="on"] .app-shell .table-wrapper tbody tr:nth-child(even):hover,
+html[data-theme="dark"][data-row-hover="off"][data-table-stripes="on"] .app-shell .table-wrapper tbody tr:nth-child(even):hover {
+  background: color-mix(in srgb, var(--pale) 42%, hsl(var(--card)));
+}
+html[data-link-style="underlined"] .app-shell .content a:not(.button):not([role="tab"]) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
 .billing-overview {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

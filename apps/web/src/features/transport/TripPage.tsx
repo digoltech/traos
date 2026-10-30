@@ -13,10 +13,11 @@ import "../../styles/transport.css";
 import { cn } from "../../lib/utils";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Copy, Plus, Save, X } from "lucide-react";
+import { Copy, Plus, Save } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { TripWizard } from "./TripWizard";
 import { DuplicateTripDialog } from "./DuplicateTripDialog";
+import { TripPriceDialog } from "./TripPriceDialog";
 import { isPastTrip } from "./trip-timing";
 import { EditRecordLink } from "../../ui/RecordPage";
 import {
@@ -854,7 +855,7 @@ export function TripPage({
           ]}
         />
       )}
-      {priceTrip && <div className="trip-modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setPriceTrip(null)}}><section className="trip-modal trip-price-modal" role="dialog" aria-modal="true" aria-labelledby="trip-price-title"><button className="trip-modal-close" type="button" aria-label="Close" onClick={()=>setPriceTrip(null)}><X size={18}/></button><h2 id="trip-price-title">Prices for {priceTrip.tripCode}</h2>{priceTrip.prices?.length?<ul>{priceTrip.prices.map((price,index)=><li key={price.id ?? index}><strong>{price.label}</strong><span>{price.kind === "DISCOUNT" ? "Discount" : "Price"} · {price.amountType === "PERCENTAGE" ? `${price.amount}%` : `₹${Number(price.amount).toLocaleString(formattingLocale)}`} · {price.basis.toLowerCase()}{price.audience ? ` · ${price.audience}` : ""}</span>{price.details&&<p>{price.details}</p>}</li>)}</ul>:<p>₹{Number(priceTrip.fare).toLocaleString(formattingLocale)} per person{priceTrip.type === "TOUR" && priceTrip.capacity == null ? " · No fixed traveller limit" : ""}</p>}</section></div>}
+      {priceTrip && <TripPriceDialog trip={priceTrip} locale={formattingLocale} onClose={() => setPriceTrip(null)} />}
       {duplicateTrip && <DuplicateTripDialog trip={duplicateTrip} onClose={() => setDuplicateTrip(null)} />}
       {mode !== "list" && !can(editingId ? "update" : "create") && (
         <div className="state-message">

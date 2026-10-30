@@ -26,8 +26,10 @@ import {
   ArrowLeft,
   ArrowRight,
   Bus,
+  CalendarDays,
   Clock3,
   Lock,
+  MapPin,
   Search,
   Ticket,
 } from "lucide-react";
@@ -65,7 +67,7 @@ import "../../styles/booking-entry.css";
 
 type Passenger = BookingPassengerInput;
 type Hold = { holdToken: string; expiresAt: string };
-const today = new Date().toISOString().slice(0, 10);
+const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 const emptyPassenger = (seatName: string): Passenger => ({
   seatName,
   firstName: "",
@@ -98,26 +100,12 @@ export function BookingWorkspace({
   const [step, setStep] = useState(0);
   const [bookingType, setBookingType] = useState<"TRANSPORT" | "TOUR" | null>(initialType);
 
-  useEffect(() => {
-    const onPop = () => {
-      const params = new URLSearchParams(window.location.search);
-      const typeParam = params.get("type");
-      if (params.has("tourId") || typeParam === "tour" || typeParam === "tour-packages" || typeParam === "packages") {
-        setBookingType("TOUR");
-      } else if (typeParam === "standard" || typeParam === "transport" || typeParam === "trip" || typeParam === "bus") {
-        setBookingType("TRANSPORT");
-      } else {
-        setBookingType(null);
-      }
-    };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, []);
-
   function handleChooseType(type: "TRANSPORT" | "TOUR" | null) {
     setBookingType(type);
+    setHasManualSearch(false);
     setTrips([]);
     setSearched(false);
+    setLoading(false);
     setError("");
     setStep(0);
     const nextUrl = new URL(window.location.href);
@@ -141,6 +129,7 @@ export function BookingWorkspace({
   >("CASH");
   const [paymentReference, setPaymentReference] = useState("");
   const [searched, setSearched] = useState(false);
+  const [hasManualSearch, setHasManualSearch] = useState(false);
   const steps = [
     "Journey",
     "Bus & timing",
@@ -150,11 +139,11 @@ export function BookingWorkspace({
   ];
   const panelTitle =
     step <= 1
-      ? "Where are your passengers travelling?"
+      ? "Find a standard trip"
       : "Passenger & boarding details";
   const panelDescription =
     step <= 1
-      ? "Choose the cities and travel date to find available services."
+      ? "Browse upcoming departures below, or narrow them by city and travel date."
       : "Enter each passenger’s details and confirm their boarding and drop-off points.";
   function goToStep(next: number) {
     setStep(next);
@@ -165,7 +154,7 @@ export function BookingWorkspace({
   const confirm = useConfirmation();
   const [source, setSource] = useState("");
   const [destination, setDestination] = useState("");
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState("");
   const [trips, setTrips] = useState<BookingTrip[]>([]);
   const [tourTrip, setTourTrip] = useState<BookingTrip | null>(null);
   const [tourPrefillLoading, setTourPrefillLoading] = useState(Boolean(tourId));
@@ -188,6 +177,48 @@ export function BookingWorkspace({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const availabilityTripId = availability?.trip.id;
+  const availableTrips = trips.filter((trip) => trip.availableSeats == null || trip.availableSeats > 0);
+
+  useEffect(() => {
+    const onPop = () => {
+      const params = new URLSearchParams(window.location.search);
+      const typeParam = params.get("type");
+      setHasManualSearch(false);
+      setTrips([]);
+      setSearched(false);
+      if (params.has("tourId") || typeParam === "tour" || typeParam === "tour-packages" || typeParam === "packages") {
+        setBookingType("TOUR");
+      } else if (typeParam === "standard" || typeParam === "transport" || typeParam === "trip" || typeParam === "bus") {
+        setBookingType("TRANSPORT");
+      } else {
+        setBookingType(null);
+      }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  useEffect(() => {
+    if (bookingType !== "TRANSPORT" || pnr || hasManualSearch) return;
+    let active = true;
+    void Promise.resolve().then(async () => {
+      if (!active) return;
+      setLoading(true);
+      setError("");
+      try {
+        const results = await searchBookingTrips({ type: "TRANSPORT" });
+        if (active) {
+          setTrips(results.filter((trip) => trip.type === "TRANSPORT"));
+          setSearched(true);
+        }
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : localizeText("Unable to find trips"));
+      } finally {
+        if (active) setLoading(false);
+      }
+    });
+    return () => { active = false; };
+  }, [bookingType, pnr, hasManualSearch]);
 
   useEffect(() => {
     if (!pnr) return;
@@ -274,14 +305,11 @@ export function BookingWorkspace({
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
   }, [hold]);
-  async function search(criteria?: { source?: string; destination?: string }) {
+  async function search(criteria?: { source?: string; destination?: string; date?: string }) {
     if (searchInFlight.current) return;
     const searchSource = criteria?.source ?? source.trim();
     const searchDestination = criteria?.destination ?? destination.trim();
-    if (!date) {
-      setError("Choose a travel date before searching.");
-      return;
-    }
+    const searchDate = criteria?.date ?? date;
     if (
       searchSource &&
       searchDestination &&
@@ -292,6 +320,7 @@ export function BookingWorkspace({
     }
     setError("");
     searchInFlight.current = true;
+    setHasManualSearch(true);
     setLoading(true);
     setTrips([]);
     setSearched(false);
@@ -304,10 +333,10 @@ export function BookingWorkspace({
       const results = await searchBookingTrips({
         ...(searchSource ? { source: searchSource } : {}),
         ...(searchDestination ? { destination: searchDestination } : {}),
-        date,
+        ...(searchDate ? { date: searchDate } : {}),
         type: "TRANSPORT",
       });
-      setTrips(results.filter((trip) => trip.type !== "TOUR"));
+      setTrips(results.filter((trip) => trip.type === "TRANSPORT"));
       setSearched(true);
       goToStep(1);
     } catch (cause) {
@@ -329,6 +358,7 @@ export function BookingWorkspace({
     }
     if (!source.trim()) setSource(trip.route.source);
     if (!destination.trim()) setDestination(trip.route.destination);
+    setDate(trip.travelDate.slice(0, 10));
     setSelectedSeats([]);
     setHold(null);
     setBooking(null);
@@ -600,7 +630,7 @@ export function BookingWorkspace({
       <PageHeader
         eyebrow="BOOKING DESK"
         title="New trip booking"
-        description="Search scheduled transport and whole tours, then book travellers."
+        description="Browse upcoming standard trips, then select seats and passengers."
       />
       <FormError message={error} />
       <div ref={panelRef} className="booking-flow step-form-panel">
@@ -683,8 +713,9 @@ export function BookingWorkspace({
           </div>
         )}
         {(step === 0 || step === 1) && (
-          <Card className={cn("management-form")}>
+          <Card className={cn("management-form", "booking-search-panel")}>
             <div className="form-step-intro">
+              <span className="booking-search-eyebrow">PLAN YOUR JOURNEY</span>
               <h2 data-step-heading>{panelTitle}</h2>
               <p>{panelDescription}</p>
             </div>
@@ -696,53 +727,49 @@ export function BookingWorkspace({
               }}
             >
               <div className="booking-search-row">
-                <label>
+                <label className="booking-search-field">
                   <span className="field-caption">
                     <Translate text={"From"} /> <span className="record-optional" style={{ fontSize: "11px", color: "var(--muted)" }}>(Optional)</span>
                   </span>
-                  <LocationInput
-                    name="source"
-                    placeholder="Departure city"
-                    value={source}
-                    onValueChange={(value) => {
-                      setSource(value);
-                      setTrips([]);
-                      setSearched(false);
-                    }}
-                  />
+                  <span className="booking-search-control">
+                    <MapPin size={18} aria-hidden="true" />
+                    <LocationInput
+                      name="source"
+                      placeholder="Any departure city"
+                      value={source}
+                      onValueChange={setSource}
+                    />
+                  </span>
                 </label>
-                <label>
+                <label className="booking-search-field">
                   <span className="field-caption">
                     <Translate text={"To"} /> <span className="record-optional" style={{ fontSize: "11px", color: "var(--muted)" }}>(Optional)</span>
                   </span>
-                  <LocationInput
-                    name="destination"
-                    placeholder="Destination city"
-                    value={destination}
-                    onValueChange={(value) => {
-                      setDestination(value);
-                      setTrips([]);
-                      setSearched(false);
-                    }}
-                  />
+                  <span className="booking-search-control">
+                    <MapPin size={18} aria-hidden="true" />
+                    <LocationInput
+                      name="destination"
+                      placeholder="Any destination city"
+                      value={destination}
+                      onValueChange={setDestination}
+                    />
+                  </span>
                 </label>
-                <label>
+                <label className="booking-search-field">
                   <span className="field-caption">
                     <Translate text={"Travel date"} />
-                    <RequiredMark required />
+                    <span className="record-optional" style={{ fontSize: "11px", color: "var(--muted)" }}>(Optional)</span>
                   </span>
-                  <input
-                    name="travelDate"
-                    type="date"
-                    min={today}
-                    value={date}
-                    required
-                    onChange={(e) => {
-                      setDate(e.target.value);
-                      setTrips([]);
-                      setSearched(false);
-                    }}
-                  />
+                  <span className="booking-search-control">
+                    <CalendarDays size={18} aria-hidden="true" />
+                    <input
+                      name="travelDate"
+                      type="date"
+                      min={today}
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
+                    />
+                  </span>
                 </label>
                 <Button
                   className="booking-search-submit"
@@ -752,50 +779,52 @@ export function BookingWorkspace({
                 >
                   <Search size={16} />{" "}
                   <LocalizedValue
-                    value={loading ? "Searching..." : "Search buses"}
+                    value={loading ? "Searching..." : "Find trips"}
                   />
                 </Button>
               </div>
             </ValidatedForm>
           </Card>
         )}
-        {(step === 0 || step === 1) && searched && trips.length === 0 && (
+        {(step === 0 || step === 1) && searched && availableTrips.length === 0 && (
           <Card className={cn("management-card")}>
             <div style={{ textAlign: "center", padding: "36px 20px" }}>
               <Bus size={36} style={{ margin: "0 auto 12px", color: "var(--muted)" }} />
-              <h3 style={{ margin: "0 0 8px" }}>No buses found for this search</h3>
+              <h3 style={{ margin: "0 0 8px" }}>No available standard trips found</h3>
               <p style={{ color: "var(--muted)", maxWidth: "480px", margin: "0 auto 16px", fontSize: "14px" }}>
                 {source || destination
-                  ? `No scheduled departures found from "${source || "any"}" to "${destination || "any"}" on ${date}. Try selecting another date or leaving cities blank to browse all buses.`
-                  : `No scheduled bus services found departing on ${date}. Please check another travel date.`}
+                  ? `No scheduled departures match these cities${date ? ` on ${date}` : ""}. Try changing a filter or browse all upcoming trips.`
+                  : date ? `No standard trips with available seats depart on ${date}. Try another date or browse all upcoming trips.` : "No upcoming standard trips with available seats are scheduled yet."}
               </p>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setSource("");
-                  setDestination("");
-                  void search({ source: "", destination: "" });
-                }}
-              >
-                Browse all buses for this date
-              </Button>
+              {(source || destination || date) && (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setSource("");
+                    setDestination("");
+                    setDate("");
+                    void search({ source: "", destination: "", date: "" });
+                  }}
+                >
+                  Browse all upcoming trips
+                </Button>
+              )}
             </div>
           </Card>
         )}
-        {(step === 0 || step === 1) &&
-          trips.some(
-            (trip) => trip.availableSeats == null || trip.availableSeats > 0,
-          ) && (
-            <Card className={cn("management-card")}>
-              <h2>
-                <Translate text="Available trips" />
-              </h2>
-              {trips
-                .filter(
-                  (trip) =>
-                    trip.availableSeats == null || trip.availableSeats > 0,
-                )
-                .map((trip) => (
+        {(step === 0 || step === 1) && loading && !searched && availableTrips.length === 0 && (
+          <Card className={cn("management-card", "booking-results-loading")}>
+            <Bus size={22} aria-hidden="true" />
+            <span role="status">Loading available standard trips…</span>
+          </Card>
+        )}
+        {(step === 0 || step === 1) && availableTrips.length > 0 && (
+            <Card className={cn("management-card", "booking-results-panel")}>
+              <div className="booking-results-heading">
+                <div><span className="booking-search-eyebrow">READY TO BOOK</span><h2>Available standard trips</h2><p>Choose a departure, or use the fields above to narrow the list.</p></div>
+                <span className="booking-results-count">{availableTrips.length} {availableTrips.length === 1 ? "trip" : "trips"}</span>
+              </div>
+              {availableTrips.map((trip) => (
                   <div className="booking-bus-result" key={trip.id}>
                     <Bus size={19} />
                     <div>
@@ -811,6 +840,9 @@ export function BookingWorkspace({
                           : trip.bus?.busNumber}
                       </strong>
                       <span>
+                        {new Date(trip.travelDate).toLocaleDateString(getFormattingLocale(), {
+                          day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+                        })} ·{" "}
                         {trip.departureTime ? new Date(trip.departureTime).toLocaleTimeString(
                           getFormattingLocale(),
                           {

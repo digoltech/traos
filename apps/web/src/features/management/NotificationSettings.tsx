@@ -14,10 +14,9 @@ import {
   sendTestEmailNotification,
 } from "../auth/services/api-client";
 import {
-  applicationServerKey,
-  getPushRegistration,
+  enableBrowserPush,
+  inspectBrowserPush,
   pushRequest,
-  pushSupported,
   type PushConfig,
 } from "./notification-client";
 import { Card } from "../../ui/Card";
@@ -54,29 +53,9 @@ export function NotificationSettings() {
   const [message, setMessage] = useState("");
   const [dirty, setDirty] = useState(false);
   const refreshDevice = useCallback(async () => {
-    const state = await pushRequest<PushConfig>("/config");
-    setConfig(state);
-    if (!pushSupported()) {
-      setDevice("unsupported");
-      return;
-    }
-    if (Notification.permission === "denied") {
-      setDevice("blocked");
-      return;
-    }
-    const registration = await navigator.serviceWorker.getRegistration(
-      "/notifications-sw.js",
-    );
-    const subscription = await registration?.pushManager.getSubscription();
-    setDevice(
-      Notification.permission === "granted" &&
-        subscription &&
-        state.subscriptions.some(
-          (entry) => entry.endpoint === subscription.endpoint,
-        )
-        ? "enabled"
-        : "disabled",
-    );
+    const result = await inspectBrowserPush();
+    setConfig(result.config);
+    setDevice(result.state === "unavailable" ? "disabled" : result.state);
   }, []);
   useEffect(() => {
     const update = () => {
@@ -185,27 +164,16 @@ export function NotificationSettings() {
     });
   const enable = () =>
     action("device", async () => {
-      if (!pushSupported() || !config?.configured || !config.publicKey)
+      if (!config)
         throw new Error(
           "Browser notifications are not available on this device yet.",
         );
-      // Permission is requested synchronously within the explicit click action.
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") {
-        setDevice(permission === "denied" ? "blocked" : "disabled");
-        throw new Error(
-          "Permission was not granted. You can enable notifications in your browser’s site settings.",
-        );
+      try {
+        await enableBrowserPush(config);
+      } catch (cause) {
+        if (Notification.permission === "denied") setDevice("blocked");
+        throw cause;
       }
-      const registration = await getPushRegistration();
-      await navigator.serviceWorker.ready;
-      const subscription =
-        (await registration.pushManager.getSubscription()) ??
-        (await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: applicationServerKey(config.publicKey),
-        }));
-      await pushRequest("/subscriptions", subscription.toJSON());
       setPreferences((current) =>
         current ? { ...current, browser: true } : current,
       );

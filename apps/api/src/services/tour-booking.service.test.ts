@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 import {
   createTicketDocument,
   renderTicketMarkup,
+  renderTicketPrintDocument,
 } from "@traos/shared/ticket";
 
 type Hold = {
@@ -19,7 +20,12 @@ type Booking = {
   status: string;
   idempotencyKey: string;
   passengers: unknown[];
+  taxRate: number;
+  taxAmount: number;
+  totalAmount: number;
+  discountAmount: number;
 };
+let gstRate = 0;
 const state: { holds: Hold[]; bookings: Booking[]; serial: Promise<void> } = {
   holds: [],
   bookings: [],
@@ -109,6 +115,10 @@ const client = {
         branchId: string;
         idempotencyKey: string;
         passengers: { create: unknown[] };
+        taxRate: number;
+        taxAmount: number;
+        totalAmount: number;
+        discountAmount: number;
       };
     }) => {
       const record = {
@@ -119,6 +129,10 @@ const client = {
         status: "CONFIRMED",
         idempotencyKey: data.idempotencyKey,
         passengers: data.passengers.create,
+        taxRate: data.taxRate,
+        taxAmount: data.taxAmount,
+        totalAmount: data.totalAmount,
+        discountAmount: data.discountAmount,
       };
       state.bookings.push(record);
       return record;
@@ -131,7 +145,7 @@ const client = {
 };
 const prisma = {
   trip: { findUnique: async () => trip },
-  financeSettings: { findUnique: async () => null },
+  financeSettings: { findUnique: async () => ({ gstRate, gstAfterDiscount: true }) },
   tourHold: client.tourHold,
   booking: {
     ...client.booking,
@@ -169,12 +183,40 @@ const agent = {
 } as Parameters<typeof service.hold>[0];
 beforeEach(() => {
   trip.capacity = 2;
+  gstRate = 0;
   state.holds = [];
   state.bookings = [];
   state.serial = Promise.resolve();
 });
 
 describe("whole-tour booking", () => {
+  test("GST is recorded only when selected for a tour booking", async () => {
+    gstRate = 5;
+    const passenger = { firstName: "Riya", lastName: "Shah", age: 30, gender: "Female", phone: "9876543210" };
+    const untaxedHold = await service.hold(agent, { tripId: trip.id, quantity: 1 });
+    const untaxed = await service.confirm(agent, {
+      tripId: trip.id, holdToken: untaxedHold.holdToken,
+      idempotencyKey: "untaxed", passengers: [passenger],
+    });
+    expect(untaxed).toMatchObject({ taxRate: 0, taxAmount: 0, totalAmount: 100 });
+    const taxedHold = await service.hold(agent, { tripId: trip.id, quantity: 1 });
+    const taxed = await service.confirm({ ...agent, permissions: [...agent.permissions, "finance:payment"] }, {
+      tripId: trip.id, holdToken: taxedHold.holdToken,
+      idempotencyKey: "taxed", applyGst: true, passengers: [passenger],
+      initialPayment: { mode: "FULL", method: "CASH" },
+    });
+    expect(taxed).toMatchObject({ taxRate: 5, taxAmount: 5, totalAmount: 105 });
+  });
+  test("an optional tour discount reduces the fare and GST taxable amount", async () => {
+    gstRate = 5;
+    const held = await service.hold(agent, { tripId: trip.id, quantity: 1 });
+    const booking = await service.confirm(agent, {
+      tripId: trip.id, holdToken: held.holdToken, idempotencyKey: "discounted",
+      applyGst: true, discountType: "PERCENTAGE", discountValue: 10,
+      passengers: [{ firstName: "Riya", lastName: "Shah", age: 30, gender: "Female", phone: "9876543210" }],
+    });
+    expect(booking).toMatchObject({ discountAmount: 10, taxAmount: 4.5, totalAmount: 94.5 });
+  });
   test("tours with no fixed capacity accept holds and confirmation", async () => {
     trip.capacity = null;
     expect(
@@ -204,8 +246,9 @@ describe("whole-tour booking", () => {
       status: "CONFIRMED",
       currency: "INR",
       baseFare: 200,
-      discountAmount: 0,
-      totalAmount: 200,
+      discountAmount: 10,
+      taxAmount: 4.5,
+      totalAmount: 194.5,
       passengers: [{ firstName: "Riya", lastName: "Shah", seatName: null }],
       trip: {
         type: "TOUR",
@@ -229,7 +272,13 @@ describe("whole-tour booking", () => {
     expect(html).toContain("Tour package confirmation");
     expect(html).toContain("Jaipur");
     expect(html).toContain("Riya Shah");
+    expect(html).toContain("Discount");
+    expect(html).toContain("INR 10.00");
     expect(html).not.toContain("SEAT");
+    const printable = renderTicketPrintDocument(document, "standard");
+    expect(printable).toContain(".tour-ticket-brand{display:flex");
+    expect(printable).toContain(".tour-ticket-empty-plan{display:grid");
+    expect(printable).not.toContain("@media print{.tour-ticket");
   });
   test("only one of two concurrent holds can take the final places", async () => {
     const outcomes = await Promise.allSettled([

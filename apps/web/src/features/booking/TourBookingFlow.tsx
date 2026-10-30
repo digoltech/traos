@@ -122,6 +122,9 @@ export function TourBookingFlow({
   const { user } = useAuth();
   const [availability, setAvailability] = useState<Availability | null>(null);
   const [quantity, setQuantity] = useState(1);
+  const [applyGst, setApplyGst] = useState(false);
+  const [applyDiscount, setApplyDiscount] = useState(false);
+  const [discountValue, setDiscountValue] = useState("");
   const [passengers, setPassengers] = useState<BookingPassengerInput[]>([
     emptyPassenger(),
   ]);
@@ -234,11 +237,25 @@ export function TourBookingFlow({
   // Financial & Tax Calculations
   const unitFare = Number(availability?.trip.fare ?? selected.fare ?? 0);
   const base = unitFare * quantity;
-  const taxRate = Number(availability?.pricing.taxRate ?? 0);
-  const tax = Math.round(base * taxRate) / 100;
+  const discountType = availability?.discountCap.type ?? "PERCENTAGE";
+  const discountCap = Number(availability?.discountCap.value ?? 0);
+  const discountNumber = Number(discountValue);
+  const discountValid = !applyDiscount || (
+    discountValue.trim() !== "" && Number.isFinite(discountNumber) &&
+    discountNumber > 0 && discountNumber <= discountCap &&
+    (discountType !== "PERCENTAGE" || discountNumber <= 100) &&
+    (discountType !== "FIXED" || discountNumber <= base)
+  );
+  const discount = applyDiscount && discountValid
+    ? Math.round((discountType === "PERCENTAGE" ? base * discountNumber / 100 : discountNumber) * 100) / 100
+    : 0;
+  const configuredTaxRate = Number(availability?.pricing.taxRate ?? 0);
+  const taxRate = applyGst ? configuredTaxRate : 0;
+  const taxableFare = availability?.pricing.gstAfterDiscount === false ? base : base - discount;
+  const tax = Math.round(taxableFare * taxRate) / 100;
   const cgst = Math.round((tax / 2) * 100) / 100;
   const sgst = Math.round((tax - cgst) * 100) / 100;
-  const total = Math.round((base + tax) * 100) / 100;
+  const total = Math.round((base - discount + tax) * 100) / 100;
 
   const partialNumber = Number(paymentAmount) || 0;
   const remainingBalance = Math.max(0, total - partialNumber);
@@ -289,6 +306,10 @@ export function TourBookingFlow({
 
   async function confirm() {
     if (!hold || !idempotencyKey || busy) return;
+    if (!discountValid) {
+      setError(`Enter a discount greater than zero and no more than ${discountType === "PERCENTAGE" ? `${discountCap}%` : `₹${discountCap.toFixed(2)}`}.`);
+      return;
+    }
     if (
       paymentMode === "PARTIAL" &&
       (!Number.isFinite(Number(paymentAmount)) ||
@@ -318,6 +339,8 @@ export function TourBookingFlow({
         tripId: selected.id,
         holdToken: hold.holdToken,
         idempotencyKey,
+        applyGst,
+        ...(applyDiscount ? { discountType, discountValue: discountNumber } : {}),
         passengers: passengers.map((p, index) => {
           const lead = passengers[0];
           return {
@@ -373,7 +396,7 @@ export function TourBookingFlow({
           eyebrow="BOOKING DESK"
           title="Tour booking confirmed"
           description="Review the travellers and itinerary."
-          action={<TicketExportMenu booking={booking} />}
+          action={<TicketExportMenu booking={booking} autoOpenOnConfirm />}
         />
         <TicketView booking={booking} confirmed />
         <Link className="button button-secondary" href="/dashboard/bookings">
@@ -637,8 +660,13 @@ export function TourBookingFlow({
             <div className="tour-price-card">
               <div className="tour-price-header">
                 <h3>Fare & Tax Breakdown</h3>
-                <p>Complete transparent pricing with all taxes & GST included.</p>
+                <p>Choose whether GST applies to this booking.</p>
               </div>
+
+              <label className="tour-gst-option">
+                <input type="checkbox" checked={applyGst} onChange={(event) => setApplyGst(event.target.checked)} />
+                <span>Apply GST{configuredTaxRate > 0 ? ` (${configuredTaxRate}%)` : ""}</span>
+              </label>
 
               <div className="tour-price-table">
                 <div className="tour-price-row">
@@ -653,14 +681,20 @@ export function TourBookingFlow({
                   <span>Subtotal (Base fare)</span>
                   <span>₹{base.toFixed(2)}</span>
                 </div>
+                {discount > 0 && (
+                  <div className="tour-price-row">
+                    <span>Discount{discountType === "PERCENTAGE" ? ` (${discountNumber}%)` : ""}</span>
+                    <strong>−₹{discount.toFixed(2)}</strong>
+                  </div>
+                )}
 
                 {/* GST / Taxes Section */}
-                <div style={{ margin: "6px 0 2px" }}>
+                {applyGst && <div style={{ margin: "6px 0 2px" }}>
                   <div className="tour-price-row">
                     <span style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                       Taxes & GST
                       <span className="tour-tax-badge">
-                        {taxRate > 0 ? `${taxRate}% GST` : "0% GST"}
+                        {taxRate}% GST
                       </span>
                     </span>
                     <strong>₹{tax.toFixed(2)}</strong>
@@ -676,13 +710,8 @@ export function TourBookingFlow({
                         <span>₹{sgst.toFixed(2)}</span>
                       </div>
                     </>
-                  ) : (
-                    <div className="tour-price-row tax-row">
-                      <span>GST (0% / Exempt)</span>
-                      <span>₹0.00</span>
-                    </div>
-                  )}
-                </div>
+                  ) : null}
+                </div>}
               </div>
 
               {/* Total Box */}
@@ -690,7 +719,7 @@ export function TourBookingFlow({
                 <div>
                   <span className="total-label">Total Amount</span>
                   <span className="total-note">
-                    {quantity} traveller{quantity > 1 ? "s" : ""} · All taxes & GST included
+                    {quantity} traveller{quantity > 1 ? "s" : ""} · {applyGst ? "GST included" : "GST not applied"}
                   </span>
                 </div>
                 <strong className="total-amount">₹{total.toFixed(2)}</strong>
@@ -1114,7 +1143,30 @@ export function TourBookingFlow({
               <div className="tour-price-card">
                 <div className="tour-price-header">
                   <h3>Payment Breakdown</h3>
-                  <p>Detailed receipt breakdown with all applicable taxes.</p>
+                  <p>Choose optional GST and discount before issuing the ticket.</p>
+                </div>
+
+                <div className="tour-fare-options">
+                  <label className="tour-gst-option">
+                    <input type="checkbox" checked={applyGst} onChange={(event) => setApplyGst(event.target.checked)} />
+                    <span>Apply GST{configuredTaxRate > 0 ? ` (${configuredTaxRate}%)` : ""}</span>
+                  </label>
+                  <label className="tour-gst-option">
+                    <input type="checkbox" checked={applyDiscount} disabled={discountCap <= 0} onChange={(event) => { setApplyDiscount(event.target.checked); if (!event.target.checked) setDiscountValue(""); }} />
+                    <span>Apply discount</span>
+                  </label>
+                  {applyDiscount && (
+                    <label className="tour-discount-field">
+                      <span>Discount {discountType === "PERCENTAGE" ? "percentage" : "amount"}</span>
+                      <span className="tour-discount-input">
+                        <span>{discountType === "PERCENTAGE" ? "%" : "₹"}</span>
+                        <input type="number" min="0.01" max={discountCap} step="0.01" value={discountValue} onChange={(event) => setDiscountValue(event.target.value)} placeholder="0.00" aria-invalid={!discountValid} />
+                      </span>
+                      <small>Agency limit: {discountType === "PERCENTAGE" ? `${discountCap}%` : `₹${discountCap.toFixed(2)}`}</small>
+                    </label>
+                  )}
+                  {discountCap <= 0 && <small>Discounts are unavailable under this agency’s current settings.</small>}
+                  {applyDiscount && !discountValid && <span className="tour-discount-error" role="alert">Enter a discount above zero, within the agency limit.</span>}
                 </div>
 
                 <div className="tour-price-table">
@@ -1122,13 +1174,19 @@ export function TourBookingFlow({
                     <span>Base fare (₹{unitFare.toFixed(2)} × {quantity})</span>
                     <strong>₹{base.toFixed(2)}</strong>
                   </div>
-                  <div className="tour-price-row">
+                  {discount > 0 && (
+                    <div className="tour-price-row bold">
+                      <span>Discount{discountType === "PERCENTAGE" ? ` (${discountNumber}%)` : ""}</span>
+                      <strong>−₹{discount.toFixed(2)}</strong>
+                    </div>
+                  )}
+                  {applyGst && <div className="tour-price-row">
                     <span>
-                      Taxes & GST ({taxRate > 0 ? `${taxRate}%` : "0%"})
+                      Taxes & GST ({taxRate}%)
                     </span>
                     <strong>₹{tax.toFixed(2)}</strong>
-                  </div>
-                  {taxRate > 0 && (
+                  </div>}
+                  {applyGst && taxRate > 0 && (
                     <>
                       <div className="tour-price-row tax-row">
                         <span>CGST ({(taxRate / 2).toFixed(1)}%)</span>
@@ -1146,7 +1204,7 @@ export function TourBookingFlow({
                   <div>
                     <span className="total-label">Grand Total Payable</span>
                     <span className="total-note">
-                      All taxes, fees & GST included
+                      {applyGst ? "GST included" : "GST not applied"}{discount > 0 ? " · Discount applied" : ""}
                     </span>
                   </div>
                   <strong className="total-amount">₹{total.toFixed(2)}</strong>
@@ -1323,6 +1381,7 @@ export function TourBookingFlow({
                 type="submit"
                 loading={busy}
                 loadingLabel="Confirming booking…"
+                disabled={!discountValid}
               >
                 <Ticket size={16} />
                 {busy ? "Confirming…" : "Confirm Booking & Issue Tickets"}

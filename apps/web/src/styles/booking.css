@@ -8,3 +8,5 @@
 .booking-history-total span { color: var(--muted, #647884); font-size: 12px; }
 .booking-history-customer { font-weight: 650; }
 .booking-history-journey small { color: var(--muted, #647884); font-size: 11px; }
+.booking-history-status { display: grid; justify-items: start; gap: 5px; }
+.booking-history-status > span { color: var(--muted, #647884); font-size: 12px; white-space: nowrap; }

@@ -277,14 +277,40 @@
 }
 .data-table .table-actions {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: max-content;
+}
+.data-table .table-actions :is(a.button, button.button) {
+  width: 100%;
 }
 .data-table td.table-actions {
   display: table-cell;
 }
 .data-table td.table-actions > div {
   flex-wrap: nowrap;
+}
+.data-table table td.data-table-actions-cell {
+  padding: 10px 14px;
+}
+.data-table .data-table-actions-cell :is(a.button, button.button) {
+  min-height: 32px;
+  min-width: 88px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  font-size: 11px;
+  line-height: 1.2;
+  justify-content: center;
+}
+.data-table .data-table-actions-cell :is(a.button, button.button) svg {
+  width: 13px;
+  height: 13px;
+}
+@media (max-width: 640px) {
+  .data-table .data-table-actions-cell :is(a.button, button.button) {
+    min-height: 44px;
+  }
 }
 .data-table .data-table-toolbar-actions label {
   display: flex;
@@ -305,6 +331,17 @@
 }
 .data-table table tbody tr:hover {
   background: color-mix(in srgb, var(--pale) 35%, hsl(var(--card)));
+}
+html[data-table-stripes="on"] .app-shell .data-table table tbody tr:nth-child(even):not(:hover) {
+  background: color-mix(in srgb, var(--pale) 42%, hsl(var(--card)));
+}
+html[data-row-hover="off"] .app-shell .data-table table tbody tr:hover,
+html[data-theme="dark"][data-row-hover="off"] .app-shell .data-table table tbody tr:hover {
+  background: transparent;
+}
+html[data-row-hover="off"][data-table-stripes="on"] .app-shell .data-table table tbody tr:nth-child(even):hover,
+html[data-theme="dark"][data-row-hover="off"][data-table-stripes="on"] .app-shell .data-table table tbody tr:nth-child(even):hover {
+  background: color-mix(in srgb, var(--pale) 42%, hsl(var(--card)));
 }
 .data-table .data-table-state {
   min-height: 140px;

@@ -14,6 +14,7 @@ import {
   resendVerification,
 } from "../controllers/auth.controller.js";
 import { authenticate } from "../middleware/auth.js";
+import { accountSecurityAction, accountSecurityStatus, accountMfaLogin } from "../controllers/account-security.controller.js";
 import {
   loginLimit,
   registerLimit,
@@ -29,6 +30,7 @@ import {
 
 export const authRouter = Router();
 authRouter.post("/login", ...loginLimit, login);
+authRouter.post("/login/mfa", ...otpLimit, accountMfaLogin);
 authRouter.post("/register", registerLimit, register);
 authRouter.post("/forgot-password", ...resetLimit, forgotPassword);
 authRouter.post("/forgot-password/verify", ...otpLimit, confirmResetOtp);
@@ -45,6 +47,13 @@ authRouter.post("/invitations/accept", acceptInvitationController);
 authRouter.get("/me", authenticate, me);
 authRouter.get("/profile", authenticate, profile);
 authRouter.patch("/profile", authenticate, saveProfile);
+authRouter.get("/security", authenticate, accountSecurityStatus);
+for (const action of ["email/start", "email/confirm", "password/start", "password/confirm", "mfa/start", "mfa/confirm", "mfa/disable/start", "mfa/disable/confirm"]) {
+  authRouter.post(`/security/${action}`, ...otpLimit, authenticate, (req, res) => {
+    req.params.action = action;
+    void accountSecurityAction(req, res);
+  });
+}
 authRouter.post(
   "/profile/email-change",
   verificationLimit,

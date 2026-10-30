@@ -10,6 +10,7 @@ import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Brand } from "./ui/Brand";
 import { NotificationQuickView } from "./features/management/NotificationQuickView";
+import { BrowserPushLoginPrompt } from "./features/management/BrowserPushPrompt";
 import { LanguageSelector } from "./i18n/LanguageSelector";
 import { ThemeMenu } from "./ui/ThemeMenu";
 import { useTranslations } from "./i18n/LocaleProvider";
@@ -618,18 +619,39 @@ export function Shell({ children }: { children: ReactNode }) {
     setLogoutOpen(true);
   }
   useEffect(() => {
-    try {
-      document.documentElement.dataset.density =
-        localStorage.getItem("digol-density") === "compact"
-          ? "compact"
-          : "comfortable";
-      document.documentElement.dataset.motion =
-        localStorage.getItem("digol-motion") ?? "standard";
-      document.documentElement.dataset.focus =
-        localStorage.getItem("digol-focus") ?? "standard";
-    } catch {
-      /* Use the default when storage is unavailable. */
-    }
+    const syncPreferences = () => {
+      try {
+        document.documentElement.dataset.density =
+          localStorage.getItem("digol-density") === "compact"
+            ? "compact"
+            : "comfortable";
+        document.documentElement.dataset.motion =
+          localStorage.getItem("digol-motion") ?? "standard";
+        document.documentElement.dataset.focus =
+          localStorage.getItem("digol-focus") ?? "standard";
+        document.documentElement.dataset.fontSize =
+          localStorage.getItem("digol-font-size") === "large" ? "large" : "standard";
+        document.documentElement.dataset.contrast =
+          localStorage.getItem("digol-contrast") === "high" ? "high" : "standard";
+        document.documentElement.dataset.tableStripes =
+          localStorage.getItem("digol-table-stripes") === "on" ? "on" : "off";
+        document.documentElement.dataset.rowHover =
+          localStorage.getItem("digol-row-hover") === "off" ? "off" : "on";
+        document.documentElement.dataset.linkStyle =
+          localStorage.getItem("digol-link-style") === "underlined" ? "underlined" : "standard";
+        setSidebarCollapsed(localStorage.getItem("digol-sidebar") === "collapsed");
+      } catch {
+        /* Use the default when storage is unavailable. */
+      }
+    };
+    const timer = window.setTimeout(syncPreferences, 0);
+    window.addEventListener("digol-appearance", syncPreferences);
+    window.addEventListener("storage", syncPreferences);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("digol-appearance", syncPreferences);
+      window.removeEventListener("storage", syncPreferences);
+    };
   }, []);
   useEffect(() => {
     if (!user?.agencyId) {
@@ -731,7 +753,16 @@ export function Shell({ children }: { children: ReactNode }) {
                 sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
               }
               title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+              onClick={() => {
+                const next = !sidebarCollapsed;
+                setSidebarCollapsed(next);
+                try {
+                  localStorage.setItem("digol-sidebar", next ? "collapsed" : "expanded");
+                  window.dispatchEvent(new Event("digol-appearance"));
+                } catch {
+                  /* Keep the current sidebar choice for this session. */
+                }
+              }}
             >
               {sidebarCollapsed ? (
                 <ChevronsRight size={18} />
@@ -962,6 +993,7 @@ export function Shell({ children }: { children: ReactNode }) {
               </details>
             </div>
           </header>
+          <BrowserPushLoginPrompt />
           {logoutOpen && (
             <div
               className="modal-backdrop"

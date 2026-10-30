@@ -33,6 +33,7 @@ import {
 import { enqueueBillingJob } from "../services/billing.service.js";
 import { sendRegistrationConfirmation } from "../services/email.service.js";
 import { environment } from "../config/env.js";
+import { startLoginMfa } from "../services/account-security.service.js";
 
 const loginSchema = z.object({
   email: z
@@ -103,6 +104,9 @@ export async function login(request: Request, response: Response) {
       "Invalid email or password",
     );
   const context = toAuthContext(user);
+  const secondFactor = await startLoginMfa(user.id);
+  if (secondFactor)
+    return response.json({ success: true, data: { mfa: secondFactor } });
   setAuthCookie(response, await createSession(context), context.role);
   return response.json({ success: true, data: { user: toSafeUser(context) } });
 }

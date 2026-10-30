@@ -14,13 +14,17 @@ import {
   CircleUserRound,
   LockKeyhole,
   Mail,
+  KeyRound,
+  Smartphone,
   Save,
   ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "./AuthProvider";
+import { AccountSecurityDialog } from "./AccountSecurityDialog";
 import {
   getProfile,
-  requestEmailChange,
+  getAccountSecurity,
+  type AccountMfaMethod,
   saveProfile,
   type ProfileDetails,
 } from "../services/api-client";
@@ -66,8 +70,9 @@ export function ProfileWorkspace({
   const { user, refreshUser } = useAuth();
   const [profile, setProfile] = useState<ProfileDetails | null>(null);
   const [values, setValues] = useState<Values>(empty);
-  const [nextEmail, setNextEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [securityMode, setSecurityMode] = useState<"email" | "password" | "mfa" | "disable" | null>(null);
+  const [mfaMethod, setMfaMethod] = useState<AccountMfaMethod | null>(null);
+  const [mfaLoaded, setMfaLoaded] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const canEditAgency =
@@ -81,7 +86,7 @@ export function ProfileWorkspace({
         if (active) {
           setProfile(result);
           setValues(fields(result));
-          setNextEmail(result.email);
+          void getAccountSecurity().then((status) => { if (active) { setMfaMethod(status.method); setMfaLoaded(true); } }).catch(() => { if (active) setNotice({ section: "page", error: true, text: "Unable to load two-factor settings" }); });
         }
       })
       .catch((error) => {
@@ -164,16 +169,6 @@ export function ProfileWorkspace({
       setProfile(result);
       setValues(fields(result));
       await refreshUser();
-    });
-  }
-  function submitEmail(event: FormEvent) {
-    event.preventDefault();
-    void run("email", async () => {
-      const result = await requestEmailChange(nextEmail, password);
-      setProfile((current) =>
-        current ? { ...current, pendingEmail: result.pendingEmail } : current,
-      );
-      setPassword("");
     });
   }
   const initials = profile
@@ -472,9 +467,7 @@ export function ProfileWorkspace({
                     </h2>
                     <p>
                       <Translate
-                        text={
-                          "Change your sign-in email with confirmation at the new address."
-                        }
+                        text={"Manage your sign-in details and two-factor authentication."}
                       />
                     </p>
                   </div>
@@ -507,60 +500,11 @@ export function ProfileWorkspace({
                     <strong>{profile.pendingEmail}</strong>
                   </p>
                 )}
-                <ValidatedForm onSubmit={submitEmail}>
-                  <div className="profile-grid two">
-                    <Input
-                      containerClassName="profile-field"
-                      label="New email address"
-                      required
-                      autoComplete="email"
-                      type="email"
-                      value={nextEmail}
-                      onChange={(event) => setNextEmail(event.target.value)}
-                      placeholder="new@example.com"
-                    />
-                    <Input
-                      containerClassName="profile-field"
-                      label="Current password"
-                      required
-                      autoComplete="current-password"
-                      type="password"
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      placeholder="Confirm your password"
-                    />
-                  </div>
-                  <p className="profile-help">
-                    <LockKeyhole size={15} />{" "}
-                    <Translate
-                      text={
-                        "After you confirm the new address, all sessions end and you’ll need to sign in again."
-                      }
-                    />
-                  </p>
-                  <footer>
-                    {feedback("email")}
-                    <Button
-                      type="submit"
-                      disabled={
-                        !profile ||
-                        busy !== null ||
-                        !password ||
-                        nextEmail.trim().toLowerCase() ===
-                          profile.email.toLowerCase()
-                      }
-                    >
-                      <Mail size={16} />{" "}
-                      <LocalizedValue
-                        value={
-                          busy === "email"
-                            ? "Sending…"
-                            : "Send confirmation link"
-                        }
-                      />
-                    </Button>
-                  </footer>
-                </ValidatedForm>
+                <div className="account-security-actions">
+                  <button type="button" className="account-security-action" onClick={() => setSecurityMode("email")}><Mail size={20} /><span><strong>Change email</strong><small>Confirm password and new address with a code</small></span></button>
+                  <button type="button" className="account-security-action" onClick={() => setSecurityMode("password")}><KeyRound size={20} /><span><strong>Change password</strong><small>Confirm an email code in this dialog</small></span></button>
+                  <button type="button" className="account-security-action" disabled={!mfaLoaded} onClick={() => setSecurityMode(mfaMethod ? "disable" : "mfa")}><Smartphone size={20} /><span><strong>Two-factor authentication: {mfaLoaded ? mfaMethod ? mfaMethod === "EMAIL" ? "Email code" : "Authenticator app" : "Off" : "Loading…"}</strong><small>{mfaMethod ? "Manage your sign-in verification" : "Add a second step to every sign in"}</small></span></button>
+                </div>
               </section>
             )}
             <p className="profile-member-since">
@@ -575,6 +519,7 @@ export function ProfileWorkspace({
           </div>
         </div>
       </div>
+      {securityMode && profile && <AccountSecurityDialog mode={securityMode} currentEmail={profile.email} currentMethod={mfaMethod} onClose={() => setSecurityMode(null)} />}
     </>
   );
 }

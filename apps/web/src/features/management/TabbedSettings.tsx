@@ -14,11 +14,17 @@ import {
   SunMoon,
   Type,
   Contrast,
+  PanelLeft,
+  ListFilter,
+  MousePointer2,
+  Link2,
+  RotateCcw,
 } from "lucide-react";
 import { useAuth } from "../auth/components/AuthProvider";
 import { ProfileWorkspace } from "../auth/components/ProfileWorkspace";
 import { AgencySettingsWorkspace } from "./SettingsWorkspace";
 import { NotificationsPage } from "./NotificationsPage";
+import { BrowserPushSettingsNotice } from "./BrowserPushPrompt";
 import { LanguageSelector } from "../../i18n/LanguageSelector";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { PageHeader } from "../../ui/PageHeader";
@@ -52,6 +58,10 @@ export function SettingsWorkspace({
   const [theme, setTheme] = useState("system");
   const [fontSize, setFontSize] = useState("standard");
   const [contrast, setContrast] = useState("standard");
+  const [sidebar, setSidebar] = useState("expanded");
+  const [tableStripes, setTableStripes] = useState("off");
+  const [rowHover, setRowHover] = useState("on");
+  const [linkStyle, setLinkStyle] = useState("standard");
   const [notice, setNotice] = useState("");
   const tabsRef = useRef<HTMLDivElement>(null);
   const restricted = ["SETUP_REQUIRED", "RESTRICTED"].includes(
@@ -68,6 +78,10 @@ export function SettingsWorkspace({
         setTheme(localStorage.getItem("digol-theme") ?? "system");
         setFontSize(localStorage.getItem("digol-font-size") ?? "standard");
         setContrast(localStorage.getItem("digol-contrast") ?? "standard");
+        setSidebar(localStorage.getItem("digol-sidebar") === "collapsed" ? "collapsed" : "expanded");
+        setTableStripes(localStorage.getItem("digol-table-stripes") === "on" ? "on" : "off");
+        setRowHover(localStorage.getItem("digol-row-hover") === "off" ? "off" : "on");
+        setLinkStyle(localStorage.getItem("digol-link-style") === "underlined" ? "underlined" : "standard");
       }, 0);
       return () => window.clearTimeout(timer);
     } catch {
@@ -89,6 +103,7 @@ export function SettingsWorkspace({
       try {
         const value = localStorage.getItem("digol-theme");
         setTheme(value === "light" || value === "dark" ? value : "system");
+        setSidebar(localStorage.getItem("digol-sidebar") === "collapsed" ? "collapsed" : "expanded");
       } catch {
         /* Keep the current theme if browser storage is unavailable. */
       }
@@ -162,6 +177,19 @@ export function SettingsWorkspace({
       setContrast(value);
       document.documentElement.dataset.contrast = value;
     }
+    if (key === "sidebar") setSidebar(value);
+    if (key === "table-stripes") {
+      setTableStripes(value);
+      document.documentElement.dataset.tableStripes = value;
+    }
+    if (key === "row-hover") {
+      setRowHover(value);
+      document.documentElement.dataset.rowHover = value;
+    }
+    if (key === "link-style") {
+      setLinkStyle(value);
+      document.documentElement.dataset.linkStyle = value;
+    }
     try {
       localStorage.setItem(`digol-${key}`, value);
       window.dispatchEvent(new Event("digol-appearance"));
@@ -173,6 +201,23 @@ export function SettingsWorkspace({
         ),
       );
     }
+  }
+  function resetPreferences() {
+    const defaults = {
+      theme: "system",
+      "font-size": "standard",
+      contrast: "standard",
+      density: "comfortable",
+      "table-size": "20",
+      sidebar: "expanded",
+      "table-stripes": "off",
+      "row-hover": "on",
+      "link-style": "standard",
+      motion: "standard",
+      focus: "standard",
+    };
+    Object.entries(defaults).forEach(([key, value]) => applyPreference(key, value));
+    setNotice(t("Display preferences restored to defaults."));
   }
   const tabs = [
     { id: "profile" as const, label: "Profile", icon: CircleUserRound },
@@ -229,6 +274,7 @@ export function SettingsWorkspace({
         title="Settings"
         description="Manage your profile, security, agency, and workspace preferences."
       />
+      {visibleActive !== "notifications" && <BrowserPushSettingsNotice onOpen={() => selectTab("notifications")} />}
       <div
         ref={tabsRef}
         className="workspace-tabs"
@@ -328,6 +374,7 @@ export function SettingsWorkspace({
                   "Set how the whole workspace looks and behaves on this device.",
                 )}
               />
+              <div className="ui-preference-group"><span>01</span><div><h3>Appearance</h3><p>Make content comfortable to read.</p></div></div>
               <div className="preference-row">
                 <div>
                   <strong>{t("Language")}</strong>
@@ -391,6 +438,13 @@ export function SettingsWorkspace({
                 </select>
               </label>
               <label className="preference-row">
+                <span><Link2 size={20} /><strong>Link style</strong><span className="preference-help">Underline links throughout the workspace.</span></span>
+                <select value={linkStyle} onChange={(event) => applyPreference("link-style", event.target.value)}>
+                  <option value="standard">Standard</option><option value="underlined">Underlined</option>
+                </select>
+              </label>
+              <div className="ui-preference-group"><span>02</span><div><h3>Layout & tables</h3><p>Choose how navigation and records appear.</p></div></div>
+              <label className="preference-row">
                 <span>
                   <Rows3 size={20} />
                   <strong>{t("Display density")}</strong>
@@ -406,6 +460,12 @@ export function SettingsWorkspace({
                 >
                   <option value="comfortable">{t("Comfortable")}</option>
                   <option value="compact">{t("Compact")}</option>
+                </select>
+              </label>
+              <label className="preference-row">
+                <span><PanelLeft size={20} /><strong>Sidebar</strong><span className="preference-help">Choose whether navigation starts expanded or collapsed.</span></span>
+                <select value={sidebar} onChange={(event) => applyPreference("sidebar", event.target.value)}>
+                  <option value="expanded">Expanded</option><option value="collapsed">Collapsed</option>
                 </select>
               </label>
               <label className="preference-row">
@@ -429,6 +489,19 @@ export function SettingsWorkspace({
                   ))}
                 </select>
               </label>
+              <label className="preference-row">
+                <span><ListFilter size={20} /><strong>Alternating table rows</strong><span className="preference-help">Shade every other row to make records easier to scan.</span></span>
+                <select value={tableStripes} onChange={(event) => applyPreference("table-stripes", event.target.value)}>
+                  <option value="off">Off</option><option value="on">On</option>
+                </select>
+              </label>
+              <label className="preference-row">
+                <span><MousePointer2 size={20} /><strong>Table row highlight</strong><span className="preference-help">Highlight a row when you point at it.</span></span>
+                <select value={rowHover} onChange={(event) => applyPreference("row-hover", event.target.value)}>
+                  <option value="on">On</option><option value="off">Off</option>
+                </select>
+              </label>
+              <div className="ui-preference-group"><span>03</span><div><h3>Interaction</h3><p>Adjust movement and keyboard navigation.</p></div></div>
               <label className="preference-row">
                 <span>
                   <Sparkles size={20} />
@@ -465,6 +538,10 @@ export function SettingsWorkspace({
                   <option value="enhanced">{t("Enhanced")}</option>
                 </select>
               </label>
+              <div className="ui-preference-footer">
+                <p>Preferences are saved on this device and apply across the workspace.</p>
+                <button type="button" className="button button-secondary" onClick={resetPreferences}><RotateCcw size={16} /> Reset display preferences</button>
+              </div>
               {notice && <p role="status">{notice}</p>}
             </Card>
           </div>

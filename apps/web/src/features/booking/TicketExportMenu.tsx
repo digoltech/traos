@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
-import { Download, Printer, X, FileText, Ticket, Receipt } from "lucide-react";
+import { CheckCircle2, Download, Printer, X, FileText, Ticket, Receipt } from "lucide-react";
 import {
   createTicketDocument,
   renderTicketMarkup,
@@ -17,16 +17,21 @@ import {
   printTicket,
 } from "./ticket-export";
 import "../../styles/ticket.css";
-export function TicketExportMenu({ booking }: { booking: BookingRecord }) {
+export function TicketExportMenu({ booking, autoOpenOnConfirm = false }: { booking: BookingRecord; autoOpenOnConfirm?: boolean }) {
   const t = useTranslations();
   const locale = useFormattingLocale();
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(autoOpenOnConfirm);
+  const [celebrating, setCelebrating] = useState(autoOpenOnConfirm);
   const [format, setFormat] = useState<TicketFormat>("standard");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const ticket = createTicketDocument(booking);
+  function close() {
+    setOpen(false);
+    setCelebrating(false);
+  }
   useEffect(() => {
     if (!open) return;
     const element = dialog.current;
@@ -63,6 +68,7 @@ export function TicketExportMenu({ booking }: { booking: BookingRecord }) {
         variant="secondary"
         onClick={() => {
           setError("");
+          setCelebrating(false);
           setOpen(true);
         }}
       >
@@ -72,24 +78,25 @@ export function TicketExportMenu({ booking }: { booking: BookingRecord }) {
       {open && (
         <dialog
           ref={dialog}
-          className="ticket-export-modal"
+          className={`ticket-export-modal${celebrating ? " ticket-export-modal-confirmed" : ""}`}
           aria-labelledby={id}
           onCancel={(e) => {
             e.preventDefault();
-            if (!busy) setOpen(false);
+            if (!busy) close();
           }}
           onClick={(e) => {
-            if (e.target === e.currentTarget && !busy) setOpen(false);
+            if (e.target === e.currentTarget && !busy) close();
           }}
         >
           <header className="ticket-export-heading">
             <div>
+              {celebrating && <span className="ticket-export-celebration" role="status"><CheckCircle2 size={20} aria-hidden="true" /> {t(booking.passengers.length === 1 ? "Ticket booked!" : "Tickets booked!")}</span>}
               <p>
-                {t("TICKET EXPORT")} · {booking.pnr}
+                {t(celebrating ? "BOOKING CONFIRMED" : "TICKET EXPORT")} · {booking.pnr}
               </p>
-              <h2 id={id}>{t("Print or save your ticket")}</h2>
+              <h2 id={id}>{t(celebrating ? "Your ticket is ready" : "Print or save your ticket")}</h2>
               <span>
-                {t("Choose a layout, preview it, then print or download.")}
+                {t(celebrating ? "Review your ticket, then print or download a copy." : "Choose a layout, preview it, then print or download.")}
               </span>
             </div>
             <button
@@ -97,13 +104,13 @@ export function TicketExportMenu({ booking }: { booking: BookingRecord }) {
               className="ticket-export-close"
               aria-label={t("Close print options")}
               disabled={busy}
-              onClick={() => setOpen(false)}
+              onClick={close}
             >
               <X size={20} />
             </button>
           </header>
           <div className="ticket-export-body">
-            <fieldset className="ticket-formats">
+            {!celebrating && <fieldset className="ticket-formats">
               <legend>{t("Ticket format")}</legend>
               {(["standard", "ticket", "thermal"] as const).map((value) => {
                 const Icon =
@@ -137,7 +144,7 @@ export function TicketExportMenu({ booking }: { booking: BookingRecord }) {
                   </label>
                 );
               })}
-            </fieldset>
+            </fieldset>}
             <div className="ticket-preview-label">
               {t("Preview")}
               <span>{t("Journey times are shown in IST.")}</span>

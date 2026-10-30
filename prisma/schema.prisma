@@ -129,6 +129,8 @@ model User {
   privacyRequests         PrivacyRequest[] @relation("PrivacyRequester")
   reviewedPrivacyRequests PrivacyRequest[] @relation("PrivacyReviewer")
   securityEvents          SecurityEvent[]
+  accountMfa              AccountMfa?
+  securityChallenges      AccountSecurityChallenge[]
 
   personalDetails         UserPersonalDetails?
   documents               UserDocument[]
@@ -266,6 +268,33 @@ model Session {
   browserPushSubscriptions BrowserPushSubscription[]
 
   @@index([userId, expiresAt])
+}
+
+model AccountMfa {
+  userId String @id
+  method String
+  encryptedSecret String?
+  lastUsedStep BigInt?
+  recoveryHashes String[] @default([])
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AccountSecurityChallenge {
+  id String @id @default(cuid())
+  userId String
+  purpose String
+  tokenHash String @unique
+  codeHash String?
+  encryptedSecret String?
+  pendingEmail String?
+  passwordVersion String
+  attempts Int @default(0)
+  expiresAt DateTime
+  consumedAt DateTime?
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, purpose, expiresAt])
 }
 
 model PrivacyRequest {

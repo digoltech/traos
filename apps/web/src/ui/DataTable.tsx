@@ -66,6 +66,7 @@ type DataTableProps<T> = {
   initialPageSize?: number;
   hideSearch?: boolean;
   hideSorting?: boolean;
+  hideSortControls?: boolean;
   sort?: { id: string; direction: "asc" | "desc" };
   onSortChange?: (sort: { id: string; direction: "asc" | "desc" }) => void;
   deletionResource?: DeletionResource;
@@ -104,6 +105,7 @@ export function DataTable<T>({
   initialPageSize = 20,
   hideSearch = false,
   hideSorting = false,
+  hideSortControls = false,
   sort,
   onSortChange,
   deletionResource,
@@ -389,7 +391,7 @@ export function DataTable<T>({
               <SlidersHorizontal size={15} />
               {t("Filters")}
             </span>
-            {sortableColumns.length > 0 && (
+            {sortableColumns.length > 0 && !hideSortControls && (
               <label>
                 <span>
                   {t(
@@ -411,7 +413,7 @@ export function DataTable<T>({
                 </select>
               </label>
             )}
-            {sortId && (
+            {sortId && !hideSortControls && (
               <label>
                 <span>{t("Order")}</span>
                 <select
@@ -568,7 +570,7 @@ export function DataTable<T>({
                   <tr key={rowKey(row)} className={rowClassName?.(row)}>
                     <td className="data-table-select-cell"><input type="checkbox" aria-label={`Select row ${rowKey(row)}`} checked={selectedIds.includes(String(rowKey(row)))} onChange={(event) => toggleSelected(String(rowKey(row)), event.target.checked)} /></td>
                     {displayColumns.map((column) => (
-                      <td key={column.id}>{column.render?.(row)}</td>
+                      <td key={column.id} className={isActionColumn(column) ? "data-table-actions-cell" : undefined}>{column.render?.(row)}</td>
                     ))}
                   </tr>
                 ),

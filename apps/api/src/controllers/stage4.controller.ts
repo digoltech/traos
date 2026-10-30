@@ -33,8 +33,12 @@ export const notifications = (req: Request, res: Response) =>
     req.method === "GET"
       ? service.listNotifications(
           req.auth!,
-          z.object({ cursor: z.string().min(1).optional() }).parse(req.query)
-            .cursor,
+          z.object({
+            cursor: z.string().min(1).optional(),
+            search: z.string().trim().max(120).optional(),
+            read: z.enum(["all", "read", "unread"]).optional(),
+            category: z.string().max(50).optional(),
+          }).parse(req.query),
         )
       : service.updatePreferences(
           req.auth!,

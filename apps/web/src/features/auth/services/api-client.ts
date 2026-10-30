@@ -181,10 +181,20 @@ async function requestListPage<T>(path: string): Promise<PageResult<T>> {
 }
 
 export function login(email: string, password: string) {
-  return request<{ user: AuthUser }>("/api/auth/login", {
+  return request<{ user: AuthUser; mfa?: never } | { mfa: { token: string; method: "EMAIL" | "AUTHENTICATOR" }; user?: never }>("/api/auth/login", {
     method: "POST",
     body: JSON.stringify({ email, password }),
   });
+}
+export function completeMfaLogin(token: string, code: string) {
+  return request<{ user: AuthUser }>("/api/auth/login/mfa", { method: "POST", body: JSON.stringify({ token, code }) });
+}
+export type AccountMfaMethod = "EMAIL" | "AUTHENTICATOR";
+export function getAccountSecurity() {
+  return request<{ method: AccountMfaMethod | null }>("/api/auth/security");
+}
+export function accountSecurityAction<T = Record<string, never>>(action: string, input: object) {
+  return request<T>(`/api/auth/security/${action}`, { method: "POST", body: JSON.stringify(input) });
 }
 export function register(data: {
   firstName: string;
@@ -383,7 +393,18 @@ export function requestEmailChange(email: string, password: string) {
     body: JSON.stringify({ email, password }),
   });
 }
-export function getNotifications(cursor?: string) {
+export function getNotifications(query: {
+  cursor?: string;
+  search?: string;
+  read?: "all" | "read" | "unread";
+  category?: string;
+} = {}) {
+  const params = new URLSearchParams();
+  if (query.cursor) params.set("cursor", query.cursor);
+  if (query.search) params.set("search", query.search);
+  if (query.read && query.read !== "all") params.set("read", query.read);
+  if (query.category) params.set("category", query.category);
+  const suffix = params.size ? `?${params.toString()}` : "";
   return request<{
     items: {
       id: string;
@@ -392,6 +413,7 @@ export function getNotifications(cursor?: string) {
       subject: string;
       message: string;
       status: string;
+      category: string | null;
       channel: "IN_APP" | "EMAIL" | "SMS" | "WHATSAPP";
       createdAt: string;
       readAt: string | null;
@@ -400,8 +422,9 @@ export function getNotifications(cursor?: string) {
     }[];
     nextCursor: string | null;
     unreadCount: number;
+    totalCount: number;
   }>(
-    `/api/notifications${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+    `/api/notifications${suffix}`,
   );
 }
 export function getNotificationPreferences() {
@@ -1051,6 +1074,7 @@ export function confirmTourBooking(data: {
   tripId: string;
   holdToken: string;
   idempotencyKey: string;
+  applyGst: boolean;
   passengers: BookingPassengerInput[];
   discountType?: "FIXED" | "PERCENTAGE";
   discountValue?: number;

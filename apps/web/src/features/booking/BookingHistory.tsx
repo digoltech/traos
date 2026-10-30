@@ -6,32 +6,35 @@ import { LocalizedValue } from "../../i18n/LocalizedValue";
 import { localizeText } from "../../i18n/errors";
 import { formatDecimal, getFormattingLocale } from "../../i18n/format-client";
 import { Translate } from "../../i18n/Translate";
+import { useTranslations } from "../../i18n/LocaleProvider";
+import { useFormattingLocale } from "../../i18n/format-client";
+import { createTicketDocument } from "@traos/shared/ticket";
+import { downloadTicketPdf } from "./ticket-export";
 
 import "../../styles/booking.css";
 
 import { cn } from "../../lib/utils";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Download, LoaderCircle, Plus, X } from "lucide-react";
 import { useAuth } from "../auth/components/AuthProvider";
-import { EditRecordLink, ViewRecordLink } from "../../ui/RecordPage";
+import { EditRecordLink } from "../../ui/RecordPage";
 import { SectionHeader } from "../../ui/SectionHeader";
 import { Badge } from "../../ui/Badge";
-import { BookingRecord, getBookings } from "../auth/services/api-client";
+import { BookingRecord, getBookingByPnr, getBookings } from "../auth/services/api-client";
 import { cancelBookingFinance } from "../auth/services/api-client";
 import { useConfirmation } from "../../ui/ConfirmationModal";
-import { LoaderCircle, X } from "lucide-react";
 
 export function BookingHistory({
   compact = false,
   initialSearch = "",
-  action,
 }: {
   compact?: boolean;
   initialSearch?: string;
-  action?: ReactNode;
 }) {
   const { user } = useAuth();
+  const t = useTranslations();
+  const locale = useFormattingLocale();
   const confirm = useConfirmation();
   const preferredPageSize = useTablePageSize();
   const [pnr, setPnr] = useState(initialSearch);
@@ -44,6 +47,21 @@ export function BookingHistory({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [bulkCancelling, setBulkCancelling] = useState(false);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
+  async function downloadTicket(row: BookingRecord) {
+    if (downloadingId) return;
+    setDownloadingId(row.id);
+    setError("");
+    try {
+      const booking = await getBookingByPnr(row.pnr);
+      await downloadTicketPdf(createTicketDocument(booking), "standard", locale, t);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to download ticket");
+    } finally {
+      setDownloadingId(null);
+    }
+  }
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -139,7 +157,6 @@ export function BookingHistory({
         loading={loading}
         toolbarActions={
           <>
-            {action}
             {!compact &&
               (user?.role === "SUPER_ADMIN" ||
                 user?.permissions.includes("booking:create")) && (
@@ -156,7 +173,8 @@ export function BookingHistory({
         }
         searchValue={pnr}
         onSearchChange={setPnr}
-        searchPlaceholder="Search PNR, email or phone number"
+        searchPlaceholder="Search PNR, passenger name, email or phone number"
+        hideSortControls
         filters={
           compact
             ? []
@@ -216,8 +234,9 @@ export function BookingHistory({
           {
             id: "3",
             header: "Status",
-            sortValue: (row: BookingRecord) => row.status,
-            render: (row: BookingRecord) => row.status,
+            sortValue: (row: BookingRecord) => `${row.status} ${row.trip.type}`,
+            exportValue: (row: BookingRecord) => `${row.status} · ${row.trip.type === "TOUR" ? "Tour package" : "Regular trip"}`,
+            render: (row: BookingRecord) => `${row.status} · ${row.trip.type === "TOUR" ? "Tour package" : "Regular trip"}`,
           },
           { id: "4", header: "Actions", sortable: false },
         ]}
@@ -247,16 +266,20 @@ export function BookingHistory({
               </div>
             </td>
             <td>
-              <Badge>{row.status}</Badge>
+              <div className="booking-history-status">
+                <Badge>{row.status}</Badge>
+                <span><Translate text={row.trip.type === "TOUR" ? "Tour package" : "Regular trip"} /></span>
+              </div>
             </td>
-            <td>
+            <td className="data-table-actions-cell">
               <div className="table-actions">
-                <ViewRecordLink
-                  href={`/dashboard/bookings/${encodeURIComponent(row.pnr)}`}
-                />
                 <EditRecordLink
                   href={`/dashboard/bookings/${encodeURIComponent(row.pnr)}/edit`}
                 />
+                <button type="button" className="button button-secondary record-edit-link" disabled={downloadingId !== null} onClick={() => void downloadTicket(row)}>
+                  {downloadingId === row.id ? <LoaderCircle size={15} className="spin" aria-hidden="true" /> : <Download size={15} aria-hidden="true" />}
+                  {downloadingId === row.id ? t("Downloading…") : t("Download")}
+                </button>
               </div>
             </td>
           </tr>

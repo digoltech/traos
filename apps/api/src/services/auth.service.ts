@@ -125,11 +125,14 @@ export async function createSession(
   recentAuthenticator = true,
   client: Pick<Prisma.TransactionClient, "session"> = prisma,
   verifiedPasswordAt = new Date(),
+  customerMfa = false,
 ) {
   if (user.role === "SUPER_ADMIN" && !adminMfa)
     throw new Error("Admin MFA is required");
   if (adminMfa && user.role !== "SUPER_ADMIN")
     throw new Error("Invalid admin role");
+  if (!adminMfa && !customerMfa && await prisma.accountMfa.findUnique({ where: { userId: user.userId } }))
+    throw new Error("Two-factor verification is required");
   const sessionId = randomBytes(32).toString("hex");
   const ttlSeconds = adminMfa ? 4 * 3600 : 24 * 3600;
   await client.session.create({
@@ -137,7 +140,7 @@ export async function createSession(
       userId: user.userId,
       tokenHash: hashToken(sessionId),
       realm: adminMfa ? "ADMIN" : "CUSTOMER",
-      mfaVerifiedAt: adminMfa ? new Date() : null,
+      mfaVerifiedAt: adminMfa || customerMfa ? new Date() : null,
       reauthenticatedAt:
         adminMfa && recentAuthenticator ? verifiedPasswordAt : null,
       expiresAt: new Date(Date.now() + ttlSeconds * 1000),
@@ -188,6 +191,7 @@ export async function verifySession(
     select: {
       id: true,
       userId: true,
+      mfaVerifiedAt: true,
       revokedAt: true,
       expiresAt: true,
       user: {
@@ -201,6 +205,7 @@ export async function verifySession(
   });
   if (!sessionIsActive(session, payload.sub)) return null;
   const user = session!.user;
+  if (realm === "CUSTOMER" && await prisma.accountMfa.findUnique({ where: { userId: user.id } }) && !session!.mfaVerifiedAt) return null;
   if ((realm === "ADMIN") !== (user.role.code === "SUPER_ADMIN")) return null;
   if (realm === "ADMIN" && (!user.emailVerifiedAt || user.status !== "ACTIVE"))
     return null;
