@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { Brand } from "../../ui/Brand";
 import { useAuth } from "../auth/components/AuthProvider";
+import { WalkthroughController } from "../walkthrough/WalkthroughController";
 const base = "/super-admin/dashboard";
 const navigation = [
   { label: "Overview", href: base, icon: BarChart3 },
@@ -119,6 +120,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
             return (
               <Link
                 key={item.href}
+                data-walkthrough-link={item.href.split("/").at(-1)}
                 href={item.href}
                 aria-label={item.label}
                 title={collapsed ? item.label : undefined}
@@ -144,6 +146,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
           </div>
           <Link
             href={base + "/settings"}
+            data-walkthrough-link="settings"
             aria-label="Settings"
             title={collapsed ? "Settings" : undefined}
             aria-current={
@@ -223,6 +226,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
           )}
           {children}
         </main>
+        <WalkthroughController platform />
       </div>
     </div>
   );

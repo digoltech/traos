@@ -189,6 +189,12 @@ export function login(email: string, password: string) {
 export function completeMfaLogin(token: string, code: string) {
   return request<{ user: AuthUser }>("/api/auth/login/mfa", { method: "POST", body: JSON.stringify({ token, code }) });
 }
+export function saveWalkthroughOutcome(outcome: "COMPLETED" | "SKIPPED") {
+  return request<{ walkthroughVersion: number; walkthroughOutcome: "COMPLETED" | "SKIPPED" }>(
+    "/api/auth/walkthrough",
+    { method: "PUT", body: JSON.stringify({ outcome }) },
+  );
+}
 export type AccountMfaMethod = "EMAIL" | "AUTHENTICATOR";
 export function getAccountSecurity() {
   return request<{ method: AccountMfaMethod | null }>("/api/auth/security");

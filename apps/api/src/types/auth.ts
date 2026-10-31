@@ -11,6 +11,8 @@ export type AuthContext = {
   branchId: string | null;
   permissions: string[];
   onboardingCompleted?: boolean;
+  walkthroughVersion?: number;
+  walkthroughOutcome?: "COMPLETED" | "SKIPPED" | null;
   emailVerified?: boolean;
   billingAccess?: import("../services/billing-policy.js").BillingAccess;
   billingPreviewEndsAt?: string | null;

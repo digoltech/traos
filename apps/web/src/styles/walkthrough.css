@@ -1,0 +1,121 @@
+.traos-walkthrough.driver-popover {
+  max-width: min(370px, calc(100vw - 24px));
+  padding: 20px;
+  border: 1px solid rgba(108, 161, 198, 0.28);
+  border-radius: 18px;
+  background: #12263a;
+  color: #f5f9fc;
+  box-shadow: 0 24px 70px rgba(2, 15, 27, 0.38);
+}
+.traos-walkthrough .driver-popover-title {
+  font-size: 1.1rem;
+  font-weight: 750;
+  line-height: 1.35;
+}
+.traos-walkthrough .driver-popover-description {
+  margin-top: 8px;
+  color: #d9e7f0;
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+.traos-walkthrough .driver-popover-progress-text {
+  color: #bad7e8;
+  font-size: 0.82rem;
+}
+.traos-walkthrough .driver-popover-footer {
+  gap: 10px;
+  align-items: center;
+  margin-top: 18px;
+}
+.traos-walkthrough .driver-popover-footer button,
+.traos-walkthrough .driver-popover-close-btn {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s,
+    color 0.2s;
+}
+.traos-walkthrough .driver-popover-next-btn {
+  background: #7dd3c7;
+  color: #08252b;
+  border: 1px solid #7dd3c7;
+  font-weight: 700;
+  text-shadow: none;
+}
+.traos-walkthrough .driver-popover-next-btn:hover {
+  background: #a6e8df;
+}
+.traos-walkthrough .driver-popover-prev-btn {
+  background: transparent;
+  color: #f5f9fc;
+  border: 1px solid #7895a7;
+  text-shadow: none;
+}
+.traos-walkthrough .driver-popover-prev-btn:hover,
+.traos-walkthrough .traos-walkthrough-skip:hover {
+  background: #244259;
+}
+.traos-walkthrough .traos-walkthrough-skip {
+  background: transparent;
+  color: #c7deeb;
+  border: 0;
+  padding: 0 10px;
+  font: inherit;
+}
+.traos-walkthrough .driver-popover-close-btn {
+  color: #e2edf4;
+  top: 8px;
+  right: 8px;
+}
+.traos-walkthrough button:focus-visible {
+  outline: 3px solid #bdf4eb;
+  outline-offset: 2px;
+}
+.traos-walkthrough .driver-popover-arrow {
+  border-color: #12263a;
+}
+.walkthrough-notice {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 100001;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #12263a;
+  color: #fff;
+  box-shadow: 0 12px 32px #0005;
+}
+.walkthrough-notice button {
+  margin-left: 12px;
+  border: 0;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+.walkthrough-settings-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.walkthrough-settings-card p {
+  margin: 6px 0 0;
+}
+@media (max-width: 480px) {
+  .traos-walkthrough.driver-popover {
+    padding: 16px;
+  }
+  .traos-walkthrough .driver-popover-footer {
+    flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .traos-walkthrough button {
+    transition: none;
+  }
+}

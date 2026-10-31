@@ -9,6 +9,12 @@ async function startServer() {
     await prisma.$connect();
     await prisma.$queryRaw`SELECT 1`;
 
+    if (!prisma.accountMfa || !prisma.accountSecurityChallenge) {
+      throw new Error(
+        "Prisma Client is out of date (account security models are missing). Run bun run prisma:generate before starting the API.",
+      );
+    }
+
     const requiredTables = await prisma.$queryRaw<
       Array<{ tableName: string; exists: boolean }>
     >`
@@ -33,7 +39,9 @@ async function startServer() {
         ('BillingWebhookEvent'),
         ('Session'),
         ('PrivacyRequest'),
-        ('SecurityEvent')
+        ('SecurityEvent'),
+        ('AccountMfa'),
+        ('AccountSecurityChallenge')
       ) AS required(table_name)
     `;
     const missingTables = requiredTables

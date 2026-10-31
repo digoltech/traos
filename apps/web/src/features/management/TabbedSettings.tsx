@@ -21,6 +21,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { useAuth } from "../auth/components/AuthProvider";
+import { replayWalkthrough } from "../walkthrough/WalkthroughController";
 import { ProfileWorkspace } from "../auth/components/ProfileWorkspace";
 import { AgencySettingsWorkspace } from "./SettingsWorkspace";
 import { NotificationsPage } from "./NotificationsPage";
@@ -274,6 +275,15 @@ export function SettingsWorkspace({
         title="Settings"
         description="Manage your profile, security, agency, and workspace preferences."
       />
+      <Card className="walkthrough-settings-card">
+        <div>
+          <strong>Get to know your workspace</strong>
+          <p>Follow an interactive tour of the pages available to your role.</p>
+        </div>
+        <button type="button" className="button button-secondary" onClick={replayWalkthrough}>
+          <RotateCcw size={17} aria-hidden="true" /> Replay full walkthrough
+        </button>
+      </Card>
       {visibleActive !== "notifications" && <BrowserPushSettingsNotice onOpen={() => selectTab("notifications")} />}
       <div
         ref={tabsRef}

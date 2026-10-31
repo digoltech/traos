@@ -4,6 +4,7 @@ import { Input } from "../../ui/Input";
 import { Button } from "../../ui/Button";
 import { ThemeMenu } from "../../ui/ThemeMenu";
 import { useAuth } from "../auth/components/AuthProvider";
+import { replayWalkthrough } from "../walkthrough/WalkthroughController";
 import { adminRequest, type Enrollment } from "./admin-client";
 import { AdminMfaStep, RecoveryCodes } from "./AdminAuthFlow";
 type Security = {
@@ -92,6 +93,15 @@ export function AdminSettings() {
           <span>Manage your profile, account protection, and appearance.</span>
         </div>
       </div>
+      <section className="platform-panel walkthrough-settings-card">
+        <div>
+          <h2>Platform walkthrough</h2>
+          <p>Explore the admin pages again whenever you need a refresher.</p>
+        </div>
+        <Button variant="secondary" onClick={replayWalkthrough}>
+          Replay full walkthrough
+        </Button>
+      </section>
       <div
         className="admin-settings-tabs"
         role="group"

@@ -13,6 +13,8 @@ export type AuthUser = {
   branchId: string | null;
   permissions: string[];
   onboardingCompleted: boolean;
+  walkthroughVersion?: number;
+  walkthroughOutcome?: "COMPLETED" | "SKIPPED" | null;
   emailVerified?: boolean;
   billingAccess?:
     | "LEGACY"

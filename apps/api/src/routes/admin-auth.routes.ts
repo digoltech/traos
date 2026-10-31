@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "../config/prisma.js";
 import { environment } from "../config/env.js";
 import { authenticate, requireRole } from "../middleware/auth.js";
+import { saveWalkthroughOutcome } from "../controllers/walkthrough.controller.js";
 import { adminLimit, adminAudit } from "../middleware/admin-rate-limit.js";
 import {
   ADMIN_COOKIE,
@@ -34,6 +35,12 @@ adminAuthRouter.use((_request, response, next) => {
   response.setHeader("Cache-Control", "private, no-store");
   next();
 });
+adminAuthRouter.put(
+  "/walkthrough",
+  authenticate,
+  requireRole("SUPER_ADMIN"),
+  saveWalkthroughOutcome,
+);
 const dummyPasswordHash = Bun.password.hash("synthetic-admin-password", {
   algorithm: "argon2id",
 });

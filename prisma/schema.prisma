@@ -109,6 +109,8 @@ model User {
   branchId                String?
   status                  RecordStatus             @default(ACTIVE)
   onboardingCompleted     Boolean                  @default(false)
+  walkthroughVersion      Int                      @default(0)
+  walkthroughOutcome      String?
   emailVerifiedAt         DateTime?
   createdAt               DateTime                 @default(now())
   updatedAt               DateTime                 @updatedAt

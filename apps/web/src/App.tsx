@@ -52,6 +52,7 @@ import {
   type WorkspaceHeading,
 } from "./ui/PageHeader";
 import { useAuth } from "./features/auth/components/AuthProvider";
+import { WalkthroughController } from "./features/walkthrough/WalkthroughController";
 import {
   getAgencySettings,
   getAgencies,
@@ -572,7 +573,7 @@ export function Shell({ children }: { children: ReactNode }) {
     const getFocusableNodes = () =>
       Array.from(
         sidebarRef.current?.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])',
+          "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])",
         ) ?? [],
       ).filter((node) => node.getClientRects().length > 0);
 
@@ -630,16 +631,24 @@ export function Shell({ children }: { children: ReactNode }) {
         document.documentElement.dataset.focus =
           localStorage.getItem("digol-focus") ?? "standard";
         document.documentElement.dataset.fontSize =
-          localStorage.getItem("digol-font-size") === "large" ? "large" : "standard";
+          localStorage.getItem("digol-font-size") === "large"
+            ? "large"
+            : "standard";
         document.documentElement.dataset.contrast =
-          localStorage.getItem("digol-contrast") === "high" ? "high" : "standard";
+          localStorage.getItem("digol-contrast") === "high"
+            ? "high"
+            : "standard";
         document.documentElement.dataset.tableStripes =
           localStorage.getItem("digol-table-stripes") === "on" ? "on" : "off";
         document.documentElement.dataset.rowHover =
           localStorage.getItem("digol-row-hover") === "off" ? "off" : "on";
         document.documentElement.dataset.linkStyle =
-          localStorage.getItem("digol-link-style") === "underlined" ? "underlined" : "standard";
-        setSidebarCollapsed(localStorage.getItem("digol-sidebar") === "collapsed");
+          localStorage.getItem("digol-link-style") === "underlined"
+            ? "underlined"
+            : "standard";
+        setSidebarCollapsed(
+          localStorage.getItem("digol-sidebar") === "collapsed",
+        );
       } catch {
         /* Use the default when storage is unavailable. */
       }
@@ -757,7 +766,10 @@ export function Shell({ children }: { children: ReactNode }) {
                 const next = !sidebarCollapsed;
                 setSidebarCollapsed(next);
                 try {
-                  localStorage.setItem("digol-sidebar", next ? "collapsed" : "expanded");
+                  localStorage.setItem(
+                    "digol-sidebar",
+                    next ? "collapsed" : "expanded",
+                  );
                   window.dispatchEvent(new Event("digol-appearance"));
                 } catch {
                   /* Keep the current sidebar choice for this session. */
@@ -825,6 +837,7 @@ export function Shell({ children }: { children: ReactNode }) {
                         <Link
                           prefetch={false}
                           key={item.path}
+                          data-walkthrough-link={item.path.split("/").at(-1)}
                           onClick={() => setMobileOpen(false)}
                           href={destination}
                           className={cn(
@@ -860,6 +873,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <nav className="sidebar-footer" aria-label={t("Account navigation")}>
             <Link
               href="/dashboard/settings"
+              data-walkthrough-link="settings"
               className={cn(
                 "nav-item",
                 pathname.startsWith("/dashboard/settings") && "nav-item-active",
@@ -1092,6 +1106,7 @@ export function Shell({ children }: { children: ReactNode }) {
             </div>
           )}
           <div className={cn("content")}>{children}</div>
+          <WalkthroughController />
           <footer className="dashboard-footer">
             <span>
               © {new Date().getFullYear()} DigolTech · Traos by DigolTech
