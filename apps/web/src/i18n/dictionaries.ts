@@ -17,6 +17,9 @@ export function isLocale(value: string | undefined): value is Locale {
 }
 
 export const translations = {
+  "More": { hi: "और", gu: "વધુ" },
+  "Select all rows on this page": { hi: "इस पृष्ठ की सभी पंक्तियाँ चुनें", gu: "આ પાનાની બધી પંક્તિઓ પસંદ કરો" },
+  "Select row": { hi: "पंक्ति चुनें", gu: "પંક્તિ પસંદ કરો" },
   "Branch team": { hi: "शाखा की टीम", gu: "શાખાની ટીમ" },
   "View the people assigned to this operating location.": {
     hi: "इस संचालन स्थान पर नियुक्त लोगों को देखें।",

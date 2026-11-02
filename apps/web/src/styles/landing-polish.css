@@ -1,0 +1,438 @@
+/* Landing polish informed by unslop by Damir Sokolovsky (@heydamir), CC BY 4.0.
+   https://heydamir.design/unslop — existing Traos identity retained. */
+.public-site-shell.is-landing {
+  --ops-paper: #f7f5ee;
+  --ops-ink: #241c17;
+  --ops-muted: #6b6157;
+  --ops-hairline: #241c171a;
+  --ops-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ops-gutter: 32px;
+  --ops-section-inset: 32px;
+  font-variant-numeric: tabular-nums;
+}
+.public-site-shell.is-landing > .site-header {
+  min-height: 80px;
+  gap: 24px;
+  background: var(--ops-paper);
+  backdrop-filter: none;
+  border-color: var(--ops-hairline);
+}
+.public-site-shell.is-landing .site-header nav,
+.public-site-shell.is-landing .ops-header-actions {
+  gap: 24px;
+  font-weight: 500;
+}
+.public-site-shell.is-landing .ops-home {
+  background: var(--ops-paper);
+}
+.public-site-shell.is-landing .ops-hero {
+  padding-top: 64px;
+}
+.public-site-shell.is-landing .ops-hero-heading {
+  align-items: center;
+  gap: 48px;
+  margin-bottom: 40px;
+}
+.public-site-shell.is-landing .ops-hero h1 {
+  margin: 0;
+  font-size: clamp(44px, 4.8vw, 68px);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+}
+.public-site-shell.is-landing .ops-hero-copy {
+  display: block;
+  padding: 0;
+}
+.public-site-shell.is-landing .ops-hero-copy p {
+  max-width: 36ch;
+  margin: 0 0 24px;
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--ops-muted);
+}
+.public-site-shell.is-landing .ops-hero-actions {
+  gap: 12px;
+}
+.public-site-shell.is-landing .ops-button {
+  min-height: 48px;
+  padding-inline: 20px;
+  border-radius: 8px;
+  font-weight: 500;
+  transition:
+    color 160ms var(--ops-ease),
+    background-color 160ms var(--ops-ease),
+    border-color 160ms var(--ops-ease);
+}
+.public-site-shell.is-landing .ops-button::before {
+  display: none;
+}
+.public-site-shell.is-landing .ops-button:hover,
+.public-site-shell.is-landing .ops-button:focus-visible {
+  transform: none;
+  box-shadow: none;
+  background: #942624;
+}
+.public-site-shell.is-landing .ops-button-outline:hover {
+  background: #eee9df;
+  color: var(--ops-ink);
+  border-color: #bdb4a6;
+}
+.public-site-shell.is-landing .ops-header-actions > a {
+  min-height: 40px;
+  padding-inline: 12px;
+  background: transparent;
+  color: var(--ops-ink);
+}
+.public-site-shell.is-landing .ops-header-actions > a:hover {
+  background: #eee9df;
+}
+.public-site-shell.is-landing .landing-menu-toggle {
+  display: none;
+}
+.public-site-shell.is-landing .ops-network {
+  border: 1px solid var(--ops-hairline);
+  border-radius: 16px;
+  background: #ece7db;
+}
+.public-site-shell.is-landing .ops-network-label {
+  padding: 20px 24px;
+  border: 1px solid var(--ops-hairline);
+  border-radius: 8px;
+  background: #fdfbf7;
+  box-shadow: 0 4px 16px #241c1708;
+  backdrop-filter: none;
+}
+.public-site-shell.is-landing
+  :is(
+    .ops-network-top,
+    .ops-network-bottom,
+    .ops-network-label > span,
+    .ops-eyebrow,
+    .setup-chapter-detail,
+    .setup-stage-top,
+    .setup-stage-bottom,
+    .setup-fallback-window > span,
+    .branch-cta-bottom,
+    .branch-cta-tile
+  ) {
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.public-site-shell.is-landing
+  :is(
+    .ops-network-top,
+    .ops-network-bottom,
+    .setup-stage-top,
+    .setup-stage-bottom
+  ) {
+  left: 24px;
+  right: 24px;
+  color: var(--ops-muted);
+}
+.public-site-shell.is-landing .ops-network-label > span {
+  color: var(--ops-muted);
+}
+.public-site-shell.is-landing .ops-network-label strong {
+  margin: 12px 0 8px;
+  font-weight: 500;
+}
+.public-site-shell.is-landing .ops-status-dot {
+  box-shadow: none;
+}
+.public-site-shell.is-landing .ops-audience {
+  padding-block: 24px;
+}
+.public-site-shell.is-landing
+  :is(.why-traos, .ops-teams, .setup-story, .billing-home) {
+  padding-block: 80px;
+}
+.public-site-shell.is-landing .ops-workspace {
+  padding-block: 64px;
+  border-radius: 16px;
+  background: #eee9df;
+  border-color: var(--ops-hairline);
+}
+.public-site-shell.is-landing .ops-section-head {
+  margin-bottom: 32px;
+}
+.public-site-shell.is-landing :is(h2, h3) {
+  font-weight: 500;
+}
+.public-site-shell.is-landing :is(h2 em, h3 em) {
+  font-style: normal;
+}
+.public-site-shell.is-landing .why-traos-grid {
+  gap: 24px;
+}
+.public-site-shell.is-landing .why-traos-card {
+  padding: 24px;
+  border-color: var(--ops-hairline);
+  background: #fdfbf7;
+  transition:
+    border-color 160ms var(--ops-ease),
+    background-color 160ms var(--ops-ease);
+}
+.public-site-shell.is-landing .why-traos-card:hover {
+  transform: none;
+  border-color: #bdb4a6;
+  background: #fffdf9;
+}
+.public-site-shell.is-landing .feature-icon {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ops-muted);
+}
+.public-site-shell.is-landing .feature-icon svg,
+.public-site-shell.is-landing .why-traos-link svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.5;
+}
+.public-site-shell.is-landing .why-traos-card h3 {
+  margin: 20px 0 12px;
+  letter-spacing: -0.02em;
+}
+.public-site-shell.is-landing
+  :is(.why-traos-card p, .why-traos .ops-section-head > p, .setup-chapter > p) {
+  color: var(--ops-muted);
+}
+.public-site-shell.is-landing .ops-product-tabs button {
+  padding: 20px;
+  gap: 16px;
+}
+.public-site-shell.is-landing .ops-product-tabs button > span,
+.public-site-shell.is-landing .ops-product-tags small {
+  font-size: 12px;
+}
+.public-site-shell.is-landing .ops-team-grid {
+  gap: 24px;
+}
+.public-site-shell.is-landing .ops-team-grid article {
+  padding: 32px;
+  min-height: 360px;
+  border-radius: 16px;
+  border-color: var(--ops-hairline);
+}
+.public-site-shell.is-landing .ops-access-table {
+  margin-top: 32px;
+}
+.public-site-shell.is-landing .ops-access-table > div,
+.public-site-shell.is-landing .ops-branch-nodes small,
+.public-site-shell.is-landing .ops-agency-node {
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.public-site-shell.is-landing .setup-journey {
+  gap: 40px;
+}
+.public-site-shell.is-landing .setup-chapter {
+  min-height: 480px;
+  padding: 48px 0 48px 32px;
+}
+.public-site-shell.is-landing .setup-chapter h3 {
+  margin-block: 16px;
+  letter-spacing: -0.03em;
+}
+.public-site-shell.is-landing .setup-chapter > .ops-eyebrow {
+  font-size: 12px;
+  text-transform: none;
+}
+.public-site-shell.is-landing .setup-chapter-detail {
+  margin-top: 24px;
+  color: var(--ops-muted);
+}
+.public-site-shell.is-landing .setup-stage {
+  background: #eee9df;
+  border-color: var(--ops-hairline);
+}
+.public-site-shell.is-landing .setup-stage::before {
+  display: none;
+}
+.public-site-shell.is-landing .setup-stage-bottom small,
+.public-site-shell.is-landing .setup-step-controls button {
+  font-size: 12px;
+  color: var(--ops-muted);
+}
+.public-site-shell.is-landing .setup-story-end {
+  margin-top: 32px;
+  padding-top: 32px;
+}
+.public-site-shell.is-landing .branch-cta {
+  background: #a72c2a;
+  padding-block: 48px 24px;
+  gap: 32px 48px;
+  box-shadow: none;
+}
+.public-site-shell.is-landing .branch-cta h2 {
+  margin-block: 16px;
+  letter-spacing: -0.03em;
+}
+.public-site-shell.is-landing .branch-cta-copy > p,
+.public-site-shell.is-landing .branch-cta-bottom {
+  color: #f8e8de;
+}
+.public-site-shell.is-landing .branch-cta-bottom {
+  padding-top: 24px;
+}
+.public-site-shell.is-landing .footer-new-grid .ops-footer-news {
+  background: #eee9df;
+  box-shadow: none;
+  border-color: var(--ops-hairline);
+  padding: 24px;
+}
+.public-site-shell.is-landing
+  :is(
+    .ops-screen-image:hover img,
+    .ops-branch-panel:hover,
+    .ops-access-panel:hover,
+    .billing-card:hover,
+    .ops-audience p:hover
+  ) {
+  transform: none;
+}
+.public-site-shell.is-landing .billing-card {
+  box-shadow: none;
+}
+.public-site-shell.is-landing
+  :is(
+    .ops-screen-image img,
+    .ops-branch-panel,
+    .ops-access-panel,
+    .billing-card,
+    .ops-audience p
+  ) {
+  transition:
+    color 160ms var(--ops-ease),
+    background-color 160ms var(--ops-ease),
+    border-color 160ms var(--ops-ease);
+}
+@media (max-width: 900px) {
+  .public-site-shell.is-landing {
+    --ops-gutter: 24px;
+    --ops-section-inset: 24px;
+  }
+  .public-site-shell.is-landing > .site-header {
+    flex-wrap: wrap;
+  }
+  .public-site-shell.is-landing .site-header nav {
+    display: none;
+    width: 100%;
+    order: 3;
+  }
+  .public-site-shell.is-landing .site-header nav[data-open="true"] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 24px !important;
+    padding-block: 8px;
+  }
+  .public-site-shell.is-landing .site-header nav a {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+  .public-site-shell.is-landing .landing-menu-toggle {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--ops-hairline);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ops-ink);
+  }
+  .public-site-shell.is-landing .ops-hero-heading {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .public-site-shell.is-landing .ops-hero-copy p {
+    max-width: 48ch;
+  }
+}
+@media (max-width: 600px) {
+  .public-site-shell.is-landing {
+    --ops-gutter: 16px;
+    --ops-section-inset: 8px;
+  }
+  .public-site-shell.is-landing .ops-hero {
+    padding-top: 40px;
+  }
+  .public-site-shell.is-landing .ops-hero h1 {
+    font-size: 40px;
+  }
+  .public-site-shell.is-landing
+    :is(.why-traos, .ops-teams, .setup-story, .billing-home) {
+    padding-block: 48px;
+  }
+  .public-site-shell.is-landing .ops-workspace {
+    padding-block: 40px;
+  }
+  .public-site-shell.is-landing .why-traos-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .public-site-shell.is-landing .ops-network-label {
+    padding: 12px 16px;
+  }
+  .public-site-shell.is-landing .ops-network-top,
+  .public-site-shell.is-landing .ops-network-bottom {
+    left: 16px;
+    right: 16px;
+    font-size: 11px;
+  }
+  .public-site-shell.is-landing .ops-network-top > span:last-child {
+    display: none;
+  }
+  .public-site-shell.is-landing .ops-network-label > span {
+    font-size: 11px;
+  }
+  .public-site-shell.is-landing .ops-team-grid article {
+    padding: 24px;
+    min-height: 320px;
+  }
+  .public-site-shell.is-landing .setup-chapter {
+    min-height: 0;
+    padding: 32px 0 32px 24px;
+  }
+  .public-site-shell.is-landing .branch-cta {
+    padding: 32px 24px 24px;
+    gap: 24px;
+  }
+  .public-site-shell.is-landing .branch-cta-bottom {
+    flex-wrap: wrap;
+  }
+}
+
+.public-site-shell.is-landing .billing-intro h2 {
+  color: var(--ops-ink);
+}
+@media (max-width: 600px) {
+  .public-site-shell.is-landing .ops-product-tabs {
+    grid-template-columns: 1fr;
+  }
+  .public-site-shell.is-landing .ops-product-tabs button {
+    padding: 12px 16px;
+    min-height: 48px;
+    font-size: 13px;
+    border-left: 0;
+  }
+  .public-site-shell.is-landing .ops-screen-bar {
+    font-size: 11px;
+  }
+  .public-site-shell.is-landing .ops-screen-image {
+    overflow-x: auto;
+    padding: 8px;
+  }
+  .public-site-shell.is-landing .ops-screen-image img {
+    width: 1092px;
+    max-width: none;
+    min-height: 0;
+  }
+  .public-site-shell.is-landing .ops-product-tags > span {
+    font-size: 12px;
+  }
+}

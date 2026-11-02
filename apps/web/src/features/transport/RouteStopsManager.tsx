@@ -82,6 +82,7 @@ export function RouteStopsManager({
   return <>
     {error && <p className="state-message state-error" role="alert">{error}</p>}
     <DataTable
+      mobileCards
       title="Stops"
       data={stops}
       rowKey={(stop) => stop.id}

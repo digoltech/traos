@@ -937,6 +937,7 @@ export function BookingWorkspace({
               <Bus size={19} />
               <span>Front of bus · driver</span>
             </div>
+            <div className="seat-map-scroll" role="region" aria-label={t("Seat layout")} tabIndex={0}>
             <div
               className={cn("seat-grid")}
               data-columns={availability.columns}
@@ -1020,6 +1021,7 @@ export function BookingWorkspace({
                   </button>
                 );
               })}
+            </div>
             </div>
             <div className={cn("seat-legend")}>
               <span>

@@ -42,12 +42,16 @@ export default function HomePage() {
                 data-intro="line"
               >
                 <span>
-                  <em>and booking in sync.</em>
+                  <em>and booking in sync</em>
                 </span>
               </span>
             </h1>
           </div>
           <div className="ops-hero-copy">
+            <p>
+              Bus bookings, trip schedules and branch records in one workspace
+              for your travel agency
+            </p>
             <div className="ops-hero-actions" data-intro="copy">
               <Link className="ops-button" href="/auth/register">
                 Create account
@@ -94,7 +98,7 @@ export default function HomePage() {
               <h2>
                 See the screens
                 <br />
-                <span>your team will use.</span>
+                <span>your team will use</span>
               </h2>
             </div>
             <Link className="ops-button ops-button-outline" href="/features">
@@ -113,7 +117,7 @@ export default function HomePage() {
             <h2>
               Manage access
               <br />
-              <span>for each branch.</span>
+              <span>for each branch</span>
             </h2>
           </div>
           <Link className="ops-button ops-button-outline" href="/features">
@@ -130,7 +134,7 @@ export default function HomePage() {
               aria-label="Agency oversight connects branch teams"
             >
               <div className="ops-agency-node">
-                <span className="ops-status-dot" /> AGENCY WORKSPACE{" "}
+                <span className="ops-status-dot" /> Agency workspace{" "}
                 <small>Central overview</small>
               </div>
               <div className="ops-branch-nodes">
@@ -152,8 +156,8 @@ export default function HomePage() {
             </div>
             <div className="ops-access-table">
               <div>
-                <span>WORKSPACE</span>
-                <span>ACCESS BY ROLE</span>
+                <span>Workspace</span>
+                <span>Access by role</span>
               </div>
               <div>
                 <b>Agency admin</b>

@@ -2,6 +2,7 @@
 param(
   [string]$BaseUrl = "http://localhost:3000",
   [switch]$PublicOnly,
+  [switch]$SkipDiscovery,
   [string]$Session = "workspace-qa",
   [string[]]$Paths,
   [string]$Output,
@@ -21,7 +22,7 @@ if (-not (Get-Command agent-browser -ErrorAction SilentlyContinue)) {
 function Invoke-AgentBrowser {
   param([Parameter(Mandatory)][string[]]$Arguments)
 
-  $result = & agent-browser --session-name $Session @Arguments 2>&1
+  $result = & agent-browser --session $Session --session-name $Session @Arguments 2>&1
   if ($LASTEXITCODE -ne 0) {
     throw "agent-browser $($Arguments -join ' ') failed: $($result -join "`n")"
   }
@@ -78,7 +79,7 @@ function Add-DiscoveredRoutes {
   param(
     [Parameter(Mandatory)][System.Collections.Generic.Queue[string]]$Queue,
     [Parameter(Mandatory)][System.Collections.Generic.HashSet[string]]$Known,
-    [Parameter(Mandatory)][string[]]$Candidates
+    [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$Candidates
   )
 
   foreach ($candidate in $Candidates) {
@@ -132,7 +133,7 @@ foreach ($width in $Viewports) {
     $loginRedirect = -not $PublicOnly -and $isProtectedRoute -and $finalPath -match '^/(?:auth|super-admin/auth)/login$'
     $unexpectedRedirect = $finalPath -ne $expectedPath -and -not $expectedRedirect
 
-    $metricsJson = Invoke-AgentBrowser @("eval", 'JSON.stringify((() => { const visible = (el) => { const s = getComputedStyle(el); return s.display !== "none" && s.visibility !== "hidden" && Number(s.opacity) !== 0 && el.getClientRects().length > 0; }; const errors = [...document.querySelectorAll("[role=alert], .form-error, .admin-error")].filter(visible).map((el) => (el.innerText || el.textContent || "").trim()).filter(Boolean); const outside = [...document.querySelectorAll("button, a[href], input, select, textarea, [role=button]")].filter(visible).map((el) => { const r = el.getBoundingClientRect(); return {label: (el.getAttribute("aria-label") || el.innerText || el.getAttribute("name") || el.tagName).trim().slice(0, 80), left: Math.round(r.left), right: Math.round(r.right)}; }).filter((r) => r.left < -1 || r.right > innerWidth + 1).slice(0, 8); return {viewport: innerWidth, documentWidth: document.documentElement.scrollWidth, bodyWidth: document.body.scrollWidth, title: document.title, errors, outside}; })())')
+    $metricsJson = Invoke-AgentBrowser @("eval", 'JSON.stringify((() => { const visible = (el) => { const s = getComputedStyle(el); return s.display !== "none" && s.visibility !== "hidden" && Number(s.opacity) !== 0 && el.getClientRects().length > 0; }; const errors = [...document.querySelectorAll("[role=alert], .form-error, .admin-error")].filter(visible).map((el) => (el.innerText || el.textContent || "").trim()).filter(Boolean); const withinScrollRegion = (el) => { for (let parent = el.parentElement; parent; parent = parent.parentElement) { if (parent.getAttribute("role") === "region" && parent.hasAttribute("aria-label") && parent.tabIndex >= 0 && /auto|scroll/.test(getComputedStyle(parent).overflowX) && parent.scrollWidth > parent.clientWidth + 1) return true; } return false; }; const outside = [...document.querySelectorAll("button, a[href], input, select, textarea, [role=button]")].filter((el) => visible(el) && !withinScrollRegion(el)).map((el) => { const r = el.getBoundingClientRect(); return {label: (el.getAttribute("aria-label") || el.innerText || el.getAttribute("name") || el.tagName).trim().slice(0, 80), left: Math.round(r.left), right: Math.round(r.right)}; }).filter((r) => r.left < -1 || r.right > innerWidth + 1).slice(0, 8); return {viewport: innerWidth, documentWidth: document.documentElement.scrollWidth, bodyWidth: document.body.scrollWidth, title: document.title, errors, outside}; })())')
     $metrics = Convert-AgentJson $metricsJson
     $pageError = @($metrics.errors | Where-Object { $_ -match '(?i)error|failed|unable|invalid|unexpected|try again' }).Count -gt 0
     $overflow = $metrics.documentWidth -gt $metrics.viewport + 1 -or $metrics.bodyWidth -gt $metrics.viewport + 1
@@ -158,7 +159,7 @@ foreach ($width in $Viewports) {
       break
     }
 
-    if (-not $PublicOnly -and -not $unexpectedRedirect) {
+    if (-not $PublicOnly -and -not $SkipDiscovery -and -not $unexpectedRedirect) {
       $linksJson = Invoke-AgentBrowser @("eval", 'JSON.stringify(Array.from(document.querySelectorAll("a[href]"), (link) => link.href))')
       $links = Convert-AgentJson $linksJson
       Add-DiscoveredRoutes -Queue $queue -Known $known -Candidates @($links)

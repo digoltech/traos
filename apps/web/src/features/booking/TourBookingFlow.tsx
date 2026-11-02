@@ -1080,6 +1080,7 @@ export function TourBookingFlow({
                 </p>
 
                 {/* Table of Attendees */}
+                <div className="data-table-scroll" role="region" aria-label="Travellers" tabIndex={0}>
                 <table className="tour-review-attendees-table">
                   <thead>
                     <tr>
@@ -1137,6 +1138,7 @@ export function TourBookingFlow({
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
 
               {/* Comprehensive Payment & GST Breakdown */}

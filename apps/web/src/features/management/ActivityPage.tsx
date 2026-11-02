@@ -1,4 +1,5 @@
 "use client";
+import { MobileFilterPanel } from "../../ui/MobileFilterPanel";
 import { SortableTable } from "../../ui/SortableTable";
 import { ValidatedForm } from "../../ui/ValidatedForm";
 import { LocalizedValue } from "../../i18n/LocalizedValue";
@@ -203,6 +204,7 @@ export function ActivityPage() {
             : "Review agency activity and filter changes by branch."
         }
       />
+      <MobileFilterPanel count={activeFilters.length}>
       <Card className="activity-filter-card">
         <SectionHeader
           eyebrow={<Translate text={"FILTERS"} />}
@@ -398,6 +400,7 @@ export function ActivityPage() {
           )}
         </div>
       </Card>
+      </MobileFilterPanel>
       {error && (
         <div className="state-message state-error" role="alert">
           {error}
@@ -438,7 +441,7 @@ export function ActivityPage() {
             aria-label="Activity history"
             tabIndex={0}
           >
-            <SortableTable className="activity-table">
+            <SortableTable mobileCards className="activity-table">
               <caption className="visually-hidden">
                 Agency activity history, newest events first
               </caption>

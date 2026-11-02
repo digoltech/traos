@@ -232,6 +232,7 @@ export function NotificationsPage({
     {error && <div className="notice-inbox-error" role="alert">{error}<button type="button" onClick={() => void load().catch(() => setError("Unable to load notifications. Please retry."))}>Retry</button></div>}
     <div className="notice-inbox-table">
       <DataTable
+        mobileCards
         title="Notifications"
         data={items}
         rowKey={(item) => item.id}

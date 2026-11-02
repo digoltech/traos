@@ -87,9 +87,9 @@ export function OperationsExperience() {
     <div className="ops-network" ref={container}>
       <div className="ops-network-top">
         <span>
-          <i className="ops-status-dot" /> AGENCY NETWORK
+          <i className="ops-status-dot" /> Agency network
         </span>
-        <span>ILLUSTRATION</span>
+        <span>Route connections</span>
       </div>
       <div className="ops-network-canvas" aria-hidden="true">
         <NetworkFallback />
@@ -100,12 +100,12 @@ export function OperationsExperience() {
         )}
       </div>
       <div className="ops-network-label ops-label-hq">
-        <span>AGENCY</span>
+        <span>Agency</span>
         <strong>Branches & staff</strong>
         <small>Roles and permissions</small>
       </div>
       <div className="ops-network-label ops-label-routes">
-        <span>ROUTE OPERATIONS</span>
+        <span>Route operations</span>
         <strong>Routes & trips</strong>
         <div className="ops-mini-route">
           <b>AMD</b>
@@ -114,7 +114,7 @@ export function OperationsExperience() {
         </div>
       </div>
       <div className="ops-network-label ops-label-bookings">
-        <span>THE BOOKING DESK</span>
+        <span>The booking desk</span>
         <div className="ops-seat-mini" aria-hidden="true">
           {Array.from({ length: 12 }, (_, index) => (
             <i key={index} />
@@ -123,7 +123,7 @@ export function OperationsExperience() {
         <small>Seats and bookings</small>
       </div>
       <div className="ops-network-bottom">
-        <span>ILLUSTRATIVE NETWORK</span>
+        <span>Illustrative network</span>
         {available && (
           <button onClick={() => setPaused(!paused)} aria-pressed={paused}>
             {paused ? "Resume motion" : "Pause motion"}
@@ -137,7 +137,7 @@ export function OperationsExperience() {
 const views = [
   {
     name: "Route operations",
-    title: "Manage routes and trip schedules.",
+    title: "Manage routes and trip schedules",
     copy: "Set route stops and assign buses to scheduled trips.",
     image: "/landing/routes-demo.jpg",
     width: 1092,
@@ -146,7 +146,7 @@ const views = [
   },
   {
     name: "Booking desk",
-    title: "Find trips and book seats.",
+    title: "Find trips and book seats",
     copy: "Enter passenger details, record payment and issue a booking reference.",
     image: "/landing/booking-demo.jpg",
     width: 1092,
@@ -155,7 +155,7 @@ const views = [
   },
   {
     name: "Finance overview",
-    title: "Review branch financial records.",
+    title: "Review branch financial records",
     copy: "Check booking values, payments, refunds and commissions.",
     image: "/landing/finance-demo.jpg",
     width: 1065,

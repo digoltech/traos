@@ -25,26 +25,15 @@ import {
   type ReactNode,
 } from "react";
 import {
-  Activity,
   ArrowRight,
   Search,
-  Bus,
-  CalendarDays,
   ChevronDown,
-  CircleDollarSign,
-  ClipboardList,
   ChevronsLeft,
   ChevronsRight,
-  GitBranch,
-  LayoutDashboard,
-  PanelsTopLeft,
   LogOut,
-  Map,
-  Menu,
-  Building2,
+  Ellipsis,
   Settings,
   UserRound,
-  Users,
   X,
 } from "lucide-react";
 import {
@@ -68,75 +57,12 @@ import {
 import type { AgencyBranding } from "@traos/shared";
 import type { AuthUser } from "./features/auth/types";
 
-const navGroups = [
-  {
-    label: "",
-    items: [
-      { label: "Dashboard", path: "/dashboard/home", icon: LayoutDashboard },
-      {
-        label: "Bookings",
-        path: "/dashboard/bookings",
-        icon: ClipboardList,
-        permission: "booking:read",
-      },
-      {
-        label: "Customers",
-        path: "/dashboard/customers",
-        icon: UserRound,
-        permission: "booking:read",
-      },
-      {
-        label: "Finance",
-        path: "/dashboard/finance",
-        icon: CircleDollarSign,
-        permission: "finance:read",
-      },
-      {
-        label: "Trips",
-        path: "/dashboard/trips",
-        icon: CalendarDays,
-        permission: "trip:read",
-      },
-      {
-        label: "Buses",
-        path: "/dashboard/buses",
-        icon: Bus,
-        permission: "bus:read",
-      },
-      {
-        label: "Routes & Stops",
-        path: "/dashboard/routes",
-        icon: Map,
-        permission: "route:read",
-      },
-      {
-        label: "Operators",
-        path: "/dashboard/operators",
-        icon: Building2,
-        permission: "bus:read",
-      },
-      {
-        label: "Branches",
-        path: "/dashboard/branches",
-        icon: GitBranch,
-        permission: "branch:read",
-      },
-      {
-        label: "Team",
-        path: "/dashboard/team",
-        icon: Users,
-        permission: "agent:read",
-      },
-      {
-        label: "Agency activity",
-        path: "/dashboard/activity",
-        icon: Activity,
-        permission: "agency:read",
-      },
-      { label: "Extra", path: "/dashboard/extra", icon: PanelsTopLeft },
-    ],
-  },
-];
+import {
+  getWorkspaceNavigation,
+  isWorkspaceNavActive,
+  mobilePrimaryPaths,
+} from "./ui/workspace-navigation";
+
 type HeaderSearchItem = {
   id: string;
   title: string;
@@ -172,7 +98,9 @@ function HeaderSearch({ user }: { user: AuthUser | null }) {
   );
 
   const quickLinks = useMemo<HeaderSearchItem[]>(() => {
-    const items = navGroups.flatMap((group) => group.items) as NavItem[];
+    const items = getWorkspaceNavigation(user).flatMap(
+      (group) => group.items,
+    ) as NavItem[];
     return items
       .filter((item) => !item.permission || can(item.permission))
       .slice(0, 6)
@@ -183,7 +111,7 @@ function HeaderSearch({ user }: { user: AuthUser | null }) {
         kind: "Page",
         href: item.path,
       }));
-  }, [can]);
+  }, [can, user]);
 
   useEffect(() => {
     const onShortcut = (event: KeyboardEvent) => {
@@ -560,6 +488,23 @@ export function Shell({ children }: { children: ReactNode }) {
   );
   const pathname = usePathname();
   const { user, logout } = useAuth();
+  const navigation = getWorkspaceNavigation(user);
+  const primaryItems = mobilePrimaryPaths.flatMap((path) =>
+    navigation
+      .flatMap((group) => group.items)
+      .filter(
+        (item) =>
+          item.path === path ||
+          (path === "/dashboard/home" && item.path === "/dashboard/superadmin"),
+      ),
+  );
+  const primaryActive = primaryItems.some((item) =>
+    isWorkspaceNavActive(pathname, item.path),
+  );
+  useEffect(() => {
+    const timer = window.setTimeout(() => setMobileOpen(false), 0);
+    return () => window.clearTimeout(timer);
+  }, [pathname]);
   useEffect(() => {
     if (!mobileOpen) return;
 
@@ -731,13 +676,16 @@ export function Shell({ children }: { children: ReactNode }) {
         <aside
           ref={sidebarRef}
           id="workspace-navigation"
-          aria-label={mobileOpen ? t("Navigation menu") : undefined}
+          aria-labelledby={mobileOpen ? "mobile-more-title" : undefined}
           role={mobileOpen ? "dialog" : undefined}
           aria-modal={mobileOpen ? true : undefined}
           className={cn(`sidebar ${mobileOpen ? "sidebar-open" : ""}`)}
         >
           <div className={cn("brand")}>
             <Brand className="sidebar-digol-brand" />
+            <h2 id="mobile-more-title" className="mobile-more-title">
+              {t("More")}
+            </h2>
             <button
               className={cn("icon-button mobile-close")}
               aria-label="Close navigation"
@@ -784,89 +732,56 @@ export function Shell({ children }: { children: ReactNode }) {
             </button>
           </div>
           <nav className={cn("navigation")} aria-label="Primary navigation">
-            {navGroups.map((group) => (
+            {navigation.map((group) => (
               <div className={cn("nav-group")} key={group.label}>
                 {group.label && (
                   <p className={cn("nav-label")}>{t(group.label)}</p>
                 )}
-                {group.items
-                  .filter(
-                    (item) =>
-                      (item.label !== "Agency activity" ||
-                        user?.role === "BRANCH_ADMIN" ||
-                        user?.role === "SUPER_ADMIN" ||
-                        (user?.role !== "AGENT" &&
-                          user?.permissions.includes("agency:read"))) &&
-                      (item.label !== "Branches" ||
-                        user?.role === "AGENCY_ADMIN" ||
-                        user?.role === "SUPER_ADMIN") &&
-                      ((item.label === "Agency activity" &&
-                        user?.role === "BRANCH_ADMIN") ||
-                        !item.permission ||
-                        user?.role === "SUPER_ADMIN" ||
-                        user?.permissions.includes(item.permission)),
-                  )
-                  .map((item) =>
-                    (() => {
-                      const destination =
-                        item.label === "Dashboard" ? dashboardPath : item.path;
-                      const active =
-                        item.label === "Dashboard"
-                          ? pathname === dashboardPath
-                          : item.label === "Team"
-                            ? ["/dashboard/team", "/dashboard/agents"].some(
-                                (path) =>
-                                  pathname === path ||
-                                  pathname.startsWith(`${path}/`),
+                {group.items.map((item) =>
+                  (() => {
+                    const destination =
+                      item.label === "Dashboard" ? dashboardPath : item.path;
+                    const active = isWorkspaceNavActive(pathname, destination);
+                    return (
+                      <Link
+                        prefetch={false}
+                        key={item.path}
+                        data-walkthrough-link={item.path.split("/").at(-1)}
+                        data-mobile-primary={
+                          primaryItems.some(
+                            (primary) => primary.path === item.path,
+                          ) || undefined
+                        }
+                        aria-current={active ? "page" : undefined}
+                        onClick={() => setMobileOpen(false)}
+                        href={destination}
+                        className={cn(
+                          `nav-item ${active ? "nav-item-active" : ""}`,
+                        )}
+                        title={
+                          sidebarCollapsed
+                            ? t(
+                                item.label === "Agency activity" &&
+                                  user?.role === "BRANCH_ADMIN"
+                                  ? "Branch activity"
+                                  : item.label,
                               )
-                            : item.label === "Extra"
-                              ? [
-                                  "/dashboard/extra",
-                                  "/dashboard/data",
-                                  "/dashboard/privacy",
-                                ].some(
-                                  (path) =>
-                                    pathname === path ||
-                                    pathname.startsWith(`${path}/`),
-                                )
-                              : item.label === "Finance"
-                                ? pathname === "/dashboard/finance"
-                                : pathname === item.path ||
-                                  pathname.startsWith(`${item.path}/`);
-                      return (
-                        <Link
-                          prefetch={false}
-                          key={item.path}
-                          data-walkthrough-link={item.path.split("/").at(-1)}
-                          onClick={() => setMobileOpen(false)}
-                          href={destination}
-                          className={cn(
-                            `nav-item ${active ? "nav-item-active" : ""}`,
+                            : undefined
+                        }
+                      >
+                        <item.icon size={18} />
+                        <span>
+                          {t(
+                            item.label === "Agency activity" &&
+                              user?.role === "BRANCH_ADMIN"
+                              ? "Branch activity"
+                              : item.label,
                           )}
-                          title={
-                            sidebarCollapsed
-                              ? t(
-                                  item.label === "Agency activity" &&
-                                    user?.role === "BRANCH_ADMIN"
-                                    ? "Branch activity"
-                                    : item.label,
-                                )
-                              : undefined
-                          }
-                        >
-                          <item.icon size={18} />
-                          <span>
-                            {t(
-                              item.label === "Agency activity" &&
-                                user?.role === "BRANCH_ADMIN"
-                                ? "Branch activity"
-                                : item.label,
-                            )}
-                          </span>
-                        </Link>
-                      );
-                    })(),
-                  )}
+                        </span>
+                      </Link>
+                    );
+                  })(),
+                )}
               </div>
             ))}
           </nav>
@@ -888,6 +803,20 @@ export function Shell({ children }: { children: ReactNode }) {
               <Settings size={18} />
               <span>{t("Settings")}</span>
             </Link>
+            <Link
+              href="/dashboard/profile"
+              className={cn(
+                "nav-item mobile-profile-link",
+                pathname.startsWith("/dashboard/profile") && "nav-item-active",
+              )}
+              aria-current={
+                pathname.startsWith("/dashboard/profile") ? "page" : undefined
+              }
+              onClick={() => setMobileOpen(false)}
+            >
+              <UserRound size={18} />
+              <span>{t("My profile")}</span>
+            </Link>
             <button
               type="button"
               className="nav-item"
@@ -907,19 +836,60 @@ export function Shell({ children }: { children: ReactNode }) {
             onClick={() => setMobileOpen(false)}
           />
         )}
-        <main className={cn("main-area")}>
-          <header className={cn("topbar")}>
-            <button
-              className={cn("icon-button mobile-menu")}
-              aria-label="Open navigation"
-              aria-expanded={mobileOpen}
-              aria-controls="workspace-navigation"
-              ref={mobileMenuRef}
-              onClick={() => setMobileOpen(true)}
+        <nav
+          className="mobile-tabbar"
+          aria-label={t("Primary navigation")}
+          inert={mobileOpen}
+        >
+          {primaryItems.map((item) => (
+            <Link
+              key={item.path}
+              prefetch={false}
+              href={item.path}
+              data-walkthrough-link={item.path.split("/").at(-1)}
+              aria-current={
+                isWorkspaceNavActive(pathname, item.path) ? "page" : undefined
+              }
             >
-              <Menu size={21} />
-            </button>
+              <item.icon size={21} aria-hidden="true" />
+              <span>{t(item.label === "Dashboard" ? "Home" : item.label)}</span>
+            </Link>
+          ))}
+          <button
+            type="button"
+            className="mobile-menu"
+            ref={mobileMenuRef}
+            aria-label={t("More")}
+            aria-expanded={mobileOpen}
+            aria-controls="workspace-navigation"
+            data-active={!primaryActive || undefined}
+            onClick={() => setMobileOpen(true)}
+          >
+            <Ellipsis size={22} aria-hidden="true" />
+            <span>{t("More")}</span>
+          </button>
+        </nav>
+        <main className={cn("main-area")} inert={mobileOpen}>
+          <header className={cn("topbar")}>
             <div className={cn("topbar-page-meta")} aria-live="polite">
+              <h1 className="mobile-page-title">
+                {workspaceHeading?.title ?? breadcrumbParts.at(-1)?.label}
+              </h1>
+              {pathParts.length > 2 && (
+                <Link
+                  className="mobile-page-back"
+                  href={
+                    pathParts.length > 3
+                      ? `/${pathParts
+                          .slice(0, -1)
+                          .filter((part) => part !== "new")
+                          .join("/")}`
+                      : dashboardPath
+                  }
+                >
+                  ← {t("Back")}
+                </Link>
+              )}
               <nav className={cn("breadcrumb")} aria-label="Breadcrumb">
                 <Link href={dashboardPath}>{t("Home")}</Link>
                 {breadcrumbParts.map((part) => (

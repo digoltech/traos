@@ -15,15 +15,24 @@ import {
 } from "./steps";
 
 function visibleTarget(selector: string): HTMLElement | null {
-  const element = document.querySelector<HTMLElement>(selector);
-  if (!element || !element.getClientRects().length) return null;
-  const bounds = element.getBoundingClientRect();
-  const style = window.getComputedStyle(element);
-  return style.visibility !== "hidden" &&
-    bounds.width > 0 && bounds.height > 0 &&
-    bounds.right > 0 && bounds.left < window.innerWidth &&
-    bounds.bottom > 0 && bounds.top < window.innerHeight
-    ? element : null;
+  return (
+    Array.from(document.querySelectorAll<HTMLElement>(selector)).find(
+      (element) => {
+        if (!element.getClientRects().length) return false;
+        const bounds = element.getBoundingClientRect();
+        const style = window.getComputedStyle(element);
+        return (
+          style.visibility !== "hidden" &&
+          bounds.width > 0 &&
+          bounds.height > 0 &&
+          bounds.right > 0 &&
+          bounds.left < window.innerWidth &&
+          bounds.bottom > 0 &&
+          bounds.top < window.innerHeight
+        );
+      },
+    ) ?? null
+  );
 }
 
 export function replayWalkthrough() {
@@ -87,20 +96,24 @@ export function WalkthroughController({
     [clearDriver, platform, refreshUser],
   );
 
-  const start = useCallback((replay = false) => {
-    if (!userId) return;
-    clearDriver();
-    replayingCompletedTour.current = replay && walkthroughVersion >= WALKTHROUGH_VERSION;
-    focusBefore.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    setNotice("");
-    activeRef.current = true;
-    setIndex(0);
-    setActive(true);
-    if (window.location.pathname !== base) router.push(base);
-  }, [base, clearDriver, router, userId, walkthroughVersion]);
+  const start = useCallback(
+    (replay = false) => {
+      if (!userId) return;
+      clearDriver();
+      replayingCompletedTour.current =
+        replay && walkthroughVersion >= WALKTHROUGH_VERSION;
+      focusBefore.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      setNotice("");
+      activeRef.current = true;
+      setIndex(0);
+      setActive(true);
+      if (window.location.pathname !== base) router.push(base);
+    },
+    [base, clearDriver, router, userId, walkthroughVersion],
+  );
 
   useEffect(() => {
     const replay = () => start(true);
@@ -142,7 +155,15 @@ export function WalkthroughController({
       window.clearTimeout(timer);
       observer.disconnect();
     };
-  }, [userId, walkthroughVersion, onboardingCompleted, emailVerified, billingAccess, platform, start]);
+  }, [
+    userId,
+    walkthroughVersion,
+    onboardingCompleted,
+    emailVerified,
+    billingAccess,
+    platform,
+    start,
+  ]);
 
   useEffect(() => {
     if (!active || !user || !steps.length) return;
@@ -170,7 +191,7 @@ export function WalkthroughController({
         window.matchMedia("(max-width: 900px)").matches
       ) {
         const menu = document.querySelector<HTMLButtonElement>(
-          platform ? ".platform-menu" : ".mobile-menu",
+          platform ? ".platform-menu" : ".mobile-tabbar .mobile-menu",
         );
         if (menu?.getAttribute("aria-expanded") === "false") menu.click();
         target = visibleTarget(step.target);

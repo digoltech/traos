@@ -113,6 +113,22 @@ export function StepProgress({
           );
         })}
       </ol>
+      {onStepChange && (
+        <label className="form-progress-mobile-select">
+          <span className="sr-only">{t(label)}</span>
+          <select
+            value={index}
+            disabled={busy}
+            onChange={(event) => onStepChange(Number(event.target.value))}
+          >
+            {steps.map((item, step) => (
+              <option key={step} value={step}>
+                {step + 1}. {t(typeof item === "string" ? item : item.title)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
     </nav>
   );
 }

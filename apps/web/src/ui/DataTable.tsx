@@ -1,6 +1,19 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { useMobileViewport } from "./useMobileViewport";
+import { useModalFocus } from "./useModalFocus";
+import {
+  mobileRowCells,
+  type MobileCardControls,
+} from "./mobile-record-fields";
+export type { MobileCardControls } from "./mobile-record-fields";
 import {
   ChevronLeft,
   ChevronRight,
@@ -51,6 +64,9 @@ type DataTableProps<T> = {
   rowClassName?: (row: T) => string | undefined;
   /** For complex existing rows; otherwise provide a render function on each column. */
   renderRow?: (row: T, selectionCell: ReactNode) => ReactNode;
+  /** Opt into labeled phone cards using the existing column/cell content. */
+  mobileCards?: boolean;
+  renderMobileCard?: (row: T, controls: MobileCardControls) => ReactNode;
   title: string;
   searchPlaceholder?: string;
   searchValue?: string;
@@ -81,8 +97,10 @@ type DataTableProps<T> = {
 const emptyTableFilters: TableFilter<unknown>[] = [];
 
 function isActionColumn<T>(column: TableColumn<T>) {
-  return /^(actions?|open)$/i.test(column.id.trim()) ||
-    /^(actions?|open)$/i.test(column.header.trim());
+  return (
+    /^(actions?|open)$/i.test(column.id.trim()) ||
+    /^(actions?|open)$/i.test(column.header.trim())
+  );
 }
 
 export function DataTable<T>({
@@ -91,6 +109,8 @@ export function DataTable<T>({
   rowKey,
   rowClassName,
   renderRow,
+  mobileCards = false,
+  renderMobileCard,
   title,
   searchPlaceholder = "Search records",
   searchValue,
@@ -115,12 +135,29 @@ export function DataTable<T>({
   externalFiltersActive = false,
 }: DataTableProps<T>) {
   const t = useTranslations();
+  const phone = useMobileViewport();
+  const showCards = phone && (mobileCards || Boolean(renderMobileCard));
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersRef = useRef<HTMLElement>(null);
+  const closeFilters = useCallback(() => setFiltersOpen(false), []);
+  useModalFocus(filtersOpen && phone, filtersRef, closeFilters);
+  useEffect(() => {
+    if (phone) return;
+    const timer = window.setTimeout(closeFilters, 0);
+    return () => window.clearTimeout(timer);
+  }, [phone, closeFilters]);
   const [localSearch, setLocalSearch] = useState("");
   const [localFilters, setLocalFilters] = useState<Record<string, string>>({});
   const [pageSize, setPageSize] = useState(initialPageSize);
-  const [selection, setSelection] = useState<{ scope: string; page: number; ids: string[] }>({ scope: "", page: 1, ids: [] });
+  const [selection, setSelection] = useState<{
+    scope: string;
+    page: number;
+    ids: string[];
+  }>({ scope: "", page: 1, ids: [] });
   const [exportOpen, setExportOpen] = useState(false);
-  const [exportScope, setExportScope] = useState<"all" | "filtered" | "page" | "selected">("all");
+  const [exportScope, setExportScope] = useState<
+    "all" | "filtered" | "page" | "selected"
+  >("all");
   const [exportFormat, setExportFormat] = useState<ExportFormat>("csv");
   const [exportBusy, setExportBusy] = useState(false);
   const [exportError, setExportError] = useState("");
@@ -174,8 +211,12 @@ export function DataTable<T>({
   ];
   const columnValue = (row: T, column: TableColumn<T>) => {
     const raw = (row as Record<string, unknown>)[column.id];
-    const value = column.sortValue?.(row) ?? column.filterValue?.(row) ??
-      (typeof raw === "string" || typeof raw === "number" || raw instanceof Date ? raw : undefined) ??
+    const value =
+      column.sortValue?.(row) ??
+      column.filterValue?.(row) ??
+      (typeof raw === "string" || typeof raw === "number" || raw instanceof Date
+        ? raw
+        : undefined) ??
       column.render?.(row);
     return typeof value === "string" ||
       typeof value === "number" ||
@@ -186,9 +227,7 @@ export function DataTable<T>({
   const sortableColumns = hideSorting
     ? []
     : columns.filter(
-        (column) =>
-          column.sortable !== false &&
-          !isActionColumn(column),
+        (column) => column.sortable !== false && !isActionColumn(column),
       );
   const autoFilters: TableFilter<T>[] = columns
     .filter((column) => {
@@ -280,33 +319,66 @@ export function DataTable<T>({
     : sorted.slice((page - 1) * size, page * size);
   const start = total && visible.length ? (page - 1) * size + 1 : 0;
   const end = start ? Math.min(start + visible.length - 1, total) : 0;
-  const hasTableFilters = Boolean(search || activeFilters.some((filter) => filter.current));
+  const hasTableFilters = Boolean(
+    search || activeFilters.some((filter) => filter.current),
+  );
   const hasFilters = hasTableFilters || externalFiltersActive;
   const exportFilterSummary = [
     ...(search ? [`${t("Search")}: ${search}`] : []),
-    ...activeFilters.filter((filter) => filter.current).map((filter) =>
-      `${t(filter.label)}: ${t(filter.options?.find((option) => option.value === filter.current)?.label ?? filter.current)}`,
-    ),
+    ...activeFilters
+      .filter((filter) => filter.current)
+      .map(
+        (filter) =>
+          `${t(filter.label)}: ${t(filter.options?.find((option) => option.value === filter.current)?.label ?? filter.current)}`,
+      ),
     ...(externalFiltersActive ? [t("Page filters are active")] : []),
   ].join(" · ");
-  const selectedIds = selection.scope === scope && selection.page === page ? selection.ids : [];
-  const selectedRows = data.filter((row) => selectedIds.includes(String(rowKey(row))));
+  const selectedIds =
+    selection.scope === scope && selection.page === page ? selection.ids : [];
+  const selectedRows = data.filter((row) =>
+    selectedIds.includes(String(rowKey(row))),
+  );
   const visibleIds = visible.map((row) => String(rowKey(row)));
-  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
+  const allVisibleSelected =
+    visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
   function toggleSelected(id: string, checked: boolean) {
     setSelection((current) => {
-      const ids = current.scope === scope && current.page === page ? current.ids : [];
-      return { scope, page, ids: checked ? (ids.includes(id) ? ids : [...ids, id]) : ids.filter((item) => item !== id) };
+      const ids =
+        current.scope === scope && current.page === page ? current.ids : [];
+      return {
+        scope,
+        page,
+        ids: checked
+          ? ids.includes(id)
+            ? ids
+            : [...ids, id]
+          : ids.filter((item) => item !== id),
+      };
     });
   }
   function toggleVisible(checked: boolean) {
     setSelection((current) => {
-      const ids = current.scope === scope && current.page === page ? current.ids : [];
-      return { scope, page, ids: checked ? [...new Set([...ids, ...visibleIds])] : ids.filter((id) => !visibleIds.includes(id)) };
+      const ids =
+        current.scope === scope && current.page === page ? current.ids : [];
+      return {
+        scope,
+        page,
+        ids: checked
+          ? [...new Set([...ids, ...visibleIds])]
+          : ids.filter((id) => !visibleIds.includes(id)),
+      };
     });
   }
   function openExport(selected = false) {
-    setExportScope(selected ? "selected" : hasFilters ? "filtered" : pagination && !exportRows ? "page" : "all");
+    setExportScope(
+      selected
+        ? "selected"
+        : hasFilters
+          ? "filtered"
+          : pagination && !exportRows
+            ? "page"
+            : "all",
+    );
     setExportError("");
     setExportOpen(true);
   }
@@ -314,18 +386,35 @@ export function DataTable<T>({
     setExportBusy(true);
     setExportError("");
     try {
-      const rows = exportScope === "selected" ? selectedRows
-        : exportScope === "page" ? visible
-        : (pagination || manualFiltering) && exportRows ? await exportRows(exportScope)
-        : exportScope === "filtered" ? sorted : data;
-      const exportColumns = displayColumns.filter((column) => !isActionColumn(column));
-      await downloadTable(t(title), exportColumns.map((column) => ({
-        header: t(column.header),
-        values: rows.map((row) => String(column.exportValue?.(row) ?? columnValue(row, column) ?? "")),
-      })), exportFormat, exportScope);
+      const rows =
+        exportScope === "selected"
+          ? selectedRows
+          : exportScope === "page"
+            ? visible
+            : (pagination || manualFiltering) && exportRows
+              ? await exportRows(exportScope)
+              : exportScope === "filtered"
+                ? sorted
+                : data;
+      const exportColumns = displayColumns.filter(
+        (column) => !isActionColumn(column),
+      );
+      await downloadTable(
+        t(title),
+        exportColumns.map((column) => ({
+          header: t(column.header),
+          values: rows.map((row) =>
+            String(column.exportValue?.(row) ?? columnValue(row, column) ?? ""),
+          ),
+        })),
+        exportFormat,
+        exportScope,
+      );
       setExportOpen(false);
     } catch (cause) {
-      setExportError(cause instanceof Error ? cause.message : "Unable to download data.");
+      setExportError(
+        cause instanceof Error ? cause.message : "Unable to download data.",
+      );
     } finally {
       setExportBusy(false);
     }
@@ -352,6 +441,76 @@ export function DataTable<T>({
       if (filter.current) changeFilter(filter, "");
     });
   }
+  const filterControls = (
+    <div className="data-table-filters">
+      <span className="data-table-filter-label">
+        <SlidersHorizontal size={15} />
+        {t("Filters")}
+      </span>
+      {sortableColumns.length > 0 && (!hideSortControls || phone) && (
+        <label>
+          <span>
+            {t(pagination && !onSortChange ? "Sort current page" : "Sort by")}
+          </span>
+          <select
+            value={sortId}
+            onChange={(event) => setSortId(event.target.value)}
+          >
+            <option value="">{t("Default order")}</option>
+            {sortableColumns.map((column) => (
+              <option key={column.id} value={column.id}>
+                {t(column.header)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {sortId && (!hideSortControls || phone) && (
+        <label>
+          <span>{t("Order")}</span>
+          <select
+            value={sortDirection}
+            onChange={(event) =>
+              setSortDirection(event.target.value as "asc" | "desc")
+            }
+          >
+            <option value="asc">{t("Ascending")}</option>
+            <option value="desc">{t("Descending")}</option>
+          </select>
+        </label>
+      )}
+      {activeFilters.map((filter) => (
+        <label key={filter.id}>
+          <span>{t(filter.label)}</span>
+          {filter.options ? (
+            <select
+              value={filter.current}
+              onChange={(event) => changeFilter(filter, event.target.value)}
+            >
+              <option value="">
+                {t(
+                  filter.allLabel ??
+                    (filter.label === "Status" ? "All statuses" : "All"),
+                )}
+              </option>
+              {filter.options.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {t(option.label)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              type={filter.type ?? "text"}
+              value={filter.current}
+              onChange={(event) => changeFilter(filter, event.target.value)}
+              placeholder={t(filter.label)}
+            />
+          )}
+        </label>
+      ))}
+    </div>
+  );
   const firstPage = Math.max(1, Math.min(page - 2, pages - 4));
   return (
     <div className="data-table" aria-busy={loading}>
@@ -381,95 +540,106 @@ export function DataTable<T>({
           {toolbarActions && (
             <div className="data-table-toolbar-actions">{toolbarActions}</div>
           )}
-          <button type="button" className="data-table-download" onClick={() => openExport()} disabled={loading}>
+          <button
+            type="button"
+            className="data-table-download"
+            onClick={() => openExport()}
+            disabled={loading}
+          >
             <Download size={16} /> {t("Download data")}
           </button>
         </div>
-        {(allFilters.length > 0 || sortableColumns.length > 0) && (
-          <div className="data-table-filters">
-            <span className="data-table-filter-label">
-              <SlidersHorizontal size={15} />
-              {t("Filters")}
-            </span>
-            {sortableColumns.length > 0 && !hideSortControls && (
-              <label>
-                <span>
-                  {t(
-                    pagination && !onSortChange
-                      ? "Sort current page"
-                      : "Sort by",
-                  )}
-                </span>
-                <select
-                  value={sortId}
-                  onChange={(event) => setSortId(event.target.value)}
+        {(allFilters.length > 0 || sortableColumns.length > 0) &&
+          (phone ? (
+            <>
+              <button
+                type="button"
+                className="mobile-filter-trigger"
+                aria-haspopup="dialog"
+                aria-expanded={filtersOpen}
+                onClick={() => setFiltersOpen(true)}
+              >
+                <SlidersHorizontal size={17} aria-hidden="true" />{" "}
+                {t("Filters")} (
+                {activeFilters.filter((filter) => filter.current).length +
+                  Number(Boolean(sortId))}
+                )
+              </button>
+              {filtersOpen && (
+                <div
+                  className="mobile-filter-backdrop"
+                  onClick={(event) => {
+                    if (event.target === event.currentTarget) closeFilters();
+                  }}
                 >
-                  <option value="">{t("Default order")}</option>
-                  {sortableColumns.map((column) => (
-                    <option key={column.id} value={column.id}>
-                      {t(column.header)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {sortId && !hideSortControls && (
-              <label>
-                <span>{t("Order")}</span>
-                <select
-                  value={sortDirection}
-                  onChange={(event) =>
-                    setSortDirection(event.target.value as "asc" | "desc")
-                  }
-                >
-                  <option value="asc">{t("Ascending")}</option>
-                  <option value="desc">{t("Descending")}</option>
-                </select>
-              </label>
-            )}
-            {activeFilters.map((filter) => (
-              <label key={filter.id}>
-                <span>{t(filter.label)}</span>
-                {filter.options ? (
-                  <select
-                    value={filter.current}
-                    onChange={(event) =>
-                      changeFilter(filter, event.target.value)
-                    }
+                  <section
+                    className="mobile-filter-dialog"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={t("Filters")}
+                    ref={filtersRef}
+                    tabIndex={-1}
                   >
-                    <option value="">
-                      {t(
-                        filter.allLabel ??
-                          (filter.label === "Status" ? "All statuses" : "All"),
-                      )}
-                    </option>
-                    {filter.options.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {t(option.label)}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    type={filter.type ?? "text"}
-                    value={filter.current}
-                    onChange={(event) =>
-                      changeFilter(filter, event.target.value)
-                    }
-                    placeholder={t(filter.label)}
-                  />
-                )}
-              </label>
-            ))}
-          </div>
-        )}
+                    <header>
+                      <h2>{t("Filters")}</h2>
+                      <button
+                        type="button"
+                        aria-label={t("Close")}
+                        onClick={closeFilters}
+                      >
+                        <X size={20} />
+                      </button>
+                    </header>
+                    {filterControls}
+                    <button
+                      type="button"
+                      className="button button-primary"
+                      onClick={closeFilters}
+                    >
+                      {t("Done")}
+                    </button>
+                  </section>
+                </div>
+              )}
+            </>
+          ) : (
+            filterControls
+          ))}
         {selectedRows.length > 0 && (
-          <div className="data-table-selection-bar" role="region" aria-label="Selected row actions">
+          <div
+            className="data-table-selection-bar"
+            role="region"
+            aria-label="Selected row actions"
+          >
             <div className="data-table-selection-actions">
-              <button type="button" className="data-table-selection-action" onClick={() => openExport(true)}><Download size={16} /> {t("Download selected")}</button>
-              {deletionResource && <BulkDeleteButton resource={deletionResource} ids={selectedRows.map((row) => String(rowKey(row)))} onComplete={() => { setSelection({ scope, page, ids: [] }); if (onBulkDeleteComplete) onBulkDeleteComplete(); else window.location.reload(); }} />}
-              {selectionActions?.(selectedRows, () => setSelection({ scope, page, ids: [] }))}
-              <button type="button" className="data-table-selection-clear" onClick={() => setSelection({ scope, page, ids: [] })}>Clear selection</button>
+              <button
+                type="button"
+                className="data-table-selection-action"
+                onClick={() => openExport(true)}
+              >
+                <Download size={16} /> {t("Download selected")}
+              </button>
+              {deletionResource && (
+                <BulkDeleteButton
+                  resource={deletionResource}
+                  ids={selectedRows.map((row) => String(rowKey(row)))}
+                  onComplete={() => {
+                    setSelection({ scope, page, ids: [] });
+                    if (onBulkDeleteComplete) onBulkDeleteComplete();
+                    else window.location.reload();
+                  }}
+                />
+              )}
+              {selectionActions?.(selectedRows, () =>
+                setSelection({ scope, page, ids: [] }),
+              )}
+              <button
+                type="button"
+                className="data-table-selection-clear"
+                onClick={() => setSelection({ scope, page, ids: [] })}
+              >
+                Clear selection
+              </button>
             </div>
             <strong>{selectedIds.length} selected</strong>
           </div>
@@ -516,86 +686,225 @@ export function DataTable<T>({
           </div>
         )}
       </div>
-      <div
-        className="data-table-scroll"
-        role="region"
-        aria-label={t(title)}
-        tabIndex={0}
-      >
-        <table>
-          <caption className="visually-hidden">{t(title)}</caption>
-          <thead>
-            <tr>
-              <th scope="col" className="data-table-select-cell">
-                <input type="checkbox" aria-label="Select all rows on this page" checked={allVisibleSelected} onChange={(event) => toggleVisible(event.target.checked)} />
-              </th>
-              {displayColumns.map((column) => (
-                <th
-                  scope="col"
-                  key={column.id}
-                  aria-sort={
-                    sortableColumns.some((item) => item.id === column.id)
-                      ? sortId === column.id
-                        ? sortDirection === "asc"
-                          ? "ascending"
-                          : "descending"
-                        : "none"
-                      : undefined
-                  }
-                >
-                  {sortableColumns.some((item) => item.id === column.id) ? (
-                    <SortHeader
-                      direction={
-                        sortId === column.id ? sortDirection : undefined
-                      }
-                      onClick={() => toggleSort(column.id)}
-                    >
-                      {t(column.header)}
-                    </SortHeader>
-                  ) : (
-                    t(column.header)
-                  )}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <SkeletonTableRows columns={displayColumns.length + 1} />
-            ) : visible.length ? (
-              visible.map((row) =>
-                renderRow ? (
-                  renderRow(row, <td className="data-table-select-cell"><input type="checkbox" aria-label={`Select row ${rowKey(row)}`} checked={selectedIds.includes(String(rowKey(row)))} onChange={(event) => toggleSelected(String(rowKey(row)), event.target.checked)} /></td>)
-                ) : (
-                  <tr key={rowKey(row)} className={rowClassName?.(row)}>
-                    <td className="data-table-select-cell"><input type="checkbox" aria-label={`Select row ${rowKey(row)}`} checked={selectedIds.includes(String(rowKey(row)))} onChange={(event) => toggleSelected(String(rowKey(row)), event.target.checked)} /></td>
-                    {displayColumns.map((column) => (
-                      <td key={column.id} className={isActionColumn(column) ? "data-table-actions-cell" : undefined}>{column.render?.(row)}</td>
-                    ))}
-                  </tr>
-                ),
-              )
-            ) : (
-              <tr>
-                <td colSpan={displayColumns.length + 1}>
-                  <div className="data-table-state" role="status">
-                    {t(emptyMessage)}
-                    {hasTableFilters && (
-                      <button
-                        type="button"
-                        className="data-table-clear"
-                        onClick={clear}
-                      >
-                        {t("Clear all")}
-                      </button>
+      {showCards ? (
+        <div className="mobile-record-list" role="region" aria-label={t(title)}>
+          {loading ? (
+            <div className="data-table-state" role="status">
+              {t("Loading…")}
+            </div>
+          ) : visible.length ? (
+            <>
+              <label className="mobile-select-all">
+                <input
+                  type="checkbox"
+                  checked={allVisibleSelected}
+                  onChange={(event) => toggleVisible(event.target.checked)}
+                />
+                {t("Select all rows on this page")}
+              </label>
+              {visible.map((row) => {
+                const selected = selectedIds.includes(String(rowKey(row)));
+                const controls = {
+                  selected,
+                  onSelectionChange: (value: boolean) =>
+                    toggleSelected(String(rowKey(row)), value),
+                };
+                if (renderMobileCard)
+                  return (
+                    <div key={rowKey(row)} className={rowClassName?.(row)}>
+                      {renderMobileCard(row, controls)}
+                    </div>
+                  );
+                const cells = renderRow
+                  ? mobileRowCells(renderRow(row, null))
+                  : displayColumns.map((column) => column.render?.(row));
+                const cardColumns = renderRow ? columns : displayColumns;
+                return (
+                  <article
+                    key={rowKey(row)}
+                    className={`mobile-record-card ${rowClassName?.(row) ?? ""}`}
+                  >
+                    <header>
+                      <label className="mobile-record-select">
+                        <input
+                          type="checkbox"
+                          aria-label={`${t("Select row")} ${rowKey(row)}`}
+                          checked={selected}
+                          onChange={(event) =>
+                            controls.onSelectionChange(event.target.checked)
+                          }
+                        />
+                      </label>
+                      <div>
+                        <span>{t(cardColumns[0]?.header ?? title)}</span>
+                        <div className="mobile-record-title">{cells[0]}</div>
+                      </div>
+                    </header>
+                    <dl>
+                      {cardColumns
+                        .slice(1)
+                        .filter((column) => !isActionColumn(column))
+                        .map((column) => {
+                          const index = cardColumns.indexOf(column);
+                          return (
+                            <div key={column.id}>
+                              <dt>{t(column.header)}</dt>
+                              <dd>{cells[index] ?? "—"}</dd>
+                            </div>
+                          );
+                        })}
+                    </dl>
+                    {cardColumns.some(isActionColumn) && (
+                      <footer>
+                        {cardColumns.filter(isActionColumn).map((column) => (
+                          <div key={column.id}>
+                            {cells[cardColumns.indexOf(column)]}
+                          </div>
+                        ))}
+                      </footer>
                     )}
-                  </div>
-                </td>
+                  </article>
+                );
+              })}
+            </>
+          ) : (
+            <div className="data-table-state" role="status">
+              {t(emptyMessage)}
+              {hasTableFilters && (
+                <button
+                  type="button"
+                  className="data-table-clear"
+                  onClick={clear}
+                >
+                  {t("Clear all")}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div
+          className="data-table-scroll"
+          role="region"
+          aria-label={t(title)}
+          tabIndex={0}
+        >
+          <table>
+            <caption className="visually-hidden">{t(title)}</caption>
+            <thead>
+              <tr>
+                <th scope="col" className="data-table-select-cell">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all rows on this page"
+                    checked={allVisibleSelected}
+                    onChange={(event) => toggleVisible(event.target.checked)}
+                  />
+                </th>
+                {displayColumns.map((column) => (
+                  <th
+                    scope="col"
+                    key={column.id}
+                    aria-sort={
+                      sortableColumns.some((item) => item.id === column.id)
+                        ? sortId === column.id
+                          ? sortDirection === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                        : undefined
+                    }
+                  >
+                    {sortableColumns.some((item) => item.id === column.id) ? (
+                      <SortHeader
+                        direction={
+                          sortId === column.id ? sortDirection : undefined
+                        }
+                        onClick={() => toggleSort(column.id)}
+                      >
+                        {t(column.header)}
+                      </SortHeader>
+                    ) : (
+                      t(column.header)
+                    )}
+                  </th>
+                ))}
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {loading ? (
+                <SkeletonTableRows columns={displayColumns.length + 1} />
+              ) : visible.length ? (
+                visible.map((row) =>
+                  renderRow ? (
+                    renderRow(
+                      row,
+                      <td className="data-table-select-cell">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select row ${rowKey(row)}`}
+                          checked={selectedIds.includes(String(rowKey(row)))}
+                          onChange={(event) =>
+                            toggleSelected(
+                              String(rowKey(row)),
+                              event.target.checked,
+                            )
+                          }
+                        />
+                      </td>,
+                    )
+                  ) : (
+                    <tr key={rowKey(row)} className={rowClassName?.(row)}>
+                      <td className="data-table-select-cell">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select row ${rowKey(row)}`}
+                          checked={selectedIds.includes(String(rowKey(row)))}
+                          onChange={(event) =>
+                            toggleSelected(
+                              String(rowKey(row)),
+                              event.target.checked,
+                            )
+                          }
+                        />
+                      </td>
+                      {displayColumns.map((column) => (
+                        <td
+                          key={column.id}
+                          className={
+                            isActionColumn(column)
+                              ? "data-table-actions-cell"
+                              : undefined
+                          }
+                        >
+                          {column.render?.(row)}
+                        </td>
+                      ))}
+                    </tr>
+                  ),
+                )
+              ) : (
+                <tr>
+                  <td colSpan={displayColumns.length + 1}>
+                    <div className="data-table-state" role="status">
+                      {t(emptyMessage)}
+                      {hasTableFilters && (
+                        <button
+                          type="button"
+                          className="data-table-clear"
+                          onClick={clear}
+                        >
+                          {t("Clear all")}
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
       <div className="data-table-footer">
         <span className="data-table-total" aria-live="polite">
           {t("Showing")}{" "}
@@ -635,8 +944,11 @@ export function DataTable<T>({
               <ChevronLeft size={17} />
             </button>
             {Array.from(
-              { length: Math.min(5, pages) },
-              (_, index) => firstPage + index,
+              { length: Math.min(phone ? 3 : 5, pages) },
+              (_, index) =>
+                phone
+                  ? Math.max(1, Math.min(page - 1, pages - 2)) + index
+                  : firstPage + index,
             ).map((number) => (
               <button
                 type="button"
@@ -664,29 +976,139 @@ export function DataTable<T>({
         </div>
       </div>
       {exportOpen && (
-        <div className="data-table-export-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !exportBusy) setExportOpen(false); }}>
-          <section className="data-table-export-dialog" role="dialog" aria-modal="true" aria-label={`${t("Download data")} — ${t(title)}`}>
+        <div
+          className="data-table-export-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !exportBusy)
+              setExportOpen(false);
+          }}
+        >
+          <section
+            className="data-table-export-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${t("Download data")} — ${t(title)}`}
+          >
             <div className="data-table-export-heading">
-              <div><h2>{t("Download data")}</h2><p>{t(title)} · {total.toLocaleString()} {t("records")}</p></div>
-              <button type="button" aria-label={t("Close")} disabled={exportBusy} onClick={() => setExportOpen(false)}><X size={19} /></button>
+              <div>
+                <h2>{t("Download data")}</h2>
+                <p>
+                  {t(title)} · {total.toLocaleString()} {t("records")}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label={t("Close")}
+                disabled={exportBusy}
+                onClick={() => setExportOpen(false)}
+              >
+                <X size={19} />
+              </button>
             </div>
             <fieldset className="data-table-export-options">
               <legend>{t("File format")}</legend>
-              {(["csv", "xlsx", "pdf"] as const).map((format) => <label key={format} className={exportFormat === format ? "active" : ""}>
-                <input type="radio" name="table-export-format" value={format} checked={exportFormat === format} onChange={() => setExportFormat(format)} />
-                {format === "xlsx" ? "Excel (.xlsx)" : format.toUpperCase() + ` (.${format})`}
-              </label>)}
+              {(["csv", "xlsx", "pdf"] as const).map((format) => (
+                <label
+                  key={format}
+                  className={exportFormat === format ? "active" : ""}
+                >
+                  <input
+                    type="radio"
+                    name="table-export-format"
+                    value={format}
+                    checked={exportFormat === format}
+                    onChange={() => setExportFormat(format)}
+                  />
+                  {format === "xlsx"
+                    ? "Excel (.xlsx)"
+                    : format.toUpperCase() + ` (.${format})`}
+                </label>
+              ))}
             </fieldset>
             <fieldset className="data-table-export-options scope-options">
               <legend>{t("Rows to download")}</legend>
-              {hasFilters && <label className={exportScope === "filtered" ? "active" : ""}><input type="radio" name="table-export-scope" checked={exportScope === "filtered"} onChange={() => setExportScope("filtered")} disabled={Boolean(pagination && !exportRows)} />{t("Filtered results")} <small>{pagination?.total ?? filtered.length} {t("records")}</small></label>}
-              <label className={exportScope === "all" ? "active" : ""}><input type="radio" name="table-export-scope" checked={exportScope === "all"} onChange={() => setExportScope("all")} disabled={Boolean((pagination || manualFiltering) && !exportRows)} />{t("All data")}</label>
-              <label className={exportScope === "page" ? "active" : ""}><input type="radio" name="table-export-scope" checked={exportScope === "page"} onChange={() => setExportScope("page")} />{t("Current page")} <small>{visible.length} {t("records")}</small></label>
-              {selectedRows.length > 0 && <label className={exportScope === "selected" ? "active" : ""}><input type="radio" name="table-export-scope" checked={exportScope === "selected"} onChange={() => setExportScope("selected")} />{t("Selected rows")} <small>{selectedRows.length} {t("records")}</small></label>}
+              {hasFilters && (
+                <label className={exportScope === "filtered" ? "active" : ""}>
+                  <input
+                    type="radio"
+                    name="table-export-scope"
+                    checked={exportScope === "filtered"}
+                    onChange={() => setExportScope("filtered")}
+                    disabled={Boolean(pagination && !exportRows)}
+                  />
+                  {t("Filtered results")}{" "}
+                  <small>
+                    {pagination?.total ?? filtered.length} {t("records")}
+                  </small>
+                </label>
+              )}
+              <label className={exportScope === "all" ? "active" : ""}>
+                <input
+                  type="radio"
+                  name="table-export-scope"
+                  checked={exportScope === "all"}
+                  onChange={() => setExportScope("all")}
+                  disabled={Boolean(
+                    (pagination || manualFiltering) && !exportRows,
+                  )}
+                />
+                {t("All data")}
+              </label>
+              <label className={exportScope === "page" ? "active" : ""}>
+                <input
+                  type="radio"
+                  name="table-export-scope"
+                  checked={exportScope === "page"}
+                  onChange={() => setExportScope("page")}
+                />
+                {t("Current page")}{" "}
+                <small>
+                  {visible.length} {t("records")}
+                </small>
+              </label>
+              {selectedRows.length > 0 && (
+                <label className={exportScope === "selected" ? "active" : ""}>
+                  <input
+                    type="radio"
+                    name="table-export-scope"
+                    checked={exportScope === "selected"}
+                    onChange={() => setExportScope("selected")}
+                  />
+                  {t("Selected rows")}{" "}
+                  <small>
+                    {selectedRows.length} {t("records")}
+                  </small>
+                </label>
+              )}
             </fieldset>
-            {hasFilters && <p className="data-table-export-hint">{exportFilterSummary}</p>}
-            {exportError && <p className="data-table-export-error" role="alert">{exportError}</p>}
-            <div className="data-table-export-actions"><button type="button" disabled={exportBusy} onClick={() => setExportOpen(false)}>{t("Cancel")}</button><button type="button" disabled={exportBusy || !displayColumns.some((column) => !isActionColumn(column))} onClick={() => void submitExport()}><Download size={16} /> {exportBusy ? t("Preparing download…") : t("Download")}</button></div>
+            {hasFilters && (
+              <p className="data-table-export-hint">{exportFilterSummary}</p>
+            )}
+            {exportError && (
+              <p className="data-table-export-error" role="alert">
+                {exportError}
+              </p>
+            )}
+            <div className="data-table-export-actions">
+              <button
+                type="button"
+                disabled={exportBusy}
+                onClick={() => setExportOpen(false)}
+              >
+                {t("Cancel")}
+              </button>
+              <button
+                type="button"
+                disabled={
+                  exportBusy ||
+                  !displayColumns.some((column) => !isActionColumn(column))
+                }
+                onClick={() => void submitExport()}
+              >
+                <Download size={16} />{" "}
+                {exportBusy ? t("Preparing download…") : t("Download")}
+              </button>
+            </div>
           </section>
         </div>
       )}

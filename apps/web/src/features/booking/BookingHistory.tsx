@@ -145,6 +145,7 @@ export function BookingHistory({
         </div>
       )}
       <DataTable
+        mobileCards
         exportRows={(scope) => fetchAllPages((nextPage) => getBookings({
           page: String(nextPage), limit: "100",
           search: scope === "filtered" ? pnr : "",

@@ -719,6 +719,7 @@ export function TripPage({
       )}
       {mode === "list" && (
         <DataTable
+          mobileCards
           title="Trips"
           exportRows={(scope) => fetchAllPages((nextPage) => getTrips({
             page: String(nextPage), limit: "100",

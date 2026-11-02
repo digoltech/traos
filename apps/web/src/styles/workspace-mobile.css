@@ -1,0 +1,728 @@
+/* Agency workspace only. Keep desktop and public page layouts independent. */
+.app-shell {
+  --mobile-nav-height: calc(64px + env(safe-area-inset-bottom, 0px));
+}
+.app-shell
+  :is(
+    .mobile-tabbar,
+    .mobile-more-title,
+    .mobile-page-title,
+    .mobile-page-back
+  ) {
+  display: none;
+}
+.app-shell .mobile-record-list {
+  padding: 0 14px 14px;
+}
+.app-shell .mobile-record-card {
+  min-width: 0;
+  margin-top: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: hsl(var(--card));
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.app-shell .mobile-record-card > header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.app-shell .mobile-record-card > header > div {
+  min-width: 0;
+  flex: 1;
+}
+.app-shell .mobile-record-card > header > div > span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.app-shell .mobile-record-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+.app-shell .mobile-record-card dl {
+  margin: 12px 0 0;
+}
+.app-shell .mobile-record-card dl > div {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.app-shell .mobile-record-card dt {
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.app-shell .mobile-record-card dd {
+  margin: 0;
+  font-size: 16px;
+  min-width: 0;
+}
+.app-shell .mobile-record-card footer {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.app-shell .mobile-record-card :is(.table-actions, .route-stop-row-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.app-shell :is(.mobile-select-all, .mobile-record-select) {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 10px;
+}
+.app-shell .mobile-record-select {
+  min-width: 44px;
+  justify-content: center;
+}
+.app-shell .mobile-select-all {
+  font-size: 14px;
+}
+.app-shell :is(.mobile-select-all, .mobile-record-select) input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--brand);
+}
+.app-shell .mobile-filter-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: hsl(var(--card));
+  color: var(--ink);
+}
+.app-shell .mobile-filter-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  background: #07151d80;
+  display: grid;
+  align-items: end;
+}
+.app-shell .mobile-filter-dialog {
+  padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 20px 20px 0 0;
+  background: hsl(var(--card));
+  color: var(--ink);
+}
+.app-shell .mobile-filter-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.app-shell .mobile-filter-dialog h2 {
+  font-size: 20px;
+  margin: 0;
+}
+.app-shell .mobile-filter-dialog > header button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.app-shell .mobile-filter-dialog .data-table-filters {
+  display: grid;
+  gap: 16px;
+  padding: 0 0 20px;
+}
+.app-shell .mobile-filter-dialog .data-table-filter-label {
+  display: none;
+}
+.app-shell .mobile-filter-dialog .data-table-filters label {
+  display: grid;
+  gap: 6px;
+}
+.app-shell .mobile-filter-dialog > .button {
+  width: 100%;
+}
+.app-shell
+  :is(.mobile-tabbar, .mobile-filter-dialog, .mobile-record-card)
+  :is(a, button, input, select):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+}
+@media (max-width: 900px) {
+  .app-shell {
+    display: block;
+  }
+  .app-shell .main-area {
+    width: 100%;
+    margin-left: 0;
+    padding-bottom: var(--mobile-nav-height);
+  }
+  .app-shell .content {
+    width: 100%;
+    padding: 24px;
+    min-width: 0;
+  }
+  .app-shell .mobile-tabbar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 60;
+    display: flex;
+    min-height: var(--mobile-nav-height);
+    padding: 0 8px env(safe-area-inset-bottom, 0px);
+    border-top: 1px solid var(--line);
+    background: hsl(var(--card));
+    color: var(--ink);
+  }
+  .app-shell .mobile-tabbar :is(a, button) {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 64px;
+    padding: 6px 2px;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--muted);
+    text-decoration: none;
+    font: inherit;
+    font-size: 11px;
+    line-height: 1.3;
+    cursor: pointer;
+  }
+  .app-shell .mobile-tabbar span {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+  .app-shell
+    .mobile-tabbar
+    :is([aria-current="page"], [data-active="true"], [aria-expanded="true"]) {
+    color: var(--brand);
+    font-weight: 700;
+    background: var(--brand-soft);
+  }
+  .app-shell .mobile-tabbar svg {
+    flex-shrink: 0;
+  }
+  .app-shell > .sidebar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 120;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    max-height: calc(100dvh - 32px);
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    flex-direction: column;
+    border-radius: 20px 20px 0 0;
+    background: hsl(var(--card));
+    color: var(--ink);
+    transform: translateY(110%);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transition: transform 180ms ease;
+  }
+  .app-shell > .sidebar.sidebar-open {
+    transform: translateY(0);
+  }
+  .app-shell
+    .sidebar
+    :is(
+      .sidebar-digol-brand,
+      .sidebar-collapse-toggle,
+      [data-mobile-primary="true"]
+    ) {
+    display: none;
+  }
+  .app-shell .sidebar .brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0;
+    margin-bottom: 12px;
+  }
+  .app-shell .mobile-more-title {
+    display: block;
+    color: var(--ink);
+    font-size: 20px;
+    margin: 0;
+  }
+  .app-shell .sidebar :is(.tenant-switcher, .sidebar-footer) {
+    border-color: var(--line);
+    background: transparent;
+    margin: 0;
+  }
+  .app-shell .sidebar .tenant-switcher {
+    padding: 8px 0 16px;
+  }
+  .app-shell .sidebar .tenant-switcher :is(strong, span) {
+    color: var(--ink);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app-shell .sidebar .tenant-switcher > svg {
+    display: none;
+  }
+  .app-shell .sidebar :is(.navigation, .nav-group, .sidebar-footer) {
+    display: grid;
+    gap: 4px;
+    flex: none;
+    padding: 0;
+  }
+  .app-shell .sidebar .sidebar-footer {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .app-shell .sidebar .nav-item {
+    display: flex;
+    gap: 12px;
+    min-height: 48px;
+    padding: 12px;
+    color: var(--ink);
+    font-size: 16px;
+    border-radius: 10px;
+  }
+  .app-shell .sidebar .nav-item span {
+    display: inline;
+    white-space: normal;
+  }
+  .app-shell .sidebar .nav-item[data-mobile-primary="true"] {
+    display: none;
+  }
+  .app-shell .sidebar .nav-item-active {
+    color: var(--brand);
+    background: var(--brand-soft);
+  }
+  .app-shell .sidebar .mobile-close {
+    color: var(--ink);
+    background: transparent;
+  }
+  .app-shell .mobile-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 110;
+    display: block;
+    background: #07151d80;
+  }
+  .app-shell .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px 44px;
+    gap: 12px;
+    padding: 16px 24px;
+  }
+  .app-shell .topbar-page-meta {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .app-shell .mobile-page-title {
+    display: block;
+    margin: 0;
+    font-size: 20px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    color: var(--ink);
+  }
+  .app-shell .topbar .breadcrumb {
+    display: none;
+  }
+  .app-shell .mobile-page-back {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 4px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .app-shell .topbar-actions {
+    display: contents;
+  }
+  .app-shell .topbar-actions > :not(.header-search):not(.profile-menu) {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+  }
+  .app-shell .topbar-actions .profile-menu {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: start;
+  }
+  .app-shell .topbar .header-search {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: flex;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    min-height: 44px;
+  }
+  .app-shell .topbar .header-search-results {
+    width: 100%;
+    max-width: 100%;
+    left: 0;
+    right: 0;
+  }
+  .app-shell .topbar-page-action {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .app-shell .dashboard-actions-grid,
+  .app-shell .dashboard-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .app-shell .finance-stat-single-row {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    overflow: visible !important;
+  }
+  .app-shell .finance-stat-single-row .finance-stat-card {
+    min-width: 0 !important;
+    flex-wrap: wrap;
+  }
+  .app-shell
+    .finance-stat-single-row
+    .finance-stat-copy
+    :is(strong, span, small) {
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  .app-shell .record-form-footer {
+    bottom: calc(var(--mobile-nav-height) + 8px);
+    z-index: 45;
+  }
+  .app-shell
+    :is(
+      .modal-backdrop,
+      .dialog-backdrop,
+      .data-table-export-backdrop,
+      .dashboard-update-backdrop
+    ) {
+    z-index: 150;
+  }
+  .app-shell [role="dialog"] {
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .app-shell .sidebar[role="dialog"] {
+    max-height: calc(100dvh - 32px);
+  }
+}
+@media (max-width: 640px) {
+  .app-shell .content {
+    padding: 16px;
+  }
+  .app-shell .topbar {
+    padding: 16px;
+  }
+  .app-shell .content > *,
+  .app-shell
+    .content
+    :is(
+      .card,
+      .management-card,
+      .management-form,
+      .record-page,
+      .data-table,
+      .step-form-panel
+    ) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .app-shell
+    :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+    font-size: 16px;
+    min-height: 44px;
+    max-width: 100%;
+  }
+  .app-shell :is(button, .button, summary) {
+    min-height: 44px;
+  }
+  .app-shell :is(.icon-button, .route-stop-row-actions button) {
+    min-width: 44px;
+  }
+  .app-shell :is(.dashboard-actions-grid, .journey-grid, .journey-tile-grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-shell :is(.booking-type-options, .booking-tour-grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-shell .finance-stat-single-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .app-shell .finance-filters-single-row {
+    flex-wrap: wrap !important;
+    overflow: visible !important;
+  }
+  .app-shell .finance-filters-single-row label {
+    flex: 1 1 100%;
+  }
+  .app-shell .finance-filters-single-row :is(input, select) {
+    font-size: 16px !important;
+  }
+  .app-shell .mobile-record-sort {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 12px;
+    font-size: 14px;
+  }
+  .app-shell .dashboard-action-copy strong {
+    font-size: 16px;
+  }
+  .app-shell .dashboard-action-copy small {
+    font-size: 14px;
+  }
+  .app-shell .dashboard-stat-value {
+    font-size: clamp(22px, 6vw, 30px);
+    overflow-wrap: anywhere;
+  }
+  .app-shell .dashboard-stat-top {
+    font-size: 13px;
+    flex-wrap: wrap;
+  }
+  .app-shell :is(.dashboard-action-copy, .dashboard-stat, .journey-tile-body) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .app-shell
+    :is(
+      .record-summary,
+      .record-fields,
+      .record-form-grid,
+      .management-form-grid,
+      .form-grid,
+      .passenger-form,
+      .booking-search-row,
+      .booking-flow .booking-search-row,
+      .booking-review-grid
+    ) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-shell .record-hero {
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .app-shell
+    :is(
+      .record-hero-actions,
+      .record-form-footer,
+      .form-actions,
+      .management-toolbar,
+      .booking-entry-header-actions,
+      .booking-review-actions,
+      .table-actions
+    ) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+  }
+  .app-shell
+    :is(.record-hero-actions, .record-form-footer, .form-actions)
+    > .button-primary {
+    width: 100%;
+  }
+  .app-shell .record-form-footer {
+    padding: 12px;
+  }
+  .app-shell .dashboard-footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 16px;
+  }
+  .app-shell .dashboard-footer a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .app-shell .data-table-toolbar {
+    flex-wrap: wrap;
+  }
+  .app-shell .data-table-toolbar-actions {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .app-shell .data-table-pagination nav {
+    flex-wrap: wrap;
+  }
+  .app-shell .data-table-pagination select {
+    min-width: 64px;
+  }
+  .app-shell .data-table-pagination {
+    gap: 10px;
+  }
+  .app-shell .data-table .data-table-pagination nav button {
+    min-width: 44px;
+  }
+  .app-shell
+    .mobile-record-card
+    :is(
+      .trip-table-resources,
+      .booking-history-journey,
+      .booking-history-total
+    ) {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+  }
+  .app-shell .mobile-record-card :is(a, button) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .app-shell .mobile-record-card a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .app-shell .form-progress-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .app-shell .seat-map-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding: 4px;
+  }
+  .app-shell .seat-map-scroll .seat-grid {
+    width: max(100%, 280px);
+    max-width: none;
+    margin-inline: auto;
+  }
+  .app-shell .booking-flow .seat-button {
+    min-width: 44px;
+    min-height: 52px;
+  }
+  .app-shell .booking-flow .seat-layout-card {
+    min-width: 0;
+    padding: 12px;
+  }
+  .app-shell
+    :is(
+      .finance-chart,
+      .finance-chart-container,
+      .finance-panel,
+      .finance-card
+    ) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .app-shell
+    :is(.finance-legend, .finance-chart-legend, .seat-legend, .workspace-tabs) {
+    flex-wrap: wrap;
+  }
+  .app-shell .data-table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .app-shell .data-table-scroll table {
+    min-width: 560px;
+  }
+  .app-shell [role="dialog"] {
+    width: min(100%, calc(100vw - 24px));
+    overflow-wrap: anywhere;
+  }
+  .app-shell
+    :is(.sidebar[role="dialog"], .mobile-filter-dialog[role="dialog"]) {
+    width: 100%;
+  }
+}
+@media (max-width: 360px) {
+  .app-shell .dashboard-stats-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-shell .finance-stat-single-row {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell > .sidebar {
+    transition: none;
+  }
+}
+html[data-motion="reduced"] .app-shell > .sidebar {
+  transition: none;
+}
+.app-shell .sidebar-footer .mobile-profile-link {
+  display: none;
+}
+.app-shell .form-progress-mobile-select {
+  display: none;
+}
+@media (max-width: 900px) {
+  .app-shell .sidebar-footer .mobile-profile-link {
+    display: flex;
+  }
+  html[data-density="compact"] .app-shell .sidebar .navigation .nav-item {
+    min-height: 48px;
+    font-size: 16px;
+  }
+  .app-shell .finance-filters-single-row {
+    flex-wrap: wrap !important;
+    overflow: visible !important;
+  }
+  .app-shell .activity-filter-card .activity-filter-grid {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible;
+  }
+  html[data-theme="dark"]
+    .app-shell
+    .sidebar.sidebar-open
+    .nav-item.nav-item-active {
+    background: var(--brand-soft);
+    color: var(--ink);
+    border-color: var(--line);
+  }
+}
+@media (max-width: 640px) {
+  .app-shell .form-progress ol {
+    display: none;
+  }
+  .app-shell .form-progress-mobile-select {
+    display: grid;
+    margin-top: 12px;
+  }
+  .app-shell .form-progress-mobile-select select {
+    width: 100%;
+  }
+  .app-shell
+    :is(.trip-type-grid, .trip-review, .trip-wizard .record-form-grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-shell .activity-filter-card .activity-filter-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-shell .activity-filter-card .activity-input-wrap :is(input, select) {
+    font-size: 16px;
+    min-width: 0;
+  }
+  .app-shell .activity-filter-card .activity-input-wrap {
+    width: 100%;
+    min-width: 0;
+  }
+  .app-shell .mobile-filter-dialog .activity-filter-card {
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+}

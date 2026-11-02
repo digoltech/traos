@@ -74,6 +74,7 @@ export default function CustomersPage() {
         </div>
       )}
       <DataTable
+        mobileCards
         title="Customers"
         exportRows={(scope) => fetchAllPages((nextPage) => getCustomers({
           page: nextPage, limit: 50, search: scope === "filtered" ? search : "",

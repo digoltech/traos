@@ -176,6 +176,7 @@ export function ManagementPage({
         </div>
       )}
       <DataTable
+        mobileCards
         title={labels[resource].title}
         exportRows={(scope) => fetchAllPages(async (nextPage) => {
           const query = scope === "filtered" ? search : "";

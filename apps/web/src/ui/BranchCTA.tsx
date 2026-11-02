@@ -7,11 +7,11 @@ export function BranchCTA() {
       aria-labelledby="branch-cta-title"
     >
       <div className="branch-cta-copy">
-        <span className="ops-eyebrow">GET STARTED</span>
+        <span className="ops-eyebrow">Get started</span>
         <h2 id="branch-cta-title">
           Give every branch
           <br />
-          <em>one place to run it.</em>
+          <em>one place to run it</em>
         </h2>
         <p>
           Create an agency account, add your branches and invite your staff.
@@ -27,16 +27,14 @@ export function BranchCTA() {
       </div>
       <div className="branch-cta-sculpture" aria-hidden="true">
         <div className="branch-cta-orbit" />
-        <span className="branch-cta-tile tile-routes">ROUTES</span>
-        <span className="branch-cta-tile tile-bookings">BOOKINGS</span>
-        <div className="branch-cta-core">
-          Traos
-        </div>
-        <span className="branch-cta-tile tile-branches">BRANCHES</span>
-        <span className="branch-cta-tile tile-finance">FINANCE</span>
+        <span className="branch-cta-tile tile-routes">Routes</span>
+        <span className="branch-cta-tile tile-bookings">Bookings</span>
+        <div className="branch-cta-core">Traos</div>
+        <span className="branch-cta-tile tile-branches">Branches</span>
+        <span className="branch-cta-tile tile-finance">Finance</span>
       </div>
       <div className="branch-cta-bottom">
-        <span>MONTHLY AND YEARLY PLANS</span>
+        <span>Monthly and yearly plans</span>
         <Link href="/pricing">View pricing</Link>
       </div>
     </section>

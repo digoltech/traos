@@ -1,6 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Brand } from "./Brand";
@@ -10,6 +11,7 @@ import { Reveals } from "../features/marketing/Reveals";
 import "../styles/marketing.css";
 import "../styles/landing-story.css";
 import "../styles/public-experience.css";
+import "../styles/landing-polish.css";
 
 const publicRoots = [
   "features",
@@ -25,6 +27,7 @@ const publicRoots = [
 
 export function PublicSiteFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
   const isLanding = pathname === "/";
   const isPublic = isLanding || publicRoots.includes(pathname.split("/")[1]);
   if (!isPublic) return children;
@@ -38,7 +41,12 @@ export function PublicSiteFrame({ children }: { children: ReactNode }) {
       </a>
       <header className="ops-header site-header">
         <Brand />
-        <nav aria-label="Main navigation">
+        <nav
+          id="public-navigation"
+          aria-label="Main navigation"
+          data-open={menuOpen}
+          onClick={() => setMenuOpen(false)}
+        >
           <Link
             href="/features"
             aria-current={pathname.startsWith("/features") ? "page" : undefined}
@@ -65,6 +73,25 @@ export function PublicSiteFrame({ children }: { children: ReactNode }) {
           <Link className="ops-button ops-button-small" href="/auth/login">
             Sign in
           </Link>
+          {isLanding && (
+            <button
+              className="landing-menu-toggle"
+              type="button"
+              aria-label={menuOpen ? "Close navigation" : "Open navigation"}
+              aria-expanded={menuOpen}
+              aria-controls="public-navigation"
+              onClick={() => setMenuOpen(!menuOpen)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") setMenuOpen(false);
+              }}
+            >
+              {menuOpen ? (
+                <X size={18} strokeWidth={1.5} />
+              ) : (
+                <Menu size={18} strokeWidth={1.5} />
+              )}
+            </button>
+          )}
         </div>
       </header>
       <div id="public-main" tabIndex={-1}>

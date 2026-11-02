@@ -154,6 +154,7 @@ export function TicketLookup() {
             {total} {t("matching tickets")}
           </p>
           <DataTable
+            mobileCards
             title="Matching tickets"
             exportRows={(scope) => fetchAllPages((nextPage) => getBookings({
               page: String(nextPage), limit: "100",

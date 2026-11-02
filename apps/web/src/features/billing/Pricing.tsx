@@ -48,7 +48,7 @@ export function Pricing({ embedded = false }: { embedded?: boolean }) {
       <section className="billing-intro" data-intro-root>
         {embedded ? (
           <h2 data-intro="line">
-            <span>Plans that grow with your operation.</span>
+            <span>Plans that grow with your operation</span>
           </h2>
         ) : (
           <h1 data-intro="line">

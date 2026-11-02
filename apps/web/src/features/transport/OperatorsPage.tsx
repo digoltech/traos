@@ -69,6 +69,7 @@ export function OperatorsPage() {
       </Card>
       {error && <div className={cn("state-message state-error")} role="alert">{error}</div>}
       <DataTable
+        mobileCards
         title="Operators"
         data={operators}
         rowKey={(operator) => operator.id}

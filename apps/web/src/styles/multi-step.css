@@ -1,3 +1,6 @@
+.form-progress-mobile-select {
+  display: none;
+}
 .form-progress {
   --step-accent: var(--brand, #c62828);
   --step-line: var(--line, #dce3e7);

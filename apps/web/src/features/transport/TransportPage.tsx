@@ -164,6 +164,7 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
         </div>
       )}
       <DataTable
+        mobileCards
         title={copy[resource][1]}
         exportRows={(scope) => fetchAllPages(async (nextPage) => {
           const params = {

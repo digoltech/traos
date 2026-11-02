@@ -11,13 +11,17 @@ import "../../styles/public-motion.css";
 export function Reveals() {
   const pathname = usePathname();
   useEffect(() => {
+    // The landing page reads as a continuous document, with no hidden sections.
+    if (pathname === "/") return;
     let active = true;
     let cleanup = () => {};
     void import("./motion")
       .then(({ playIntro, playParallax, revealOnScroll }) => {
         if (!active) return;
         const cleanReveal = revealOnScroll(document.body);
-        const cleanIntro = playIntro(document.querySelector<HTMLElement>("[data-intro-root]"));
+        const cleanIntro = playIntro(
+          document.querySelector<HTMLElement>("[data-intro-root]"),
+        );
         const cleanParallax = playParallax(document.body);
         cleanup = () => {
           cleanReveal();

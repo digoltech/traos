@@ -171,6 +171,7 @@ export function RolesPage() {
               )}
             />
             <DataTable
+              mobileCards
               title="All team members"
               data={members}
               rowKey={(member) => member.id}

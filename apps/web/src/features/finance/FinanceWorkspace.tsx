@@ -1531,6 +1531,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
             <Translate text="Booking value and refunds for the selected period." />
           </p>
           <DataTable
+            mobileCards
             title="Branch performance"
             data={branches
               .filter((branch) => !branchId || branch.id === branchId)
@@ -1586,6 +1587,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
             }
           />
           <DataTable
+            mobileCards
             title="Recent bookings"
             exportRows={(scope) => fetchAllPages(async (nextPage) => {
               const result = await getFinanceReports(
@@ -2259,6 +2261,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
               }
             />
             <DataTable
+              mobileCards
               title="Recent ledger entries"
               data={ledger}
               rowKey={(entry) => String(entry.id)}

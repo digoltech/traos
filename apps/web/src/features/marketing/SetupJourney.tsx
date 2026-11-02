@@ -14,33 +14,33 @@ const steps = [
   {
     id: "operation",
     label: "Agency & staff",
-    title: "Add your agency and team.",
+    title: "Add your agency and team",
     copy: "Create branches, invite staff and assign their roles and permissions.",
-    detail: "AGENCY / BRANCHES / ROLES",
+    detail: "Agency / branches / roles",
     image: null,
   },
   {
     id: "routes",
     label: "Fleet & routes",
-    title: "Add buses, routes and trips.",
+    title: "Add buses, routes and trips",
     copy: "Set up seat layouts, stops and trip schedules before taking bookings.",
-    detail: "FLEET / ROUTES / TRIPS",
+    detail: "Fleet / routes / trips",
     image: "/landing/routes-demo.jpg",
   },
   {
     id: "bookings",
     label: "Bookings",
-    title: "Create a booking.",
+    title: "Create a booking",
     copy: "Find a trip, select seats and enter passenger and payment details.",
-    detail: "TRIP / SEAT / PASSENGER",
+    detail: "Trip / seat / passenger",
     image: "/landing/booking-demo.jpg",
   },
   {
     id: "finance",
     label: "Finance",
-    title: "Review collections and refunds.",
+    title: "Review collections and refunds",
     copy: "Check payment records, refunds and commissions by branch.",
-    detail: "COLLECTIONS / REFUNDS / REPORTS",
+    detail: "Collections / refunds / reports",
     image: "/landing/finance-demo.jpg",
   },
 ];
@@ -49,7 +49,7 @@ function StoryFallback() {
   return (
     <div className="setup-fallback">
       <div className="setup-fallback-window">
-        <span>Traos by DigolTech / YOUR WORKSPACE</span>
+        <span>Traos by DigolTech / Your workspace</span>
         <Image
           src="/landing/routes-demo.jpg"
           alt=""
@@ -113,9 +113,11 @@ export function SetupJourney() {
               ease: "none",
               scrollTrigger: {
                 trigger: chapters[0],
-                start: () => window.innerWidth <= 760 ? "center 73%" : "center center",
+                start: () =>
+                  window.innerWidth <= 760 ? "center 73%" : "center center",
                 endTrigger: chapters[chapters.length - 1],
-                end: () => window.innerWidth <= 760 ? "center 73%" : "center center",
+                end: () =>
+                  window.innerWidth <= 760 ? "center 73%" : "center center",
                 scrub: 0.65,
                 invalidateOnRefresh: true,
               },
@@ -191,11 +193,11 @@ export function SetupJourney() {
     >
       <div className="ops-section-head ops-head-inline" data-reveal>
         <div>
-          <span className="ops-eyebrow">SETUP</span>
+          <span className="ops-eyebrow">Setup</span>
           <h2 id="setup-title">
-            Set up your agency.
+            Set up your agency
             <br />
-            <span>Then start taking bookings.</span>
+            <span>Then start taking bookings</span>
           </h2>
         </div>
         <Link className="ops-button ops-button-outline" href="/auth/register">
@@ -234,7 +236,7 @@ export function SetupJourney() {
         </div>
         <div className="setup-stage" ref={stage}>
           <div className="setup-stage-top">
-            <span>SETUP PREVIEW</span>
+            <span>Setup preview</span>
             <span>0{active + 1} / 04</span>
           </div>
           <div className="setup-canvas" aria-hidden="true">
@@ -270,7 +272,7 @@ export function SetupJourney() {
         </div>
       </div>
       <div className="setup-story-end">
-        <span className="ops-eyebrow">NEED HELP WITH SETUP?</span>
+        <span className="ops-eyebrow">Need help with setup?</span>
         <Link className="ops-button" href="/contact">
           Contact sales
         </Link>

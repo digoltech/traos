@@ -64,6 +64,7 @@ export function CancellationRequests({
       />
       {error && <p role="alert">{error}</p>}
       <DataTable
+        mobileCards
         title="Cancellation review"
         data={rows}
         rowKey={(row) => row.id}
@@ -119,6 +120,7 @@ export function CancellationRequests({
         title={<Translate text="Recorded activity" />}
       />
       <DataTable
+        mobileCards
         title="Cancellation and refund activity"
         data={activity}
         rowKey={(row) => row.id}
