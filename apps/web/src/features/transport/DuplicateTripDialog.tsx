@@ -20,6 +20,9 @@ import {
 } from "../auth/services/api-client";
 import { Button } from "../../ui/Button";
 import { FormError } from "../../ui/FormError";
+import { QuickAddOption } from "../../ui/QuickAddOption";
+import { QuickTripResourceModal } from "./QuickTripResourceModal";
+import { countTourDays } from "./tour-duration";
 import "../../styles/transport.css";
 import "../../styles/trip-wizard.css";
 
@@ -75,6 +78,7 @@ export function DuplicateTripDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [loadWarning, setLoadWarning] = useState("");
+  const [quickResource, setQuickResource] = useState<"route" | "bus" | "driver" | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -91,7 +95,7 @@ export function DuplicateTripDialog({
         const tripAgencyId = (loadedTrip as Trip & { agencyId?: string }).agencyId ?? loadedTrip.branch.agencyId;
         if (!tripAgencyId) throw new Error("Unable to determine this trip's agency.");
         const [routeResult, busResult, driverResult, branchResult] = await Promise.allSettled([
-          getRoutes({ limit: "100" }),
+          getRoutes({ limit: "100", type: loadedTrip.type }),
           getBuses({ limit: "100" }),
           getDrivers({ limit: "100" }),
           getBranches(tripAgencyId),
@@ -121,7 +125,7 @@ export function DuplicateTripDialog({
           routeId: loadedTrip.route.id,
           travelDate: "",
           returnDate: "",
-          durationDays: loadedTrip.durationDays == null ? "" : String(loadedTrip.durationDays),
+          durationDays: "",
           departureTime: "",
           arrivalTime: "",
           busId: "",
@@ -140,7 +144,7 @@ export function DuplicateTripDialog({
   }, [initialTrip, tripId]);
 
   useEffect(() => {
-    const close = (event: KeyboardEvent) => { if (event.key === "Escape" && !saving) onClose(); };
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape" && !saving && !document.querySelector(".trip-quick-resource-modal")) onClose(); };
     document.addEventListener("keydown", close);
     return () => document.removeEventListener("keydown", close);
   }, [onClose, saving]);
@@ -169,6 +173,7 @@ export function DuplicateTripDialog({
             ? moveInput(current.arrivalTime)
             : localDateTime(shiftLocalDateTime(trip.arrivalTime, days));
         }
+        if (trip?.type === "TOUR") next.durationDays = countTourDays(next.travelDate, next.returnDate);
         return next;
       });
       if (value && trip) {
@@ -186,6 +191,7 @@ export function DuplicateTripDialog({
     }
     setValues((current) => {
       const next = { ...current, [key]: value };
+      if (trip?.type === "TOUR" && key === "returnDate") next.durationDays = countTourDays(next.travelDate, next.returnDate);
       return next;
     });
   }
@@ -255,12 +261,12 @@ export function DuplicateTripDialog({
           <div className="trip-duplicate-grid">
             <label>Trip code *<input value={values.tripCode ?? ""} onChange={(event) => update("tripCode", event.target.value)} /></label>
             <label>Trip type<input value={trip.type === "TOUR" ? "Tour package" : "Regular trip"} readOnly /></label>
-            <label>Route<select value={values.routeId ?? ""} onChange={(event) => update("routeId", event.target.value)}>{routes.map((route) => <option key={route.id} value={route.id}>{route.name} · {route.source} → {route.destination}</option>)}</select></label>
+            <label>Route<select value={values.routeId ?? ""} onChange={(event) => { if (event.target.value === "__add_route__") { setQuickResource("route"); return; } update("routeId", event.target.value); }}>{routes.map((route) => <option key={route.id} value={route.id}>{route.name} · {route.source} → {route.destination}</option>)}{(user?.role === "SUPER_ADMIN" || user?.permissions.includes("route:create")) && <QuickAddOption resource="route" />}</select></label>
             <label>Branch<select value={values.branchId ?? ""} onChange={(event) => update("branchId", event.target.value)}>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
             <label>New travel date *<input type="date" required value={values.travelDate ?? ""} onChange={(event) => update("travelDate", event.target.value)} /></label>
             {trip.type === "TOUR" ? <>
               <label>Return date (optional)<input type="date" min={values.travelDate} value={values.returnDate ?? ""} onChange={(event) => update("returnDate", event.target.value)} /></label>
-              <label>Total days (optional)<input type="number" min="1" value={values.durationDays ?? ""} onChange={(event) => update("durationDays", event.target.value)} /></label>
+              <label>Total days (calculated from dates)<input type="number" min="1" value={values.durationDays ?? ""} placeholder="Select both dates" readOnly /></label>
               <label>Traveller capacity (optional)<input type="number" min="1" value={values.capacity ?? ""} onChange={(event) => update("capacity", event.target.value)} /></label>
               <label>Base fare (optional)<input type="number" min="0" value={values.fare ?? ""} onChange={(event) => update("fare", event.target.value)} /></label>
             </> : <>
@@ -268,8 +274,8 @@ export function DuplicateTripDialog({
               <label>Arrival (optional)<input type="datetime-local" value={values.arrivalTime ?? ""} onChange={(event) => update("arrivalTime", event.target.value)} /></label>
               <label>Fare per passenger<input type="number" min="0" value={values.fare ?? ""} onChange={(event) => update("fare", event.target.value)} /></label>
             </>}
-            <label>Bus (optional)<select value={values.busId ?? ""} onChange={(event) => update("busId", event.target.value)}><option value="">Assign later</option>{buses.map((bus) => <option key={bus.id} value={bus.id}>{bus.busNumber}</option>)}</select></label>
-            <label>Driver (optional)<select value={values.driverId ?? ""} onChange={(event) => update("driverId", event.target.value)}><option value="">Assign later</option>{drivers.map((driver) => <option key={driver.id} value={driver.id}>{driver.firstName} {driver.lastName}</option>)}</select></label>
+            <label>Bus (optional)<select value={values.busId ?? ""} onChange={(event) => { if (event.target.value === "__add_bus__") { setQuickResource("bus"); return; } update("busId", event.target.value); }}><option value="">Assign later</option>{buses.map((bus) => <option key={bus.id} value={bus.id}>{bus.busNumber}</option>)}{(user?.role === "SUPER_ADMIN" || user?.permissions.includes("bus:create")) && <QuickAddOption resource="bus" />}</select></label>
+            <label>Driver (optional)<select value={values.driverId ?? ""} onChange={(event) => { if (event.target.value === "__add_driver__") { setQuickResource("driver"); return; } update("driverId", event.target.value); }}><option value="">Assign later</option>{drivers.map((driver) => <option key={driver.id} value={driver.id}>{driver.firstName} {driver.lastName}</option>)}{(user?.role === "SUPER_ADMIN" || user?.permissions.includes("driver:create")) && <QuickAddOption resource="driver" />}</select></label>
           </div>
           {trip.type === "TOUR" && <section className="trip-duplicate-extra">
             <div className="trip-duplicate-section-heading"><strong>Tour schedule</strong><button type="button" className="button button-secondary" onClick={() => setItinerary((rows) => [...rows, { sequence: rows.length + 1, kind: "STOP", title: "", place: "", dayNumber: null, visitDate: null, arrivalTime: null, departureTime: null, overnight: null, notes: null }])}>Add schedule item</button></div>
@@ -307,6 +313,12 @@ export function DuplicateTripDialog({
         </>}
         <footer className="trip-duplicate-footer"><Button variant="secondary" onClick={onClose} disabled={saving}>Cancel</Button><Button onClick={() => void duplicate()} disabled={loading || saving || !trip}><Copy size={16} /> {saving ? "Creating…" : "Create duplicate"}</Button></footer>
       </section>
+      {quickResource && <QuickTripResourceModal resource={quickResource} agencyId={(trip as Trip & { agencyId?: string } | null)?.agencyId ?? trip?.branch.agencyId ?? user?.agencyId ?? ""} branchId={values.branchId ?? trip?.branch.id ?? user?.branchId ?? ""} tripType={trip?.type} routeCodes={routes.map((route) => route.code)} onClose={() => setQuickResource(null)} onCreated={(record) => {
+        if (quickResource === "route") { const route = record as Route; setRoutes((rows) => [route, ...rows]); update("routeId", route.id); }
+        if (quickResource === "bus") { const bus = record as Bus; setBuses((rows) => [bus, ...rows]); update("busId", bus.id); }
+        if (quickResource === "driver") { const driver = record as Driver; setDrivers((rows) => [driver, ...rows]); update("driverId", driver.id); }
+        setQuickResource(null);
+      }} />}
     </div>
   );
 }

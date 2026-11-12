@@ -1,4 +1,5 @@
 "use client";
+import { SeatMap } from "../transport/SeatMap";
 import { LocationInput } from "../../ui/LocationInput";
 import { RequiredMark } from "../../ui/RequiredMark";
 import { ValidatedForm } from "../../ui/ValidatedForm";
@@ -933,24 +934,8 @@ export function BookingWorkspace({
                 }
               />
             </p>
-            <div className="booking-driver-cab">
-              <Bus size={19} />
-              <span>Front of bus · driver</span>
-            </div>
             <div className="seat-map-scroll" role="region" aria-label={t("Seat layout")} tabIndex={0}>
-            <div
-              className={cn("seat-grid")}
-              data-columns={availability.columns}
-              role="group"
-              aria-label={"Seat selection for " + availability.trip.tripCode}
-              style={{
-                gridTemplateColumns:
-                  availability.columns === 4
-                    ? "repeat(2, minmax(50px, 1fr)) 28px repeat(2, minmax(50px, 1fr))"
-                    : `repeat(${availability.columns}, minmax(44px, 1fr))`,
-              }}
-            >
-              {availability.seats.map((seat, index) => {
+            <SeatMap columns={availability.columns} mapData={availability.mapData} seats={availability.mapSeats ?? availability.seats} renderSeat={(mapSeat) => { const seat = (availability.mapSeats ?? availability.seats).find((entry) => entry.name === mapSeat.name)!;
                 const unavailable =
                   seat.status !== "AVAILABLE" &&
                   !selectedSeats.includes(seat.name);
@@ -977,16 +962,6 @@ export function BookingWorkspace({
                     className={cn(
                       `seat-button seat-${seat.type.toLowerCase().replaceAll("_", "-")} ${unavailable ? "seat-unavailable" : ""} ${selected ? "seat-selected is-selected" : ""}`,
                     )}
-                    style={
-                      availability.columns === 4
-                        ? {
-                            gridColumn:
-                                index % 4 >= 2
-                                  ? (index % 4) + 2
-                                  : (index % 4) + 1,
-                          }
-                        : undefined
-                    }
                     onClick={() => toggleSeat(seat.name)}
                   >
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "4px" }}>
@@ -1020,8 +995,7 @@ export function BookingWorkspace({
                     )}
                   </button>
                 );
-              })}
-            </div>
+            }} />
             </div>
             <div className={cn("seat-legend")}>
               <span>

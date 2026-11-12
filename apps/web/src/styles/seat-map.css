@@ -1,0 +1,37 @@
+.bus-map-decks { display:flex; align-items:flex-start; gap:16px; flex-wrap:wrap; min-width:0; max-width:100%; }
+.bus-form-workspace .validated-form > section { min-width:0; max-width:100%; }
+.bus-map-deck { flex:1 1 220px; min-width:0; max-width:390px; padding:12px; border:1px solid var(--border, #d9dee5); border-radius:14px; background:var(--card, #fff); }
+.bus-map-heading { min-height:36px; display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; }
+.bus-map-heading span { display:flex; align-items:center; gap:4px; color:var(--muted, #64748b); }
+.bus-map-body { padding:12px; border:1px solid var(--border, #d9dee5); border-radius:12px; overflow-x:auto; }
+.bus-map-grid { display:grid; gap:8px 4px; align-items:start; min-width:max-content; }
+.bus-map-scroll-hint { display:none; margin:0 0 8px; color:var(--muted, #475569); font-size:12px; }
+.bus-map-position { min-width:0; }
+.bus-map-position .seat-button { width:100%; min-width:0; }
+.bus-map-items { margin:12px 0 0; padding-left:18px; font-size:12px; color:var(--muted, #475569); }
+.bus-layout-item-list { display:grid; gap:8px; padding:0; list-style:none; }
+.bus-layout-item-list li { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.bus-layout-item-list select, .bus-layout-item-list input { max-width:150px; }
+@media (max-width:600px) { .bus-map-decks { flex-direction:column; } .bus-map-deck { width:100%; } }
+@media (max-width:600px) {
+  .bus-map-scroll-hint { display:block; }
+  .bus-layout-item-list li { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); padding:12px; border:1px solid var(--border, #d9dee5); border-radius:10px; }
+  .bus-layout-item-list li strong { grid-column:1 / -1; }
+  .bus-layout-item-list select, .bus-layout-item-list input { width:100%; max-width:none; min-width:0; min-height:44px; }
+  .bus-layout-item-list li button { min-height:44px; }
+}
+@media (max-width:380px) {
+  .bus-layout-item-list li { grid-template-columns:minmax(0, 1fr); }
+}
+
+.bus-map-marker { z-index:1; align-self:start; justify-self:center; pointer-events:none; font-size:9px; line-height:1.1; color:#8b1c1c; background:#fff5f5; border:1px solid #e6a4a4; border-radius:3px; padding:2px; max-width:65px; overflow-wrap:anywhere; }
+.bus-map-marker-left { justify-self:start; }
+.bus-map-marker-right { justify-self:end; }
+
+.seat-glyph { display:inline-grid; flex:none; place-items:center; color:inherit; line-height:0; }
+.seat-glyph svg { display:block; overflow:visible; }
+.seat-glyph-chair svg { width:28px; height:22px; }
+.seat-glyph-berth svg { width:20px; height:28px; }
+
+.bus-map-place { z-index:2; align-self:center; justify-self:center; width:44px; height:44px; border:1px dashed #a5a5a5; border-radius:5px; background:#fff; color:#7f1d1d; cursor:pointer; }
+.bus-map-place:focus-visible { outline:2px solid #b91c1c; outline-offset:2px; }

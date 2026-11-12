@@ -18,6 +18,7 @@ import {
   PanelLeftOpen,
 } from "lucide-react";
 import { Brand } from "../../ui/Brand";
+import { LanguageSelector } from "../../i18n/LanguageSelector";
 import { useAuth } from "../auth/components/AuthProvider";
 import { WalkthroughController } from "../walkthrough/WalkthroughController";
 const base = "/super-admin/dashboard";
@@ -217,6 +218,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
           <span className="platform-readonly-note">
             <ShieldCheck size={15} /> Agency operations are read only
           </span>
+          <LanguageSelector className="platform-language" />
         </header>
         <main className="platform-content">
           {error && (

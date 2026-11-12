@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Plus, Shield } from "lucide-react";
 import { DataTable } from "../../ui/DataTable";
+import { RestoreRecordButton } from "../../ui/RestoreRecordButton";
 import { EditRecordLink } from "../../ui/RecordPage";
 import { PageHeader } from "../../ui/PageHeader";
 import { Card } from "../../ui/Card";
@@ -14,6 +15,7 @@ import { useAuth } from "../auth/components/AuthProvider";
 import {
   getAgencies,
   getWorkspaceRoles,
+  restoreWorkspaceRole,
   type WorkspaceRole,
   type WorkspaceMember,
 } from "../auth/services/api-client";
@@ -27,6 +29,7 @@ export function RolesPage() {
   const [agencyId, setAgencyId] = useState(user?.agencyId ?? "");
   const [agencies, setAgencies] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [visibility, setVisibility] = useState<"active" | "deleted" | "all">("active");
   const [error, setError] = useState("");
   const isPlatformAdmin = user?.role === "SUPER_ADMIN";
   const admin = isPlatformAdmin || user?.role === "AGENCY_ADMIN";
@@ -43,6 +46,7 @@ export function RolesPage() {
     try {
       const data = await getWorkspaceRoles(
         isPlatformAdmin ? agencyId : undefined,
+        visibility,
       );
       setRoles(data.roles);
       setMembers(data.users);
@@ -51,7 +55,7 @@ export function RolesPage() {
     } finally {
       setLoading(false);
     }
-  }, [agencyId, isPlatformAdmin]);
+  }, [agencyId, isPlatformAdmin, visibility]);
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(timer);
@@ -115,6 +119,7 @@ export function RolesPage() {
       {agencyId ? (
         <>
           <Card className="roles-section">
+            <label>Records <select value={visibility} onChange={(event) => setVisibility(event.target.value as typeof visibility)}><option value="active">Active</option><option value="deleted">Deleted</option><option value="all">All</option></select></label>
             <SectionHeader
               eyebrow={t("ACCESS CONTROL")}
               title={t("Agency roles")}
@@ -126,6 +131,7 @@ export function RolesPage() {
               <div className="roles-grid">
                 {roles.map((role) => (
                   <article className="roles-card" key={role.id}>
+                    {role.deletedAt && <RestoreRecordButton deletedAt={role.deletedAt} purgeAt={role.purgeAt} onRestore={async()=>{await restoreWorkspaceRole(role.id,isPlatformAdmin?agencyId:undefined);await load();}} />}
                     <div className="roles-card-top">
                       <span className="roles-card-icon">
                         <Shield size={20} />
@@ -135,13 +141,14 @@ export function RolesPage() {
                       </span>
                     </div>
                     <h3>
+                      {role.deletedAt ? <span>{role.name}</span> :
                       <Link
                         prefetch={false}
                         className="text-link"
                         href={`/dashboard/team/roles/${role.id}${query}`}
                       >
                         {role.name}
-                      </Link>
+                      </Link>}
                     </h3>
                     <p>
                       {role.permissions.length} {t("permissions")} ·{" "}
@@ -152,7 +159,7 @@ export function RolesPage() {
                         <span key={permission}>{permission}</span>
                       ))}
                     </div>
-                    {admin && !role.isSystem && (
+                    {admin && !role.isSystem && !role.deletedAt && (
                       <EditRecordLink
                         href={`/dashboard/team/roles/${role.id}/edit${query}`}
                       />

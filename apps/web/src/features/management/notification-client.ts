@@ -5,6 +5,30 @@ export type PushConfig = {
   subscriptions: { endpoint: string }[];
 };
 export const browserPushLoginMarker = "traos-browser-push-after-login";
+const browserPushEnabledKey = (userId: string) => `traos-browser-push-enabled:${userId}`;
+const browserPushDismissedKey = (userId: string) => `traos-browser-push-dismissed:${userId}`;
+export function browserPushWasEnabled(userId: string) {
+  try { return localStorage.getItem(browserPushEnabledKey(userId)) === "true"; }
+  catch { return false; }
+}
+export function browserPushWasDismissed(userId: string) {
+  try { return localStorage.getItem(browserPushDismissedKey(userId)) === "true"; }
+  catch { return false; }
+}
+export function rememberBrowserPushEnabled(userId: string) {
+  try {
+    localStorage.setItem(browserPushEnabledKey(userId), "true");
+    localStorage.removeItem(browserPushDismissedKey(userId));
+  } catch { /* Browser storage can be unavailable. */ }
+}
+export function forgetBrowserPushEnabled(userId: string) {
+  try { localStorage.removeItem(browserPushEnabledKey(userId)); }
+  catch { /* Browser storage can be unavailable. */ }
+}
+export function dismissBrowserPushPrompt(userId: string) {
+  try { localStorage.setItem(browserPushDismissedKey(userId), "true"); }
+  catch { /* Browser storage can be unavailable. */ }
+}
 export type BrowserPushState = "unavailable" | "unsupported" | "blocked" | "enabled" | "disabled";
 export async function pushRequest<T>(
   path: string,
@@ -61,11 +85,13 @@ export async function getPushRegistration() {
     updateViaCache: "none",
   });
 }
-export async function enableBrowserPush(config: PushConfig) {
+export async function enableBrowserPush(config: PushConfig, requestPermission = true) {
   if (!pushSupported() || !config.configured || !config.publicKey)
     throw new Error("Browser notifications are not available on this device yet.");
   // Keep the permission request within the click handler's user gesture.
-  const permission = await Notification.requestPermission();
+  const permission = requestPermission
+    ? await Notification.requestPermission()
+    : Notification.permission;
   if (permission !== "granted")
     throw new Error("Allow notifications for this site in your browser settings, then try again.");
   const registration = await getPushRegistration();

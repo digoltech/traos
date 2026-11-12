@@ -7,7 +7,7 @@
   width: min(1320px, calc(100% - var(--ops-gutter) * 2));
   background: #fbf7f2f2;
 }
-.site-header nav a[aria-current="page"] {
+.site-header nav a[aria-current] {
   color: var(--ops-red);
 }
 .site-header nav {
@@ -94,6 +94,11 @@
 }
 .public-site-shell .public-body h2 {
   font-size: clamp(26px, 3vw, 38px);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+.public-site-shell .contact-aside-heading h2 {
+  font-size: clamp(27px, 2.5vw, 32px);
   line-height: 1.2;
   letter-spacing: -0.035em;
 }
@@ -1115,14 +1120,21 @@
     box-shadow 160ms ease;
 }
 .footer-new-grid .ops-footer-news-field:focus-within {
+  border-color: #ddc4b8;
+  box-shadow: none;
+}
+.footer-new-grid .ops-footer-news-field:has(input:focus) {
   border-color: #b62d36;
-  box-shadow: 0 0 0 3px #b62d361f;
+  box-shadow: 0 0 0 2px #b62d362b;
 }
 .footer-new-grid .ops-footer-news-field input {
   min-width: 0;
   padding-inline: 10px;
   color: #673f3e;
   font-size: 13px;
+  outline: none;
+}
+.public-site-shell.ops-home .footer-new-grid .ops-footer-news-field input:focus-visible {
   outline: none;
 }
 .footer-new-grid .ops-footer-news-field button {
@@ -1138,8 +1150,8 @@
 .footer-new-grid .ops-footer-news-field button:hover {
   background: #92242d;
 }
-.footer-new-grid .ops-footer-news-field button:focus-visible {
-  outline: 3px solid #b62d3670;
+.public-site-shell.ops-home .footer-new-grid .ops-footer-news-field button:focus-visible {
+  outline: 2px solid #b62d36;
   outline-offset: 2px;
 }
 .footer-new-grid .ops-footer-news small {
@@ -1148,6 +1160,15 @@
   font-size: 11px;
   line-height: 1.55;
   color: #a4867b;
+}
+.footer-new-grid .ops-footer-news small.ops-footer-news-error {
+  color: #a52c31;
+}
+.footer-new-grid .ops-footer-news small.ops-footer-news-success {
+  color: #236a4d;
+}
+.footer-new-grid .ops-footer-news-field:has(input[aria-invalid="true"]) {
+  border-color: #a52c31;
 }
 .footer-new-bottom {
   display: flex;
@@ -1645,17 +1666,35 @@
   font-weight: 600;
   letter-spacing: -0.02em;
 }
-.public-site-shell.is-landing .digol-brand strong {
+.public-site-shell :is(.site-header, .site-footer-new) .digol-brand strong {
   font-family: var(--font-fraunces), Georgia, serif;
   font-weight: 600;
   letter-spacing: -0.02em;
 }
-.public-site-shell.is-landing
+.public-site-shell
   :is(.ops-header nav, .footer-new-grid nav, .footer-new-bottom nav)
   a,
 .public-site-shell.is-landing :is(button, .ops-button, .billing-primary) {
   font-family: var(--font-manrope), sans-serif;
   font-weight: 600;
+}
+.public-site-shell :is(.site-header, .site-footer-new) :is(button, .ops-button) {
+  font-family: var(--font-manrope), sans-serif;
+  font-weight: 600;
+}
+.public-footer-band {
+  background: #f7f5ee;
+}
+.public-site-shell .site-footer-new {
+  width: min(1320px, calc(100% - 64px));
+  padding-inline: 32px;
+  --font-display: var(--font-fraunces), var(--font-hindi), var(--font-gujarati);
+}
+@media (max-width: 900px) {
+  .public-site-shell .site-footer-new {
+    width: min(1320px, calc(100% - 48px));
+    padding-inline: 24px;
+  }
 }
 .public-site-shell.is-landing
   :is(

@@ -29,6 +29,7 @@ stage4Router.post(
 stage4Router.post("/notifications/:id/read", controller.markRead);
 stage4Router.post("/notifications/:id/unread", controller.markUnread);
 stage4Router.delete("/notifications/:id", controller.deleteNotification);
+stage4Router.post("/notifications/:id/restore", controller.restoreNotification);
 stage4Router.post(
   "/bookings/:id/cancellation-request",
   requirePermission("booking:read"),

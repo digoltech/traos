@@ -82,6 +82,17 @@ describe("operator records", () => {
     ).rejects.toThrow("already exists");
   });
 
+  test("creates a bus without an operator", async () => {
+    await createBus(context, { branchId: "branch-a", busNumber: "GJ-02", busType: "SEATER", totalSeats: 40 });
+    expect(createdBus).toMatchObject({ busNumber: "GJ-02", operatorId: null, operatorName: null });
+  });
+
+  test("preserves an operator assigned by the calling workflow", async () => {
+    operators.push({ id: "operator-a", agencyId: "agency-a", name: "Digol Tours" });
+    await createBus(context, { branchId: "branch-a", busNumber: "GJ-03", operatorId: "operator-a", busType: "SEATER", totalSeats: 40 });
+    expect(createdBus).toMatchObject({ operatorId: "operator-a", operatorName: "Digol Tours" });
+  });
+
   test("rejects assigning a bus to an operator from another agency", async () => {
     operators.push({ id: "foreign-operator", agencyId: "agency-b", name: "Other Fleet" });
 

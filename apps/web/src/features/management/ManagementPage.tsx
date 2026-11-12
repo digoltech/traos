@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { DataTable } from "../../ui/DataTable";
+import { RestoreRecordButton } from "../../ui/RestoreRecordButton";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { EditRecordLink, ViewRecordLink } from "../../ui/RecordPage";
 import { Badge } from "../../ui/Badge";
@@ -19,6 +20,7 @@ import {
   getAgentsPage,
   getBranches,
   getBranchesPage,
+  restoreManagementRecord,
 } from "../auth/services/api-client";
 
 type Resource = "agencies" | "branches" | "agents";
@@ -56,6 +58,7 @@ export function ManagementPage({
   const [selectedAgencyId, setSelectedAgencyId] = useState(initialAgencyId);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [visibility, setVisibility] = useState("active");
   const [branchFilter, setBranchFilter] = useState(initialBranchId);
   const [branchOptions, setBranchOptions] = useState<
     { id: string; name: string }[]
@@ -78,17 +81,12 @@ export function ManagementPage({
     setLoading(true);
     setError("");
     try {
-      const values =
+      const values = await fetchAllPages(async (nextPage) =>
         resource === "agencies"
-          ? await getAgencies(search, statusFilter)
+          ? getAgenciesPage(nextPage, search, statusFilter, visibility)
           : resource === "branches"
-            ? await getBranches(scopeAgencyId, search, statusFilter)
-            : await getAgents(
-                scopeAgencyId,
-                search,
-                statusFilter,
-                branchFilter,
-              );
+            ? getBranchesPage(scopeAgencyId, nextPage, search, statusFilter, visibility)
+            : getAgentsPage(scopeAgencyId, nextPage, search, statusFilter, branchFilter, visibility));
       setRows(values as Row[]);
     } catch (cause) {
       setError(
@@ -97,7 +95,7 @@ export function ManagementPage({
     } finally {
       setLoading(false);
     }
-  }, [resource, scopeAgencyId, search, statusFilter, branchFilter]);
+  }, [resource, scopeAgencyId, search, statusFilter, branchFilter, visibility]);
   useEffect(() => {
     if (resource !== "agents" || !scopeAgencyId || !isAgencyOwner(user?.role))
       return;
@@ -181,9 +179,9 @@ export function ManagementPage({
         exportRows={(scope) => fetchAllPages(async (nextPage) => {
           const query = scope === "filtered" ? search : "";
           const status = scope === "filtered" ? statusFilter : "";
-          if (resource === "agencies") return getAgenciesPage(nextPage, query, status) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
-          if (resource === "branches") return getBranchesPage(scopeAgencyId, nextPage, query, status) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
-          return getAgentsPage(scopeAgencyId, nextPage, query, status, scope === "filtered" ? branchFilter : "") as Promise<{ data: Row[]; meta: { totalPages: number } }>;
+          if (resource === "agencies") return getAgenciesPage(nextPage, query, status, visibility) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
+          if (resource === "branches") return getBranchesPage(scopeAgencyId, nextPage, query, status, visibility) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
+          return getAgentsPage(scopeAgencyId, nextPage, query, status, scope === "filtered" ? branchFilter : "", visibility) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
         })}
         data={rows}
         rowKey={(row) => row.id}
@@ -195,6 +193,8 @@ export function ManagementPage({
           resource === "agents" ? "Search team members" : `Search ${resource}`
         }
         filters={[
+          { id: "visibility", label: "Records", value: visibility, onChange: setVisibility,
+            options: [{ value: "active", label: "Active records" }, { value: "deleted", label: "Deleted records" }, { value: "all", label: "All records" }] },
           {
             id: "status",
             label: "Status",
@@ -268,6 +268,7 @@ export function ManagementPage({
             id: "name",
             header: "Name",
             render: (row) => (
+              row.deletedAt ? <span><strong>{String(row.name ?? `${row.firstName ?? ""} ${row.lastName ?? ""}`)}</strong><small> Deleted {new Date(String(row.deletedAt)).toLocaleDateString()}</small></span> :
               <Link
                 prefetch={false}
                 className="text-link"
@@ -289,7 +290,7 @@ export function ManagementPage({
           {
             id: "status",
             header: "Status",
-            render: (row) => <Badge>{row.status}</Badge>,
+            render: (row) => <Badge>{row.deletedAt ? "Deleted" : row.status}</Badge>,
           },
           ...(resource === "agents"
             ? [
@@ -341,8 +342,9 @@ export function ManagementPage({
             header: "Actions",
             render: (row) => (
               <div className="table-actions">
-                <ViewRecordLink href={`/dashboard/${path}/${row.id}`} />
-                {can("update") && row.id !== user?.id && (
+                {row.deletedAt ? (can("delete") && <RestoreRecordButton deletedAt={String(row.deletedAt)} purgeAt={String(row.purgeAt ?? "")}
+                  onRestore={async () => { await restoreManagementRecord(resource, row.id); await load(); }} />) : <ViewRecordLink href={`/dashboard/${path}/${row.id}`} />}
+                {!row.deletedAt && can("update") && row.id !== user?.id && (
                   <EditRecordLink href={`/dashboard/${path}/${row.id}/edit`} />
                 )}
               </div>

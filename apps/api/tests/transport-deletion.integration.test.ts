@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 type Row = Record<string, any>;
 const state: Record<string, Row[]> = {};
 const models = [
+  "agency",
+  "branch",
   "bus",
   "operator",
   "driver",
@@ -24,8 +26,10 @@ function matches(row: Row, where: Row = {}): boolean {
     if (value && typeof value === "object" && !(value instanceof Date)) {
       if ("in" in value) return value.in.includes(row[key]);
       if ("gt" in value) return row[key] > value.gt;
+      if ("not" in value) return (row[key] ?? null) !== value.not;
       return matches(row[key] ?? {}, value);
     }
+    if (value === null) return (row[key] ?? null) === null;
     return row[key] === value;
   });
 }
@@ -33,6 +37,8 @@ const db: any = {};
 for (const model of models) {
   state[model] = [];
   db[model] = {
+    findUnique: async ({ where }: Row) => structuredClone(state[model].find((row) => matches(row, where)) ?? null),
+    findUniqueOrThrow: async ({ where }: Row) => structuredClone(state[model].find((row) => matches(row, where))!),
     findFirst: async ({ where }: Row) =>
       structuredClone(state[model].find((row) => matches(row, where)) ?? null),
     findMany: async ({ where }: Row) =>
@@ -79,7 +85,7 @@ db.$transaction = async (action: any) => {
   }
 };
 mock.module("../src/config/prisma.js", () => ({ prisma: db }));
-const { previewTransportDeletion, deleteTransportRecord } =
+const { previewTransportDeletion, deleteTransportRecord, restoreTransportRecord } =
   await import("../src/services/transport-deletion.service.js");
 const context: any = {
   userId: "owner",
@@ -96,6 +102,9 @@ const context: any = {
 };
 beforeEach(() => {
   for (const model of models) state[model] = [];
+  state.agency.push({ id: "a" });
+  state.branch.push({ id: "b", agencyId: "a" });
+  state.route.push({ id: "route", agencyId: "a", name: "Route", status: "ACTIVE" });
   state.bus.push({
     id: "bus",
     agencyId: "a",
@@ -124,7 +133,7 @@ beforeEach(() => {
   });
 });
 describe("transport deletion with reviewed impact", () => {
-  test("driver deletion removes only its reviewed unbooked trips and retains buses", async () => {
+  test("driver deletion retains restorable linked trips and buses", async () => {
     state.driver.push({
       id: "driver",
       agencyId: "a",
@@ -140,18 +149,13 @@ describe("transport deletion with reviewed impact", () => {
       version: plan.version,
       acknowledged: true,
     });
-    expect(state.driver).toHaveLength(0);
-    expect(state.trip).toHaveLength(0);
+    expect(state.driver[0].deletedAt).toBeInstanceOf(Date);
+    expect(state.trip[0].deletionGroupId).toBe(state.driver[0].deletionGroupId);
     expect(state.bus).toHaveLength(1);
   });
   test("route preview includes its stops and boarding points", async () => {
-    state.route.push({
-      id: "route",
-      agencyId: "a",
-      name: "Agency route",
-      status: "ACTIVE",
-      updatedAt: new Date("2026-01-01"),
-    });
+    state.route[0].name = "Agency route";
+    state.route[0].updatedAt = new Date("2026-01-01");
     state.stop.push({
       id: "stop",
       routeId: "route",
@@ -171,11 +175,12 @@ describe("transport deletion with reviewed impact", () => {
       version: plan.version,
       acknowledged: true,
     });
-    expect(state.route).toHaveLength(0);
-    expect(state.trip).toHaveLength(0);
+    expect(state.route[0].deletedAt).toBeInstanceOf(Date);
+    expect(state.stop[0].deletedAt).toBeInstanceOf(Date);
+    expect(state.trip[0].deletedAt).toBeInstanceOf(Date);
     expect(state.bus).toHaveLength(1);
   });
-  test("stops referenced by boarding bookings are archived without deleting the booking", async () => {
+  test("stops referenced by boarding bookings remain restorable without deleting the booking", async () => {
     state.stop.push({
       id: "stop",
       routeId: "route",
@@ -186,12 +191,12 @@ describe("transport deletion with reviewed impact", () => {
     });
     state.booking.push({ id: "booking", boardingStopId: "stop" });
     const plan = await previewTransportDeletion(context, "stops", "stop");
-    expect(plan.mode).toBe("archive");
+    expect(plan.mode).toBe("delete");
     await deleteTransportRecord(context, "stops", "stop", {
       version: plan.version,
       acknowledged: true,
     });
-    expect(state.stop[0].status).toBe("INACTIVE");
+    expect(state.stop[0].deletedAt).toBeInstanceOf(Date);
     expect(state.booking).toHaveLength(1);
   });
   test("requires explicit acknowledgement and a current preview", async () => {
@@ -210,7 +215,7 @@ describe("transport deletion with reviewed impact", () => {
     expect(state.bus).toHaveLength(1);
     expect(state.trip).toHaveLength(1);
   });
-  test("deletes an unbooked vehicle and linked trips, detaches customer interest, and audits atomically", async () => {
+  test("soft deletes an unbooked vehicle and linked trips without detaching customer interest", async () => {
     state.customer.push({
       id: "customer",
       agencyId: "a",
@@ -222,34 +227,35 @@ describe("transport deletion with reviewed impact", () => {
     expect(plan.associations).toContainEqual({
       label: "Linked trips",
       count: 1,
-      effect: "Permanently deleted",
+      effect: "Soft deleted",
     });
     const result = await deleteTransportRecord(context, "buses", "bus", {
       version: plan.version,
       acknowledged: true,
     });
     expect(result.deleted).toBe(true);
-    expect(state.bus).toHaveLength(0);
-    expect(state.trip).toHaveLength(0);
-    expect(state.customer[0].tripId).toBeNull();
+    expect(state.bus[0].deletedAt).toBeInstanceOf(Date);
+    expect(state.trip[0].deletedAt).toBeInstanceOf(Date);
+    expect(state.customer[0].tripId).toBe("trip");
     expect(state.auditLog).toHaveLength(1);
   });
-  test("never erases booking history; the reviewed action archives the vehicle", async () => {
-    state.booking.push({ id: "booking", tripId: "trip" });
+  test("never erases booking history when the vehicle is soft deleted", async () => {
+    state.trip[0].status = "COMPLETED";
+    state.booking.push({ id: "booking", tripId: "trip", status: "CONFIRMED" });
     const plan = await previewTransportDeletion(context, "buses", "bus");
-    expect(plan.mode).toBe("archive");
+    expect(plan.mode).toBe("delete");
     const result = await deleteTransportRecord(context, "buses", "bus", {
       version: plan.version,
       acknowledged: true,
     });
-    expect(result.archived).toBe(true);
-    expect(state.bus[0].status).toBe("INACTIVE");
+    expect(result.deleted).toBe(true);
+    expect(state.bus[0].deletedAt).toBeInstanceOf(Date);
     expect(state.trip).toHaveLength(1);
     expect(state.booking).toHaveLength(1);
   });
   test("new bookings after preview require a new confirmation", async () => {
     const plan = await previewTransportDeletion(context, "buses", "bus");
-    state.booking.push({ id: "new-booking", tripId: "trip" });
+    state.booking.push({ id: "new-booking", tripId: "trip", status: "CONFIRMED" });
     await expect(
       deleteTransportRecord(context, "buses", "bus", {
         version: plan.version,
@@ -259,7 +265,7 @@ describe("transport deletion with reviewed impact", () => {
     expect(state.bus[0].status).toBe("ACTIVE");
     expect(state.booking).toHaveLength(1);
   });
-  test("booked trips and active holds cannot be permanently deleted", async () => {
+  test("active holds and confirmed bookings on scheduled trips block deletion", async () => {
     state.tourHold.push({
       id: "hold",
       tripId: "trip",
@@ -274,7 +280,7 @@ describe("transport deletion with reviewed impact", () => {
       }),
     ).rejects.toThrow("unavailable");
     state.tourHold = [];
-    state.booking.push({ id: "booking", tripId: "trip" });
+    state.booking.push({ id: "booking", tripId: "trip", status: "CONFIRMED" });
     plan = await previewTransportDeletion(context, "trips", "trip");
     expect(plan.mode).toBe("blocked");
     expect(state.trip).toHaveLength(1);
@@ -333,7 +339,8 @@ describe("transport deletion with reviewed impact", () => {
     expect(state.bus.find((row) => row.id === "foreign")?.operatorName).toBe(
       "Operator",
     );
-    expect(state.operator.map((row) => row.id)).toEqual(["foreign-operator"]);
+    expect(state.operator.map((row) => row.id)).toEqual(["operator", "foreign-operator"]);
+    expect(state.operator[0].deletedAt).toBeInstanceOf(Date);
     expect(state.bus).toHaveLength(2);
     expect(state.trip).toHaveLength(1);
   });
@@ -345,5 +352,26 @@ describe("transport deletion with reviewed impact", () => {
         "route",
       ),
     ).rejects.toThrow("agency owners");
+  });
+  test("restores only operational children in the same deletion group", async () => {
+    state.trip.push({ id: "independent", agencyId: "a", branchId: "b", routeId: "route",
+      busId: "bus", tripCode: "T-02", status: "SCHEDULED", deletedAt: new Date(),
+      purgeAt: new Date(Date.now() + 1000000), deletionGroupId: "other", purgedAt: null,
+      updatedAt: new Date("2026-01-01") });
+    const plan = await previewTransportDeletion(context, "buses", "bus");
+    await deleteTransportRecord(context, "buses", "bus", { version: plan.version, acknowledged: true });
+    expect(state.bus[0].deletedAt).toBeInstanceOf(Date);
+    expect(state.trip[0].deletedAt).toBeInstanceOf(Date);
+    await restoreTransportRecord(context, "buses", "bus");
+    expect(state.bus[0].deletedAt).toBeNull();
+    expect(state.trip[0].deletedAt).toBeNull();
+    expect(state.trip[1].deletedAt).toBeInstanceOf(Date);
+  });
+  test("rejects restore after the retention deadline", async () => {
+    const plan = await previewTransportDeletion(context, "buses", "bus");
+    await deleteTransportRecord(context, "buses", "bus", { version: plan.version, acknowledged: true });
+    state.bus[0].purgeAt = new Date(Date.now() - 1);
+    await expect(restoreTransportRecord(context, "buses", "bus")).rejects.toThrow("expired");
+    expect(state.bus[0].deletedAt).toBeInstanceOf(Date);
   });
 });

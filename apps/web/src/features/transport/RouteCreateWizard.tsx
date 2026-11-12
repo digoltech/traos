@@ -20,12 +20,14 @@ type DraftStop = StopDraft & { id: string };
 
 export function RouteCreateWizard({
   initialAgencyId,
+  initialType,
   routeCodes = [],
   allowEmptyDestination = false,
   onSaved,
   onCancel,
 }: {
   initialAgencyId?: string;
+  initialType?: "TRANSPORT" | "TOUR";
   routeCodes?: string[];
   allowEmptyDestination?: boolean;
   onSaved?: (route: Route) => void;
@@ -35,6 +37,7 @@ export function RouteCreateWizard({
   const { user } = useAuth();
   const [step, setStep] = useState(0);
   const [agencyId, setAgencyId] = useState(initialAgencyId ?? "");
+  const [routeType, setRouteType] = useState<"TRANSPORT" | "TOUR">(initialType ?? "TRANSPORT");
   const [agencies, setAgencies] = useState<{ id: string; name: string }[]>([]);
   const [name, setName] = useState("");
   const [source, setSource] = useState("");
@@ -44,7 +47,8 @@ export function RouteCreateWizard({
   const [addingStop, setAddingStop] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const code = generateRouteCode(source, destination, allowEmptyDestination && !destination.trim(), routeCodes);
+  const destinationOptional = routeType === "TOUR" || allowEmptyDestination;
+  const code = generateRouteCode(source, destination, destinationOptional && !destination.trim(), routeCodes);
   const effectiveAgencyId = user?.role === "SUPER_ADMIN" ? agencyId : user?.agencyId ?? agencyId;
   const canCreate = user?.role === "SUPER_ADMIN" || user?.permissions.includes("route:create");
 
@@ -57,7 +61,7 @@ export function RouteCreateWizard({
 
   function continueToStops(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!name.trim() || !source.trim() || (!allowEmptyDestination && !destination.trim()) || !code || !effectiveAgencyId) {
+    if (!name.trim() || !source.trim() || (!destinationOptional && !destination.trim()) || !code || !effectiveAgencyId) {
       setError("Complete the required route details before continuing.");
       return;
     }
@@ -72,6 +76,7 @@ export function RouteCreateWizard({
     try {
       const route = await createRoute({
         agencyId: effectiveAgencyId,
+        type: routeType,
         name: name.trim(),
         code,
         source: source.trim(),
@@ -105,10 +110,11 @@ export function RouteCreateWizard({
             <RecordSection title="Route details">
               <div className="record-form-grid">
                 {user?.role === "SUPER_ADMIN" && <label><span>Agency <span className="record-required">*</span></span><select required value={agencyId} onChange={(event) => setAgencyId(event.target.value)}><option value="">Select agency</option>{agencies.map((agency) => <option key={agency.id} value={agency.id}>{agency.name}</option>)}</select></label>}
+                {!initialType && <label><span>Route for <span className="record-required">*</span></span><select value={routeType} onChange={(event) => setRouteType(event.target.value as "TRANSPORT" | "TOUR")}><option value="TRANSPORT">Normal trips</option><option value="TOUR">Tour packages</option></select></label>}
                 <label><span>Route name <span className="record-required">*</span></span><input required minLength={2} value={name} onChange={(event) => setName(event.target.value)} /></label>
                 <label><span>Code <span className="record-required">*</span></span><input value={code} readOnly /><small className="record-help">Generated from the source and destination.</small></label>
                 <label><span>Source <span className="record-required">*</span></span><LocationInput required value={source} onValueChange={setSource} kind="city" /></label>
-                <label><span>Destination {!allowEmptyDestination && <span className="record-required">*</span>}</span><LocationInput required={!allowEmptyDestination} value={destination} onValueChange={setDestination} kind="city" /></label>
+                <label><span>Destination {!destinationOptional && <span className="record-required">*</span>}</span><LocationInput required={!destinationOptional} value={destination} onValueChange={setDestination} kind="city" /></label>
                 <label className="route-create-wide"><span>Description</span><textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={3} /></label>
               </div>
             </RecordSection>

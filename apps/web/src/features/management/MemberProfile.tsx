@@ -1,6 +1,7 @@
 "use client";
 import { LocationInput } from "../../ui/LocationInput";
 import { RequiredMark } from "../../ui/RequiredMark";
+import { RestoreRecordButton } from "../../ui/RestoreRecordButton";
 import { ValidatedForm } from "../../ui/ValidatedForm";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -20,6 +21,7 @@ import {
   readUserDocument,
   uploadUserDocument,
   deleteUserDocument,
+  restoreUserDocument,
   saveUserPersonalDetails,
   updateAgent,
   getBranches,
@@ -85,6 +87,7 @@ export function MemberProfile({
   const confirm = useConfirmation();
   const [member, setMember] = useState<TeamMemberProfile | null>(null);
   const [documents, setDocuments] = useState<UserDocument[]>([]);
+  const [documentVisibility, setDocumentVisibility] = useState("active");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -123,7 +126,7 @@ export function MemberProfile({
     Boolean(user?.permissions.includes("agent:update"));
   useEffect(() => {
     let active = true;
-    void Promise.all([getTeamMemberProfile(id), getUserDocuments(id)])
+    void Promise.all([getTeamMemberProfile(id), getUserDocuments(id, documentVisibility)])
       .then(([profile, files]) => {
         if (!active) return;
         setMember(profile);
@@ -170,7 +173,7 @@ export function MemberProfile({
     return () => {
       active = false;
     };
-  }, [id, editPersonal, user?.role]);
+  }, [id, editPersonal, user?.role, documentVisibility]);
   async function saveDetails(event: FormEvent) {
     event.preventDefault();
     if (!canWrite || saving) return;
@@ -285,7 +288,7 @@ export function MemberProfile({
     if (
       !(await confirm({
         title: "Delete document?",
-        description: "This removes the uploaded image from this user profile.",
+        description: "This moves the image to Deleted. It can be restored for six calendar months.",
         confirmLabel: "Delete document",
         destructive: true,
       }))
@@ -783,6 +786,7 @@ export function MemberProfile({
                   title="Documents"
                   description="Document images are visible only to authorized team managers."
                 >
+                  <label>Records <select value={documentVisibility} onChange={(event)=>setDocumentVisibility(event.target.value)}><option value="active">Active</option><option value="deleted">Deleted</option><option value="all">All</option></select></label>
                   {documents.length ? (
                     <div className="member-document-grid">
                       {documents.map((document) => (
@@ -815,15 +819,16 @@ export function MemberProfile({
                             )}
                           </small>
                           <div className="member-document-actions">
-                            <Button
+                            {!document.deletedAt && <Button
                               variant="secondary"
                               loading={previewing === document.id}
                               onClick={() => void preview(document)}
                             >
                               <Eye size={15} />
                               {t("Preview image")}
-                            </Button>
-                            {canWrite && (
+                            </Button>}
+                            {document.deletedAt && canWrite && <RestoreRecordButton deletedAt={document.deletedAt} purgeAt={document.purgeAt} onRestore={async()=>{await restoreUserDocument(id,document.id);setDocuments(rows=>rows.filter(row=>row.id!==document.id));}} />}
+                            {canWrite && !document.deletedAt && (
                               <Button
                                 variant="destructive"
                                 disabled={saving}

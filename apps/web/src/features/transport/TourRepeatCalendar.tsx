@@ -20,7 +20,7 @@ export function buildTourRepeatDates(startDate: string, endDate: string, weekday
   return [...selected].sort();
 }
 
-export function TourRepeatCalendar({ startDate, selected, onChange }: { startDate: string; selected: string[]; onChange: (dates: string[]) => void }) {
+export function TourRepeatCalendar({ startDate, selected, onChange, showSummary = true }: { startDate: string; selected: string[]; onChange: (dates: string[]) => void; showSummary?: boolean }) {
   const start = startDate && Number.isFinite(parseDay(startDate).getTime()) ? parseDay(startDate) : new Date();
   const [month, setMonth] = useState(() => new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1)));
   const first = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1));
@@ -39,6 +39,6 @@ export function TourRepeatCalendar({ startDate, selected, onChange }: { startDat
       {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => <span className="tour-calendar-weekday" key={day}>{day}</span>)}
       {cells.map((date, index) => date ? <button key={date} type="button" disabled={date < (startDate || isoDay(start)) || date > max} aria-pressed={selected.includes(date)} aria-label={new Intl.DateTimeFormat("en-IN", { dateStyle: "full", timeZone: "UTC" }).format(parseDay(date))} onClick={() => onChange(selected.includes(date) ? selected.filter((item) => item !== date) : [...selected, date].sort())}>{Number(date.slice(-2))}</button> : <span key={`blank-${index}`} />)}
     </div>
-    <p>{selected.length ? `${selected.length} exact date${selected.length === 1 ? "" : "s"} selected: ${selected.map((date) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(parseDay(date))).join(", ")}` : "Choose individual dates from the calendar, if needed."}</p>
+    {showSummary && <p>{selected.length ? `${selected.length} exact date${selected.length === 1 ? "" : "s"} selected: ${selected.map((date) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(parseDay(date))).join(", ")}` : "Choose individual dates from the calendar, if needed."}</p>}
   </div>;
 }

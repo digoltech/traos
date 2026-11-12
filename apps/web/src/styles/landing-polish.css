@@ -10,17 +10,31 @@
   --ops-section-inset: 32px;
   font-variant-numeric: tabular-nums;
 }
-.public-site-shell.is-landing > .site-header {
+.public-site-shell > .site-header {
   min-height: 80px;
   gap: 24px;
-  background: var(--ops-paper);
+  width: min(1320px, calc(100% - 64px));
+  padding-inline: 32px;
+  background: #f7f5ee;
+  color: #241c17;
   backdrop-filter: none;
-  border-color: var(--ops-hairline);
+  border-color: #241c171a;
 }
-.public-site-shell.is-landing .site-header nav,
-.public-site-shell.is-landing .ops-header-actions {
+.public-site-shell .site-header nav,
+.public-site-shell .ops-header-actions {
   gap: 24px;
   font-weight: 500;
+}
+.public-site-shell .site-header-language {
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  .public-site-shell .ops-header-actions {
+    gap: 8px;
+  }
+  .public-site-shell .site-header-language select {
+    max-width: 5.5rem;
+  }
 }
 .public-site-shell.is-landing .ops-home {
   background: var(--ops-paper);
@@ -78,16 +92,18 @@
   color: var(--ops-ink);
   border-color: #bdb4a6;
 }
-.public-site-shell.is-landing .ops-header-actions > a {
+.public-site-shell .ops-header-actions > a {
   min-height: 40px;
   padding-inline: 12px;
-  background: transparent;
-  color: var(--ops-ink);
+  background: var(--ops-red);
+  color: #fff;
 }
-.public-site-shell.is-landing .ops-header-actions > a:hover {
-  background: #eee9df;
+.public-site-shell .ops-header-actions > a:hover,
+.public-site-shell .ops-header-actions > a:focus-visible {
+  background: #942624;
+  color: #fff;
 }
-.public-site-shell.is-landing .landing-menu-toggle {
+.public-site-shell .landing-menu-toggle {
   display: none;
 }
 .public-site-shell.is-landing .ops-network {
@@ -279,10 +295,10 @@
 .public-site-shell.is-landing .branch-cta-bottom {
   padding-top: 24px;
 }
-.public-site-shell.is-landing .footer-new-grid .ops-footer-news {
+.public-site-shell .footer-new-grid .ops-footer-news {
   background: #eee9df;
   box-shadow: none;
-  border-color: var(--ops-hairline);
+  border-color: #241c171a;
   padding: 24px;
 }
 .public-site-shell.is-landing
@@ -312,38 +328,42 @@
     border-color 160ms var(--ops-ease);
 }
 @media (max-width: 900px) {
+  .public-site-shell > .site-header {
+    width: min(1320px, calc(100% - 48px));
+    padding-inline: 24px;
+  }
   .public-site-shell.is-landing {
     --ops-gutter: 24px;
     --ops-section-inset: 24px;
   }
-  .public-site-shell.is-landing > .site-header {
+  .public-site-shell > .site-header {
     flex-wrap: wrap;
   }
-  .public-site-shell.is-landing .site-header nav {
+  .public-site-shell .site-header nav {
     display: none;
     width: 100%;
     order: 3;
   }
-  .public-site-shell.is-landing .site-header nav[data-open="true"] {
+  .public-site-shell .site-header nav[data-open="true"] {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px 24px !important;
     padding-block: 8px;
   }
-  .public-site-shell.is-landing .site-header nav a {
+  .public-site-shell .site-header nav a {
     min-height: 44px;
     display: flex;
     align-items: center;
   }
-  .public-site-shell.is-landing .landing-menu-toggle {
+  .public-site-shell .landing-menu-toggle {
     display: grid;
     place-items: center;
     width: 44px;
     height: 44px;
-    border: 1px solid var(--ops-hairline);
+    border: 1px solid #241c171a;
     border-radius: 8px;
     background: transparent;
-    color: var(--ops-ink);
+    color: #241c17;
   }
   .public-site-shell.is-landing .ops-hero-heading {
     grid-template-columns: 1fr;
@@ -409,6 +429,110 @@
 
 .public-site-shell.is-landing .billing-intro h2 {
   color: var(--ops-ink);
+}
+.public-site-shell .site-header .site-header-language-mobile,
+.public-site-shell .site-header .mobile-menu-signin {
+  display: none;
+}
+@media (max-width: 900px) {
+  .public-site-shell > .site-header {
+    position: sticky;
+    flex-wrap: nowrap;
+    min-height: 76px;
+    padding-block: 10px !important;
+    gap: 12px !important;
+  }
+  .public-site-shell .site-header .ops-header-actions {
+    gap: 8px;
+    margin-left: auto;
+  }
+  .public-site-shell .site-header .site-header-language-desktop {
+    display: none;
+  }
+  .public-site-shell .site-header nav,
+  .public-site-shell .site-header nav[data-open="true"] {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    z-index: 60;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 4px !important;
+    width: 100%;
+    max-height: calc(100svh - 100px);
+    overflow-y: auto;
+    padding: 16px;
+    border: 1px solid #e4d8cf;
+    border-radius: 14px;
+    background: #fffaf5;
+    box-shadow: 0 18px 38px #2e1d201c;
+    white-space: normal;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(-8px);
+    transition:
+      opacity 220ms ease,
+      transform 220ms ease,
+      visibility 220ms ease;
+  }
+  .public-site-shell .site-header nav[data-open="true"] {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
+  .public-site-shell .site-header nav a {
+    min-height: 44px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+  .public-site-shell .site-header nav a:hover,
+  .public-site-shell .site-header nav a:focus-visible,
+  .public-site-shell .site-header nav a[aria-current] {
+    background: #f5eae2;
+    color: #a52c31;
+  }
+  .public-site-shell .site-header .site-header-language-mobile {
+    display: flex;
+    min-height: 44px;
+    padding-inline: 12px;
+    margin-top: 8px;
+    border-top: 1px solid #e9dfda;
+  }
+  .public-site-shell .site-header .mobile-menu-signin {
+    display: flex;
+    justify-content: center;
+    margin-top: 4px;
+    background: #b73539;
+    color: #fff;
+    font-weight: 700;
+  }
+  .public-site-shell .site-header .mobile-menu-signin:hover,
+  .public-site-shell .site-header .mobile-menu-signin:focus-visible {
+    background: #942624;
+    color: #fff;
+  }
+  .public-site-shell .ops-header-actions > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 14px;
+    background: #b73539;
+    color: #fff;
+    border-radius: 8px;
+  }
+  .public-site-shell .ops-header-actions > a:hover {
+    background: #942624;
+    color: #fff;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .public-site-shell .site-header nav {
+    transition: none;
+  }
 }
 @media (max-width: 600px) {
   .public-site-shell.is-landing .ops-product-tabs {

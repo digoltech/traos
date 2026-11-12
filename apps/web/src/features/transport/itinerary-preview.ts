@@ -1,6 +1,7 @@
 export type PreviewStop = {
   kind?: string;
   title?: string;
+  city?: string | null;
   place?: string;
   dayNumber?: string | number | null;
   visitDate?: string;

@@ -7,7 +7,7 @@ import { ValidatedForm } from "../../ui/ValidatedForm";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Ban, Save } from "lucide-react";
+import { ArrowUpRight, Ban, Save, Trash2 } from "lucide-react";
 import { useAuth } from "../auth/components/AuthProvider";
 import * as api from "../auth/services/api-client";
 import {
@@ -121,6 +121,7 @@ const configurations: Record<
     singular: "Route",
     permission: "route",
     fields: [
+      { key: "type", label: "Route for", required: true },
       { key: "name", label: "Route name", required: true, minLength: 2 },
       { key: "code", label: "Code", required: true },
       { key: "source", label: "Source", required: true },
@@ -147,8 +148,8 @@ const configurations: Record<
     singular: "Stop",
     permission: "stop",
     fields: [
+      { key: "city", label: "City", required: true },
       { key: "name", label: "Stop name", required: true },
-      { key: "city", label: "City" },
       { key: "estimatedMinutesToDestination", label: "Approx. time to destination (minutes)", type: "number" },
     ],
   },
@@ -218,6 +219,7 @@ export function EntityRecordPage({
   const [record, setRecord] = useState<RecordData | null>(null);
   const [form, setForm] = useState<Record<string, string>>({
     status: "ACTIVE",
+    type: "TRANSPORT",
     branchId: initialBranchId ?? user?.branchId ?? "",
   });
   const [agencyId, setAgencyId] = useState(
@@ -481,6 +483,17 @@ export function EntityRecordPage({
       setSaving(false);
     }
   }
+  async function removeManagementRecord() {
+    if (!id || !["agencies", "branches", "agents"].includes(resource) || !can("delete")) return;
+    if (!(await confirm({ title: "Delete record?", description: "This record and its linked operational records can be restored for six calendar months, then they are automatically purged.", confirmLabel: "Delete", destructive: true }))) return;
+    setSaving(true); setError("");
+    try {
+      await api.deleteManagementRecord(resource as "agencies" | "branches" | "agents", id);
+      router.replace(base);
+      router.refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to delete record"); }
+    finally { setSaving(false); }
+  }
   const title =
     mode === "detail"
       ? record
@@ -596,6 +609,8 @@ export function EntityRecordPage({
                   }
                 />
               )}
+            {can("delete") && id && ["agencies", "branches", "agents"].includes(resource) &&
+              <Button variant="destructive" disabled={saving} onClick={() => void removeManagementRecord()}><Trash2 size={16} /> Delete</Button>}
           </>
         ) : undefined
       }
@@ -793,13 +808,18 @@ export function EntityRecordPage({
                       <span className="record-required"> *</span>
                     )}
                   </span>
-                  {["city", "state", "source", "destination"].includes(
+                  {resource === "routes" && field.key === "type" ? (
+                    <select value={form.type ?? "TRANSPORT"} onChange={(event) => update("type", event.target.value)}>
+                      <option value="TRANSPORT">Normal trips</option>
+                      <option value="TOUR">Tour packages</option>
+                    </select>
+                  ) : ["city", "state", "source", "destination"].includes(
                     field.key,
                   ) ? (
                     <LocationInput
                       value={form[field.key] ?? ""}
                       kind={field.key === "state" ? "state" : "city"}
-                      required={field.required}
+                      required={field.required && !(resource === "routes" && field.key === "destination" && form.type === "TOUR")}
                       onValueChange={(value) => update(field.key, value)}
                     />
                   ) : field.type === "textarea" ? (

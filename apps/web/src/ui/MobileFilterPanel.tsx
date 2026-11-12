@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { SlidersHorizontal, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useTranslations } from "../i18n/LocaleProvider";
 import { useMobileViewport } from "./useMobileViewport";
 import { useModalFocus } from "./useModalFocus";
@@ -41,8 +41,7 @@ export function MobileFilterPanel({
         aria-expanded={open}
         onClick={() => setOpen(true)}
       >
-        <SlidersHorizontal size={17} aria-hidden="true" /> {t("Filters")} (
-        {count})
+        {t("Filters")} ({count})
       </button>
       {open && (
         <div

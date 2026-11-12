@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import {
   getBusById,
+  busPhotoUrl,
   getOperator,
   getBuses,
   getDrivers,
@@ -559,7 +560,7 @@ export function BusProfile({ id }: { id: string }) {
                   {bus.photos.map((src, index) => (
                     <Image
                       key={`${src}-${index}`}
-                      src={src}
+                      src={busPhotoUrl(src)}
                       alt={`${bus.busNumber} · ${index + 1}`}
                       width={480}
                       height={300}

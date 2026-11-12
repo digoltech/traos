@@ -20,7 +20,7 @@ export function BranchCTA() {
           <Link className="ops-button ops-button-cream" href="/auth/register">
             Create account
           </Link>
-          <Link className="ops-button ops-button-ghost" href="/contact">
+          <Link className="ops-button ops-button-ghost" href="/contact#contact-form">
             Contact sales
           </Link>
         </div>

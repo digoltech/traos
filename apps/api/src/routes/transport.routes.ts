@@ -38,11 +38,14 @@ import {
   upsertPointController,
   previewDeletionController,
   permanentDeletionController,
+  restoreTransportController,
   listTripDraftsController,
   saveTripDraftController,
   getTripDraftController,
   updateTripDraftController,
   deleteTripDraftController,
+  completeTripDraftController,
+  restoreTripDraftController,
 } from "../controllers/transport.controller.js";
 
 export const transportRouter = Router();
@@ -60,6 +63,7 @@ transportRouter.post(
   "/transport/:resource/:id/delete",
   permanentDeletionController,
 );
+transportRouter.post("/transport/:resource/:id/restore", restoreTransportController);
 
 transportRouter.get("/operators", requirePermission("bus:read"), listOperatorsController);
 transportRouter.get("/operators/:id", requirePermission("bus:read"), getOperatorController);
@@ -196,6 +200,8 @@ transportRouter.post("/trips/drafts", requirePermission("trip:create"), saveTrip
 transportRouter.get("/trips/drafts/:id", requirePermission("trip:read"), getTripDraftController);
 transportRouter.put("/trips/drafts/:id", requirePermission("trip:create"), updateTripDraftController);
 transportRouter.delete("/trips/drafts/:id", requirePermission("trip:create"), deleteTripDraftController);
+transportRouter.post("/trips/drafts/:id/complete", requirePermission("trip:create"), completeTripDraftController);
+transportRouter.post("/trips/drafts/:id/restore", requirePermission("trip:create"), restoreTripDraftController);
 transportRouter.post(
   "/trips/recurring/preview",
   requirePermission("trip:create"),

@@ -188,7 +188,7 @@ export function SetupJourney() {
   return (
     <section
       className="ops-how ops-container setup-story"
-      id="how-to-use"
+      id="how-it-works"
       aria-labelledby="setup-title"
     >
       <div className="ops-section-head ops-head-inline" data-reveal>
@@ -273,7 +273,7 @@ export function SetupJourney() {
       </div>
       <div className="setup-story-end">
         <span className="ops-eyebrow">Need help with setup?</span>
-        <Link className="ops-button" href="/contact">
+        <Link className="ops-button" href="/contact#contact-form">
           Contact sales
         </Link>
       </div>

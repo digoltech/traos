@@ -98,6 +98,10 @@ enum LedgerType {
 }
 
 model User {
+  deletedAt               DateTime?
+  purgeAt                 DateTime?
+  deletionGroupId         String?
+  purgedAt                DateTime?
   id                      String                   @id @default(cuid())
   email                   String                   @unique
   passwordHash            String
@@ -141,6 +145,7 @@ model User {
   @@index([branchId])
   @@index([roleId])
   @@index([agencyId, branchId, status])
+  @@index([purgeAt])
 
 }
 
@@ -166,6 +171,10 @@ model NotificationTestCooldown {
 }
 
 model UserDocument {
+  deletedAt    DateTime?
+  purgeAt      DateTime?
+  deletionGroupId String?
+  purgedAt     DateTime?
   id           String @id @default(cuid())
   userId       String
   label        String
@@ -178,6 +187,7 @@ model UserDocument {
   createdAt    DateTime @default(now())
   user         User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId, createdAt])
+  @@index([purgeAt])
 }
 
 model NewsletterSubscriber {
@@ -194,6 +204,7 @@ model ContactInquiry {
   id        String   @id @default(cuid())
   name      String
   email     String
+  phoneNumber String?
   subject   String
   message   String
   createdAt DateTime @default(now())
@@ -202,6 +213,10 @@ model ContactInquiry {
 }
 
 model Agency {
+  deletedAt            DateTime?
+  purgeAt              DateTime?
+  deletionGroupId      String?
+  purgedAt             DateTime?
   customers Customer[]
   id                   String                @id @default(cuid())
   name                 String
@@ -253,6 +268,7 @@ model Agency {
   roles                Role[]
   cancellationRequests CancellationRequest[]
   privacyRequests      PrivacyRequest[]
+  @@index([purgeAt])
 }
 
 model Session {
@@ -337,6 +353,10 @@ model SecurityEvent {
 }
 
 model Branch {
+  deletedAt   DateTime?
+  purgeAt     DateTime?
+  deletionGroupId String?
+  purgedAt    DateTime?
   customers Customer[]
   id          String       @id @default(cuid())
   agencyId    String
@@ -363,9 +383,14 @@ model Branch {
   @@unique([agencyId, code])
   @@unique([id, agencyId])
   @@index([agencyId])
+  @@index([purgeAt])
 }
 
 model Role {
+  deletedAt   DateTime?
+  purgeAt     DateTime?
+  deletionGroupId String?
+  purgedAt    DateTime?
   id          String           @id @default(cuid())
   code        String           @unique
   name        String
@@ -378,6 +403,7 @@ model Role {
   agency      Agency?          @relation(fields: [agencyId], references: [id], onDelete: Cascade)
 
   @@index([agencyId, isSystem])
+  @@index([purgeAt])
 }
 
 model Permission {
@@ -398,6 +424,10 @@ model RolePermission {
 }
 
 model Bus {
+  deletedAt          DateTime?
+  purgeAt            DateTime?
+  deletionGroupId    String?
+  purgedAt           DateTime?
   id                 String         @id @default(cuid())
   agencyId           String
   branchId           String
@@ -429,9 +459,14 @@ model Bus {
   @@unique([id, agencyId, branchId])
   @@index([agencyId, branchId])
   @@index([status])
+  @@index([purgeAt])
 }
 
 model Operator {
+  deletedAt DateTime?
+  purgeAt DateTime?
+  deletionGroupId String?
+  purgedAt DateTime?
   id        String   @id @default(cuid())
   agencyId  String
   name      String
@@ -446,9 +481,14 @@ model Operator {
 
   @@unique([agencyId, name])
   @@index([agencyId, createdAt])
+  @@index([purgeAt])
 }
 
 model Driver {
+  deletedAt         DateTime?
+  purgeAt           DateTime?
+  deletionGroupId   String?
+  purgedAt          DateTime?
   id                String       @id @default(cuid())
   agencyId          String
   branchId          String
@@ -469,9 +509,14 @@ model Driver {
   @@unique([id, agencyId, branchId])
   @@index([agencyId, branchId])
   @@index([status])
+  @@index([purgeAt])
 }
 
 model Route {
+  deletedAt   DateTime?
+  purgeAt     DateTime?
+  deletionGroupId String?
+  purgedAt    DateTime?
   id          String       @id @default(cuid())
   agencyId    String
   name        String
@@ -479,6 +524,7 @@ model Route {
   source      String
   destination String
   description String?
+  type        TripType     @default(TRANSPORT)
   status      RecordStatus @default(ACTIVE)
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
@@ -486,14 +532,20 @@ model Route {
   stops       Stop[]
   trips       Trip[]
 
-  @@unique([agencyId, code])
+  @@unique([agencyId, type, code])
   @@unique([id, agencyId])
   @@index([agencyId, status])
+  @@index([agencyId, type, status])
+  @@index([purgeAt])
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Route_name_trgm_idx")
 
 }
 
 model Stop {
+  deletedAt                  DateTime?
+  purgeAt                    DateTime?
+  deletionGroupId            String?
+  purgedAt                   DateTime?
   id                         String          @id @default(cuid())
   routeId                    String
   name                       String
@@ -514,6 +566,7 @@ model Stop {
 
   @@unique([routeId, sequence])
   @@index([routeId, status])
+  @@index([purgeAt])
 }
 
 model BoardingPoint {
@@ -531,6 +584,10 @@ model BoardingPoint {
 }
 
 model Trip {
+  deletedAt     DateTime?
+  purgeAt       DateTime?
+  deletionGroupId String?
+  purgedAt      DateTime?
   interestedCustomers Customer[]
   id            String     @id @default(cuid())
   agencyId      String
@@ -570,6 +627,7 @@ model Trip {
   @@index([agencyId, status, departureTime])
   @@index([branchId, status, departureTime])
   @@index([routeId])
+  @@index([purgeAt])
   @@index([tripCode(ops: raw("gin_trgm_ops"))], type: Gin, map: "Trip_tripCode_trgm_idx")
 
 }
@@ -579,6 +637,7 @@ model TripItineraryStop {
   tripId        String
   sequence      Int
   kind          String   @default("STOP")
+  city          String?
   place         String?
   title         String?
   dayNumber     Int?
@@ -603,12 +662,19 @@ model TripPrice {
   basis       String   @default("PERSON")
   audience    String?
   details     String?
+  busType     String?
+  seatType    String?
+  isDefault   Boolean  @default(false)
   trip        Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
 
   @@unique([tripId, sequence])
 }
 
 model TripDraft {
+  deletedAt DateTime?
+  purgeAt DateTime?
+  deletionGroupId String?
+  purgedAt DateTime?
   id          String   @id @default(cuid())
   agencyId    String
   createdById String
@@ -619,6 +685,7 @@ model TripDraft {
   agency      Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
 
   @@index([agencyId, updatedAt])
+  @@index([purgeAt])
 }
 
 model TourHold {
@@ -657,6 +724,7 @@ model BusSeatLayout {
   columns       Int
   disabledSeats String[] @default([])
   seatDetails   Json     @default("{}")
+  mapData       Json     @default("{}")
   updatedAt     DateTime @updatedAt
   bus           Bus      @relation(fields: [busId], references: [id], onDelete: Cascade)
 }
@@ -693,6 +761,9 @@ model Booking {
   status              BookingStatus        @default(CONFIRMED)
   currency            String               @default("INR")
   baseFare            Decimal              @db.Decimal(10, 2)
+  tourCategoryLabel   String?
+  tourCategoryFare    Decimal?             @db.Decimal(10, 2)
+  tourDiscountAmount  Decimal              @default(0) @db.Decimal(10, 2)
   discountType        DiscountType?
   discountValue       Decimal              @default(0) @db.Decimal(10, 2)
   discountAmount      Decimal              @default(0) @db.Decimal(10, 2)
@@ -971,6 +1042,9 @@ model NotificationPreference {
 }
 
 model Notification {
+  purgeAt     DateTime?
+  deletionGroupId String?
+  purgedAt    DateTime?
   id          String              @id @default(cuid())
   agencyId    String
   userId      String?
@@ -999,6 +1073,7 @@ model Notification {
   @@index([agencyId, createdAt])
   @@index([userId, createdAt])
   @@index([agencyId, userId, channel, createdAt, id])
+  @@index([purgeAt])
 
 }
 

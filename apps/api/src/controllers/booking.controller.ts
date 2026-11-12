@@ -161,6 +161,7 @@ const tourBookingPayload = bookingPayload
   .omit({ boardingStopId: true, dropOffStopId: true })
   .extend({
     applyGst: z.boolean().optional().default(false),
+    categoryPriceId: id.optional(),
     passengers: passengerInputSchema
       .omit({ seatName: true })
       .array()
@@ -211,6 +212,11 @@ export const saveLayout = (r: Request, s: Response) =>
           rows: z.number().int().min(1).max(26),
           columns: z.number().int().min(1).max(8),
           disabledSeats: z.array(z.string()),
+          mapData: z.object({
+            leftSeats: z.number().int().min(1).max(7).optional(),
+            berths: z.array(z.enum(["LOWER", "UPPER"])).max(2).optional(),
+            items: z.array(z.object({ id: z.string().max(100), type: z.string().min(1).max(60), deck: z.enum(["LOWER", "UPPER"]), row: z.number().int().min(1).max(125), side: z.enum(["LEFT", "AISLE", "RIGHT"]) })).max(100).optional(),
+          }).optional(),
           seatDetails: z
             .record(
               z.string(),

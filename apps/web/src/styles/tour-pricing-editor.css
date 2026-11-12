@@ -1,0 +1,247 @@
+.tour-pricing-editor {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+}
+.tour-pricing-intro {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.tour-pricing-panel {
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.tour-pricing-panel-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.tour-pricing-panel-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 9px;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.tour-pricing-panel-heading > div { min-width: 0; }
+.tour-pricing-panel-heading h3 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.tour-pricing-panel-heading p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.tour-pricing-choice-row {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+.tour-pricing-choice-row > strong,
+.tour-pricing-add-grid > label {
+  font-size: 12px;
+  font-weight: 700;
+}
+.tour-pricing-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tour-pricing-choices label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 112px;
+  min-height: 40px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.tour-pricing-choices label.selected {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.tour-pricing-choices label:has(input:disabled) { cursor: default; }
+.tour-pricing-choices input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--brand);
+}
+.tour-pricing-choices svg { flex: 0 0 auto; }
+.tour-pricing-add-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+.tour-pricing-add-grid > label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.tour-pricing-field-label { display: inline-flex; align-items: center; gap: 4px; }
+.tour-pricing-field-label b { color: var(--brand); }
+.tour-pricing-field-label svg { color: var(--muted); }
+.trip-wizard .tour-pricing-add-grid :is(input, select),
+.trip-wizard .tour-pricing-table :is(input, select) {
+  min-height: 38px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+.tour-pricing-add-button,
+.tour-pricing-outline-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 7px 12px;
+  border: 1px solid var(--brand);
+  border-radius: 8px;
+  background: var(--brand);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tour-pricing-add-button:disabled,
+.tour-pricing-outline-button:disabled { opacity: .5; cursor: not-allowed; }
+.tour-pricing-outline-button {
+  margin-left: auto;
+  background: var(--surface);
+  color: var(--brand);
+}
+.tour-pricing-error {
+  display: block;
+  margin: 8px 0 0;
+  color: #b42318;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.tour-pricing-empty {
+  margin: 0;
+  padding: 16px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.tour-pricing-table-scroll { max-width: 100%; overflow-x: auto; }
+.tour-pricing-table {
+  width: 100%;
+  min-width: 570px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.tour-pricing-table th {
+  padding: 9px 12px;
+  background: var(--surface-subtle);
+  color: var(--ink);
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+}
+.tour-pricing-table th:first-child { border-radius: 7px 0 0 7px; }
+.tour-pricing-table th:last-child { border-radius: 0 7px 7px 0; text-align: right; }
+.tour-pricing-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+.tour-pricing-table tbody tr:last-child td { border-bottom: 0; }
+.tour-pricing-table td:last-child { width: 100px; }
+.tour-pricing-category-cell {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 700;
+}
+.tour-pricing-category-cell svg { color: var(--brand); }
+.tour-pricing-category-cell small {
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 10px;
+}
+.tour-pricing-default-button {
+  margin: 5px 0 0 25px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+}
+.tour-pricing-row-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.tour-pricing-row-actions button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--brand);
+}
+.tour-pricing-row-actions button:hover { background: var(--brand-soft); }
+.tour-pricing-discounts-heading { margin-bottom: 16px; }
+.tour-pricing-value { display: flex; align-items: center; min-width: 90px; }
+.trip-wizard .tour-pricing-value input {
+  min-width: 64px;
+  border-radius: 8px 0 0 8px;
+}
+.tour-pricing-value span {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  min-width: 30px;
+  border: 1px solid var(--line);
+  border-left: 0;
+  border-radius: 0 8px 8px 0;
+  background: var(--surface-subtle);
+  color: var(--muted);
+}
+.tour-pricing-discount-table { min-width: 740px; }
+.tour-pricing-discount-table td:first-child { min-width: 140px; }
+.tour-pricing-discount-table td:nth-child(2) { min-width: 165px; }
+.tour-pricing-discount-table td:nth-child(3) { min-width: 150px; }
+.tour-pricing-discount-table td:nth-child(4) { min-width: 105px; }
+@media (max-width: 760px) {
+  .tour-pricing-panel { padding: 16px; }
+  .tour-pricing-choice-row { grid-template-columns: 1fr; gap: 7px; }
+  .tour-pricing-add-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tour-pricing-add-button { justify-self: start; }
+}
+@media (max-width: 500px) {
+  .tour-pricing-panel-heading { align-items: flex-start; }
+  .tour-pricing-choices label { flex: 1 1 120px; }
+  .tour-pricing-add-grid { grid-template-columns: 1fr; }
+  .tour-pricing-add-button { width: 100%; }
+  .tour-pricing-discounts-heading { flex-wrap: wrap; }
+  .tour-pricing-outline-button { margin-left: 44px; }
+}

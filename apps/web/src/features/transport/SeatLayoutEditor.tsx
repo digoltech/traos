@@ -10,11 +10,14 @@ import { Accessibility, Armchair, Bed, Venus, X } from "lucide-react";
 import { Badge } from "../../ui/Badge";
 import { Card } from "../../ui/Card";
 import { SectionHeader } from "../../ui/SectionHeader";
+import { SeatGlyph, SeatMap } from "./SeatMap";
+import type { BusMapData } from "../auth/services/api-client";
 import { cn } from "../../lib/utils";
 
 export type SeatLayoutData = {
   rows: number;
   columns: number;
+  mapData?: BusMapData;
   disabledSeats: string[];
   seatDetails: Record<string, { type: string; restriction: string }>;
 };
@@ -113,7 +116,7 @@ export function SeatLayoutEditor({
 
   return (
     <div className="seat-layout-editor-style-82">
-      <Card className="layout-setup-card">
+      {showGeometryControls && <Card className="layout-setup-card">
         <SectionHeader
           eyebrow={<Translate text={"LAYOUT SETUP"} />}
           title={<Translate text={"Plan the passenger seats"} />}
@@ -205,7 +208,7 @@ export function SeatLayoutEditor({
           </span>
         </div>
         </>}
-      </Card>
+      </Card>}
 
       <Card className="seat-layout-card">
         <SectionHeader
@@ -225,36 +228,17 @@ export function SeatLayoutEditor({
             aria-label="Seat map"
             tabIndex={0}
           >
-            <div className={cn("driver-cab")}>
-              <Armchair size={18} /> <Translate text={"Driver"} />
-            </div>
-            <div
-              className={cn("seat-grid")}
-              data-columns={value.columns}
-              style={{
-                gridTemplateColumns:
-                  value.columns === 4
-                    ? "repeat(2, minmax(54px, 1fr)) 28px repeat(2, minmax(54px, 1fr))"
-                    : `repeat(${value.columns}, minmax(44px, 1fr))`,
-              }}
-            >
-              {Array.from({ length: seatCount }, (_, index) => {
-                const name = seatName(index, value.columns);
+            <SeatMap columns={value.columns} mapData={value.mapData} seats={Array.from({ length: seatCount }, (_, index) => { const name = seatName(index, value.columns); return { name, type: value.seatDetails[name]?.type ?? "SINGLE" }; })} renderSeat={({ name }) => {
                 const unavailable = value.disabledSeats.includes(name);
                 const detail = { ...defaultDetail, ...value.seatDetails[name] };
                 const type = detail.type as SeatType;
                 const selected = selectedSeat === name;
-                const gridColumn =
-                  value.columns === 4 && index % value.columns >= 2
-                    ? (index % value.columns) + 2
-                    : (index % value.columns) + 1;
                 return (
                   <div
                     key={name}
                     className={cn(
                       `seat-unit ${unavailable ? "seat-unit-disabled" : ""} ${selected ? "seat-unit-selected" : ""}`,
                     )}
-                    style={value.columns === 4 ? { gridColumn } : undefined}
                   >
                     <button
                       type="button"
@@ -265,6 +249,7 @@ export function SeatLayoutEditor({
                       aria-label={`${name}, ${typeNames[type]}`}
                       onClick={() => setSelectedSeat(name)}
                     >
+                      <SeatGlyph type={type} />
                       <div className="seat-top-row" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "4px" }}>
                         <b>{name}</b>
                         {type === "SLEEPER_UPPER" && (
@@ -296,18 +281,21 @@ export function SeatLayoutEditor({
                     </button>
                   </div>
                 );
-              })}
-            </div>
+            }} />
           </div>
-          {selectedSeat && <div className="seat-editor-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedSeat(""); }}><section className={cn("seat-inspector", "seat-editor-modal")} role="dialog" aria-modal="true" aria-labelledby="seat-editor-title">
+          {selectedSeat && <div className="seat-editor-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedSeat(""); }}><section className={cn("seat-inspector", "seat-editor-modal")} role="dialog" aria-modal="true" aria-labelledby="seat-editor-title" aria-describedby="seat-editor-description">
             <button type="button" className="seat-editor-close" aria-label="Close seat editor" onClick={() => setSelectedSeat("")}><X size={18} /></button>
             {selectedSeat ? (
               <>
-                <SectionHeader
-                  level={3}
-                  eyebrow={<Translate text={"EDIT SEAT"} />}
-                  title={<span id="seat-editor-title">{selectedSeat}</span>}
-                />
+                <div className="seat-editor-heading">
+                  <span className="seat-editor-heading-icon"><SeatGlyph type={selectedDetail.type} /></span>
+                  <div>
+                    <span className="seat-editor-eyebrow"><Translate text={"EDIT SEAT"} /></span>
+                    <h3 id="seat-editor-title">Seat {selectedSeat}</h3>
+                    <p id="seat-editor-description">Choose the seat type and who can book it.</p>
+                  </div>
+                </div>
+                <div className="seat-editor-fields">
                 <label>
                   <Translate text={"Seat or berth type"} />
                   <select
@@ -354,6 +342,8 @@ export function SeatLayoutEditor({
                     </option>
                   </select>
                 </label>
+                </div>
+                <div className="seat-editor-actions">
                 <button
                   type="button"
                   className={cn("seat-inspector-disable")}
@@ -390,6 +380,8 @@ export function SeatLayoutEditor({
                     }
                   />
                 </button>
+                <button type="button" className="seat-editor-done" onClick={() => setSelectedSeat("")}>Done</button>
+                </div>
               </>
             ) : (
               <div className={cn("seat-inspector-empty")}>

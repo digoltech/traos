@@ -16,6 +16,7 @@ import {
 } from "./email-templates.js";
 import { sendEmail } from "./email.service.js";
 import { decodeDocumentImage } from "./user-documents.service.js";
+import { deletionData, restoreData, visibilityWhere, type Visibility } from "./soft-delete.service.js";
 import { queueDelivery } from "./notifications.service.js";
 import { queueNotificationEvent } from "./notification-events.js";
 import {
@@ -288,11 +289,12 @@ export async function updatePreferences(
 }
 export function notificationScope(
   context: AuthContext,
+  visibility: Visibility = "active",
 ): Prisma.NotificationWhereInput {
   return {
     agencyId: context.agencyId ?? "__missing__",
     visibleInApp: true,
-    deletedAt: null,
+    ...visibilityWhere(visibility),
     OR: [
       { userId: context.userId },
       ...(context.role === "AGENCY_ADMIN"
@@ -324,9 +326,9 @@ export function notificationScope(
 }
 export async function listNotifications(
   context: AuthContext,
-  query: { cursor?: string; search?: string; read?: "all" | "read" | "unread"; category?: string } = {},
+  query: { cursor?: string; search?: string; read?: "all" | "read" | "unread"; category?: string; visibility?: Visibility } = {},
 ) {
-  const scope = notificationScope(context);
+  const scope = notificationScope(context, query.visibility);
   const search = query.search?.trim();
   const where: Prisma.NotificationWhereInput = {
     AND: [
@@ -351,7 +353,7 @@ export async function listNotifications(
     }),
     prisma.notification.count({
       where: {
-        AND: [scope, {
+        AND: [notificationScope(context), {
         userId: context.userId,
         channel: "IN_APP",
         readAt: null,
@@ -399,9 +401,22 @@ export async function updateNotificationState(
   if (action === "delete")
     return prisma.notification.update({
       where: { id },
-      data: { deletedAt: new Date(), readAt: new Date() },
+      data: { ...deletionData(), readAt: new Date() },
     });
   return prisma.notification.update({ where: { id }, data: { readAt: null } });
+}
+export async function restoreNotification(context: AuthContext, id: string) {
+  const item = await prisma.notification.findFirst({ where: {
+    ...notificationScope(context, "deleted"), id, userId: context.userId,
+    channel: "IN_APP", purgeAt: { gt: new Date() },
+  } });
+  if (!item) fail(404, "NOT_FOUND", "Deleted notification is unavailable");
+  return prisma.$transaction(async (tx) => {
+    const restored = await tx.notification.update({ where: { id }, data: restoreData() });
+    await tx.auditLog.create({ data: { agencyId: item.agencyId, actorId: context.userId,
+      action: "NOTIFICATION_RESTORED", entityType: "Notification", entityId: id } });
+    return restored;
+  });
 }
 
 async function loadBooking(context: AuthContext, id: string) {

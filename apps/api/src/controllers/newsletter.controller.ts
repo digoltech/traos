@@ -3,17 +3,15 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 import { prisma } from "../config/prisma.js";
 import { environment } from "../config/env.js";
-import {
-  emailLayout,
-  emailButton,
-  escapeHtml,
-} from "../services/email-templates.js";
+import { emailLayout, escapeHtml } from "../services/email-templates.js";
 import { sendEmail } from "../services/email.service.js";
 import { sendError } from "../utils/api-response.js";
 
 const hash = (token: string) =>
   createHash("sha256").update(token).digest("hex");
-const emailSchema = z.object({ email: z.email().max(254) });
+const emailSchema = z.object({
+  email: z.string().trim().pipe(z.email().max(254)),
+});
 const tokenSchema = z.object({ token: z.string().min(40) });
 
 export async function subscribe(request: Request, response: Response) {
@@ -30,42 +28,29 @@ export async function subscribe(request: Request, response: Response) {
     where: { email },
   });
   if (existing?.confirmedAt && !existing.unsubscribedAt)
-    return response.json({ success: true, data: { sent: true } });
+    return response.json({ success: true, data: { subscribed: true } });
   const token = randomBytes(32).toString("hex");
   const tokenHash = hash(token);
-  const record = await prisma.newsletterSubscriber.upsert({
+  await prisma.newsletterSubscriber.upsert({
     where: { email },
-    update: { tokenHash, confirmedAt: null, unsubscribedAt: null },
-    create: { email, tokenHash },
+    update: { tokenHash, confirmedAt: new Date(), unsubscribedAt: null },
+    create: { email, tokenHash, confirmedAt: new Date() },
   });
-  try {
-    const link = `${environment.WEB_URL}/newsletter/confirm?token=${encodeURIComponent(token)}`;
-    await sendEmail({
-      to: email,
-      subject: "Confirm your Traos by DigolTech updates",
-      text: `Confirm your newsletter subscription: ${link}\n\nIf you did not sign up, ignore this message.`,
-      html: emailLayout(
-        "Travel operations, made clearer",
-        `<p>Confirm your email to receive Traos by DigolTech product updates and practical tips for your travel business.</p>${emailButton("Confirm subscription", link)}`,
-        {
-          eyebrow: "STAY IN THE LOOP",
-          footer:
-            "If you did not subscribe, ignore this email. We will only send updates after you confirm.",
-        },
-      ),
-    });
-  } catch {
-    await prisma.newsletterSubscriber.deleteMany({
-      where: { id: record.id, confirmedAt: null },
-    });
-    return sendError(
-      response,
-      503,
-      "EMAIL_UNAVAILABLE",
-      "We could not send a confirmation email right now",
-    );
-  }
-  return response.json({ success: true, data: { sent: true } });
+  const unsubscribeUrl = `${environment.WEB_URL}/newsletter/unsubscribe?token=${encodeURIComponent(token)}`;
+  void sendEmail({
+    to: email,
+    subject: "Welcome aboard — your Traos subscription is confirmed",
+    text: `Welcome aboard! Your subscription to Traos by DigolTech product updates is confirmed.\n\nUnsubscribe at any time: ${unsubscribeUrl}`,
+    html: emailLayout(
+      "Welcome aboard",
+      "<p>Your subscription to Traos by DigolTech product updates is confirmed. Look out for product news and practical travel operations tips.</p><p>Thank you for joining us.</p>",
+      {
+        eyebrow: "SUBSCRIPTION CONFIRMED",
+        footer: `You subscribed to Traos by DigolTech updates. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#c62828">Unsubscribe at any time</a>.`,
+      },
+    ),
+  }).catch((error) => console.error("Newsletter welcome email failed", error));
+  return response.json({ success: true, data: { subscribed: true } });
 }
 
 export async function confirm(request: Request, response: Response) {

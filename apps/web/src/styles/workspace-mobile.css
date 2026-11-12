@@ -134,15 +134,19 @@
   border: 1px solid var(--line);
   border-radius: 8px;
 }
-.app-shell .mobile-filter-dialog .data-table-filters {
+.app-shell .mobile-filter-dialog .data-table-controls {
   display: grid;
   gap: 16px;
   padding: 0 0 20px;
 }
-.app-shell .mobile-filter-dialog .data-table-filter-label {
-  display: none;
+.app-shell .mobile-filter-dialog :is(.data-table-filters, .data-table-sorting) {
+  display: grid;
+  gap: 12px;
 }
-.app-shell .mobile-filter-dialog .data-table-filters label {
+.app-shell
+  .mobile-filter-dialog
+  :is(.data-table-filters, .data-table-sorting)
+  label {
   display: grid;
   gap: 6px;
 }

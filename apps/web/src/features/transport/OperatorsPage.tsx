@@ -1,6 +1,7 @@
 "use client";
 
 import { DataTable } from "../../ui/DataTable";
+import { RestoreRecordButton } from "../../ui/RestoreRecordButton";
 import { Translate } from "../../i18n/Translate";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import "../../styles/transport.css";
@@ -14,6 +15,7 @@ import { SectionHeader } from "../../ui/SectionHeader";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
   getOperators,
+  restoreTransportRecord,
   type Operator,
 } from "../auth/services/api-client";
 
@@ -22,6 +24,7 @@ export function OperatorsPage() {
   const { user } = useAuth();
   const [operators, setOperators] = useState<Operator[]>([]);
   const [search, setSearch] = useState("");
+  const [visibility, setVisibility] = useState("active");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const canCreate = user?.role === "SUPER_ADMIN" || user?.permissions.includes("bus:create");
@@ -34,7 +37,7 @@ export function OperatorsPage() {
         let page = 1;
         let totalPages = 1;
         do {
-          const result = await getOperators({ page: String(page) });
+          const result = await getOperators({ page: String(page), visibility });
           rows.push(...result.data);
           totalPages = result.meta.totalPages;
           page++;
@@ -50,7 +53,7 @@ export function OperatorsPage() {
       }
     })();
     return () => { active = false; };
-  }, [user?.role, user?.agencyId, t]);
+  }, [user?.role, user?.agencyId, t, visibility]);
 
   return (
     <>
@@ -78,15 +81,18 @@ export function OperatorsPage() {
         onSearchChange={setSearch}
         searchPlaceholder="Search operators"
         searchText={(operator) => operator.name}
+        filters={[{ id: "visibility", label: "Records", value: visibility, onChange: setVisibility,
+          options: [{ value: "active", label: "Active records" }, { value: "deleted", label: "Deleted records" }, { value: "all", label: "All records" }] }]}
         columns={[
           {
             id: "name",
             header: "Operator",
-            render: (operator) => <Link className="text-link" href={`/dashboard/operators/${operator.id}`}><strong>{operator.name}</strong></Link>,
+            render: (operator) => operator.deletedAt ? <strong>{operator.name}</strong> : <Link className="text-link" href={`/dashboard/operators/${operator.id}`}><strong>{operator.name}</strong></Link>,
           },
           { id: "fleet", header: "Buses", render: (operator) => operator._count?.buses ?? 0 },
           { id: "active", header: "Active vehicles", render: (operator) => operator.activeVehicles ?? 0 },
           { id: "seats", header: "Total seats", render: (operator) => operator.totalSeats ?? 0 },
+          { id: "actions", header: "Actions", render: (operator) => operator.deletedAt && (user?.role === "SUPER_ADMIN" || user?.permissions.includes("bus:delete")) ? <RestoreRecordButton deletedAt={operator.deletedAt} purgeAt={operator.purgeAt} onRestore={async()=>{await restoreTransportRecord("operators",operator.id);setOperators(rows=>rows.filter(row=>row.id!==operator.id));}} /> : null },
         ]}
       />
       {!loading && !operators.length && !error && (

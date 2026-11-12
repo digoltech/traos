@@ -67,6 +67,7 @@ export function RecordPage({
   actions,
   children,
   summary,
+  hideHero = false,
 }: {
   title: string;
   description: string;
@@ -77,6 +78,7 @@ export function RecordPage({
   actions?: ReactNode;
   children: ReactNode;
   summary?: { label: string; value: ReactNode; href?: string }[];
+  hideHero?: boolean;
 }) {
   const t = useTranslations();
   const pathname = usePathname();
@@ -122,7 +124,7 @@ export function RecordPage({
           )}
         </span>
       </div>
-      <header className="record-hero">
+      {!hideHero && <header className="record-hero">
         <span className="record-hero-icon">
           <Icon size={29} strokeWidth={1.6} aria-hidden="true" />
         </span>
@@ -138,7 +140,7 @@ export function RecordPage({
             ) : undefined
           }
         />
-      </header>
+      </header>}
       {summary?.length ? (
         <dl className="record-summary">
           {summary.map(({ label, value, href }) => (

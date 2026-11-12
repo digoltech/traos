@@ -5,6 +5,7 @@ import {
   Bell,
   Building2,
   CircleUserRound,
+  Compass,
   CreditCard,
   Monitor,
   ShieldCheck,
@@ -43,6 +44,21 @@ type Tab =
   | "notifications"
   | "billing"
   | "access";
+
+function WorkspaceTourCard() {
+  return (
+    <Card className="settings-tour-card">
+      <span className="settings-tour-icon" aria-hidden="true"><Compass size={22} /></span>
+      <div className="settings-tour-copy">
+        <h2>Explore your workspace</h2>
+        <p>Take a guided tour of the pages and tools available to your role. You can revisit it whenever you need a refresher.</p>
+      </div>
+      <button type="button" className="button button-secondary" onClick={replayWalkthrough}>
+        <RotateCcw size={16} aria-hidden="true" /> Start guided tour
+      </button>
+    </Card>
+  );
+}
 
 export function SettingsWorkspace({
   initialTab = "profile",
@@ -275,15 +291,6 @@ export function SettingsWorkspace({
         title="Settings"
         description="Manage your profile, security, agency, and workspace preferences."
       />
-      <Card className="walkthrough-settings-card">
-        <div>
-          <strong>Get to know your workspace</strong>
-          <p>Follow an interactive tour of the pages available to your role.</p>
-        </div>
-        <button type="button" className="button button-secondary" onClick={replayWalkthrough}>
-          <RotateCcw size={17} aria-hidden="true" /> Replay full walkthrough
-        </button>
-      </Card>
       {visibleActive !== "notifications" && <BrowserPushSettingsNotice onOpen={() => selectTab("notifications")} />}
       <div
         ref={tabsRef}
@@ -338,6 +345,7 @@ export function SettingsWorkspace({
               }
             />
             <ProfileWorkspace key={visibleActive} section={visibleActive} />
+            {visibleActive === "profile" && <WorkspaceTourCard />}
           </div>
         )}
         {visibleActive === "agency" && (
@@ -366,6 +374,7 @@ export function SettingsWorkspace({
               description="Manage custom roles and review who can use your workspace."
             />
             <AccessSettings />
+            <WorkspaceTourCard />
           </div>
         )}
         {visibleActive === "ui" && (
@@ -554,6 +563,7 @@ export function SettingsWorkspace({
               </div>
               {notice && <p role="status">{notice}</p>}
             </Card>
+            <WorkspaceTourCard />
           </div>
         )}
       </div>

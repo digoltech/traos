@@ -107,6 +107,8 @@ const platformMutationAllowlist = [
   ["PATCH", /^\/api\/auth\/profile$/],
   ["POST", /^\/api\/agencies$/],
   ["PATCH", /^\/api\/agencies\/[^/]+$/],
+  ["DELETE", /^\/api\/agencies\/[^/]+$/],
+  ["POST", /^\/api\/agencies\/[^/]+\/restore$/],
   ["PUT", /^\/api\/admin\/agencies\/[^/]+\/subscription$/],
   ["POST", /^\/api\/subscription\/invoices$/],
   ["POST", /^\/api\/subscription\/invoices\/[^/]+\/paid$/],

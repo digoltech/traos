@@ -33,7 +33,7 @@ const id = (request: Request, key = "id") =>
 userDocumentsRouter.get(
   "/agents/:id/documents",
   requirePermission("agent:read"),
-  (r, s) => run(s, () => service.listUserDocuments(r.auth!, id(r))),
+  (r, s) => run(s, () => service.listUserDocuments(r.auth!, id(r), z.enum(["active", "deleted", "all"]).default("active").parse(r.query.visibility))),
 );
 userDocumentsRouter.get(
   "/agents/:id/documents/:documentId",
@@ -65,6 +65,11 @@ userDocumentsRouter.delete(
     run(s, () =>
       service.deleteUserDocument(r.auth!, id(r), id(r, "documentId")),
     ),
+);
+userDocumentsRouter.post(
+  "/agents/:id/documents/:documentId/restore",
+  requirePermission("agent:update"),
+  (r, s) => run(s, () => service.restoreUserDocument(r.auth!, id(r), id(r, "documentId"))),
 );
 const text = z.string().trim().max(160).nullable().optional();
 const personal = z

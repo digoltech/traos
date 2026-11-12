@@ -176,31 +176,53 @@ async function requestListPage<T>(path: string): Promise<PageResult<T>> {
     | { success: true; data: T[]; meta: PageResult<T>["meta"] }
     | { success: false; error: { code: string; message: string } };
   if (!response.ok || !payload.success)
-    throw new Error(payload.success ? "Request failed" : localizeApiError(payload.error.code, payload.error.message));
+    throw new Error(
+      payload.success
+        ? "Request failed"
+        : localizeApiError(payload.error.code, payload.error.message),
+    );
   return { data: payload.data, meta: payload.meta };
 }
 
 export function login(email: string, password: string) {
-  return request<{ user: AuthUser; mfa?: never } | { mfa: { token: string; method: "EMAIL" | "AUTHENTICATOR" }; user?: never }>("/api/auth/login", {
+  return request<
+    | { user: AuthUser; mfa?: never }
+    | {
+        mfa: { token: string; method: "EMAIL" | "AUTHENTICATOR" };
+        user?: never;
+      }
+  >("/api/auth/login", {
     method: "POST",
     body: JSON.stringify({ email, password }),
   });
 }
 export function completeMfaLogin(token: string, code: string) {
-  return request<{ user: AuthUser }>("/api/auth/login/mfa", { method: "POST", body: JSON.stringify({ token, code }) });
+  return request<{ user: AuthUser }>("/api/auth/login/mfa", {
+    method: "POST",
+    body: JSON.stringify({ token, code }),
+  });
 }
 export function saveWalkthroughOutcome(outcome: "COMPLETED" | "SKIPPED") {
-  return request<{ walkthroughVersion: number; walkthroughOutcome: "COMPLETED" | "SKIPPED" }>(
-    "/api/auth/walkthrough",
-    { method: "PUT", body: JSON.stringify({ outcome }) },
-  );
+  return request<{
+    walkthroughVersion: number;
+    walkthroughOutcome: "COMPLETED" | "SKIPPED";
+  }>("/api/auth/walkthrough", {
+    method: "PUT",
+    body: JSON.stringify({ outcome }),
+  });
 }
 export type AccountMfaMethod = "EMAIL" | "AUTHENTICATOR";
 export function getAccountSecurity() {
   return request<{ method: AccountMfaMethod | null }>("/api/auth/security");
 }
-export function accountSecurityAction<T = Record<string, never>>(action: string, input: object) {
-  return request<T>(`/api/auth/security/${action}`, { method: "POST", body: JSON.stringify(input) });
+export function accountSecurityAction<T = Record<string, never>>(
+  action: string,
+  input: object,
+) {
+  return request<T>(`/api/auth/security/${action}`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
 }
 export function register(data: {
   firstName: string;
@@ -250,7 +272,7 @@ export function resendEmailVerification() {
   );
 }
 export function subscribeNewsletter(email: string) {
-  return request<{ sent: boolean }>("/api/newsletter/subscribe", {
+  return request<{ subscribed: boolean }>("/api/newsletter/subscribe", {
     method: "POST",
     body: JSON.stringify({ email }),
   });
@@ -270,6 +292,7 @@ export function unsubscribeNewsletter(token: string) {
 export function sendContactInquiry(input: {
   name: string;
   email: string;
+  phoneNumber: string;
   subject: string;
   message: string;
 }) {
@@ -399,17 +422,21 @@ export function requestEmailChange(email: string, password: string) {
     body: JSON.stringify({ email, password }),
   });
 }
-export function getNotifications(query: {
-  cursor?: string;
-  search?: string;
-  read?: "all" | "read" | "unread";
-  category?: string;
-} = {}) {
+export function getNotifications(
+  query: {
+    cursor?: string;
+    search?: string;
+    read?: "all" | "read" | "unread";
+    category?: string;
+    visibility?: "active" | "deleted" | "all";
+  } = {},
+) {
   const params = new URLSearchParams();
   if (query.cursor) params.set("cursor", query.cursor);
   if (query.search) params.set("search", query.search);
   if (query.read && query.read !== "all") params.set("read", query.read);
   if (query.category) params.set("category", query.category);
+  if (query.visibility) params.set("visibility", query.visibility);
   const suffix = params.size ? `?${params.toString()}` : "";
   return request<{
     items: {
@@ -423,15 +450,15 @@ export function getNotifications(query: {
       channel: "IN_APP" | "EMAIL" | "SMS" | "WHATSAPP";
       createdAt: string;
       readAt: string | null;
+      deletedAt?: string | null;
+      purgeAt?: string | null;
       bookingId: string | null;
       booking?: { pnr: string } | null;
     }[];
     nextCursor: string | null;
     unreadCount: number;
     totalCount: number;
-  }>(
-    `/api/notifications${suffix}`,
-  );
+  }>(`/api/notifications${suffix}`);
 }
 export function getNotificationPreferences() {
   return request<NotificationPreferences>("/api/notifications/preferences");
@@ -457,6 +484,9 @@ export function deleteNotification(id: string) {
   return request<unknown>(`/api/notifications/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
+}
+export function restoreNotification(id: string) {
+  return request<unknown>(`/api/notifications/${encodeURIComponent(id)}/restore`, { method: "POST" });
 }
 export function getAgencySettings() {
   return request<AgencyBranding>("/api/agency/settings");
@@ -637,6 +667,8 @@ export type WorkspaceRole = {
   isSystem: boolean;
   userCount: number;
   permissions: string[];
+  deletedAt?: string | null;
+  purgeAt?: string | null;
 };
 export type WorkspaceMember = {
   id: string;
@@ -653,8 +685,8 @@ export type PermissionOption = {
   code: string;
   description: string;
 };
-export function getWorkspaceRoles(agencyId?: string) {
-  const query = agencyId ? `?agencyId=${encodeURIComponent(agencyId)}` : "";
+export function getWorkspaceRoles(agencyId?: string, visibility: "active" | "deleted" | "all" = "active") {
+  const query = `?visibility=${visibility}${agencyId ? `&agencyId=${encodeURIComponent(agencyId)}` : ""}`;
   return request<{
     roles: WorkspaceRole[];
     permissions: PermissionOption[];
@@ -715,6 +747,10 @@ export function deleteWorkspaceRole(id: string, agencyId?: string) {
     { method: "DELETE" },
   );
 }
+export function restoreWorkspaceRole(id: string, agencyId?: string) {
+  const query = agencyId ? `?agencyId=${encodeURIComponent(agencyId)}` : "";
+  return request<unknown>(`/api/agency/roles/${encodeURIComponent(id)}/restore${query}`, { method: "POST" });
+}
 export type BulkEntity = "buses" | "drivers" | "routes" | "stops";
 export function previewBulkImport(
   entity: BulkEntity,
@@ -763,18 +799,22 @@ export function logout() {
   });
 }
 
-export function getAgencies(search = "", status = "") {
+export function getAgencies(search = "", status = "", visibility = "active") {
   return request<unknown[]>(
-    `/api/agencies?limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}`,
+    `/api/agencies?limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}&visibility=${visibility}`,
   );
 }
-export function getAgenciesPage(page: number, search = "", status = "") {
-  return requestListPage<ManagementRecord>(`/api/agencies?page=${page}&limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}`);
+export function getAgenciesPage(page: number, search = "", status = "", visibility = "active") {
+  return requestListPage<ManagementRecord>(
+    `/api/agencies?page=${page}&limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}&visibility=${visibility}`,
+  );
 }
 export type ManagementRecord = Record<string, unknown> & {
   id: string;
   agencyId?: string;
   status: string;
+  deletedAt?: string | null;
+  purgeAt?: string | null;
   name?: string;
   firstName?: string;
   lastName?: string;
@@ -806,16 +846,30 @@ export function updateAgency(id: string, data: Record<string, unknown>) {
 }
 
 export function deactivateAgency(id: string) {
-  return request<unknown>(`/api/agencies/${id}`, { method: "DELETE" });
+  return updateAgency(id, { status: "INACTIVE" });
+}
+export function restoreManagementRecord(resource: "agencies" | "branches" | "agents", id: string) {
+  return request<unknown>(`/api/${resource}/${encodeURIComponent(id)}/restore`, { method: "POST" });
+}
+export function deleteManagementRecord(resource: "agencies" | "branches" | "agents", id: string) {
+  return request<unknown>(`/api/${resource}/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
-export function getBranches(agencyId: string, search = "", status = "") {
+export function getBranches(agencyId: string, search = "", status = "", visibility = "active") {
   return request<unknown[]>(
-    `/api/agencies/${agencyId}/branches?limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}`,
+    `/api/agencies/${agencyId}/branches?limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}&visibility=${visibility}`,
   );
 }
-export function getBranchesPage(agencyId: string, page: number, search = "", status = "") {
-  return requestListPage<ManagementRecord>(`/api/agencies/${encodeURIComponent(agencyId)}/branches?page=${page}&limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}`);
+export function getBranchesPage(
+  agencyId: string,
+  page: number,
+  search = "",
+  status = "",
+  visibility = "active",
+) {
+  return requestListPage<ManagementRecord>(
+    `/api/agencies/${encodeURIComponent(agencyId)}/branches?page=${page}&limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}&visibility=${visibility}`,
+  );
 }
 export function getBranch(id: string) {
   return request<
@@ -850,7 +904,7 @@ export function updateBranch(id: string, data: Record<string, unknown>) {
 }
 
 export function deactivateBranch(id: string) {
-  return request<unknown>(`/api/branches/${id}`, { method: "DELETE" });
+  return updateBranch(id, { status: "INACTIVE" });
 }
 
 export function getAgents(
@@ -858,13 +912,23 @@ export function getAgents(
   search = "",
   status = "",
   branchId = "",
+  visibility = "active",
 ) {
   return request<unknown[]>(
-    `/api/agencies/${agencyId}/agents?limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}&branchId=${encodeURIComponent(branchId)}`,
+    `/api/agencies/${agencyId}/agents?limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}&branchId=${encodeURIComponent(branchId)}&visibility=${visibility}`,
   );
 }
-export function getAgentsPage(agencyId: string, page: number, search = "", status = "", branchId = "") {
-  return requestListPage<ManagementRecord>(`/api/agencies/${encodeURIComponent(agencyId)}/agents?page=${page}&limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}&branchId=${encodeURIComponent(branchId)}`);
+export function getAgentsPage(
+  agencyId: string,
+  page: number,
+  search = "",
+  status = "",
+  branchId = "",
+  visibility = "active",
+) {
+  return requestListPage<ManagementRecord>(
+    `/api/agencies/${encodeURIComponent(agencyId)}/agents?page=${page}&limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}&branchId=${encodeURIComponent(branchId)}&visibility=${visibility}`,
+  );
 }
 export function getFinancePeople(agencyId: string) {
   return request<
@@ -903,7 +967,7 @@ export function updateAgent(id: string, data: Record<string, unknown>) {
 }
 
 export function deactivateAgent(id: string) {
-  return request<unknown>(`/api/agents/${id}`, { method: "DELETE" });
+  return updateAgent(id, { status: "INACTIVE" });
 }
 
 export type PageResult<T> = {
@@ -918,7 +982,10 @@ export type Branch = {
   status?: string;
 };
 export type Bus = {
+  deletedAt?: string | null;
+  purgeAt?: string | null;
   id: string;
+  branchId?: string;
   busNumber: string;
   registrationNumber?: string | null;
   operatorName?: string | null;
@@ -938,6 +1005,8 @@ export type Bus = {
   branch: Branch;
 };
 export type Operator = {
+  deletedAt?: string | null;
+  purgeAt?: string | null;
   id: string;
   agencyId: string;
   name: string;
@@ -950,6 +1019,8 @@ export type Operator = {
   totalSeats?: number;
 };
 export type Driver = {
+  deletedAt?: string | null;
+  purgeAt?: string | null;
   id: string;
   firstName: string;
   lastName: string;
@@ -961,7 +1032,10 @@ export type Driver = {
   branch: Branch;
 };
 export type Route = {
+  deletedAt?: string | null;
+  purgeAt?: string | null;
   id: string;
+  type: "TRANSPORT" | "TOUR";
   name: string;
   code: string;
   source: string;
@@ -971,6 +1045,8 @@ export type Route = {
   _count?: { stops: number };
 };
 export type Stop = {
+  deletedAt?: string | null;
+  purgeAt?: string | null;
   id: string;
   name: string;
   city?: string | null;
@@ -980,6 +1056,8 @@ export type Stop = {
   points: { pointType: string; status: string }[];
 };
 export type Trip = {
+  deletedAt?: string | null;
+  purgeAt?: string | null;
   id: string;
   type: "TRANSPORT" | "TOUR";
   capacity?: number | null;
@@ -990,6 +1068,7 @@ export type Trip = {
     id?: string;
     sequence: number;
     kind?: string;
+    city?: string | null;
     place?: string | null;
     title?: string | null;
     dayNumber?: number | null;
@@ -1011,21 +1090,43 @@ export type Trip = {
   driver: Driver | null;
   branch: Branch;
 };
-export type TripPrice = { id?: string; sequence?: number; kind: "PRICE" | "DISCOUNT"; label: string; amount: number | string; amountType: "FIXED" | "PERCENTAGE"; basis: string; audience?: string | null; details?: string | null };
-export type TripDraft = { id: string; tripCode: string; data: Record<string, unknown>; updatedAt: string };
+export type TripPrice = {
+  id?: string;
+  sequence?: number;
+  kind: "PRICE" | "DISCOUNT";
+  label: string;
+  amount: number | string;
+  amountType: "FIXED" | "PERCENTAGE";
+  basis: string;
+  audience?: string | null;
+  details?: string | null;
+  busType?: "AC" | "NON_AC" | null;
+  seatType?: "SLEEPER" | "SEATER" | "UPPER" | "LOWER" | null;
+  isDefault?: boolean;
+};
+export type TripDraft = {
+  deletedAt?: string | null;
+  purgeAt?: string | null;
+  id: string;
+  tripCode: string;
+  data: Record<string, unknown>;
+  updatedAt: string;
+};
 
 export type BookingTrip = Trip & { availableSeats: number | null };
+export type BusMapData = {
+  leftSeats?: number;
+  berths?: ("LOWER" | "UPPER")[];
+  items?: { id: string; type: string; deck: "LOWER" | "UPPER"; row: number; side: "LEFT" | "AISLE" | "RIGHT" }[];
+};
+export type SeatMapAvailability = { name: string; type: string; restriction: string; status: string; holdExpiresAt: string | null };
 export type SeatAvailability = {
+  mapData?: BusMapData;
   trip: Trip & { route: Route & { stops: Stop[] }; bus: Bus };
   rows: number;
   columns: number;
-  seats: {
-    name: string;
-    type: string;
-    restriction: string;
-    status: string;
-    holdExpiresAt: string | null;
-  }[];
+  seats: SeatMapAvailability[];
+  mapSeats?: SeatMapAvailability[];
   pricing: { taxRate: number; gstAfterDiscount: boolean };
   discountCap: { type: "FIXED" | "PERCENTAGE"; value: number };
 };
@@ -1081,6 +1182,7 @@ export function confirmTourBooking(data: {
   holdToken: string;
   idempotencyKey: string;
   applyGst: boolean;
+  categoryPriceId?: string;
   passengers: BookingPassengerInput[];
   discountType?: "FIXED" | "PERCENTAGE";
   discountValue?: number;
@@ -1354,7 +1456,10 @@ export type BookingRecord = {
   baseFare: number | string;
   discountAmount: number | string;
   totalAmount: number | string;
-  passengers: (BookingPassengerInput & { id?: string; customerId?: string | null })[];
+  passengers: (BookingPassengerInput & {
+    id?: string;
+    customerId?: string | null;
+  })[];
   trip: Trip & { route: Route };
   boardingStop: {
     id: string;
@@ -1435,6 +1540,7 @@ export function getSeatLayout(busId: string) {
   return request<{
     rows: number;
     columns: number;
+    mapData?: BusMapData;
     disabledSeats: string[];
     seatDetails?: Record<string, { type: string; restriction: string }>;
   }>(`/api/buses/${busId}/seat-layout`);
@@ -1444,6 +1550,7 @@ export function saveSeatLayout(
   data: {
     rows: number;
     columns: number;
+    mapData?: BusMapData;
     disabledSeats: string[];
     seatDetails: Record<string, { type: string; restriction: string }>;
   },
@@ -1451,6 +1558,7 @@ export function saveSeatLayout(
   return request<{
     rows: number;
     columns: number;
+    mapData?: BusMapData;
     disabledSeats: string[];
     seatDetails?: Record<string, { type: string; restriction: string }>;
   }>(`/api/buses/${busId}/seat-layout`, {
@@ -1476,7 +1584,14 @@ export function getOperators(params: Record<string, string | undefined> = {}) {
 export function getOperator(id: string) {
   return request<Operator>(`/api/operators/${id}`);
 }
-export function createOperator(data: { name: string; agencyId?: string; contactPhone?: string; email?: string; address?: string; gstin?: string }) {
+export function createOperator(data: {
+  name: string;
+  agencyId?: string;
+  contactPhone?: string;
+  email?: string;
+  address?: string;
+  gstin?: string;
+}) {
   return request<Operator>("/api/operators", {
     method: "POST",
     body: JSON.stringify(data),
@@ -1491,6 +1606,12 @@ export function updateOperator(id: string, data: { name: string }) {
 export function getBusById(id: string) {
   return request<Bus>(`/api/buses/${id}`);
 }
+export function busPhotoUrl(value: string): string {
+  if (!value.startsWith("/bus-assets/")) return value;
+  const base =
+    apiUrl || (typeof window !== "undefined" ? window.location.origin : "");
+  return base ? new URL(value, base).href : value;
+}
 export async function uploadBusPhoto(file: File): Promise<string> {
   const response = await fetch(`${apiUrl}/api/buses/assets`, {
     method: "POST",
@@ -1503,8 +1624,12 @@ export async function uploadBusPhoto(file: File): Promise<string> {
   });
   const payload = (await response.json()) as ApiResponse<{ url: string }>;
   if (!response.ok || !payload.success)
-    throw new Error(payload.success ? "Image upload failed." : localizeApiError(payload.error.code, payload.error.message));
-  return payload.data.url;
+    throw new Error(
+      payload.success
+        ? "Image upload failed."
+        : localizeApiError(payload.error.code, payload.error.message),
+    );
+  return busPhotoUrl(payload.data.url);
 }
 export function createBus(data: Record<string, unknown>) {
   return request<Bus>("/api/buses", {
@@ -1519,7 +1644,7 @@ export function updateBus(id: string, data: Record<string, unknown>) {
   });
 }
 export function deactivateBusById(id: string) {
-  return request<Bus>(`/api/buses/${id}`, { method: "DELETE" });
+  return updateBus(id, { status: "INACTIVE" });
 }
 export type DeletionResource =
   "buses" | "drivers" | "routes" | "stops" | "trips" | "operators";
@@ -1548,6 +1673,12 @@ export function deleteTransportRecord(
   return request<{ deleted: boolean; archived: boolean; name: string }>(
     `/api/transport/${resource}/${encodeURIComponent(id)}/delete`,
     { method: "POST", body: JSON.stringify({ version, acknowledged: true }) },
+  );
+}
+export function restoreTransportRecord(resource: DeletionResource, id: string) {
+  return request<{ restored: boolean }>(
+    `/api/transport/${resource}/${encodeURIComponent(id)}/restore`,
+    { method: "POST" },
   );
 }
 export function getDrivers(params: Record<string, string | undefined> = {}) {
@@ -1585,7 +1716,7 @@ export function updateDriver(id: string, data: Record<string, unknown>) {
   });
 }
 export function deactivateDriverById(id: string) {
-  return request<Driver>(`/api/drivers/${id}`, { method: "DELETE" });
+  return updateDriver(id, { status: "INACTIVE" });
 }
 export function getRoutes(params: Record<string, string | undefined> = {}) {
   return request<PageResult<Route>>(
@@ -1594,6 +1725,9 @@ export function getRoutes(params: Record<string, string | undefined> = {}) {
 }
 export function getRoute(id: string) {
   return request<Route & { stops: Stop[] }>(`/api/routes/${id}`);
+}
+export function getRouteStops(routeId: string, visibility = "active") {
+  return request<Stop[]>(`/api/routes/${encodeURIComponent(routeId)}/stops?visibility=${visibility}`);
 }
 export function createRoute(data: Record<string, unknown>) {
   return request<Route>("/api/routes", {
@@ -1608,7 +1742,7 @@ export function updateRoute(id: string, data: Record<string, unknown>) {
   });
 }
 export function deactivateRouteById(id: string) {
-  return request<Route>(`/api/routes/${id}`, { method: "DELETE" });
+  return updateRoute(id, { status: "INACTIVE" });
 }
 export function createStop(routeId: string, data: Record<string, unknown>) {
   return request<Stop>(`/api/routes/${routeId}/stops`, {
@@ -1629,7 +1763,7 @@ export function updateStop(id: string, data: Record<string, unknown>) {
   });
 }
 export function deactivateStop(id: string) {
-  return request<Stop>(`/api/stops/${id}`, { method: "DELETE" });
+  return updateStop(id, { status: "INACTIVE" });
 }
 export function configurePoint(stopId: string, data: Record<string, unknown>) {
   return request<unknown>(`/api/stops/${stopId}/point`, {
@@ -1647,12 +1781,35 @@ export function getTrip(id: string) {
     `/api/trips/${id}`,
   );
 }
-export function getTripDrafts() { return request<TripDraft[]>("/api/trips/drafts"); }
-export function getTripDraft(id: string) { return request<TripDraft>(`/api/trips/drafts/${id}`); }
-export function saveTripDraft(data: { id?: string; agencyId?: string; tripCode: string; data: Record<string, unknown> }) {
-  return request<TripDraft>(data.id ? `/api/trips/drafts/${data.id}` : "/api/trips/drafts", { method: data.id ? "PUT" : "POST", body: JSON.stringify(data) });
+export function getTripDrafts(visibility = "active") {
+  return request<TripDraft[]>(`/api/trips/drafts?visibility=${visibility}`);
 }
-export function deleteTripDraft(id: string) { return request<{ deleted: boolean }>(`/api/trips/drafts/${id}`, { method: "DELETE" }); }
+export function getTripDraft(id: string) {
+  return request<TripDraft>(`/api/trips/drafts/${id}`);
+}
+export function saveTripDraft(data: {
+  id?: string;
+  agencyId?: string;
+  tripCode: string;
+  data: Record<string, unknown>;
+}) {
+  return request<TripDraft>(
+    data.id ? `/api/trips/drafts/${data.id}` : "/api/trips/drafts",
+    { method: data.id ? "PUT" : "POST", body: JSON.stringify(data) },
+  );
+}
+export function deleteTripDraft(id: string) {
+  return request<{ deleted: boolean }>(`/api/trips/drafts/${id}`, {
+    method: "DELETE",
+  });
+}
+export function completeTripDraft(id: string, tripId: string) {
+  return request<{ completed: boolean }>(`/api/trips/drafts/${encodeURIComponent(id)}/complete`,
+    { method: "POST", body: JSON.stringify({ tripId }) });
+}
+export function restoreTripDraft(id: string) {
+  return request<TripDraft>(`/api/trips/drafts/${encodeURIComponent(id)}/restore`, { method: "POST" });
+}
 export function createTrip(data: Record<string, unknown>) {
   return request<Trip>("/api/trips", {
     method: "POST",
@@ -1773,13 +1930,15 @@ export type UserDocument = {
   mimeType: string;
   size: number;
   createdAt: string;
+  deletedAt?: string | null;
+  purgeAt?: string | null;
 };
 export function getTeamMemberProfile(id: string) {
   return request<TeamMemberProfile>(`/api/agents/${encodeURIComponent(id)}`);
 }
-export function getUserDocuments(id: string) {
+export function getUserDocuments(id: string, visibility = "active") {
   return request<UserDocument[]>(
-    `/api/agents/${encodeURIComponent(id)}/documents`,
+    `/api/agents/${encodeURIComponent(id)}/documents?visibility=${visibility}`,
   );
 }
 export function readUserDocument(id: string, documentId: string) {
@@ -1806,6 +1965,12 @@ export function deleteUserDocument(id: string, documentId: string) {
   return request<{ deleted: boolean }>(
     `/api/agents/${encodeURIComponent(id)}/documents/${encodeURIComponent(documentId)}`,
     { method: "DELETE" },
+  );
+}
+export function restoreUserDocument(id: string, documentId: string) {
+  return request<{ restored: boolean }>(
+    `/api/agents/${encodeURIComponent(id)}/documents/${encodeURIComponent(documentId)}/restore`,
+    { method: "POST" },
   );
 }
 export function saveUserPersonalDetails(id: string, data: UserPersonalDetails) {

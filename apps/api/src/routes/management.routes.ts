@@ -16,6 +16,7 @@ import {
   updateAgencyController,
   updateAgentController,
   updateBranchController,
+  restoreManagementController,
 } from "../controllers/management.controller.js";
 import {
   authenticate,
@@ -24,6 +25,18 @@ import {
 } from "../middleware/auth.js";
 
 export const managementRouter = Router();
+managementRouter.post("/agencies/:id/restore", authenticate, (request, response) => {
+  request.params.resource = "agencies";
+  return restoreManagementController(request, response);
+});
+managementRouter.post("/branches/:id/restore", authenticate, (request, response) => {
+  request.params.resource = "branches";
+  return restoreManagementController(request, response);
+});
+managementRouter.post("/agents/:id/restore", authenticate, (request, response) => {
+  request.params.resource = "agents";
+  return restoreManagementController(request, response);
+});
 
 function passId(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;

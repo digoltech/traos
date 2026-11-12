@@ -38,6 +38,7 @@ export const notifications = (req: Request, res: Response) =>
             search: z.string().trim().max(120).optional(),
             read: z.enum(["all", "read", "unread"]).optional(),
             category: z.string().max(50).optional(),
+            visibility: z.enum(["active", "deleted", "all"]).default("active"),
           }).parse(req.query),
         )
       : service.updatePreferences(
@@ -88,6 +89,8 @@ export const deleteNotification = (req: Request, res: Response) =>
       "delete",
     ),
   );
+export const restoreNotification = (req: Request, res: Response) =>
+  run(res, () => service.restoreNotification(req.auth!, id.parse(req.params.id)));
 export const requestCancellation = (req: Request, res: Response) =>
   run(
     res,

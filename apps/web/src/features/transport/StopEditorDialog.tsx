@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import { Button } from "../../ui/Button";
+import { LocationInput } from "../../ui/LocationInput";
 import "../../styles/route-stops.css";
 
 export type StopDraft = {
@@ -34,7 +35,11 @@ export function StopEditorDialog({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!name.trim() || busy) return;
+    if (busy) return;
+    if (!city.trim() || !name.trim()) {
+      setError("Choose a city and enter a stop name.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -60,10 +65,10 @@ export function StopEditorDialog({
         </header>
         <form onSubmit={(event) => void submit(event)}>
           {error && <p className="state-message state-error" role="alert">{error}</p>}
-          <label><span>Stop name <b aria-hidden="true">*</b></span><input autoFocus required maxLength={160} value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Central bus stand" /></label>
-          <label><span>City</span><input maxLength={160} value={city} onChange={(event) => setCity(event.target.value)} placeholder="e.g. Ahmedabad" /></label>
+          <label><span>City <b aria-hidden="true">*</b></span><LocationInput autoFocus required kind="city" maxLength={160} value={city} onValueChange={setCity} placeholder="Search city, state, or pincode" /></label>
+          <label><span>Stop name <b aria-hidden="true">*</b></span><input required maxLength={160} value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Central bus stand" /></label>
           <label><span>Approx. time to destination (optional)</span><input type="number" min="0" step="1" value={minutes} onChange={(event) => setMinutes(event.target.value)} placeholder="Minutes" /><small>Use this later when setting trip timings.</small></label>
-          <footer><Button type="button" variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button><Button type="submit" loading={busy} disabled={!name.trim()}>Add stop</Button></footer>
+          <footer><Button type="button" variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button><Button type="submit" loading={busy} disabled={!city.trim() || !name.trim()}>Add stop</Button></footer>
         </form>
       </section>
     </div>

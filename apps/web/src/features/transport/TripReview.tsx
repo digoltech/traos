@@ -25,12 +25,13 @@ export type TripReviewDetails = {
   fare: string;
   capacity: string;
   durationDays?: string;
-  prices?: {kind:string;label:string;amount:string;amountType:string;basis:string;audience:string}[];
+  prices?: {kind:string;label:string;amount:string;amountType:string;basis:string;audience:string;isDefault?:boolean}[];
   bus: string;
   driver: string;
   status: string;
   stops: PreviewStop[];
   weekly?: { days: string; until: string; timings: string[] };
+  repeatDates?: string[];
 };
 const date = (value: string) =>
   value
@@ -126,7 +127,7 @@ export function TripReview({
               <CalendarDays size={18} aria-hidden="true" />
               Schedule
             </h3>
-            {edit(2, "schedule")}
+            {edit(tour ? 1 : 2, "schedule")}
           </div>
           <dl className="trip-summary-fields">
             <div>
@@ -171,7 +172,7 @@ export function TripReview({
               <Users size={18} aria-hidden="true" />
               Fare & availability
             </h3>
-            {edit(4, "pricing and capacity")}
+            {edit(tour ? 3 : 4, tour ? "pricing" : "fare")}
           </div>
           {!tour && <p className="trip-summary-price">
             {new Intl.NumberFormat("en-IN", {
@@ -189,7 +190,7 @@ export function TripReview({
               : "Seat availability follows the assigned bus"}
           </p>
           {tour && d.durationDays && <p className="trip-summary-capacity">{d.durationDays} days</p>}
-          {tour && d.prices?.length ? <ul className="trip-summary-prices">{d.prices.map((price,index)=><li key={index}><strong>{price.label}</strong><span>{price.kind === "DISCOUNT" ? "Discount" : "Price"}: {price.amountType === "PERCENTAGE" ? `${price.amount}%` : `₹${Number(price.amount).toLocaleString("en-IN")}`} · {price.basis.toLowerCase()}{price.audience ? ` · ${price.audience}` : ""}</span></li>)}</ul> : tour ? <p className="trip-summary-capacity">Pricing not set</p> : null}
+          {tour && d.prices?.length ? <ul className="trip-summary-prices">{d.prices.map((price,index)=><li key={index}><strong>{price.label}{price.isDefault ? " · Default" : ""}</strong><span>{price.kind === "DISCOUNT" ? "Discount" : "Price"}: {price.amountType === "PERCENTAGE" ? `${price.amount}%` : `₹${Number(price.amount).toLocaleString("en-IN")}`} · {price.basis.toLowerCase()}{price.audience ? ` · ${price.audience}` : ""}</span></li>)}</ul> : tour ? <p className="trip-summary-capacity">Pricing not set</p> : null}
           <span className="trip-summary-status">
             {d.status.replaceAll("_", " ").toLowerCase()}
           </span>
@@ -200,14 +201,14 @@ export function TripReview({
               <Building2 size={18} aria-hidden="true" />
               Operating details
             </h3>
-            {edit(2, "bus and driver")}
+            {!tour && edit(2, "bus and driver")}
           </div>
           <dl className="trip-summary-fields">
             <div>
               <dt>Operating branch {edit(1, "branch")}</dt>
               <dd>{d.branch}</dd>
             </div>
-            <div>
+            {!tour && <div>
               <dt>Bus</dt>
               <dd>
                 {d.bus || (
@@ -216,8 +217,8 @@ export function TripReview({
                   </span>
                 )}
               </dd>
-            </div>
-            <div>
+            </div>}
+            {!tour && <div>
               <dt>Driver</dt>
               <dd>
                 {d.driver || (
@@ -226,10 +227,11 @@ export function TripReview({
                   </span>
                 )}
               </dd>
-            </div>
+            </div>}
           </dl>
         </section>
       </div>
+      {tour && d.repeatDates?.length ? <section className="trip-summary-section"><div className="trip-summary-section-heading"><h3>Tour dates ({d.repeatDates.length})</h3>{edit(4, "repeat tour")}</div><p>{d.repeatDates.join(", ")}</p></section> : null}
       {tour && (
         <section className="trip-summary-itinerary">
           <div className="trip-summary-section-heading">
@@ -240,7 +242,7 @@ export function TripReview({
                 {d.stops.length} {d.stops.length === 1 ? "stop" : "stops"}
               </span>
             </h3>
-            {edit(3, "daily schedule")}
+            {edit(2, "daily schedule")}
           </div>
           <ItineraryPreview
             departure={d.departure}

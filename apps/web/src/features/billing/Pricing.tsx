@@ -77,6 +77,7 @@ export function Pricing({ embedded = false }: { embedded?: boolean }) {
     return (
       <section
         className="billing-public billing-home ops-container"
+        id="home-pricing"
         aria-label="Pricing plans"
       >
         {pricingContent}

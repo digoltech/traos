@@ -15,8 +15,10 @@ import {
 } from "../auth/services/api-client";
 import {
   enableBrowserPush,
+  forgetBrowserPushEnabled,
   inspectBrowserPush,
   pushRequest,
+  rememberBrowserPushEnabled,
   type PushConfig,
 } from "./notification-client";
 import { Card } from "../../ui/Card";
@@ -178,6 +180,7 @@ export function NotificationSettings() {
         current ? { ...current, browser: true } : current,
       );
       await refreshDevice();
+      if (user) rememberBrowserPushEnabled(user.id);
       setMessage(
         "This device is enabled. Save any other preference changes below.",
       );
@@ -197,6 +200,7 @@ export function NotificationSettings() {
         await subscription.unsubscribe();
       }
       await refreshDevice();
+      if (user) forgetBrowserPushEnabled(user.id);
       setMessage(
         "Notifications are disabled on this device. Your other devices and preferences are unchanged.",
       );

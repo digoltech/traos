@@ -43,7 +43,7 @@ const trip = {
     id: "bus-1",
     totalSeats: 2,
     status: "ACTIVE",
-    seatLayout: { columns: 2, rows: 1, disabledSeats: [] },
+    seatLayout: { columns: 2, rows: 1, disabledSeats: [] as string[] },
   },
   branch: { id: "branch-1", status: "ACTIVE" },
   agency: {
@@ -464,6 +464,17 @@ describe("booking service", () => {
       (result) => result.status === "rejected",
     ) as PromiseRejectedResult;
     expect(rejection.reason.code).toBe("SEAT_UNAVAILABLE");
+  });
+  test("availability preserves layout metadata and non-bookable positions", async () => {
+    const original = trip.bus.seatLayout;
+    trip.bus.seatLayout = { ...original, disabledSeats: ["A2"], mapData: { leftSeats: 1, items: [{ id: "exit", type: "Emergency exit", deck: "LOWER", row: 1, side: "LEFT" }] }, seatDetails: { A1: { type: "SLEEPER_UPPER", restriction: "ALL" } } } as typeof original;
+    try {
+      const result = await tripAvailability(agent, trip.id);
+      expect(result.seats.map((seat) => seat.name)).toEqual(["A1"]);
+      expect(result.mapSeats.map((seat) => [seat.name, seat.status])).toEqual([["A1", "AVAILABLE"], ["A2", "UNAVAILABLE"]]);
+      expect(result.mapSeats[0]?.type).toBe("SLEEPER_UPPER");
+      expect(result.mapData).toEqual({ leftSeats: 1, items: [{ id: "exit", type: "Emergency exit", deck: "LOWER", row: 1, side: "LEFT" }] });
+    } finally { trip.bus.seatLayout = original; }
   });
   test("availability releases expired holds", async () => {
     state.seats = [

@@ -44,6 +44,7 @@ app.use(
     immutable: true,
     setHeaders(response) {
       response.setHeader("X-Content-Type-Options", "nosniff");
+      response.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
       response.setHeader(
         "Cache-Control",
         "public, max-age=31536000, immutable",

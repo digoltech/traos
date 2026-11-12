@@ -25,14 +25,16 @@ type UserWithAccess = User & {
     code: string;
     name: string;
     scope: "PLATFORM" | "AGENCY" | "BRANCH";
+    deletedAt?: Date | null;
     permissions: { permission: { code: string } }[];
   };
   agency?: {
     name: string;
     status: string;
+    deletedAt?: Date | null;
     subscription?: Subscription | null;
   } | null;
-  branch?: { status: string } | null;
+  branch?: { status: string; deletedAt?: Date | null } | null;
 };
 
 export function accountIsActive(user: UserWithAccess) {
@@ -41,6 +43,10 @@ export function accountIsActive(user: UserWithAccess) {
     user.role.scope === "BRANCH";
   return (
     user.status === "ACTIVE" &&
+    !user.deletedAt &&
+    !user.role.deletedAt &&
+    !user.agency?.deletedAt &&
+    !user.branch?.deletedAt &&
     user.agency?.status !== "INACTIVE" &&
     user.branch?.status !== "INACTIVE" &&
     (!needsBranch || Boolean(user.branchId))
@@ -200,9 +206,9 @@ export async function verifySession(
       expiresAt: true,
       user: {
         include: {
-          role: { select: { code: true, name: true, scope: true } },
-          agency: { select: { name: true, status: true, subscription: true } },
-          branch: { select: { status: true } },
+          role: { select: { code: true, name: true, scope: true, deletedAt: true } },
+          agency: { select: { name: true, status: true, deletedAt: true, subscription: true } },
+          branch: { select: { status: true, deletedAt: true } },
         },
       },
     },
@@ -339,7 +345,7 @@ export async function registerUser(input: {
       const branch = await transaction.branch.create({
         data: {
           agencyId: agency.id,
-          name: "Main location",
+          name: "Branch 1",
           code: "MAIN",
         },
       });

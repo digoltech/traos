@@ -45,6 +45,8 @@ import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { PageHeader } from "../../ui/PageHeader";
 import { SectionHeader } from "../../ui/SectionHeader";
+import { QuickAddOption } from "../../ui/QuickAddOption";
+import { QuickTripCreateModal } from "../transport/QuickTripCreateModal";
 import { Skeleton } from "../../ui/Skeleton";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
@@ -179,6 +181,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
   const [branchId, setBranchId] = useState("");
   const [agentId, setAgentId] = useState("");
   const [tripId, setTripId] = useState("");
+  const [quickTripType, setQuickTripType] = useState<"TRANSPORT" | "TOUR" | null>(null);
   const [agencies, setAgencies] = useState<AgencyOption[]>([]);
   const [branches, setBranches] = useState<BranchOption[]>([]);
   const [agents, setAgents] = useState<AgentOption[]>([]);
@@ -935,7 +938,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
             <Translate text={"Trip"} />
             <select
               value={tripId}
-              onChange={(event) => setTripId(event.target.value)}
+              onChange={(event) => { if (event.target.value === "__add_trip__" || event.target.value === "__add_tour__") { setQuickTripType(event.target.value === "__add_tour__" ? "TOUR" : "TRANSPORT"); return; } setTripId(event.target.value); }}
             >
               <option value="">
                 <Translate text={"All trips"} />
@@ -954,6 +957,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                     )}
                   </option>
                 ))}
+              {(user?.role === "SUPER_ADMIN" || user?.permissions.includes("trip:create")) && <><QuickAddOption resource="trip" /><QuickAddOption resource="tour" /></>}
             </select>
           </label>
           <button
@@ -2305,6 +2309,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
           </Card>
         )}
       </div>
+      {quickTripType && <QuickTripCreateModal type={quickTripType} onClose={() => setQuickTripType(null)} onCreated={(trip) => { setTrips((rows) => [{ ...trip, branchId: trip.branch.id, agencyId: trip.branch.agencyId }, ...rows]); setTripId(trip.id); setQuickTripType(null); }} />}
     </>
   );
 }

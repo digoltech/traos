@@ -4,6 +4,7 @@ import { prisma } from "../config/prisma.js";
 import type { AuthContext } from "../types/auth.js";
 import { isBranchScoped } from "../middleware/tenant-policy.js";
 import { isAgencyOwner } from "@traos/shared/team-access";
+import { deletionData, restoreData } from "./soft-delete.service.js";
 
 export type DeletionResource =
   "buses" | "drivers" | "routes" | "stops" | "trips" | "operators";
@@ -78,10 +79,10 @@ export async function buildDeletionPlan(
     ? { branchId: context.branchId ?? "__missing__" }
     : {};
   if (resource === "operators") {
-    const operator = await db.operator.findFirst({ where: { id, ...tenant } });
+    const operator = await db.operator.findFirst({ where: { id, ...tenant, deletedAt: null } });
     if (!operator) fail(404, "NOT_FOUND", "Operator not found in your workspace");
     const buses = await db.bus.findMany({
-      where: { ...tenant, ...branch, operatorId: id },
+      where: { ...tenant, ...branch, operatorId: id, deletedAt: null },
       select: {
         id: true,
         agencyId: true,
@@ -123,17 +124,17 @@ export async function buildDeletionPlan(
   }
   const root =
     resource === "buses"
-      ? await db.bus.findFirst({ where: { id, ...tenant, ...branch } })
+      ? await db.bus.findFirst({ where: { id, ...tenant, ...branch, deletedAt: null } })
       : resource === "drivers"
-        ? await db.driver.findFirst({ where: { id, ...tenant, ...branch } })
+        ? await db.driver.findFirst({ where: { id, ...tenant, ...branch, deletedAt: null } })
         : resource === "routes"
-          ? await db.route.findFirst({ where: { id, ...tenant } })
+          ? await db.route.findFirst({ where: { id, ...tenant, deletedAt: null } })
           : resource === "stops"
             ? await db.stop.findFirst({
-                where: { id, route: tenant },
+                where: { id, route: tenant, deletedAt: null },
                 include: { route: { select: { agencyId: true } } },
               })
-            : await db.trip.findFirst({ where: { id, ...tenant, ...branch } });
+            : await db.trip.findFirst({ where: { id, ...tenant, ...branch, deletedAt: null } });
   if (!root) fail(404, "NOT_FOUND", "Record not found in your workspace");
   const agencyId =
     "agencyId" in root
@@ -150,7 +151,7 @@ export async function buildDeletionPlan(
             ? { id }
             : { id: "__none__" };
   const trips = await db.trip.findMany({
-    where: { ...tripWhere, agencyId },
+    where: { ...tripWhere, agencyId, deletedAt: null },
     select: { id: true, tripCode: true, updatedAt: true, status: true },
     orderBy: { id: "asc" },
   });
@@ -158,7 +159,7 @@ export async function buildDeletionPlan(
   const stops =
     resource === "routes"
       ? await db.stop.findMany({
-          where: { routeId: id },
+          where: { routeId: id, deletedAt: null },
           select: { id: true, updatedAt: true },
           orderBy: { id: "asc" },
         })
@@ -169,6 +170,7 @@ export async function buildDeletionPlan(
   const now = new Date();
   const [
     bookings,
+    confirmedBookings,
     heldSeats,
     tourHolds,
     bookedSeats,
@@ -188,6 +190,7 @@ export async function buildDeletionPlan(
         ],
       },
     }),
+    db.booking.count({ where: { tripId: { in: tripIds }, status: "CONFIRMED" } }),
     db.tripSeat.count({
       where: {
         tripId: { in: tripIds },
@@ -223,6 +226,8 @@ export async function buildDeletionPlan(
     );
   if (trips.some((trip) => trip.status === "IN_PROGRESS"))
     warnings.push("A linked trip is currently in progress.");
+  if (confirmedBookings && trips.some((trip) => trip.status === "SCHEDULED"))
+    warnings.push("Cancel or complete confirmed bookings before deleting scheduled trips.");
   if (
     resource !== "trips" &&
     trips.length &&
@@ -232,12 +237,10 @@ export async function buildDeletionPlan(
     warnings.push(
       "Deleting linked trips also requires trip cancellation permission.",
     );
-  const archived = "status" in root && root.status === "INACTIVE";
-  const mode: DeletionPreview["mode"] = warnings.length
-    ? resource === "trips" || archived
-      ? "blocked"
-      : "archive"
-    : "delete";
+  const mode: DeletionPreview["mode"] = heldSeats || tourHolds || trips.some((trip) => trip.status === "IN_PROGRESS") ||
+    (confirmedBookings && trips.some((trip) => trip.status === "SCHEDULED")) ||
+    (resource !== "trips" && trips.length && context.role !== "SUPER_ADMIN" && !context.permissions.includes("trip:cancel"))
+    ? "blocked" : "delete";
   const name =
     resource === "buses"
       ? (root as { busNumber: string }).busNumber
@@ -252,27 +255,27 @@ export async function buildDeletionPlan(
       associations.push({
         label,
         count,
-        effect: mode === "delete" ? effect : "Retained",
+        effect: mode === "blocked" ? "Retained" : effect,
       });
   };
   if (resource !== "trips")
-    add("Linked trips", trips.length, "Permanently deleted");
+    add("Linked trips", trips.length, "Soft deleted");
   add("Bookings", bookings, "Retained");
-  add("Seat records", seatCount, "Permanently deleted with trips");
+  add("Seat records", seatCount, "Retained with trips");
   add(
     "Tour reservation records",
     totalTourHolds,
-    "Permanently deleted with trips",
+    "Retained with trips",
   );
-  add("Itinerary stops", itineraryCount, "Permanently deleted with trips");
+  add("Itinerary stops", itineraryCount, "Retained with trips");
   if (resource !== "stops")
-    add("Route stops", stops.length, "Permanently deleted");
+    add("Route stops", stops.length, "Soft deleted");
   add(
     "Boarding and drop-off points",
     pointCount,
-    "Permanently deleted with stops",
+    "Retained with stops",
   );
-  add("Seat layouts", layoutCount, "Permanently deleted");
+  add("Seat layouts", layoutCount, "Retained with buses");
   add(
     "Customer trip links",
     customers.length,
@@ -286,14 +289,8 @@ export async function buildDeletionPlan(
     mode,
     message:
       mode === "delete"
-        ? "This permanently removes the record and the related items listed below. This action cannot be undone."
-        : mode === "archive"
-          ? "Permanent deletion is unavailable because of linked activity. You can archive this record instead. Existing trips, bookings, and linked records will be retained."
-          : archived
-            ? "This record is already archived. Its linked activity prevents permanent deletion."
-            : bookings || bookedSeats
-              ? "Trips with booking history cannot be permanently deleted. Use trip cancellation and the booking/refund workflows when travel will not operate. Passenger and financial history will be retained."
-              : "Permanent deletion is unavailable while reservations or an in-progress journey remain. No records will be removed.",
+        ? "This moves the record and related items to Deleted. They can be restored for six calendar months."
+        : "Deletion is unavailable while reservations or an in-progress journey remain. No records will be removed.",
     associations,
     warnings,
     version: "",
@@ -308,6 +305,7 @@ export async function buildDeletionPlan(
         trips,
         stops,
         bookings,
+        confirmedBookings,
         heldSeats,
         tourHolds,
         bookedSeats,
@@ -358,47 +356,22 @@ export async function deleteTransportRecord(
         if (plan.preview.mode === "blocked")
           fail(409, "DELETION_BLOCKED", plan.preview.message);
         const tripIds = plan.trips.map((trip) => trip.id);
+        const deletion = deletionData();
         if (resource === "operators") {
           await db.bus.updateMany({
             where: { id: { in: plan.operatorBuses.map((bus) => bus.id) } },
             data: { operatorId: null, operatorName: null },
           });
-          await db.operator.delete({ where: { id } });
-        } else if (plan.preview.mode === "archive") {
-          if (resource === "buses")
-            await db.bus.update({
-              where: { id },
-              data: { status: "INACTIVE" },
-            });
-          if (resource === "drivers")
-            await db.driver.update({
-              where: { id },
-              data: { status: "INACTIVE" },
-            });
-          if (resource === "routes")
-            await db.route.update({
-              where: { id },
-              data: { status: "INACTIVE" },
-            });
-          if (resource === "stops")
-            await db.stop.update({
-              where: { id },
-              data: { status: "INACTIVE" },
-            });
+          await db.operator.update({ where: { id }, data: deletion });
         } else {
           if (tripIds.length) {
-            await db.customer.updateMany({
-              where: {
-                id: { in: plan.customers.map((customer) => customer.id) },
-              },
-              data: { tripId: null },
-            });
-            await db.trip.deleteMany({ where: { id: { in: tripIds } } });
+            await db.trip.updateMany({ where: { id: { in: tripIds }, deletedAt: null }, data: deletion });
           }
-          if (resource === "buses") await db.bus.delete({ where: { id } });
-          if (resource === "drivers") await db.driver.delete({ where: { id } });
-          if (resource === "routes") await db.route.delete({ where: { id } });
-          if (resource === "stops") await db.stop.delete({ where: { id } });
+          if (plan.stops.length)
+            await db.stop.updateMany({ where: { id: { in: plan.stops.map((stop) => stop.id) }, deletedAt: null }, data: deletion });
+          if (resource === "buses") await db.bus.update({ where: { id }, data: deletion });
+          if (resource === "drivers") await db.driver.update({ where: { id }, data: deletion });
+          if (resource === "routes") await db.route.update({ where: { id }, data: deletion });
         }
         const agencyIds =
           resource === "operators"
@@ -414,7 +387,7 @@ export async function deleteTransportRecord(
             data: {
               agencyId,
               actorId: context.userId,
-              action: `${kinds[resource].toUpperCase()}_${plan.preview.mode === "archive" ? "ARCHIVED" : "DELETED"}`,
+              action: `${kinds[resource].toUpperCase()}_DELETED`,
               entityType:
                 kinds[resource][0].toUpperCase() + kinds[resource].slice(1),
               entityId: id,
@@ -427,8 +400,8 @@ export async function deleteTransportRecord(
             },
           });
         return {
-          deleted: plan.preview.mode === "delete",
-          archived: plan.preview.mode === "archive",
+          deleted: true,
+          archived: false,
           name: plan.preview.name,
         };
       },
@@ -446,4 +419,89 @@ export async function deleteTransportRecord(
       );
     throw error;
   }
+}
+
+export async function restoreTransportRecord(
+  context: AuthContext,
+  resource: DeletionResource,
+  id: string,
+) {
+  authorize(context, resource);
+  const tenant = context.role === "SUPER_ADMIN" ? {} : { agencyId: context.agencyId ?? "__missing__" };
+  const branch = resource !== "operators" && isBranchScoped(context)
+    ? { branchId: context.branchId ?? "__missing__" } : {};
+  return prisma.$transaction(async (db) => {
+    const restorable = { deletedAt: { not: null }, purgedAt: null, purgeAt: { gt: new Date() } };
+    const root = resource === "buses"
+      ? await db.bus.findFirst({ where: { id, ...tenant, ...branch, ...restorable } })
+      : resource === "drivers"
+        ? await db.driver.findFirst({ where: { id, ...tenant, ...branch, ...restorable } })
+        : resource === "routes"
+          ? await db.route.findFirst({ where: { id, ...tenant, ...restorable } })
+          : resource === "stops"
+            ? await db.stop.findFirst({ where: { id, route: tenant, ...restorable } })
+            : resource === "trips"
+              ? await db.trip.findFirst({ where: { id, ...tenant, ...branch, ...restorable } })
+              : await db.operator.findFirst({ where: { id, ...tenant, ...restorable } });
+    if (!root) fail(404, "NOT_FOUND", "Deleted record is unavailable or its restore window has expired");
+    const group = root.deletionGroupId;
+    const agencyId = "agencyId" in root ? root.agencyId :
+      (await db.route.findUniqueOrThrow({ where: { id: (root as { routeId: string }).routeId } })).agencyId;
+    const agency = await db.agency.findUnique({ where: { id: agencyId }, select: { deletedAt: true, purgedAt: true } });
+    if (!agency || agency.deletedAt || agency.purgedAt)
+      fail(409, "PARENT_DELETED", "Restore the agency first");
+    if (resource === "stops" && (await db.route.findUnique({ where: { id: (root as { routeId: string }).routeId } }))?.deletedAt)
+      fail(409, "PARENT_DELETED", "Restore the route first");
+    if ((resource === "buses" || resource === "drivers") &&
+      (await db.branch.findUnique({ where: { id: (root as { branchId: string }).branchId } }))?.deletedAt)
+      fail(409, "PARENT_DELETED", "Restore the branch first");
+    if (resource === "trips") {
+      const trip = root as { routeId: string; branchId: string; busId: string | null; driverId: string | null };
+      const [route, branchRecord, bus, driver] = await Promise.all([
+        db.route.findUnique({ where: { id: trip.routeId } }),
+        db.branch.findUnique({ where: { id: trip.branchId } }),
+        trip.busId ? db.bus.findUnique({ where: { id: trip.busId } }) : null,
+        trip.driverId ? db.driver.findUnique({ where: { id: trip.driverId } }) : null,
+      ]);
+      if (route?.deletedAt || branchRecord?.deletedAt || bus?.deletedAt || driver?.deletedAt)
+        fail(409, "PARENT_DELETED", "Restore linked resources first");
+    }
+    if (group && ["routes", "buses", "drivers"].includes(resource)) {
+      const groupedTrips = await db.trip.findMany({ where: { deletionGroupId: group, purgedAt: null,
+        ...(resource === "routes" ? { routeId: id } : resource === "buses" ? { busId: id } : { driverId: id }) },
+        select: { routeId: true, branchId: true, busId: true, driverId: true } });
+      for (const trip of groupedTrips) {
+        const [route, branchRecord, bus, driver] = await Promise.all([
+          db.route.findUnique({ where: { id: trip.routeId } }),
+          db.branch.findUnique({ where: { id: trip.branchId } }),
+          trip.busId ? db.bus.findUnique({ where: { id: trip.busId } }) : null,
+          trip.driverId ? db.driver.findUnique({ where: { id: trip.driverId } }) : null,
+        ]);
+        if (!route || !branchRecord || (trip.busId && !bus) || (trip.driverId && !driver) ||
+          (route.deletedAt && !(resource === "routes" && route.id === id)) || branchRecord.deletedAt ||
+          (bus?.deletedAt && !(resource === "buses" && bus.id === id)) ||
+          (driver?.deletedAt && !(resource === "drivers" && driver.id === id)))
+          fail(409, "PARENT_DELETED", "Restore linked resources first");
+      }
+    }
+    if (resource === "buses") await db.bus.update({ where: { id }, data: restoreData() });
+    if (resource === "drivers") await db.driver.update({ where: { id }, data: restoreData() });
+    if (resource === "routes") await db.route.update({ where: { id }, data: restoreData() });
+    if (resource === "stops") await db.stop.update({ where: { id }, data: restoreData() });
+    if (resource === "trips") await db.trip.update({ where: { id }, data: restoreData() });
+    if (resource === "operators") await db.operator.update({ where: { id }, data: restoreData() });
+    if (group) {
+      if (resource === "routes")
+        await db.stop.updateMany({ where: { routeId: id, deletionGroupId: group, purgedAt: null }, data: restoreData() });
+      if (["routes", "buses", "drivers"].includes(resource)) {
+        const where: Prisma.TripWhereInput = { deletionGroupId: group, purgedAt: null,
+          ...(resource === "routes" ? { routeId: id } : resource === "buses" ? { busId: id } : { driverId: id }) };
+        await db.trip.updateMany({ where, data: restoreData() });
+      }
+    }
+    await db.auditLog.create({ data: { agencyId, actorId: context.userId,
+      action: `${kinds[resource].toUpperCase()}_RESTORED`, entityType: kinds[resource], entityId: id,
+      details: { deletionGroupId: group } } });
+    return { restored: true };
+  });
 }

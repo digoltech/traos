@@ -24,7 +24,6 @@ export function FeatureStoryPage({
   if (!story) return null;
   return (
     <PublicLayout
-      contentLanguage="en"
       eyebrow={story.category}
       title={story.heading}
       intro={story.solution}

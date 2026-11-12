@@ -1,5 +1,6 @@
 "use client";
 import { DataTable } from "../../ui/DataTable";
+import { RestoreRecordButton } from "../../ui/RestoreRecordButton";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { useTablePageSize } from "../../ui/useTablePageSize";
 import { LocalizedValue } from "../../i18n/LocalizedValue";
@@ -44,6 +45,8 @@ import {
   getTrip,
   getTripDrafts,
   deleteTripDraft,
+  restoreTripDraft,
+  restoreTransportRecord,
   previewRecurringTrips,
   updateTrip,
   type Branch,
@@ -88,6 +91,8 @@ export function TripPage({
   const [agencies, setAgencies] = useState<{ id: string; name: string }[]>([]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
+  const [visibility, setVisibility] = useState("active");
+  const [draftVisibility, setDraftVisibility] = useState("active");
   const [travelDateFilter, setTravelDateFilter] = useState("");
   const [routeFilter, setRouteFilter] = useState("");
   const [page, setPage] = useState(1);
@@ -125,11 +130,12 @@ export function TripPage({
         limit: String(pageSize),
         search,
         status,
+        visibility,
         travelDate: travelDateFilter,
         routeId: routeFilter,
         type: tripType,
       });
-      const draftRows = await getTripDrafts();
+      const draftRows = await getTripDrafts(draftVisibility);
       setTrips(result.data);
       setDrafts(draftRows);
       setPages(result.meta.totalPages);
@@ -143,7 +149,7 @@ export function TripPage({
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, search, status, travelDateFilter, routeFilter, tripType]);
+  }, [page, pageSize, search, status, visibility, draftVisibility, travelDateFilter, routeFilter, tripType]);
   useEffect(() => {
     if (mode !== "list") return;
     if (skipInitialLoad.current) {
@@ -155,7 +161,7 @@ export function TripPage({
     }, 0);
     return () => window.clearTimeout(timer);
   }, [load, mode]);
-  useEffect(()=>{ if(mode!=="list")return; void getTripDrafts().then(setDrafts).catch(()=>{}); },[mode]);
+  useEffect(()=>{ if(mode!=="list")return; void getTripDrafts(draftVisibility).then(setDrafts).catch(()=>{}); },[mode, draftVisibility]);
   useEffect(()=>{ const timer=window.setTimeout(()=>{if(new URLSearchParams(window.location.search).has("draftSaved")) setMessage("Trip draft saved. Resume it from the Drafts list.");},0);return()=>window.clearTimeout(timer); },[]);
   useEffect(() => {
     if (mode !== "list") return;
@@ -340,6 +346,7 @@ export function TripPage({
         };
         setOriginalStatus(trip.status);
         setForm({
+          type: trip.type,
           tripCode: trip.tripCode,
           agencyId:
             (trip as Trip & { agencyId?: string }).agencyId ??
@@ -374,11 +381,6 @@ export function TripPage({
           <PageHeader
             eyebrow="OPERATIONS"
             title="Trips"
-            description="Schedule reusable routes with active buses and drivers."
-          />
-          <SectionHeader
-            eyebrow="OPERATIONS"
-            title="All trips"
             description="Schedule reusable routes with active buses and drivers."
           />
         </>
@@ -493,9 +495,10 @@ export function TripPage({
                 {routes
                   .filter(
                     (route) =>
-                      user?.role !== "SUPER_ADMIN" ||
-                      (route as Route & { agencyId?: string }).agencyId ===
-                        form.agencyId,
+                      route.type === (form.type || "TRANSPORT") &&
+                      (user?.role !== "SUPER_ADMIN" ||
+                        (route as Route & { agencyId?: string }).agencyId ===
+                          form.agencyId),
                   )
                   .map((route) => (
                     <option key={route.id} value={route.id}>
@@ -712,12 +715,6 @@ export function TripPage({
         </div>
       )}
       {mode === "list" && (
-        drafts.length > 0 && <section className="trip-drafts-panel"><h2>Draft trips</h2><p>Continue setting up a trip you saved earlier.</p><ul>{drafts.map(draft=>{
-          const data=draft.data as {draft?:{routeName?:string;source?:string;destination?:string;type?:string}};
-          return <li key={draft.id}><div><strong>{data.draft?.routeName || data.draft?.source || draft.tripCode}</strong><span>{data.draft?.type === "TOUR" ? "Tour package" : "Regular trip"} · Saved {new Date(draft.updatedAt).toLocaleDateString(formattingLocale)}</span></div><Link className="button button-secondary" href={`/dashboard/trips/new?draft=${encodeURIComponent(draft.id)}`}>Resume</Link><button className="trip-draft-delete" type="button" aria-label={`Delete draft ${draft.tripCode}`} onClick={async()=>{if(!window.confirm("Remove this saved draft?"))return;await deleteTripDraft(draft.id);setDrafts(rows=>rows.filter(row=>row.id!==draft.id));}}>Delete</button></li>
-        })}</ul></section>
-      )}
-      {mode === "list" && (
         <DataTable
           mobileCards
           title="Trips"
@@ -728,8 +725,9 @@ export function TripPage({
             travelDate: scope === "filtered" ? travelDateFilter : "",
             routeId: scope === "filtered" ? routeFilter : "",
             type: scope === "filtered" ? tripType : "",
+            visibility,
           }))}
-          deletionResource={can("delete") ? "trips" : undefined}
+          deletionResource={can("cancel") && visibility === "active" ? "trips" : undefined}
           onBulkDeleteComplete={() => void load()}
           selectionActions={(selectedRows) => can("create") && selectedRows.length === 1 ? (
             <button type="button" className="data-table-selection-action" onClick={() => setDuplicateTrip(selectedRows[0])}>
@@ -746,6 +744,7 @@ export function TripPage({
           onSearchChange={setSearch}
           searchPlaceholder="Search trip code or route"
           filters={[
+            { id: "visibility", label: "Records", value: visibility, onChange: value => {setVisibility(value);setPage(1);}, options:[{value:"active",label:"Active records"},{value:"deleted",label:"Deleted records"},{value:"all",label:"All records"}] },
             { id:"type", label:"Trip type", value:tripType, onChange:value=>{setTripType(value);setPage(1);}, options:[{value:"TOUR",label:"Tour package"},{value:"TRANSPORT",label:"Regular trip"}] },
             {
               id: "status",
@@ -785,7 +784,18 @@ export function TripPage({
             onPageChange: setPage,
           }}
           toolbarActions={
-            can("create") && (
+            <>
+              <details className="trip-drafts-menu">
+                <summary>Drafts{drafts.length > 0 ? ` (${drafts.length})` : ""}</summary>
+                <div className="trip-drafts-menu-content">
+                  <label>Records <select value={draftVisibility} onChange={event => setDraftVisibility(event.target.value)}><option value="active">Active</option><option value="deleted">Deleted</option><option value="all">All</option></select></label>
+                  {drafts.length === 0 ? <p>No drafts in this view.</p> : <ul>{drafts.map(draft => {
+                    const data = draft.data as { draft?: { routeName?: string; source?: string } };
+                    return <li key={draft.id}><div><strong>{data.draft?.routeName || data.draft?.source || draft.tripCode}</strong><span>{draft.deletedAt ? `Deleted ${new Date(draft.deletedAt).toLocaleDateString(formattingLocale)}` : `Saved ${new Date(draft.updatedAt).toLocaleDateString(formattingLocale)}`}</span></div>{draft.deletedAt ? <RestoreRecordButton deletedAt={draft.deletedAt} purgeAt={draft.purgeAt} onRestore={async () => { await restoreTripDraft(draft.id); await load(); }} /> : <><Link className="button button-secondary" href={`/dashboard/trips/new?draft=${encodeURIComponent(draft.id)}`}>Resume</Link><button className="trip-draft-delete" type="button" aria-label={`Delete draft ${draft.tripCode}`} onClick={async () => { if (!window.confirm("Move this draft to Deleted? It can be restored for six months.")) return; await deleteTripDraft(draft.id); await load(); }}>Delete</button></>}</li>;
+                  })}</ul>}
+                </div>
+              </details>
+              {can("create") && (
               <Link
                 prefetch={false}
                 className="button button-primary"
@@ -794,7 +804,8 @@ export function TripPage({
                 <Plus size={16} />
                 <Translate text="Add trip" />
               </Link>
-            )
+              )}
+            </>
           }
           columns={[
             {
@@ -803,7 +814,7 @@ export function TripPage({
               sortValue: (trip) => `${trip.tripCode} ${trip.route.source} ${trip.route.destination} ${trip.route.name}`,
               render: (trip) => (
                 <div className="trip-table-journey">
-                  <Link prefetch={false} className="text-link" href={`/dashboard/trips/${trip.id}`}><strong>{trip.tripCode}</strong></Link>
+                  {trip.deletedAt ? <strong>{trip.tripCode}</strong> : <Link prefetch={false} className="text-link" href={`/dashboard/trips/${trip.id}`}><strong>{trip.tripCode}</strong></Link>}
                   {isPastTrip(trip) && <span className="trip-past-label">{trip.status === "CANCELLED" ? "Cancelled trip" : "Past trip"}</span>}
                   <span>{trip.route.source} → {trip.route.destination || "Multiple locations"}</span>
                   <small>{trip.route.name}</small>
@@ -849,8 +860,7 @@ export function TripPage({
               header: "Actions",
               sortable: false,
               render: (trip) => <div className="table-actions">
-                {can("create") && <button type="button" className="button button-secondary trip-duplicate-row" onClick={() => setDuplicateTrip(trip)} aria-label={`Duplicate ${trip.tripCode}`}><Copy size={15} /> Duplicate</button>}
-                {can("update") ? <EditRecordLink href={`/dashboard/trips/${trip.id}/edit`} /> : "—"}
+                {trip.deletedAt ? (can("cancel") && <RestoreRecordButton deletedAt={trip.deletedAt} purgeAt={trip.purgeAt} onRestore={async()=>{await restoreTransportRecord("trips",trip.id);await load();}} />) : <>{can("create") && <button type="button" className="button button-secondary trip-duplicate-row" onClick={() => setDuplicateTrip(trip)} aria-label={`Duplicate ${trip.tripCode}`}><Copy size={15} /> Duplicate</button>}{can("update") ? <EditRecordLink href={`/dashboard/trips/${trip.id}/edit`} /> : "—"}</>}
               </div>,
             },
           ]}

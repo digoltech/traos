@@ -3,6 +3,9 @@ import { SetupJourney } from "../src/features/marketing/SetupJourney";
 import { WhyTraos } from "../src/features/marketing/WhyTraos";
 import { Pricing } from "../src/features/billing/Pricing";
 import { landingFaqs } from "../src/features/marketing/faqs";
+import { featureStories } from "../src/features/marketing/feature-stories";
+import { FeatureIcon } from "../src/features/marketing/FeatureIcon";
+import { ArrowRight } from "lucide-react";
 import {
   OperationsExperience,
   ProductWorkspace,
@@ -11,6 +14,17 @@ import { productGraph, publicMetadata } from "../src/lib/seo";
 import { StructuredData } from "../src/ui/StructuredData";
 import "../src/styles/marketing.css";
 import "../src/styles/landing-story.css";
+import "../src/styles/home-features.css";
+
+const featuredSlugs = [
+  "bus-booking-software",
+  "trip-scheduling-software",
+  "travel-agency-management-software",
+  "travel-finance-software",
+];
+const featuredStories = featuredSlugs.map((slug) =>
+  featureStories.find((story) => story.slug === slug)!,
+);
 
 export const metadata = {
   ...publicMetadata({
@@ -24,7 +38,7 @@ export const metadata = {
 
 export default function HomePage() {
   return (
-    <main className="ops-home" lang="en">
+    <main className="ops-home">
       <StructuredData data={productGraph} />
       <section
         className="ops-hero ops-container"
@@ -111,6 +125,50 @@ export default function HomePage() {
 
       <SetupJourney />
 
+      <section
+        className="home-features ops-container"
+        id="features"
+        aria-labelledby="home-features-title"
+      >
+        <div className="ops-section-head ops-head-inline" data-reveal>
+          <div>
+            <span className="ops-eyebrow">Features</span>
+            <h2 id="home-features-title">
+              The tools behind <span>every departure</span>
+            </h2>
+            <p>
+              Start with the workflows your team uses most. Explore the full set
+              whenever you are ready.
+            </p>
+          </div>
+          <Link className="ops-button ops-button-outline" href="/features">
+            View all features <ArrowRight size={17} aria-hidden="true" />
+          </Link>
+        </div>
+        <div className="home-features-grid" data-reveal-stagger>
+          {featuredStories.map((story, index) => (
+            <Link
+              className="home-feature-card"
+              href={`/features/${story.slug}`}
+              key={story.slug}
+              data-reveal-item
+            >
+              <span className="home-feature-top">
+                <span className="feature-icon">
+                  <FeatureIcon slug={story.slug} />
+                </span>
+                <span>0{index + 1}</span>
+              </span>
+              <h3>{story.label}</h3>
+              <p>{story.solution}</p>
+              <span className="home-feature-link">
+                Explore feature <ArrowRight size={16} aria-hidden="true" />
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
       <section className="ops-teams ops-container" id="teams">
         <div className="ops-section-head ops-head-inline" data-reveal>
           <div>
@@ -178,7 +236,7 @@ export default function HomePage() {
 
       <Pricing embedded />
 
-      <section className="ops-faq ops-container">
+      <section className="ops-faq ops-container" id="home-faq">
         <div data-reveal>
           <h2>Common questions</h2>
           <div className="ops-faq-actions">

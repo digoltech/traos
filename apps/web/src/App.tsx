@@ -682,7 +682,7 @@ export function Shell({ children }: { children: ReactNode }) {
           className={cn(`sidebar ${mobileOpen ? "sidebar-open" : ""}`)}
         >
           <div className={cn("brand")}>
-            <Brand className="sidebar-digol-brand" />
+            <Brand className="sidebar-digol-brand" href={dashboardPath} />
             <h2 id="mobile-more-title" className="mobile-more-title">
               {t("More")}
             </h2>

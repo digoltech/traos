@@ -1,0 +1,6 @@
+ALTER TABLE "TripPrice" ADD COLUMN "busType" TEXT;
+ALTER TABLE "TripPrice" ADD COLUMN "seatType" TEXT;
+ALTER TABLE "TripPrice" ADD COLUMN "isDefault" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "Booking" ADD COLUMN "tourCategoryLabel" TEXT;
+ALTER TABLE "Booking" ADD COLUMN "tourCategoryFare" DECIMAL(10,2);
+ALTER TABLE "Booking" ADD COLUMN "tourDiscountAmount" DECIMAL(10,2) NOT NULL DEFAULT 0;

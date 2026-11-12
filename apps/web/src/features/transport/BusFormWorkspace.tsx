@@ -5,8 +5,10 @@ import { Translate } from "../../i18n/Translate";
 import { useTranslations } from "../../i18n/LocaleProvider";
 
 import "../../styles/transport.css";
+import "../../styles/trip-wizard.css";
+import "../../styles/bus-wizard.css";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { StepProgress } from "../../ui/StepProgress";
 import { FormError } from "../../ui/FormError";
@@ -26,6 +28,8 @@ import {
   LayoutGrid,
   LoaderCircle,
   Trash2,
+  Armchair, BedDouble, Eye, Wifi, Plug, Lightbulb, GlassWater, Tv, MapPin, Layers,
+  Expand, X,
 } from "lucide-react";
 import {
   useConfirmation,
@@ -40,20 +44,19 @@ import { cn } from "../../lib/utils";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
   createBus,
-  createOperator,
+  busPhotoUrl,
   getAgencies,
   getBranches,
   getBusById,
   getSeatLayout,
-  getOperators,
   getOperator,
   saveSeatLayout,
   uploadBusPhoto,
   updateBus,
   type Branch,
   type Bus,
-  type Operator,
 } from "../auth/services/api-client";
+import { SeatGlyph, SeatMap } from "./SeatMap";
 import {
   createDefaultSeatLayout,
   SeatLayoutEditor,
@@ -68,6 +71,7 @@ const steps = [
   },
   { title: "Seats & coach", description: "Capacity and arrangement", icon: LayoutGrid },
   { title: "Seat layout", description: "Seats and passenger rules", icon: LayoutGrid },
+  { title: "Bus layout items", description: "Entrances, exits and storage", icon: LayoutGrid },
   {
     title: "Features & photos",
     description: "Optional fleet information",
@@ -75,6 +79,7 @@ const steps = [
   },
   { title: "Review", description: "Check before saving", icon: ClipboardList },
 ];
+const amenityIcons = [Wifi, Plug, Lightbulb, GlassWater, Layers, Tv, MapPin];
 const amenitiesOptions = [
   "Wi-Fi",
   "USB charging",
@@ -152,18 +157,108 @@ export function BusFormWorkspace({
   const [createdBusId, setCreatedBusId] = useState("");
   const [branches, setBranches] = useState<Branch[]>([]);
   const [agencies, setAgencies] = useState<{ id: string; name: string }[]>([]);
-  const [operators, setOperators] = useState<Operator[]>([]);
-  const [showAddOperator, setShowAddOperator] = useState(false);
-  const [newOperatorName, setNewOperatorName] = useState("");
-  const [creatingOperator, setCreatingOperator] = useState(false);
   const [selectedAgencyId, setSelectedAgencyId] = useState(initialAgencyId ?? "");
   const [layout, setLayout] = useState<SeatLayoutData>(() =>
     createDefaultSeatLayout(40),
   );
-  const [noSeats, setNoSeats] = useState(false);
-  const [hadSeatSetup, setHadSeatSetup] = useState(false);
+  const [allowSeaterBerths, setAllowSeaterBerths] = useState(false);
+  const [itemType, setItemType] = useState("Bus entrance");
+  const [customItem, setCustomItem] = useState("");
+  const [itemDeck, setItemDeck] = useState<"LOWER" | "UPPER">("LOWER");
+  const [itemRow, setItemRow] = useState(1);
+  const [itemSide, setItemSide] = useState<"LEFT" | "AISLE" | "RIGHT">("LEFT");
+  const [step, setStepState] = useState(Math.max(0, Math.min(5, initialStep)));
   const [showSeatPreview, setShowSeatPreview] = useState(false);
-  const [step, setStep] = useState(Math.max(0, Math.min(4, initialStep)));
+  const previewCloseRef = useRef<HTMLButtonElement>(null);
+  const previewDialogRef = useRef<HTMLElement>(null);
+  const [draftReady, setDraftReady] = useState(false);
+  const draftCompleted = useRef(false);
+  const draftKey = `traos:bus-draft:${user?.id ?? ""}`;
+  const standaloneNew = !editing && !onSaved;
+  const setStep = (next: number | ((current: number) => number)) => {
+    const target = typeof next === "function" ? next(step) : next;
+    setStepState(target);
+    if (standaloneNew) {
+      const url = new URL(window.location.href);
+      url.searchParams.set("step", String(target + 1));
+      window.history.pushState(null, "", url);
+    }
+  };
+
+  useEffect(() => {
+    if (!showSeatPreview) return;
+    const previouslyFocused = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setShowSeatPreview(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = previewDialogRef.current?.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      );
+      if (!focusable?.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    previewCloseRef.current?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+      previouslyFocused?.focus();
+    };
+  }, [showSeatPreview]);
+
+  useEffect(() => {
+    if (!standaloneNew || !user?.id) return;
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(draftKey) || "null");
+      if (draft) {
+        setForm(draft.form);
+        setLayout(draft.layout);
+        setSelectedAgencyId(draft.selectedAgencyId || "");
+        setAllowSeaterBerths(Boolean(draft.allowSeaterBerths));
+        setCreatedBusId(draft.createdBusId || "");
+      }
+      const requested = Number(new URL(window.location.href).searchParams.get("step"));
+      if (draft && Number.isInteger(requested) && requested >= 1 && requested <= steps.length) setStepState(requested - 1);
+      else {
+        const url = new URL(window.location.href);
+        url.searchParams.set("step", "1");
+        window.history.replaceState(null, "", url);
+      }
+    } catch {
+      sessionStorage.removeItem(draftKey);
+    }
+    setDraftReady(true);
+    const onPopState = () => {
+      const requested = Number(new URL(window.location.href).searchParams.get("step"));
+      if (Number.isInteger(requested) && requested >= 1 && requested <= steps.length) setStepState(requested - 1);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [standaloneNew, user?.id, draftKey]);
+
+  useEffect(() => {
+    if (!standaloneNew || !draftReady || draftCompleted.current) return;
+    try {
+      sessionStorage.setItem(draftKey, JSON.stringify({ form, layout, selectedAgencyId, allowSeaterBerths, createdBusId }));
+    } catch {
+      setError("Unable to save your draft in this browser. Your changes may be lost if you refresh.");
+    }
+  }, [standaloneNew, draftReady, draftKey, form, layout, selectedAgencyId, allowSeaterBerths, createdBusId]);
   const panelRef = useStepFocus(step);
   const [loading, setLoading] = useState(editing);
   const [saving, setSaving] = useState(false);
@@ -204,15 +299,6 @@ export function BusFormWorkspace({
   }, [user?.agencyId, user?.role, initialAgencyId]);
 
   useEffect(() => {
-    if (user?.role === "SUPER_ADMIN" && !selectedAgencyId) return;
-    let active = true;
-    getOperators({ agencyId: user?.role === "SUPER_ADMIN" ? selectedAgencyId : undefined })
-      .then((result) => { if (active) setOperators(result.data); })
-      .catch(() => { if (active) setOperators([]); });
-    return () => { active = false; };
-  }, [selectedAgencyId, user?.role]);
-
-  useEffect(() => {
     if (!initialOperatorId || editing) return;
     let active = true;
     getOperator(initialOperatorId)
@@ -233,8 +319,6 @@ export function BusFormWorkspace({
         if (!active) return;
         setSelectedAgencyId(bus.branch.agencyId ?? user?.agencyId ?? "");
         setOriginalStatus(bus.status);
-        setNoSeats(bus.totalSeats === 0);
-        setHadSeatSetup(bus.totalSeats > 0);
         setForm({
           busNumber: bus.busNumber,
           operatorId: bus.operatorId ?? "",
@@ -249,7 +333,7 @@ export function BusFormWorkspace({
           color: bus.color ?? "",
           description: bus.description ?? "",
           amenities: bus.amenities ?? [],
-          photos: bus.photos ?? [],
+          photos: (bus.photos ?? []).map(busPhotoUrl),
         });
         setLayout({ ...seatLayout, seatDetails: seatLayout.seatDetails ?? {} });
       })
@@ -282,30 +366,71 @@ export function BusFormWorkspace({
       (branch) => branch.id === user?.branchId && branch.status !== "INACTIVE",
     ) ?? availableBranches.find((branch) => branch.status !== "INACTIVE");
   const effectiveBranchId = form.branchId || defaultBranch?.id || "";
+  const mixedTotal = Number(form.totalSeats) || 0;
+  const mixedSeaterCount = Array.from({ length: mixedTotal }, (_, index) => {
+    const name = `${String.fromCharCode(65 + Math.floor(index / layout.columns))}${index % layout.columns + 1}`;
+    const type = layout.seatDetails[name]?.type;
+    return type ? type === "SINGLE" || type === "DOUBLE" : index < Math.ceil(mixedTotal / 2);
+  }).filter(Boolean).length;
+  const mixedSleeperCount = mixedTotal - mixedSeaterCount;
   const setField = <K extends keyof BusForm>(key: K, value: BusForm[K]) => {
     setError("");
     setForm((current) => ({ ...current, [key]: value }));
   };
-  function selectCoachType(type: BusForm["busType"]) {
-    setField("busType", type);
+  function changeMixedCount(kind: "seater" | "sleeper", raw: string) {
+    const other = kind === "seater" ? mixedSleeperCount : mixedSeaterCount;
+    const requested = Number(raw);
+    const changed = Math.min(Math.max(0, Number.isFinite(requested) ? Math.trunc(requested) : 0), Math.max(0, layout.columns * 26 - other));
+    const seaterCount = kind === "seater" ? changed : mixedSeaterCount;
+    const total = seaterCount + (kind === "sleeper" ? changed : mixedSleeperCount);
+    const berths = layout.mapData?.berths?.length ? layout.mapData.berths : ["LOWER", "UPPER"];
+    setField("totalSeats", String(total));
+    setLayout((current) => {
+      const names = Array.from({ length: total }, (_, index) => `${String.fromCharCode(65 + Math.floor(index / current.columns))}${index % current.columns + 1}`);
+      return {
+        ...current,
+        rows: Math.max(1, Math.ceil(total / current.columns)),
+        disabledSeats: current.disabledSeats.filter((name) => names.includes(name)),
+        seatDetails: Object.fromEntries(names.map((name, index) => [name, {
+          type: index < seaterCount ? "SINGLE" : berths[(index - seaterCount) % berths.length] === "UPPER" ? "SLEEPER_UPPER" : "SLEEPER_LOWER",
+          restriction: current.seatDetails[name]?.restriction ?? "ALL",
+        }])),
+      };
+    });
+  }
+  async function changeConfiguration(columns: number, leftSeats: number, type: BusForm["busType"], berths: ("LOWER" | "UPPER")[]) {
+    const changed = columns !== layout.columns || leftSeats !== (layout.mapData?.leftSeats ?? Math.floor(layout.columns / 2)) || type !== form.busType || JSON.stringify(berths) !== JSON.stringify(layout.mapData?.berths ?? []);
+    if (!changed) return;
+    const berthOnly = columns === layout.columns && leftSeats === (layout.mapData?.leftSeats ?? Math.floor(layout.columns / 2)) && type === form.busType;
+    if (berthOnly) {
+      const choices = berths.length ? berths : ["LOWER", "UPPER"];
+      setLayout((current) => ({
+        ...current,
+        mapData: { ...current.mapData, berths },
+        seatDetails: Object.fromEntries(Object.entries(current.seatDetails).map(([name, detail], index) => [
+          name,
+          detail.type === "SLEEPER_LOWER" || detail.type === "SLEEPER_UPPER"
+            ? { ...detail, type: choices[index % choices.length] === "UPPER" ? "SLEEPER_UPPER" : "SLEEPER_LOWER" }
+            : detail,
+        ])),
+      }));
+      return;
+    }
     const count = Number(form.totalSeats) || 40;
-    const columns = layout.columns;
-    setLayout((current) => ({
-      ...current,
-      seatDetails: Object.fromEntries(Array.from({ length: count }, (_, index) => {
-        const kind = type === "SEATER" || (type === "SEATER_SLEEPER" && index < Math.ceil(count / 2))
-          ? "SINGLE"
-          : index % 2 === 0 ? "SLEEPER_LOWER" : "SLEEPER_UPPER";
-        return [`${String.fromCharCode(65 + Math.floor(index / columns))}${(index % columns) + 1}`, { type: kind, restriction: "ALL" }];
-      })),
-    }));
+    const choices = berths.length ? berths : ["LOWER", "UPPER"];
+    const seaterCount = type === "SEATER_SLEEPER" && form.busType === "SEATER_SLEEPER" ? mixedSeaterCount : Math.ceil(count / 2);
+    setField("busType", type);
+    setLayout((current) => ({ ...current, columns, rows: Math.ceil(count / columns), disabledSeats: [], mapData: { ...current.mapData, leftSeats, berths }, seatDetails: Object.fromEntries(Array.from({ length: count }, (_, index) => {
+      const isSeat = type === "SEATER" || (type === "SEATER_SLEEPER" && index < seaterCount);
+      const deck = choices[index % choices.length];
+      return [`${String.fromCharCode(65 + Math.floor(index / columns))}${(index % columns) + 1}`, { type: isSeat ? "SINGLE" : deck === "UPPER" ? "SLEEPER_UPPER" : "SLEEPER_LOWER", restriction: "ALL" }];
+    })) }));
   }
 
   function validateDetails() {
     const missing = [
       [form.busNumber, "Bus number"],
-      [form.operatorId, "Operator"],
-      ...(!noSeats ? [[form.totalSeats, "Seat count"]] : []),
+      [form.totalSeats, "Seat count"],
     ].find(([value]) => !value.trim());
     if (missing) {
       setError(`${missing[1]} is required.`);
@@ -317,37 +442,16 @@ export function BusFormWorkspace({
       );
       return false;
     }
-    if (!noSeats && (
+    if ((
       Number(form.totalSeats) < 1 ||
       !Number.isInteger(Number(form.totalSeats)) ||
-      Number(form.totalSeats) > 1000
+      Number(form.totalSeats) > layout.columns * 26
     )) {
-      setError(localizeText("Enter a seat count from 1 to 1,000."));
+      setError(localizeText("Enter a seat count that fits within 26 rows for the selected layout."));
       return false;
     }
     setError("");
     return true;
-  }
-
-  async function addOperator() {
-    const name = newOperatorName.trim();
-    if (!name || creatingOperator) return;
-    setCreatingOperator(true);
-    setError("");
-    try {
-      const operator = await createOperator({
-        name,
-        ...(user?.role === "SUPER_ADMIN" ? { agencyId: selectedAgencyId } : {}),
-      });
-      setOperators((current) => [...current, operator].sort((a, b) => a.name.localeCompare(b.name)));
-      setField("operatorId", operator.id);
-      setNewOperatorName("");
-      setShowAddOperator(false);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to add operator");
-    } finally {
-      setCreatingOperator(false);
-    }
   }
 
   function validateFeatures() {
@@ -363,11 +467,22 @@ export function BusFormWorkspace({
     return true;
   }
 
+  function validateLayout() {
+    if (form.busType === "SEATER_SLEEPER" && (mixedSeaterCount < 1 || mixedSleeperCount < 1)) { setError("Enter at least one seater seat and one sleeper berth."); return false; }
+    if (layout.disabledSeats.length >= Number(form.totalSeats)) { setError("At least one seat must be available."); return false; }
+    if (layout.rows * layout.columns < Number(form.totalSeats)) { setError("The layout does not fit the configured seat count."); return false; }
+    if (form.busType !== "SEATER" && !layout.mapData?.berths?.length && Object.keys(layout.seatDetails).length === 0) { setError("Choose at least one berth deck."); return false; }
+    return true;
+  }
+
   function nextStep() {
-    if (step === 0 && !validateDetails()) return;
-    if (step === 3 && !validateFeatures()) return;
+    if (step === 0 && (!validateDetails() || !validateFeatures())) return;
+    if (step === 1 && !validateDetails()) return;
+    if (step === 1 && !validateLayout()) return;
+    if (step === 2 && !validateLayout()) return;
+    if (step === 4 && !validateFeatures()) return;
     setError("");
-    setStep((current) => current === 1 && noSeats ? 3 : Math.min(steps.length - 1, current + 1));
+    setStep((current) => Math.min(steps.length - 1, current + 1));
   }
 
   async function uploadPhotos(files: FileList | File[]) {
@@ -407,8 +522,12 @@ export function BusFormWorkspace({
       setStep(0);
       return;
     }
+    if (!validateLayout()) {
+      setStep(2);
+      return;
+    }
     if (!validateFeatures()) {
-      setStep(3);
+      setStep(0);
       return;
     }
     if (
@@ -423,11 +542,11 @@ export function BusFormWorkspace({
     setSaving(true);
     setError("");
     const payload = {
-      busNumber: form.busNumber.trim(),
+      busNumber: (editing ? form.busNumber : form.busNumber.toUpperCase()).trim(),
       operatorId: form.operatorId || null,
       busType: form.busType,
       climate: form.climate,
-      totalSeats: noSeats ? 0 : Number(form.totalSeats),
+      totalSeats: Number(form.totalSeats),
       branchId: effectiveBranchId,
       status: form.status,
       ...(user?.role === "SUPER_ADMIN" ? { agencyId: selectedAgencyId } : {}),
@@ -437,7 +556,7 @@ export function BusFormWorkspace({
       color: form.color.trim() || null,
       description: form.description.trim() || null,
       amenities: form.amenities,
-      photos: form.photos,
+      photos: form.photos.map(busPhotoUrl),
     };
     try {
       let savedId = busId || createdBusId;
@@ -448,7 +567,11 @@ export function BusFormWorkspace({
         savedId = savedBus.id;
         setCreatedBusId(savedId);
       }
-      if (!noSeats) await saveSeatLayout(savedId!, layout);
+      await saveSeatLayout(savedId!, layout);
+      if (standaloneNew) {
+        draftCompleted.current = true;
+        sessionStorage.removeItem(draftKey);
+      }
       if (onSaved) { onSaved(await getBusById(savedId!)); return; }
       router.push(`/dashboard/buses/${savedId}`);
     } catch (cause) {
@@ -461,6 +584,19 @@ export function BusFormWorkspace({
       setSaving(false);
     }
   }
+
+  const renderSeatMapPreview = (compact = false) => (
+    <SeatMap
+      compact={compact}
+      columns={layout.columns}
+      mapData={layout.mapData}
+      seats={Array.from({ length: Number(form.totalSeats) || 0 }, (_, index) => {
+        const name = `${String.fromCharCode(65 + Math.floor(index / layout.columns))}${index % layout.columns + 1}`;
+        return { name, type: layout.seatDetails[name]?.type ?? "SINGLE" };
+      })}
+      renderSeat={(seat) => <div className={`bus-preview-seat seat-${seat.type.toLowerCase().replaceAll("_", "-")}`} aria-label={compact ? `Seat ${seat.name}` : undefined} title={compact ? `Seat ${seat.name}` : undefined}><SeatGlyph type={seat.type} />{!compact && <span>{seat.name}</span>}</div>}
+    />
+  );
 
   if (!(
     user?.role === "SUPER_ADMIN" ||
@@ -493,15 +629,21 @@ export function BusFormWorkspace({
       backHref={busId ? `/dashboard/buses/${busId}` : "/dashboard/buses"}
       backLabel={busId ? "Back to details" : "Back to list"}
       eyebrow={editing ? "Edit vehicle" : "New vehicle"}
+      hideHero
     >
-      <Card className="bus-form-style-218 bus-form-workspace">
+      <Card
+        className="bus-form-style-218 bus-form-workspace"
+        data-standalone={onSaved ? "false" : "true"}
+      >
         <StepProgress
           steps={steps}
           current={step}
           label="Bus setup steps"
           busy={saving}
           onStepChange={(index) => {
-            if (noSeats && index === 2) return;
+            if (index > step && (!validateDetails() || !validateFeatures())) return;
+            if (index > 2 && !validateLayout()) return;
+            if (index > 4 && !validateFeatures()) return;
             setError("");
             setStep(index);
           }}
@@ -511,7 +653,7 @@ export function BusFormWorkspace({
             key={step}
             onSubmit={(event) => {
               event.preventDefault();
-              if (step < 4) nextStep();
+              if (step < 5) nextStep();
               else void save();
             }}
           >
@@ -523,12 +665,12 @@ export function BusFormWorkspace({
               >
                 <div>
                   <h2 id="bus-details-heading" className="bus-form-style-242">
-                    <Translate text={"Vehicle and assignment"} />
+                    <Translate text={"Bus details"} />
                   </h2>
                   <p className="bus-form-style-242-2">
                     <Translate
                       text={
-                        "Enter the identifiers needed to add a vehicle to the fleet."
+                        "Enter the basic information about the bus."
                       }
                     />
                   </p>
@@ -542,7 +684,6 @@ export function BusFormWorkspace({
                       className={inputClass}
                       value={selectedAgencyId}
                       onChange={(event) => {
-                        setOperators([]);
                         setSelectedAgencyId(event.target.value);
                         setField("branchId", "");
                         setField("operatorId", "");
@@ -568,46 +709,12 @@ export function BusFormWorkspace({
                       className={inputClass}
                       value={form.busNumber}
                       onChange={(event) =>
-                        setField("busNumber", event.target.value)
+                        setField("busNumber", editing ? event.target.value : event.target.value.toUpperCase())
                       }
                       placeholder="e.g. AT-204"
                       autoComplete="off"
                     />
                   </label>
-                  <div className={labelClass}>
-                    <label htmlFor="bus-operator"><Translate text={"Operator"} /> <span className="bus-form-style-245">*</span></label>
-                    <select id="bus-operator" className={inputClass} required value={form.operatorId} onChange={(event) => {
-                      if (event.target.value === "__add_operator__") {
-                        setShowAddOperator(true);
-                        return;
-                      }
-                      setShowAddOperator(false);
-                      setField("operatorId", event.target.value);
-                    }}>
-                      <option value=""><Translate text={"Select an operator"} /></option>
-                      {(user?.role === "SUPER_ADMIN" || user?.permissions.includes("bus:create")) && <option value="__add_operator__">＋ {t("Add new operator")}</option>}
-                      {operators.map((operator) => <option key={operator.id} value={operator.id}>{operator.name}</option>)}
-                    </select>
-                    {showAddOperator && (
-                      <div className="bus-operator-quick-add">
-                        <input className={inputClass} value={newOperatorName} onChange={(event) => setNewOperatorName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void addOperator(); } }} placeholder={t("Operator name")} aria-label={t("Operator name")} maxLength={160} autoFocus />
-                        <Button type="button" onClick={() => void addOperator()} loading={creatingOperator} disabled={!newOperatorName.trim()}><Translate text={"Save operator"} /></Button>
-                        <button type="button" className="text-link" onClick={() => { setShowAddOperator(false); setNewOperatorName(""); }}><Translate text={"Cancel"} /></button>
-                      </div>
-                    )}
-                    {!operators.length && <small className="record-help"><Translate text={"No operators yet. Add an operator, then assign it to this bus."} /></small>}
-                  </div>
-                  <fieldset className="bus-climate-field">
-                    <legend>Bus type</legend>
-                    <div className="bus-climate-options">
-                      {(["AC", "NON_AC"] as const).map((climate) => (
-                        <button key={climate} type="button" aria-pressed={form.climate === climate} className={form.climate === climate ? "active" : ""} onClick={() => setField("climate", climate)}>
-                          {climate === "AC" ? <Snowflake size={18} /> : <Sun size={18} />}
-                          {climate === "AC" ? "AC" : "Non-AC"}
-                        </button>
-                      ))}
-                    </div>
-                  </fieldset>
                   <label className={labelClass}>
                     <span className="field-caption">
                       <Translate text={"Branch"} /> <span className="record-optional">(Optional)</span>
@@ -655,81 +762,7 @@ export function BusFormWorkspace({
                     </label>
                   )}
                 </div>
-              </section>
-            )}
-
-            {step === 1 && (
-              <section className="bus-form-style-257" aria-labelledby="bus-seating-heading">
-                <div>
-                  <h2 id="bus-seating-heading" className="bus-form-style-258">Seats and coach layout</h2>
-                  <p className="bus-form-style-258-2">Optional setup. Choose a seat count or define rows and positions; changing seater/sleeper style never changes the count.</p>
-                </div>
-                <label className="bus-no-seats-choice">
-                  <input type="checkbox" checked={noSeats} disabled={editing && hadSeatSetup} onChange={(event) => {
-                    const skip = event.target.checked;
-                    setNoSeats(skip);
-                    setShowSeatPreview(false);
-                    if (skip) setField("totalSeats", "0");
-                    else { setField("totalSeats", "40"); setLayout(createDefaultSeatLayout(40)); }
-                  }} />
-                  <span><strong>Set up seats later</strong><small>Save this bus without seats. Add capacity and a seat map before assigning it to a trip.</small></span>
-                </label>
-                {!noSeats && <>
-                <div className="bus-seating-config">
-                  <label className={labelClass}>Total seats / berths (optional)
-                    <input className={inputClass} type="number" min="1" max="1000" value={form.totalSeats} onChange={(event) => {
-                      const count = Math.max(1, Number(event.target.value) || 1);
-                      setField("totalSeats", event.target.value);
-                      setLayout((current) => ({ ...current, rows: Math.max(1, Math.ceil(count / current.columns)) }));
-                    }} />
-                  </label>
-                  <label className={labelClass}>Rows (optional)
-                    <input className={inputClass} type="number" min="1" max="125" value={layout.rows} onChange={(event) => {
-                      const rows = Math.max(1, Number(event.target.value) || 1);
-                      setLayout((current) => ({ ...current, rows }));
-                      setField("totalSeats", String(rows * layout.columns));
-                    }} />
-                  </label>
-                  <label className={labelClass}>Seats per row (optional)
-                    <input className={inputClass} type="number" min="1" max="8" value={layout.columns} onChange={(event) => {
-                      const columns = Math.max(1, Math.min(8, Number(event.target.value) || 1));
-                      setLayout((current) => ({ ...current, columns }));
-                      setField("totalSeats", String(layout.rows * columns));
-                    }} />
-                  </label>
-                </div>
-                <fieldset className="bus-climate-field"><legend>Seat arrangement (optional)</legend><div className="bus-climate-options">
-                  <button type="button" aria-pressed={form.busType === "SEATER"} className={form.busType === "SEATER" ? "active" : ""} onClick={() => selectCoachType("SEATER")}>Seater</button>
-                  <button type="button" aria-pressed={form.busType === "SLEEPER"} className={form.busType === "SLEEPER" ? "active" : ""} onClick={() => selectCoachType("SLEEPER")}>Sleeper</button>
-                  <button type="button" aria-pressed={form.busType === "SEATER_SLEEPER"} className={form.busType === "SEATER_SLEEPER" ? "active" : ""} onClick={() => selectCoachType("SEATER_SLEEPER")}>Seater + sleeper</button>
-                </div></fieldset>
-                <div className="bus-seat-calculation" aria-live="polite">
-                  <strong>{layout.rows} rows × {layout.columns} positions = {layout.rows * layout.columns} spaces</strong>
-                  <span>{form.totalSeats || 0} seats / berths planned · {Math.max(0, layout.rows * layout.columns - (Number(form.totalSeats) || 0))} unused spaces</span>
-                </div>
-                <button type="button" className="button button-secondary bus-seat-preview-toggle" aria-expanded={showSeatPreview} onClick={() => setShowSeatPreview((value) => !value)}>{showSeatPreview ? "Hide seat preview" : "Preview seats"}</button>
-                {showSeatPreview && <div className="bus-seat-preview"><SeatLayoutEditor totalSeats={Number(form.totalSeats) || 1} value={layout} onChange={setLayout} showGeometryControls={false} /></div>}
-                </>}
-              </section>
-            )}
-
-            {step === 3 && (
-              <section
-                className="bus-form-style-257"
-                aria-labelledby="bus-features-heading"
-              >
-                <div>
-                  <h2 id="bus-features-heading" className="bus-form-style-258">
-                    <Translate text={"Fleet details and photos"} />
-                  </h2>
-                  <p className="bus-form-style-258-2">
-                    <Translate
-                      text={
-                        "Everything on this step is optional. Add useful specifications, features, and bus photos."
-                      }
-                    />
-                  </p>
-                </div>
+                <div className="bus-vehicle-card"><div className="bus-card-heading"><span><BusFront size={18} /></span><div><strong>Vehicle information</strong><small>Add the bus vehicle details (optional).</small></div></div>
                 <div className="bus-form-style-259">
                   <label className={labelClass}>
                     <Translate text={"Manufacturer"} />
@@ -791,7 +824,86 @@ export function BusFormWorkspace({
                     placeholder="Notes about the vehicle, configuration, or service class"
                   />
                 </label>
-                <fieldset>
+                </div>
+              </section>
+            )}
+
+            {step === 1 && (
+              <section className="bus-form-style-257" aria-label="Seat and coach configuration">
+                <div className="bus-coach-grid"><div className="bus-coach-controls">
+                <div className="bus-coach-row">
+                <fieldset className="bus-climate-field"><legend>Bus type (seat layout)</legend><div className="bus-climate-options">{([[2,2],[2,3],[3,2],[2,1]] as const).map(([left,right]) => <button key={`${left}-${right}`} type="button" aria-pressed={layout.columns === left + right && (layout.mapData?.leftSeats ?? Math.floor(layout.columns / 2)) === left} className={layout.columns === left + right && (layout.mapData?.leftSeats ?? Math.floor(layout.columns / 2)) === left ? "active" : ""} onClick={() => void changeConfiguration(left + right, left, form.busType, layout.mapData?.berths ?? [])}>{left} × {right}</button>)}</div></fieldset>
+                  <fieldset className="bus-climate-field">
+                    <legend>Bus comfort</legend>
+                    <div className="bus-climate-options">
+                      {(["AC", "NON_AC"] as const).map((climate) => (
+                        <button key={climate} type="button" aria-pressed={form.climate === climate} className={form.climate === climate ? "active" : ""} onClick={() => setField("climate", climate)}>
+                          {climate === "AC" ? <Snowflake size={18} /> : <Sun size={18} />}
+                          {climate === "AC" ? "AC" : "Non-AC"}
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+                </div>
+                <div className="bus-coach-row">
+                <fieldset className="bus-climate-field"><legend>Seat arrangement</legend><div className="bus-climate-options">
+                  <button type="button" aria-pressed={form.busType === "SEATER"} className={form.busType === "SEATER" ? "active" : ""} onClick={() => void changeConfiguration(layout.columns, layout.mapData?.leftSeats ?? Math.floor(layout.columns / 2), "SEATER", layout.mapData?.berths ?? [])}><Armchair size={16} /> Seater</button>
+                  <button type="button" aria-pressed={form.busType === "SLEEPER"} className={form.busType === "SLEEPER" ? "active" : ""} onClick={() => void changeConfiguration(layout.columns, layout.mapData?.leftSeats ?? Math.floor(layout.columns / 2), "SLEEPER", (layout.mapData?.berths?.length ? layout.mapData.berths : ["LOWER", "UPPER"]))}><BedDouble size={16} /> Sleeper</button>
+                  <button type="button" aria-pressed={form.busType === "SEATER_SLEEPER"} className={form.busType === "SEATER_SLEEPER" ? "active" : ""} onClick={() => void changeConfiguration(layout.columns, layout.mapData?.leftSeats ?? Math.floor(layout.columns / 2), "SEATER_SLEEPER", (layout.mapData?.berths?.length ? layout.mapData.berths : ["LOWER", "UPPER"]))}><Layers size={16} /> Seater + sleeper</button>
+                </div></fieldset>
+                <fieldset className="bus-climate-field"><legend>Berth preference</legend>{form.busType === "SEATER" && <button type="button" className="button button-secondary" onClick={async () => { if (!allowSeaterBerths && !(await confirm({ title: "Allow berth selection?", description: "You can select berth preferences for this bus.", confirmLabel: "Allow selection" }))) return; setAllowSeaterBerths((value) => !value); }}>{allowSeaterBerths ? "Disable selection" : "Allow selection"}</button>}<div className="bus-climate-options">{(["LOWER", "UPPER"] as const).map((deck) => <label key={deck}><input type="checkbox" disabled={form.busType === "SEATER" && !allowSeaterBerths} checked={(layout.mapData?.berths ?? []).includes(deck)} onChange={(event) => { const current = layout.mapData?.berths ?? []; const next = event.target.checked ? [...current, deck] : current.filter((value) => value !== deck); void changeConfiguration(layout.columns, layout.mapData?.leftSeats ?? Math.floor(layout.columns / 2), form.busType, next); }} /> {deck === "LOWER" ? "Lower berth" : "Upper berth"}</label>)}</div></fieldset>
+                </div>
+                {form.busType === "SEATER_SLEEPER" && (
+                  <div className="bus-mixed-capacity" aria-label="Seater and sleeper capacity">
+                    <label className={labelClass}>
+                      <span><Armchair size={15} /> Seater seats</span>
+                      <input className={inputClass} type="number" min="0" max={layout.columns * 26 - mixedSleeperCount} step="1" value={mixedSeaterCount} onChange={(event) => changeMixedCount("seater", event.target.value)} />
+                    </label>
+                    <label className={labelClass}>
+                      <span><BedDouble size={15} /> Sleeper berths</span>
+                      <input className={inputClass} type="number" min="0" max={layout.columns * 26 - mixedSeaterCount} step="1" value={mixedSleeperCount} onChange={(event) => changeMixedCount("sleeper", event.target.value)} />
+                    </label>
+                  </div>
+                )}
+                <div className="bus-coach-capacity-row">
+                <div className="bus-seating-config bus-coach-capacity-input">
+                  <label className={labelClass}>{form.busType === "SEATER_SLEEPER" ? "Total seats / berths (calculated)" : "Total seats / berths"}
+                    <input className={inputClass} type="number" min="1" max={layout.columns * 26} value={form.totalSeats} readOnly={form.busType === "SEATER_SLEEPER"} onChange={(event) => {
+                      const count = Math.max(1, Number(event.target.value) || 1);
+                      setField("totalSeats", event.target.value);
+                      setLayout((current) => { const names = Array.from({ length: count }, (_, index) => `${String.fromCharCode(65 + Math.floor(index / current.columns))}${index % current.columns + 1}`); const berths = current.mapData?.berths?.length ? current.mapData.berths : ["LOWER", "UPPER"]; return { ...current, rows: Math.max(1, Math.ceil(count / current.columns)), disabledSeats: current.disabledSeats.filter((name) => names.includes(name)), seatDetails: Object.fromEntries(names.map((name, index) => [name, current.seatDetails[name] ?? { type: form.busType === "SEATER" || (form.busType === "SEATER_SLEEPER" && index < Math.ceil(count / 2)) ? "SINGLE" : berths[index % berths.length] === "UPPER" ? "SLEEPER_UPPER" : "SLEEPER_LOWER", restriction: "ALL" }])) }; });
+                    }} />
+                  </label>
+
+                </div>
+                <div className="bus-seat-calculation" aria-live="polite">
+                  <strong>{layout.rows} rows × {layout.columns} positions = {layout.rows * layout.columns} spaces</strong>
+                  <span>{form.totalSeats || 0} seats / berths planned · {Math.max(0, layout.rows * layout.columns - (Number(form.totalSeats) || 0))} unused spaces</span>
+                </div>
+                </div>
+                </div><aside className="bus-wizard-preview bus-coach-preview" aria-label="Seat layout preview"><div className="bus-preview-heading"><strong>Seat layout preview</strong><div className="bus-preview-heading-actions"><span>{layout.mapData?.leftSeats ?? Math.floor(layout.columns / 2)} × {layout.columns - (layout.mapData?.leftSeats ?? Math.floor(layout.columns / 2))} · {form.busType.replaceAll("_", " + ")} · {form.climate === "AC" ? "AC" : "Non-AC"}</span><Button type="button" variant="secondary" className="bus-preview-expand" onClick={() => setShowSeatPreview(true)}><Expand size={15} /> Enlarge</Button></div></div><div className="bus-preview-map">{renderSeatMapPreview(true)}</div><div className="bus-preview-stats"><span><strong>{form.totalSeats || 0}</strong><small>Total seats</small></span><span><strong>{layout.rows}</strong><small>Rows</small></span><span><strong>{layout.mapData?.leftSeats ?? Math.floor(layout.columns / 2)} × {layout.columns - (layout.mapData?.leftSeats ?? Math.floor(layout.columns / 2))}</strong><small>Layout</small></span></div></aside>
+                </div>
+              </section>
+            )}
+
+            {step === 4 && (
+              <section
+                className="bus-form-style-257"
+                aria-labelledby="bus-features-heading"
+              >
+                <div>
+                  <h2 id="bus-features-heading" className="bus-form-style-258">
+                    <Translate text={"Features & photos"} />
+                  </h2>
+                  <p className="bus-form-style-258-2">
+                    <Translate
+                      text={
+                        "Add optional amenities and photos to help identify the bus."
+                      }
+                    />
+                  </p>
+                </div>
+                <fieldset className="bus-amenities-card">
                   <legend className="bus-form-style-267">
                     <Translate text={"Amenities"} />{" "}
                     <span className="bus-form-style-267-2">
@@ -799,7 +911,7 @@ export function BusFormWorkspace({
                     </span>
                   </legend>
                   <div className="bus-form-style-268">
-                    {amenitiesOptions.map((amenity) => (
+                    {amenitiesOptions.map((amenity, index) => { const Icon = amenityIcons[index]; return (
                       <label
                         key={amenity}
                         className={cn(
@@ -824,12 +936,12 @@ export function BusFormWorkspace({
                             )
                           }
                         />
-                        {amenity}
+                        <Icon size={16} aria-hidden="true" /> {amenity}
                       </label>
-                    ))}
+                    ); })}
                   </div>
                 </fieldset>
-                <div className="bus-form-style-272">
+                <div className="bus-form-style-272 bus-photos-card"><div className="bus-card-heading"><span><ImagePlus size={18} /></span><div><strong>Bus photos</strong><small>Upload clear photos of the bus exterior and interior.</small></div></div>
                   <label htmlFor="bus-photo-files" className="bus-photo-dropzone" onDragOver={(event) => { event.preventDefault(); setDraggingPhotos(true); }} onDragLeave={() => setDraggingPhotos(false)} onDrop={(event) => { event.preventDefault(); setDraggingPhotos(false); void uploadPhotos(event.dataTransfer.files); }} data-dragging={draggingPhotos}>
                     <Upload size={24} />
                     <strong>{uploadingPhotos ? "Uploading photos…" : "Drop bus photos here or choose files"}</strong>
@@ -846,7 +958,7 @@ export function BusFormWorkspace({
                           <img
                             loading="lazy"
                             decoding="async"
-                            src={photo}
+                            src={busPhotoUrl(photo)}
                             alt={`Bus photo ${index + 1}`}
                             className="bus-form-style-275-3"
                           />
@@ -890,23 +1002,20 @@ export function BusFormWorkspace({
               </section>
             )}
 
+            {step === 3 && <section className="bus-items-step" aria-label="Optional bus layout items">
+              <div className="bus-items-grid"><div className="bus-items-controls"><div className="bus-seating-config bus-items-form-card"><label className={labelClass}>Item<select className={inputClass} value={itemType} onChange={(event) => setItemType(event.target.value)}>{["Bus entrance", "Emergency exit", "Roof exit", "Storage", "Custom"].map((item) => <option key={item}>{item}</option>)}</select></label>{itemType === "Custom" && <label className={labelClass}>Item name<input className={inputClass} value={customItem} maxLength={60} onChange={(event) => setCustomItem(event.target.value)} /></label>}
+              <label className={labelClass}>Deck<select className={inputClass} value={itemDeck} onChange={(event) => setItemDeck(event.target.value as "LOWER" | "UPPER")}><option value="LOWER">Lower deck</option><option value="UPPER">Upper deck</option></select></label><label className={labelClass}>Row<input className={inputClass} type="number" min="1" max={Math.max(1, layout.rows)} value={itemRow} onChange={(event) => setItemRow(Math.max(1, Math.min(layout.rows, Number(event.target.value) || 1)))} /></label><label className={labelClass}>Position<select className={inputClass} value={itemSide} onChange={(event) => setItemSide(event.target.value as "LEFT" | "AISLE" | "RIGHT")}><option value="LEFT">Left</option><option value="AISLE">Aisle</option><option value="RIGHT">Right</option></select></label></div>
+              <Button type="button" className="bus-items-add-button" disabled={itemType === "Custom" && !customItem.trim()} onClick={() => setLayout((current) => ({ ...current, mapData: { ...current.mapData, items: [...(current.mapData?.items ?? []), { id: crypto.randomUUID(), type: itemType === "Custom" ? customItem.trim() : itemType, deck: itemDeck, row: itemRow, side: itemSide }] } }))}>Add to map</Button>
+              <div className="bus-items-list-heading"><strong>Added items</strong><span>{layout.mapData?.items?.length ?? 0}</span></div>
+              <ul className="bus-layout-item-list">{(layout.mapData?.items ?? []).map((item) => <li key={item.id}><strong>{item.type}</strong><select aria-label={`Deck for ${item.type}`} value={item.deck} onChange={(event) => setLayout((current) => ({ ...current, mapData: { ...current.mapData, items: current.mapData?.items?.map((entry) => entry.id === item.id ? { ...entry, deck: event.target.value as "LOWER" | "UPPER" } : entry) } }))}><option value="LOWER">Lower deck</option><option value="UPPER">Upper deck</option></select><input aria-label={`Row for ${item.type}`} type="number" min="1" max={layout.rows} value={item.row} onChange={(event) => { const row = Math.max(1, Math.min(layout.rows, Number(event.target.value) || 1)); setLayout((current) => ({ ...current, mapData: { ...current.mapData, items: current.mapData?.items?.map((entry) => entry.id === item.id ? { ...entry, row } : entry) } })); }} /><select aria-label={`Position for ${item.type}`} value={item.side} onChange={(event) => setLayout((current) => ({ ...current, mapData: { ...current.mapData, items: current.mapData?.items?.map((entry) => entry.id === item.id ? { ...entry, side: event.target.value as "LEFT" | "AISLE" | "RIGHT" } : entry) } }))}><option value="LEFT">Left</option><option value="AISLE">Aisle</option><option value="RIGHT">Right</option></select><Button type="button" variant="secondary" onClick={() => setLayout((current) => ({ ...current, mapData: { ...current.mapData, items: current.mapData?.items?.filter((entry) => entry.id !== item.id) } }))}>Remove</Button></li>)}</ul>
+              </div><aside className="bus-wizard-preview bus-items-preview"><div className="bus-preview-heading"><strong>Live layout preview</strong><span>{layout.mapData?.items?.length ?? 0} items</span></div><div className="bus-preview-map">{<SeatMap columns={layout.columns} mapData={layout.mapData} onPlace={(deck, row) => { const type = itemType === "Custom" ? customItem.trim() : itemType; if (!type) { setError("Enter a name for the custom item."); return; } setError(""); setLayout((current) => ({ ...current, mapData: { ...current.mapData, items: [...(current.mapData?.items ?? []), { id: crypto.randomUUID(), type, deck, row, side: itemSide }] } })); }} seats={Array.from({ length: Number(form.totalSeats) || 0 }, (_, index) => { const name = `${String.fromCharCode(65 + Math.floor(index / layout.columns))}${index % layout.columns + 1}`; return { name, type: layout.seatDetails[name]?.type ?? "SINGLE" }; })} renderSeat={(seat) => <div className={`bus-preview-seat seat-${seat.type.toLowerCase().replaceAll("_", "-")}`}><SeatGlyph type={seat.type} /><span>{seat.name}</span></div>} />}</div></aside></div>
+            </section>}
+
             {step === 2 && (
               <section
                 className="bus-form-style-280"
-                aria-labelledby="seat-layout-heading"
+                aria-label="Seat map and seat settings"
               >
-                <div>
-                  <h2 id="seat-layout-heading" className="bus-form-style-280-2">
-                    <Translate text={"Seat layout"} />
-                  </h2>
-                  <p className="bus-form-style-280-3">
-                    <Translate
-                      text={
-                        "Map each seat or berth. This layout will be saved with the bus."
-                      }
-                    />
-                  </p>
-                </div>
                 <SeatLayoutEditor
                   totalSeats={Number(form.totalSeats) || 40}
                   value={layout}
@@ -916,24 +1025,19 @@ export function BusFormWorkspace({
               </section>
             )}
 
-            {step === 4 && (
+            {step === 5 && (
               <section
                 className="bus-form-style-283"
-                aria-labelledby="bus-review-heading"
+                aria-label="Review bus information and seat map"
               >
-                <div>
-                  <h2 id="bus-review-heading" className="bus-form-style-284">
-                    <Translate text={"Review bus setup"} />
-                  </h2>
-                  <p className="bus-form-style-284-2">
-                    <Translate
-                      text={
-                        "Confirm the required details and the seat plan before saving."
-                      }
-                    />
-                  </p>
+                <div className="bus-review-intro">
+                  <div>
+                    <h2><Translate text={"Review"} /></h2>
+                    <p><Translate text={"Check before saving"} /></p>
+                  </div>
+                  <span className="bus-review-plate">{form.busNumber || "—"}</span>
                 </div>
-                <div className="bus-form-style-285">
+                <div className="bus-review-grid"><div className="bus-review-details"><div className="bus-form-style-285">
                   <div className="bus-form-style-286">
                     <div className="bus-form-style-286-2">
                       <div>
@@ -953,14 +1057,6 @@ export function BusFormWorkspace({
                         </dt>
                         <dd className="bus-form-style-286-9">
                           {form.climate === "AC" ? "AC" : "Non-AC"} · {form.busType.replaceAll("_", " + ")}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="bus-form-style-286-10">
-                          <Translate text={"Seats"} />
-                        </dt>
-                        <dd className="bus-form-style-286-11">
-                          {form.totalSeats}
                         </dd>
                       </div>
                       <div>
@@ -1006,16 +1102,7 @@ export function BusFormWorkspace({
                         <Translate text={"seats / berths"} />
                       </span>
                     </div>
-                    <p className="bus-form-style-287-6">{noSeats ? "Seat setup postponed. Add seats before assigning this bus to a trip." : <>{layout.rows} <Translate text={"rows ·"} /> {layout.columns} <Translate text={"positions per row ·"} /> {Number(form.totalSeats) - layout.disabledSeats.length} <Translate text={"available"} /></>}</p>
-                    <p className="bus-form-style-287-7">
-                      <LocalizedValue
-                        value={
-                          form.amenities.length
-                            ? form.amenities.join(" · ")
-                            : "No optional amenities added"
-                        }
-                      />
-                    </p>
+                    <p className="bus-form-style-287-6">{layout.rows} <Translate text={"rows ·"} /> {layout.columns} <Translate text={"positions per row ·"} /> {Number(form.totalSeats) - layout.disabledSeats.length} <Translate text={"available"} /></p>
                     <p className="bus-form-style-287-8">
                       {form.photos.length}{" "}
                       <LocalizedValue
@@ -1026,6 +1113,8 @@ export function BusFormWorkspace({
                     </p>
                   </div>
                 </div>
+
+                <div className="bus-review-amenities"><div className="bus-card-heading"><span><Wifi size={17} /></span><div><strong>Amenities & photos</strong><small>{form.amenities.length ? "Selected for this bus" : "No amenities added"} · {form.photos.length} {form.photos.length === 1 ? "photo" : "photos"}</small></div></div>{form.amenities.length > 0 && <div className="bus-review-chips">{form.amenities.map((amenity) => <span key={amenity}>{amenity}</span>)}</div>}
                 {form.photos.length > 0 && (
                   <div className="bus-form-style-289">
                     {form.photos.map((photo, index) => (
@@ -1033,29 +1122,29 @@ export function BusFormWorkspace({
                         loading="lazy"
                         decoding="async"
                         key={photo}
-                        src={photo}
+                        src={busPhotoUrl(photo)}
                         alt={`Bus photo ${index + 1}`}
                         className="bus-form-style-289-2"
                       />
                     ))}
                   </div>
                 )}
+                </div>
+                </div><aside className="bus-wizard-preview bus-review-preview"><div className="bus-preview-heading"><strong><Armchair size={17} /> Seat map preview</strong><div className="bus-preview-heading-actions"><span>{form.totalSeats} seats</span><Button type="button" variant="secondary" className="bus-preview-expand" onClick={() => setShowSeatPreview(true)}><Expand size={15} /> Enlarge</Button></div></div><div className="bus-preview-map"><SeatMap upperFirst columns={layout.columns} mapData={layout.mapData} seats={Array.from({ length: Number(form.totalSeats) || 0 }, (_, index) => { const name = `${String.fromCharCode(65 + Math.floor(index / layout.columns))}${index % layout.columns + 1}`; return { name, type: layout.seatDetails[name]?.type ?? "SINGLE" }; })} renderSeat={(seat) => <div className={`seat-button seat-preview-illustrated seat-${seat.type.toLowerCase().replaceAll("_", "-")}`}><SeatGlyph type={seat.type} /><span>{seat.name}</span></div>} /></div></aside></div>
                 <div className="bus-form-style-290">
                   <CheckCircle2 size={17} />{" "}
                   <LocalizedValue
                     value={
                       editing
                         ? "Changes will update this bus record."
-                        : noSeats
-                          ? "The bus will be saved without seats. Add them before scheduling a trip."
-                          : "The bus and its seat map will be saved together."
+                        : "The bus and its seat map will be saved together."
                     }
                   />
                 </div>
               </section>
             )}
 
-            <div className="bus-form-style-294">
+            <div className="bus-form-style-294 bus-wizard-actions">
               <Button
                 type="button"
                 variant="secondary"
@@ -1066,7 +1155,7 @@ export function BusFormWorkspace({
                           ? `/dashboard/buses/${busId}`
                           : "/dashboard/buses",
                       )
-                    : setStep((current) => current === 3 && noSeats ? 1 : current - 1)
+                    : setStep((current) => current - 1)
                 }
                 disabled={saving}
               >
@@ -1081,10 +1170,10 @@ export function BusFormWorkspace({
                         step === 0
                           ? "Continue to seats"
                           : step === 1
-                            ? noSeats ? "Continue to details" : "Continue to seat layout"
+                            ? "Continue to seat layout"
                             : step === 2
-                              ? "Continue to details"
-                              : "Review bus"
+                              ? "Continue to bus layout items"
+                              : "Skip"
                       }
                     />{" "}
                     <ArrowRight size={16} />
@@ -1113,6 +1202,48 @@ export function BusFormWorkspace({
             </div>
           </ValidatedForm>
         </div>
+        {showSeatPreview && (
+          <div
+            className="bus-preview-modal-backdrop"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget)
+                setShowSeatPreview(false);
+            }}
+          >
+            <section
+              className="bus-preview-dialog"
+              ref={previewDialogRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="bus-preview-dialog-title"
+              tabIndex={-1}
+            >
+              <header className="bus-preview-dialog-header">
+                <div>
+                  <span>Bus configuration</span>
+                  <h2 id="bus-preview-dialog-title">Full seat layout preview</h2>
+                  <p>Review every deck, seat position, and added layout item.</p>
+                </div>
+                <button
+                  ref={previewCloseRef}
+                  type="button"
+                  className="bus-preview-modal-close"
+                  aria-label="Close seat layout preview"
+                  onClick={() => setShowSeatPreview(false)}
+                >
+                  <X size={20} />
+                </button>
+              </header>
+              <div className="bus-preview-dialog-summary">
+                <span><strong>{form.totalSeats}</strong> seats / berths</span>
+                <span><strong>{layout.rows}</strong> rows</span>
+                <span><strong>{layout.columns}</strong> positions per row</span>
+                <span><strong>{form.busType.replaceAll("_", " + ")}</strong> · {form.climate === "AC" ? "AC" : "Non-AC"}</span>
+              </div>
+              <div className="bus-preview-dialog-map">{renderSeatMapPreview()}</div>
+            </section>
+          </div>
+        )}
       </Card>
     </RecordPage>
   );

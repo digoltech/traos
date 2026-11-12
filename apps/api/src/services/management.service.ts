@@ -15,8 +15,10 @@ import {
   protectLastOwner,
   teamError,
 } from "./team-policy.js";
+import { deletionData, restoreData, visibilityWhere, type Visibility } from "./soft-delete.service.js";
 
 export type AgencyQuery = {
+  visibility?: Visibility;
   page?: number;
   limit?: number;
   search?: string;
@@ -144,14 +146,14 @@ export async function getDashboardSummary(context: AuthContext) {
     totalRoutes,
     totalTrips,
   ] = await Promise.all([
-    prisma.agency.count(),
-    prisma.agency.count({ where: { status: RecordStatus.ACTIVE } }),
-    prisma.branch.count(),
-    prisma.user.count({ where: { role: { code: "AGENT" } } }),
-    prisma.bus.count(),
-    prisma.driver.count(),
-    prisma.route.count(),
-    prisma.trip.count(),
+    prisma.agency.count({ where: { deletedAt: null } }),
+    prisma.agency.count({ where: { status: RecordStatus.ACTIVE, deletedAt: null } }),
+    prisma.branch.count({ where: { deletedAt: null } }),
+    prisma.user.count({ where: { role: { code: "AGENT" }, deletedAt: null } }),
+    prisma.bus.count({ where: { deletedAt: null } }),
+    prisma.driver.count({ where: { deletedAt: null } }),
+    prisma.route.count({ where: { deletedAt: null } }),
+    prisma.trip.count({ where: { deletedAt: null } }),
   ]);
 
   return {
@@ -186,6 +188,7 @@ export async function listAgencies(context: AuthContext, query: AgencyQuery) {
     : {};
 
   const where: Prisma.AgencyWhereInput = {
+    ...visibilityWhere(query.visibility),
     ...(status && status !== "ALL" ? { status } : {}),
     ...searchClause,
     ...(context.role !== "SUPER_ADMIN"
@@ -220,6 +223,8 @@ export async function listAgencies(context: AuthContext, query: AgencyQuery) {
       state: agency.state,
       country: agency.country,
       status: agency.status,
+      deletedAt: agency.deletedAt,
+      purgeAt: agency.purgeAt,
       branchCount: agency._count.branches,
       agentCount: agency._count.users,
       createdAt: agency.createdAt,
@@ -238,7 +243,7 @@ export async function getAgency(context: AuthContext, agencyId: string) {
       _count: { select: { branches: true, users: true } },
     },
   });
-  if (!agency) {
+  if (!agency || agency.deletedAt) {
     const error = new Error("Agency not found") as Error & {
       statusCode?: number;
       code?: string;
@@ -485,6 +490,7 @@ export async function listBranches(
   ensureAgencyAccess(context, agencyId);
 
   const where: Prisma.BranchWhereInput = {
+    ...visibilityWhere(query.visibility),
     agencyId,
     ...(isBranchScoped(context)
       ? { id: context.branchId ?? "__missing__" }
@@ -534,7 +540,7 @@ export async function getBranch(context: AuthContext, branchId: string) {
       },
     },
   });
-  if (!branch) {
+  if (!branch || branch.deletedAt) {
     const error = new Error("Branch not found") as Error & {
       statusCode?: number;
       code?: string;
@@ -791,6 +797,7 @@ export async function listAgents(
 
   ensureAgencyAccess(context, agencyId);
   const where: Prisma.UserWhereInput = {
+    ...visibilityWhere(query.visibility),
     agencyId,
     role:
       context.role === "BRANCH_ADMIN"
@@ -838,6 +845,8 @@ export async function listAgents(
       email: agent.email,
       phone: agent.phone,
       status: agent.status,
+      deletedAt: agent.deletedAt,
+      purgeAt: agent.purgeAt,
       agencyId: agent.agencyId,
       branchId: agent.branchId,
       branchName: agent.branch?.name ?? null,
@@ -864,7 +873,7 @@ export async function getAgent(context: AuthContext, agentId: string) {
       role: { include: { permissions: { include: { permission: true } } } },
     },
   });
-  if (!agent) {
+  if (!agent || agent.deletedAt) {
     const error = new Error("Agent not found") as Error & {
       statusCode?: number;
       code?: string;
@@ -957,6 +966,7 @@ export async function createAgent(
     ? await prisma.role.findFirst({
         where: {
           id: data.roleId,
+          deletedAt: null,
           OR: [
             { code: { in: ["AGENT", "BRANCH_ADMIN", "AGENCY_ADMIN"] } },
             { agencyId, isSystem: false },
@@ -1131,6 +1141,7 @@ export async function updateAgent(
     const role = await prisma.role.findFirst({
       where: {
         id: data.roleId,
+        deletedAt: null,
         OR: [
           { code: { in: ["AGENT", "BRANCH_ADMIN", "AGENCY_ADMIN"] } },
           { agencyId: agent.agencyId, isSystem: false },
@@ -1152,6 +1163,7 @@ export async function updateAgent(
   const nextRole = roleId
     ? await prisma.role.findUniqueOrThrow({ where: { id: roleId } })
     : agent.role;
+  if (nextRole.deletedAt) teamError("Restore the role before assigning it", 409);
   if (
     nextRole.isSystem ||
     nextRole.scope === "BRANCH" ||
@@ -1296,6 +1308,121 @@ export async function deactivateAgent(context: AuthContext, agentId: string) {
 }
 
 export const agencyListSchema = { page: 1, limit: 20 } as const;
+
+export type ManagementDeletionResource = "agencies" | "branches" | "agents";
+
+export async function deleteManagementRecord(context: AuthContext, resource: ManagementDeletionResource, id: string) {
+  return prisma.$transaction(async (tx) => {
+    const now = new Date();
+    const deletion = deletionData(now);
+    const agency = resource === "agencies" ? await tx.agency.findFirst({ where: { id, deletedAt: null } }) : null;
+    const branch = resource === "branches" ? await tx.branch.findFirst({ where: { id, deletedAt: null } }) : null;
+    const member = resource === "agents" ? await tx.user.findFirst({ where: { id, deletedAt: null }, include: { role: true } }) : null;
+    if (!agency && !branch && !member) teamError("Record not found", 404);
+    const agencyId = agency?.id ?? branch?.agencyId ?? member?.agencyId;
+    if (!agencyId) teamError("Agency is required", 400);
+    ensureAgencyAccess(context, agencyId);
+    if (resource === "agencies" && isBranchScoped(context)) teamError("Only agency owners can delete an agency", 403);
+    if (resource === "branches" && !["SUPER_ADMIN", "AGENCY_ADMIN"].includes(context.role)) teamError("Only agency owners can delete a branch", 403);
+    if (branch) {
+      ensureBranchAccess(context, agencyId, branch.id);
+      await assertBranchHasNoActiveOwner(tx, branch.id);
+    }
+    if (member) {
+      ensureBranchAccess(context, agencyId, member.branchId);
+      assertManagedMember(context, member);
+      await protectLastOwner(tx, agencyId, id, { status: "INACTIVE" });
+    }
+    const tripWhere: Prisma.TripWhereInput = resource === "agencies" ? { agencyId } :
+      resource === "branches" ? { branchId: id } : { id: "__none__" };
+    if (resource !== "agents") {
+      const activeTrips = await tx.trip.count({ where: { ...tripWhere, deletedAt: null, status: "IN_PROGRESS" } });
+      const holds = await tx.tripSeat.count({ where: { trip: tripWhere, status: "HELD", holdExpiresAt: { gt: now } } });
+      const tourHolds = await tx.tourHold.count({ where: { trip: tripWhere, expiresAt: { gt: now } } });
+      const confirmedBookings = await tx.booking.count({ where: { trip: { ...tripWhere, status: "SCHEDULED", deletedAt: null }, status: "CONFIRMED" } });
+      if (activeTrips || holds || tourHolds || confirmedBookings) teamError("Resolve active journeys and reservations before deleting", 409);
+    }
+    if (agency || branch) {
+      const scope = agency ? { agencyId } : { branchId: id };
+      const members = await tx.user.findMany({ where: { ...scope, deletedAt: null }, select: { id: true } });
+      const memberIds = members.map((item) => item.id);
+      await tx.userDocument.updateMany({ where: { userId: { in: memberIds }, deletedAt: null }, data: deletion });
+      await tx.notification.updateMany({ where: { agencyId, ...(branch ? { branchId: id } : {}), deletedAt: null }, data: deletion });
+      await tx.user.updateMany({ where: { ...scope, deletedAt: null }, data: deletion });
+      await tx.bus.updateMany({ where: { ...scope, deletedAt: null }, data: deletion });
+      await tx.driver.updateMany({ where: { ...scope, deletedAt: null }, data: deletion });
+      await tx.trip.updateMany({ where: { ...scope, deletedAt: null }, data: deletion });
+      if (agency) {
+        const routes = await tx.route.findMany({ where: { agencyId, deletedAt: null }, select: { id: true } });
+        await tx.stop.updateMany({ where: { routeId: { in: routes.map((route) => route.id) }, deletedAt: null }, data: deletion });
+        await tx.route.updateMany({ where: { agencyId, deletedAt: null }, data: deletion });
+        await tx.operator.updateMany({ where: { agencyId, deletedAt: null }, data: deletion });
+        await tx.role.updateMany({ where: { agencyId, deletedAt: null }, data: deletion });
+        await tx.tripDraft.updateMany({ where: { agencyId, deletedAt: null }, data: deletion });
+        await tx.branch.updateMany({ where: { agencyId, deletedAt: null }, data: deletion });
+      } else await tx.branch.update({ where: { id }, data: deletion });
+      await tx.session.updateMany({ where: { userId: { in: memberIds }, revokedAt: null }, data: { revokedAt: now } });
+    }
+    if (agency) await tx.agency.update({ where: { id }, data: deletion });
+    if (member) {
+      await tx.userDocument.updateMany({ where: { userId: id, deletedAt: null }, data: deletion });
+      await tx.notification.updateMany({ where: { userId: id, deletedAt: null }, data: deletion });
+      await tx.user.update({ where: { id }, data: deletion });
+      await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: now } });
+    }
+    await tx.auditLog.create({ data: { agencyId, actorId: context.userId,
+      action: `${resource.toUpperCase()}_DELETED`, entityType: resource, entityId: id,
+      details: { deletionGroupId: deletion.deletionGroupId } } });
+    return { deleted: true, deletedAt: deletion.deletedAt, purgeAt: deletion.purgeAt };
+  });
+}
+
+export async function restoreManagementRecord(context: AuthContext, resource: ManagementDeletionResource, id: string) {
+  return prisma.$transaction(async (tx) => {
+    const restorable = { deletedAt: { not: null }, purgedAt: null, purgeAt: { gt: new Date() } };
+    const agency = resource === "agencies" ? await tx.agency.findFirst({ where: { id, ...restorable } }) : null;
+    const branch = resource === "branches" ? await tx.branch.findFirst({ where: { id, ...restorable } }) : null;
+    const member = resource === "agents" ? await tx.user.findFirst({ where: { id, ...restorable }, include: { role: true } }) : null;
+    if (!agency && !branch && !member) teamError("Deleted record is unavailable", 404);
+    const agencyId = agency?.id ?? branch?.agencyId ?? member?.agencyId;
+    if (!agencyId) teamError("Agency is required", 400);
+    ensureAgencyAccess(context, agencyId);
+    if (branch) ensureBranchAccess(context, agencyId, branch.id);
+    if (member) { ensureBranchAccess(context, agencyId, member.branchId); assertManagedMember(context, member); }
+    if (!agency && (await tx.agency.findUnique({ where: { id: agencyId } }))?.deletedAt)
+      teamError("Restore the agency first", 409);
+    if (member?.branchId && (await tx.branch.findUnique({ where: { id: member.branchId } }))?.deletedAt)
+      teamError("Restore the branch first", 409);
+    if (member?.role.deletedAt && member.role.deletionGroupId !== member.deletionGroupId)
+      teamError("Restore the member role first", 409);
+    const group = (agency ?? branch ?? member)!.deletionGroupId;
+    if (agency || branch) {
+      const scope = agency ? { agencyId } : { branchId: id };
+      await tx.branch.updateMany({ where: { ...scope, deletionGroupId: group, purgedAt: null }, data: restoreData() });
+      await tx.bus.updateMany({ where: { ...scope, deletionGroupId: group, purgedAt: null }, data: restoreData() });
+      await tx.driver.updateMany({ where: { ...scope, deletionGroupId: group, purgedAt: null }, data: restoreData() });
+      await tx.route.updateMany({ where: { agencyId, deletionGroupId: group, purgedAt: null }, data: restoreData() });
+      await tx.stop.updateMany({ where: { route: { agencyId }, deletionGroupId: group, purgedAt: null }, data: restoreData() });
+      await tx.operator.updateMany({ where: { agencyId, deletionGroupId: group, purgedAt: null }, data: restoreData() });
+      await tx.trip.updateMany({ where: { ...scope, deletionGroupId: group, purgedAt: null }, data: restoreData() });
+      await tx.role.updateMany({ where: { agencyId, deletionGroupId: group, purgedAt: null }, data: restoreData() });
+      await tx.tripDraft.updateMany({ where: { agencyId, deletionGroupId: group, purgedAt: null }, data: restoreData() });
+      await tx.notification.updateMany({ where: { agencyId, deletionGroupId: group, purgedAt: null }, data: restoreData() });
+      await tx.userDocument.updateMany({ where: { user: scope, deletionGroupId: group, purgedAt: null }, data: restoreData() });
+      await tx.user.updateMany({ where: { ...scope, deletionGroupId: group, purgedAt: null }, data: restoreData() });
+    }
+    if (agency) await tx.agency.update({ where: { id }, data: restoreData() });
+    if (branch) await tx.branch.update({ where: { id }, data: restoreData() });
+    if (member) {
+      await tx.userDocument.updateMany({ where: { userId: id, deletionGroupId: group, purgedAt: null }, data: restoreData() });
+      await tx.notification.updateMany({ where: { userId: id, deletionGroupId: group, purgedAt: null }, data: restoreData() });
+      await tx.user.update({ where: { id }, data: restoreData() });
+    }
+    await tx.auditLog.create({ data: { agencyId, actorId: context.userId,
+      action: `${resource.toUpperCase()}_RESTORED`, entityType: resource, entityId: id } });
+    return { restored: true };
+  });
+}
 
 async function assertBranchHasNoActiveOwner(
   tx: Prisma.TransactionClient,

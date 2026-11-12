@@ -1,0 +1,195 @@
+.route-404 {
+  min-height: 100svh;
+  background: #fbf7f2;
+  color: #2e1d20;
+  font-family: var(--font-manrope), sans-serif;
+}
+
+.route-404-shell {
+  width: min(1200px, calc(100% - 48px));
+  min-height: 100svh;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.route-404-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 88px;
+  border-bottom: 1px solid #e6dcd3;
+}
+
+.route-404-header .digol-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #2e1d20;
+  text-decoration: none;
+}
+
+.route-404-header .digol-brand > span {
+  display: grid;
+  gap: 2px;
+}
+
+.route-404-header .digol-brand strong {
+  font:
+    600 16px/1 var(--font-display),
+    sans-serif;
+}
+
+.route-404-header .digol-brand small {
+  font:
+    500 9px/1.2 var(--font-mono),
+    monospace;
+  letter-spacing: 0.04em;
+}
+
+.route-404-header > a:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: #a52c31;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.route-404-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 0.9fr);
+  align-items: center;
+  gap: clamp(48px, 7vw, 100px);
+  flex: 1;
+  padding-block: 72px;
+}
+
+.route-404-kicker,
+.route-404-map-label,
+.route-404-map-foot {
+  color: #a52c31;
+  font:
+    500 11px/1.5 var(--font-mono),
+    monospace;
+  letter-spacing: 0.08em;
+}
+
+.route-404-copy h1 {
+  margin: 10px 0 0;
+  color: #b73539;
+  font:
+    500 clamp(94px, 13vw, 164px)/0.95 var(--font-display),
+    sans-serif;
+  letter-spacing: -0.09em;
+}
+
+.route-404-copy h2 {
+  margin: 20px 0 0;
+  font:
+    500 clamp(30px, 3.5vw, 44px)/1.12 var(--font-display),
+    sans-serif;
+  letter-spacing: -0.045em;
+}
+
+.route-404-copy p {
+  max-width: 42ch;
+  margin: 20px 0 0;
+  color: #6b5e5b;
+  font-size: 16px;
+  line-height: 1.75;
+}
+
+.route-404-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+  margin-top: 32px;
+}
+
+.route-404-home {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 8px;
+  background: #b73539;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 180ms ease;
+}
+
+.route-404-home:hover {
+  background: #942624;
+}
+.route-404-header a:focus-visible,
+.route-404-home:focus-visible {
+  outline: 2px solid #a52c31;
+  outline-offset: 3px;
+}
+
+.route-404-countdown {
+  color: #796c68;
+  font:
+    500 12px/1.5 var(--font-mono),
+    monospace;
+}
+
+.route-404-map {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 480px;
+  border: 1px solid #e8dcd2;
+  border-radius: 20px;
+  background: #fffaf5;
+}
+
+.route-404-map svg {
+  width: min(90%, 440px);
+  height: auto;
+}
+.route-404-map-label {
+  position: absolute;
+  top: 24px;
+  left: 28px;
+}
+.route-404-map-foot {
+  position: absolute;
+  right: 28px;
+  bottom: 24px;
+  color: #8c7973;
+}
+
+@media (max-width: 760px) {
+  .route-404-shell {
+    width: min(100% - 40px, 560px);
+  }
+  .route-404-header {
+    min-height: 76px;
+  }
+  .route-404-content {
+    grid-template-columns: 1fr;
+    gap: 40px;
+    padding-block: 48px;
+  }
+  .route-404-map {
+    min-height: 280px;
+  }
+  .route-404-map svg {
+    width: min(75%, 330px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-404-home {
+    transition: none;
+  }
+}

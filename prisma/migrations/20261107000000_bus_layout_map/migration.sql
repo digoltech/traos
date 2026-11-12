@@ -1,0 +1,1 @@
+ALTER TABLE "BusSeatLayout" ADD COLUMN "mapData" JSONB NOT NULL DEFAULT '{}';

@@ -78,10 +78,21 @@ async function submit(
         tripCode: "TRP-TEST",
         travelDate: "2099-06-01T00:00:00Z",
         departureTime,
+        prices: type === "TOUR" ? [{
+          kind: "PRICE",
+          label: "AC seater",
+          amount: 1000,
+          amountType: "FIXED",
+          basis: "PERSON",
+          busType: "AC",
+          seatType: "SEATER",
+          isDefault: true,
+        }] : [],
         itinerary:
           type === "TOUR"
             ? [
                 {
+                  city: "Jaipur",
                   place: "Jaipur",
                   arrivalTime: "2099-06-01T10:00:00Z",
                   departureTime: "2099-06-02T04:00:00Z",
@@ -110,6 +121,7 @@ describe("trip creation destination", () => {
   test("allows a whole tour without traveller capacity", async () => {
     const result = await submit("TOUR", "", null);
     expect(result.status).toBe(201);
+    expect(createRoute.mock.calls[0][0].data.type).toBe("TOUR");
     expect(createTrip.mock.calls[0][0].data.capacity).toBeNull();
   });
   test("rejects an explicitly invalid capacity", async () => {
@@ -123,6 +135,7 @@ describe("trip creation destination", () => {
       expect(createRoute.mock.calls[0][0].data.destination).toBe("");
       expect(createRoute.mock.calls[0][0].data.stops).toBeUndefined();
       expect(result.body.data.itinerary.create).toHaveLength(2);
+      expect(result.body.data.itinerary.create[0].city).toBe("Jaipur");
     });
     test(`rejects a transport trip with destination ${JSON.stringify(destination)}`, async () => {
       expect((await submit("TRANSPORT", destination)).status).toBe(400);
@@ -135,6 +148,7 @@ describe("trip creation destination", () => {
   });
   test("creates boarding and drop-off stops for transport", async () => {
     expect((await submit("TRANSPORT", "Jaipur")).status).toBe(201);
+    expect(createRoute.mock.calls[0][0].data.type).toBe("TRANSPORT");
     expect(createRoute.mock.calls[0][0].data.stops).toMatchObject({
       create: [{ name: "Delhi" }, { name: "Jaipur" }],
     });
@@ -169,5 +183,18 @@ describe("trip creation destination", () => {
       name: "Central bus stand", city: "Gurugram", sequence: 3,
       points: { create: [{ pointType: "BOTH" }] },
     });
+  });
+  test("requires both city and stop name", async () => {
+    for (const body of [{ name: "Central bus stand", city: "  " }, { name: "  ", city: "Gurugram" }]) {
+      let status = 200;
+      const response = { status(value: number) { status = value; return this; }, json() { return this; } } as Response;
+      await createStopController({
+        auth: { userId: "owner-1", role: "AGENCY_ADMIN", agencyId: "agency-1", roleScope: "AGENCY" },
+        params: { routeId: "route-1" },
+        body,
+      } as unknown as Request, response);
+      expect(status).toBe(400);
+    }
+    expect(createStop).not.toHaveBeenCalled();
   });
 });

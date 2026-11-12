@@ -13,6 +13,9 @@ import { Card } from "../../ui/Card";
 import { PageHeader } from "../../ui/PageHeader";
 import { SectionHeader } from "../../ui/SectionHeader";
 import { RecordSkeleton } from "../../ui/Skeleton";
+import { QuickAddOption } from "../../ui/QuickAddOption";
+import { useAuth } from "../auth/components/AuthProvider";
+import { QuickTripResourceModal } from "./QuickTripResourceModal";
 import {
   getBuses,
   getSeatLayout,
@@ -26,6 +29,8 @@ import {
 } from "./SeatLayoutEditor";
 
 export function SeatLayoutBuilder() {
+  const { user } = useAuth();
+  const [showAddBus, setShowAddBus] = useState(false);
   const [buses, setBuses] = useState<Bus[]>([]);
   const [busId, setBusId] = useState("");
   const [layout, setLayout] = useState<SeatLayoutData>(() =>
@@ -115,7 +120,7 @@ export function SeatLayoutBuilder() {
           <Translate text={"Bus"} />
           <select
             value={busId}
-            onChange={(event) => void selectBus(event.target.value)}
+            onChange={(event) => { if (event.target.value === "__add_bus__") { setShowAddBus(true); return; } void selectBus(event.target.value); }}
           >
             <option value="">
               <Translate text={"Select a bus"} />
@@ -126,6 +131,7 @@ export function SeatLayoutBuilder() {
                 <Translate text={"seats)"} />
               </option>
             ))}
+            {(user?.role === "SUPER_ADMIN" || user?.permissions.includes("bus:create")) && <QuickAddOption resource="bus" />}
           </select>
         </label>
       </Card>
@@ -164,6 +170,7 @@ export function SeatLayoutBuilder() {
           {activeBus?.busNumber}.
         </p>
       )}
+      {showAddBus && <QuickTripResourceModal resource="bus" agencyId={user?.agencyId ?? ""} branchId={user?.branchId ?? ""} onClose={() => setShowAddBus(false)} onCreated={(record) => { const bus = record as Bus; setBuses((rows) => [bus, ...rows]); setShowAddBus(false); void selectBus(bus.id); }} />}
     </>
   );
 }

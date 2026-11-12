@@ -9,6 +9,13 @@
   color: var(--text-primary, #16333d);
   background: var(--canvas, #f4f7f6);
 }
+.admin-auth-language {
+  width: 100%;
+  max-width: 460px;
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: -12px;
+}
 .admin-auth-card {
   width: 100%;
   max-width: 460px;

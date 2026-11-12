@@ -40,7 +40,7 @@ async function loadTrip(context: AuthContext, tripId: string) {
       route: {
         include: {
           stops: {
-            where: { status: "ACTIVE", points: { some: { status: "ACTIVE" } } },
+            where: { status: "ACTIVE", deletedAt: null, points: { some: { status: "ACTIVE" } } },
             include: { points: { where: { status: "ACTIVE" } } },
             orderBy: { sequence: "asc" },
           },
@@ -51,7 +51,8 @@ async function loadTrip(context: AuthContext, tripId: string) {
       agency: true,
     },
   });
-  if (!trip) fail(404, "NOT_FOUND", "Trip not found");
+  if (!trip || trip.deletedAt || trip.route.deletedAt || trip.branch.deletedAt || trip.agency.deletedAt || trip.bus?.deletedAt)
+    fail(404, "NOT_FOUND", "Trip not found");
   assertAccess(context, trip.agencyId, trip.branchId);
   if (
     trip.status !== "SCHEDULED" ||
@@ -80,6 +81,7 @@ function seatsFor(bus: {
     rows: number;
     disabledSeats: string[];
     seatDetails?: Prisma.JsonValue;
+    mapData?: Prisma.JsonValue;
   } | null;
 }) {
   const columns = bus.seatLayout?.columns ?? 4;
@@ -87,10 +89,12 @@ function seatsFor(bus: {
     seatName(i, columns),
   );
   return {
+    allNames: names,
     names: names.filter(
       (name) => !bus.seatLayout?.disabledSeats.includes(name),
     ),
     columns,
+    mapData: bus.seatLayout?.mapData ?? {},
     rows: bus.seatLayout?.rows ?? Math.ceil(bus.totalSeats / columns),
     seatDetails:
       bus.seatLayout?.seatDetails &&
@@ -185,11 +189,12 @@ export async function searchTrips(
             },
           },
         ],
-        bus: { status: "ACTIVE" },
+        bus: { status: "ACTIVE", deletedAt: null },
       },
     ],
-    branch: { status: "ACTIVE" },
-    agency: { status: "ACTIVE" },
+    deletedAt: null,
+    branch: { status: "ACTIVE", deletedAt: null },
+    agency: { status: "ACTIVE", deletedAt: null },
     ...(date && nextDate ? { travelDate: { gte: date, lt: nextDate } } : {}),
     ...(query.type ? { type: query.type } : {}),
     ...(context.role === "SUPER_ADMIN"
@@ -200,7 +205,7 @@ export async function searchTrips(
             ? { branchId: context.branchId ?? "__missing__" }
             : {}),
         }),
-    route: { status: "ACTIVE" },
+    route: { status: "ACTIVE", deletedAt: null },
   };
   const include = {
     route: {
@@ -407,7 +412,7 @@ export async function tripAvailability(context: AuthContext, tripId: string) {
   const trip = await loadTrip(context, tripId);
   if (trip.type === "TOUR" || !trip.bus)
     fail(400, "INVALID_REQUEST", "Tour trips do not have bus seats");
-  const { names, rows, columns, seatDetails } = seatsFor(trip.bus);
+  const { names, allNames, rows, columns, seatDetails, mapData } = seatsFor(trip.bus);
   const now = new Date();
   await prisma.tripSeat.updateMany({
     where: { tripId, status: "HELD", holdExpiresAt: { lte: now } },
@@ -433,6 +438,11 @@ export async function tripAvailability(context: AuthContext, tripId: string) {
     trip,
     rows,
     columns,
+    mapData,
+    mapSeats: allNames.map((name) => {
+      const item = inventoryByName.get(name);
+      return { name, type: seatDetails[name]?.type ?? "SINGLE", restriction: seatDetails[name]?.restriction ?? "ALL", status: names.includes(name) ? item?.status ?? "AVAILABLE" : "UNAVAILABLE", holdExpiresAt: item?.holdExpiresAt ?? null };
+    }),
     seats: names.map((name) => {
       const item = inventoryByName.get(name);
       return {
@@ -461,15 +471,22 @@ export async function saveSeatLayout(
     rows: number;
     columns: number;
     disabledSeats: string[];
+    mapData?: { leftSeats?: number; berths?: ("LOWER" | "UPPER")[]; items?: { id: string; type: string; deck: "LOWER" | "UPPER"; row: number; side: "LEFT" | "AISLE" | "RIGHT" }[] };
     seatDetails?: Record<string, { type: string; restriction: string }>;
   },
 ) {
   const bus = await prisma.bus.findUnique({ where: { id: busId } });
   if (!bus) fail(404, "NOT_FOUND", "Bus not found");
   assertAccess(context, bus.agencyId, bus.branchId);
+  const currentLayout = await prisma.busSeatLayout.findUnique({ where: { busId } });
+  if (currentLayout && currentLayout.columns !== input.columns) {
+    const occupied = await prisma.tripSeat.count({ where: { trip: { busId }, status: { in: ["HELD", "BOOKED"] } } });
+    if (occupied) fail(409, "LAYOUT_IN_USE", "Cannot change positions per row while this bus has held or booked seats.");
+  }
   const validNames = Array.from({ length: bus.totalSeats }, (_, i) =>
     seatName(i, input.columns),
   );
+  if (input.disabledSeats.length && await prisma.tripSeat.count({ where: { trip: { busId }, seatName: { in: input.disabledSeats }, status: { in: ["HELD", "BOOKED"] } } })) fail(409, "LAYOUT_IN_USE", "Cannot disable a held or booked seat.");
   if (input.disabledSeats.some((name) => !validNames.includes(name)))
     fail(
       400,

@@ -576,6 +576,7 @@ export async function postSettlement(
     const agent = await prisma.user.findFirst({
       where: {
         id: input.partyId,
+        deletedAt: null,
         agencyId,
         ...(isBranchScoped(context)
           ? { branchId: context.branchId ?? "__missing__" }
@@ -726,6 +727,7 @@ export async function listFinancePeople(
     where: {
       agencyId,
       status: "ACTIVE",
+      deletedAt: null,
       ...(isBranchScoped(context)
         ? { branchId: context.branchId ?? "__missing__" }
         : {}),

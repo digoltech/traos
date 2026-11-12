@@ -60,7 +60,6 @@ export function MarketingContentPage({
     return <FeatureStoryPage page={page} structuredData={structuredData} />;
   return (
     <PublicLayout
-      contentLanguage="en"
       eyebrow={
         kind === "guides"
           ? "OPERATIONS GUIDE / Traos by DigolTech"
@@ -217,7 +216,6 @@ export function MarketingContentIndex({
     : "Tools for managing bus bookings, fleet records, branches, staff access and collections.";
   return (
     <PublicLayout
-      contentLanguage="en"
       eyebrow={guides ? "GUIDES" : "FEATURES"}
       title={title}
       intro={intro}

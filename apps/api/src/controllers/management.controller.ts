@@ -5,9 +5,8 @@ import {
   createAgency,
   createAgent,
   createBranch,
-  deactivateAgency,
-  deactivateAgent,
-  deactivateBranch,
+  deleteManagementRecord,
+  restoreManagementRecord,
   getAgency,
   getAgent,
   getBranch,
@@ -31,6 +30,7 @@ const querySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   search: z.string().optional(),
   status: z.string().optional(),
+  visibility: z.enum(["active", "deleted", "all"]).default("active"),
 });
 
 function handleServiceError(response: Response, error: unknown) {
@@ -81,6 +81,7 @@ export async function listAgenciesController(
       limit: query.limit,
       search: query.search,
       status: normalizeStatus(query.status),
+      visibility: query.visibility,
     });
     return response.json({ success: true, ...result });
   } catch (error) {
@@ -205,7 +206,7 @@ export async function deleteAgencyController(
 ) {
   try {
     const agencyId = idParam.parse(request.params.id);
-    const agency = await deactivateAgency(request.auth!, agencyId);
+    const agency = await deleteManagementRecord(request.auth!, "agencies", agencyId);
     return response.json({ success: true, data: agency });
   } catch (error) {
     if (error instanceof z.ZodError)
@@ -228,6 +229,7 @@ export async function listBranchesController(
       limit: query.limit,
       search: query.search,
       status: normalizeStatus(query.status),
+      visibility: query.visibility,
     });
     return response.json({ success: true, ...result });
   } catch (error) {
@@ -353,7 +355,7 @@ export async function deleteBranchController(
 ) {
   try {
     const branchId = idParam.parse(request.params.id);
-    const branch = await deactivateBranch(request.auth!, branchId);
+    const branch = await deleteManagementRecord(request.auth!, "branches", branchId);
     return response.json({ success: true, data: branch });
   } catch (error) {
     if (error instanceof z.ZodError)
@@ -379,6 +381,7 @@ export async function listAgentsController(
       limit: query.limit,
       search: query.search,
       status: normalizeStatus(query.status),
+      visibility: query.visibility,
       branchId: query.branchId,
     });
     return response.json({ success: true, ...result });
@@ -513,11 +516,25 @@ export async function deleteAgentController(
 ) {
   try {
     const agentId = idParam.parse(request.params.id);
-    const agent = await deactivateAgent(request.auth!, agentId);
+    const agent = await deleteManagementRecord(request.auth!, "agents", agentId);
     return response.json({ success: true, data: agent });
   } catch (error) {
     if (error instanceof z.ZodError)
       return sendError(response, 400, "INVALID_REQUEST", "Invalid agent id");
+    return handleServiceError(response, error);
+  }
+}
+
+export async function restoreManagementController(request: Request, response: Response) {
+  try {
+    const resource = z.enum(["agencies", "branches", "agents"]).parse(request.params.resource);
+    const id = idParam.parse(request.params.id);
+    const permission = { agencies: "agency:delete", branches: "branch:delete", agents: "agent:delete" }[resource];
+    if (request.auth!.role !== "SUPER_ADMIN" && !request.auth!.permissions.includes(permission))
+      return sendError(response, 403, "FORBIDDEN", "You do not have permission to restore this record");
+    return response.json({ success: true, data: await restoreManagementRecord(request.auth!, resource, id) });
+  } catch (error) {
+    if (error instanceof z.ZodError) return sendError(response, 400, "INVALID_REQUEST", "Invalid restore request");
     return handleServiceError(response, error);
   }
 }

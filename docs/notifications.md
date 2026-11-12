@@ -45,8 +45,11 @@ server keys show an unavailable state without blocking email or the inbox.
 
 Each device registration belongs to the signed-in user and session. Logout
 removes server registrations, and delivery checks current session expiry and
-revocation. Logging in again may require clicking Enable on that device again.
-Disabling one device preserves preferences and other device registrations.
+revocation. After the same user signs in again, a previously enabled device
+re-registers silently if browser permission remains granted. Disabling one
+device preserves preferences and other device registrations. Dismissing the
+login prompt stops it from recurring on that browser; setup remains available
+in Notification settings.
 
 Background alerts use a notification-only root service worker; it does not cache
 private pages or API responses. Notification text contains no booking, passenger,

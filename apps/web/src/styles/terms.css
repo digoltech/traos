@@ -1,0 +1,237 @@
+.public-site-shell .public-body:has(> .terms-layout) {
+  padding: 0;
+  overflow: clip;
+  border-color: #e9dfda;
+  box-shadow: 0 16px 45px #3423270a;
+}
+
+.terms-layout {
+  display: grid;
+  grid-template-columns: 252px minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.terms-sidebar {
+  background: #f8f4f0;
+  border-right: 1px solid #e9dfda;
+}
+
+.terms-sidebar-inner {
+  position: sticky;
+  top: 96px;
+  padding: 36px 24px;
+}
+
+.terms-sidebar-title {
+  margin: 0 0 20px;
+  color: #806c69;
+  font:
+    500 11px/1.4 var(--font-mono),
+    monospace;
+}
+
+.terms-nav {
+  display: grid;
+  border-left: 1px solid #dfd2cb;
+}
+
+.terms-nav a {
+  position: relative;
+  display: block;
+  padding: 9px 0 9px 18px;
+  color: #695957;
+  font:
+    500 13px/1.45 var(--font-manrope),
+    sans-serif;
+  text-decoration: none;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease;
+}
+
+.terms-nav a::before {
+  content: "";
+  position: absolute;
+  top: 17px;
+  left: -4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #c9bab4;
+}
+
+.terms-nav a:hover,
+.terms-nav a:focus-visible {
+  color: #a52c31;
+  background: #f1e8e3;
+}
+
+.terms-nav a:hover::before,
+.terms-nav a:focus-visible::before {
+  background: #b73439;
+}
+
+.terms-nav a:focus-visible,
+.terms-sidebar-links a:focus-visible,
+.terms-document a:focus-visible {
+  outline: 2px solid #a52c31;
+  outline-offset: 3px;
+}
+
+.terms-sidebar-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid #e4d8d2;
+}
+
+.terms-sidebar-links a {
+  color: #a52c31;
+  font:
+    600 12px/1.4 var(--font-manrope),
+    sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.terms-document {
+  max-width: none;
+  padding: 36px 52px 52px;
+}
+
+.terms-document-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 20px;
+  color: #806c69;
+  font:
+    500 11px/1.4 var(--font-mono),
+    monospace;
+}
+
+.terms-route-mark {
+  position: relative;
+  display: block;
+  width: 34px;
+  height: 1px;
+  background: #b73439;
+}
+
+.terms-route-mark::before,
+.terms-route-mark::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  width: 7px;
+  height: 7px;
+  border: 1px solid #b73439;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.terms-route-mark::before {
+  left: 0;
+}
+.terms-route-mark::after {
+  right: 0;
+  background: #b73439;
+}
+
+.terms-section {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 20px;
+  padding: 28px 0 32px;
+  border-top: 1px solid #eee7e2;
+  scroll-margin-top: 112px;
+}
+
+.terms-section-number {
+  padding-top: 6px;
+  color: #b73439;
+  font:
+    500 11px/1.4 var(--font-mono),
+    monospace;
+}
+
+.public-site-shell .terms-document .terms-section h2 {
+  margin: 0 0 12px;
+  color: #302428;
+  font:
+    500 clamp(21px, 2.2vw, 27px)/1.25 var(--font-display),
+    sans-serif;
+  letter-spacing: -0.035em;
+}
+
+.public-site-shell .terms-document .terms-section p {
+  max-width: 67ch;
+  margin: 0;
+  color: #5e5552;
+  font:
+    400 14px/1.85 var(--font-manrope),
+    sans-serif;
+}
+
+.terms-document .terms-section a {
+  color: #a52c31;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .terms-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .terms-sidebar {
+    border-right: 0;
+    border-bottom: 1px solid #e9dfda;
+  }
+  .terms-sidebar-inner {
+    position: static;
+    padding: 20px 24px;
+  }
+  .terms-sidebar-title {
+    margin-bottom: 12px;
+  }
+  .terms-nav {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    border-left: 0;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .terms-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .terms-nav a {
+    flex: 0 0 auto;
+    padding: 8px 12px;
+    border: 1px solid #e4d8d2;
+    border-radius: 8px;
+    background: #fff;
+    white-space: nowrap;
+  }
+  .terms-nav a::before {
+    display: none;
+  }
+  .terms-sidebar-links {
+    margin-top: 16px;
+    padding-top: 16px;
+  }
+  .terms-document {
+    padding: 24px 24px 36px;
+  }
+  .terms-section {
+    gap: 12px;
+    grid-template-columns: 28px minmax(0, 1fr);
+    padding: 24px 0 28px;
+  }
+  .public-site-shell .terms-document .terms-section p {
+    font-size: 13px;
+    line-height: 1.75;
+  }
+}

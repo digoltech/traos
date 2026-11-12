@@ -343,7 +343,7 @@ export function AccessRecordPage({
                     if (
                       !(await confirm({
                         title: "Delete role?",
-                        description: `${role.name} will be permanently deleted. This action cannot be undone.`,
+                        description: `${role.name} will be moved to Deleted and can be restored for six calendar months.`,
                         confirmLabel: "Delete role",
                       }))
                     )

@@ -17,8 +17,154 @@ export function isLocale(value: string | undefined): value is Locale {
 }
 
 export const translations = {
-  "More": { hi: "और", gu: "વધુ" },
-  "Select all rows on this page": { hi: "इस पृष्ठ की सभी पंक्तियाँ चुनें", gu: "આ પાનાની બધી પંક્તિઓ પસંદ કરો" },
+  "Page not found": { hi: "पृष्ठ नहीं मिला", gu: "પાનું મળ્યું નથી" },
+  "The tools behind": {
+    hi: "हर यात्रा के पीछे के",
+    gu: "દરેક મુસાફરી પાછળનાં",
+  },
+  "every departure": { hi: "ज़रूरी साधन", gu: "જરૂરી સાધનો" },
+  "Start with the workflows your team uses most. Explore the full set whenever you are ready.":
+    {
+      hi: "अपनी टीम के सबसे अधिक उपयोग वाले कामों से शुरू करें। तैयार होने पर सभी सुविधाएँ देखें।",
+      gu: "તમારી ટીમ સૌથી વધુ વાપરે છે તે કામોથી શરૂઆત કરો. તૈયાર હો ત્યારે બધી સુવિધાઓ જુઓ.",
+    },
+  "Explore feature": { hi: "सुविधा देखें", gu: "સુવિધા જુઓ" },
+  "Subscription confirmed. Welcome aboard!": {
+    hi: "सदस्यता पक्की हुई। आपका स्वागत है!",
+    gu: "સબ્સ્ક્રિપ્શન પુષ્ટિ થયું. આપનું સ્વાગત છે!",
+  },
+  "We couldn't add you. Please try again.": {
+    hi: "हम आपको जोड़ नहीं सके। कृपया फिर प्रयास करें।",
+    gu: "અમે તમને ઉમેરી શક્યા નથી. કૃપા કરીને ફરી પ્રયાસ કરો.",
+  },
+  "Contact support": {
+    hi: "सहायता से संपर्क करें",
+    gu: "સહાયતા માટે સંપર્ક કરો",
+  },
+  "Route not found": { hi: "रास्ता नहीं मिला", gu: "માર્ગ મળ્યો નથી" },
+  "This stop isn't on the map.": {
+    hi: "यह ठिकाना नक्शे पर नहीं है।",
+    gu: "આ સ્થાન નકશામાં નથી.",
+  },
+  "The page may have moved, or the address may be incorrect. Let's get you back to the Traos home page.":
+    {
+      hi: "यह पृष्ठ दूसरी जगह चला गया हो सकता है या पता गलत हो सकता है। आइए आपको Traos के मुख्य पृष्ठ पर वापस ले चलें।",
+      gu: "આ પાનું ખસેડાયું હોઈ શકે છે અથવા સરનામું ખોટું હોઈ શકે છે. ચાલો તમને Traosના મુખ્ય પાનાં પર પાછા લઈ જઈએ.",
+    },
+  "Back to home": { hi: "मुख्य पृष्ठ पर लौटें", gu: "મુખ્ય પાનાં પર પાછા જાઓ" },
+  "Returning home in": {
+    hi: "मुख्य पृष्ठ पर वापसी",
+    gu: "મુખ્ય પાનાં પર પાછા જશો",
+  },
+  "Find your way back": {
+    hi: "वापसी का रास्ता खोजें",
+    gu: "પાછા જવાનો માર્ગ શોધો",
+  },
+  "Last updated 6 November 2026": {
+    hi: "अंतिम अपडेट 6 नवंबर 2026",
+    gu: "છેલ્લે અપડેટ 6 નવેમ્બર 2026",
+  },
+  "DigolTech provides Traos. For questions about how your information is handled, please":
+    {
+      hi: "डिगोलटेक Traos उपलब्ध कराता है। आपकी जानकारी कैसे संभाली जाती है, इससे जुड़े सवालों के लिए कृपया",
+      gu: "ડિગોલટેક Traos પ્રદાન કરે છે. તમારી માહિતી કેવી રીતે સંભાળવામાં આવે છે તે અંગેના પ્રશ્નો માટે કૃપા કરીને",
+    },
+  "We use service providers for hosting, database storage, transactional email and subscription payments. Messaging providers receive contact details when an agency uses a configured SMS or WhatsApp feature. Authorized agency staff can access information for their agency according to their permissions. Contact us for current provider and data location details.":
+    {
+      hi: "हम होस्टिंग, डेटाबेस संग्रहण, लेनदेन संबंधी ईमेल और सदस्यता भुगतान के लिए सेवा प्रदाताओं का उपयोग करते हैं। एजेंसी के SMS या WhatsApp सुविधा इस्तेमाल करने पर संदेश प्रदाताओं को संपर्क विवरण मिलते हैं। अधिकृत एजेंसी कर्मचारी अपनी अनुमतियों के अनुसार अपनी एजेंसी की जानकारी देख सकते हैं। मौजूदा प्रदाताओं और डेटा के स्थान की जानकारी के लिए हमसे संपर्क करें।",
+      gu: "અમે હોસ્ટિંગ, ડેટાબેઝ સંગ્રહ, વ્યવહાર સંબંધિત ઈમેલ અને સબ્સ્ક્રિપ્શન ચુકવણી માટે સેવા પ્રદાતાઓનો ઉપયોગ કરીએ છીએ. એજન્સી ગોઠવેલી SMS અથવા WhatsApp સુવિધા વાપરે ત્યારે મેસેજિંગ પ્રદાતાઓને સંપર્ક વિગતો મળે છે. અધિકૃત એજન્સી કર્મચારીઓ તેમની પરવાનગી મુજબ પોતાની એજન્સીની માહિતી જોઈ શકે છે. હાલના પ્રદાતાઓ અને ડેટાના સ્થાનની વિગતો માટે અમારો સંપર્ક કરો.",
+    },
+  "We keep information while it is needed to provide the service, support bookings and accounts, resolve requests, and meet applicable record keeping obligations. Contact us for details about a particular record.":
+    {
+      hi: "हम जानकारी को सेवा देने, बुकिंग और खातों को संभालने, अनुरोधों का निपटारा करने और लागू रिकॉर्ड रखने के दायित्व पूरे करने के लिए आवश्यक अवधि तक रखते हैं। किसी विशेष रिकॉर्ड के बारे में जानकारी के लिए हमसे संपर्क करें।",
+      gu: "સેવા પૂરી પાડવા, બુકિંગ અને ખાતાઓ સંભાળવા, વિનંતીઓ ઉકેલવા અને લાગુ પડતી રેકોર્ડ રાખવાની જવાબદારીઓ પૂરી કરવા જરૂરી હોય ત્યાં સુધી અમે માહિતી રાખીએ છીએ. કોઈ ચોક્કસ રેકોર્ડની વિગતો માટે અમારો સંપર્ક કરો.",
+    },
+  "You may ask for access, correction, or deletion of personal data, withdraw consent where processing relies on consent, nominate another person to exercise applicable rights, or raise a grievance by":
+    {
+      hi: "आप व्यक्तिगत डेटा तक पहुँच, सुधार या हटाने का अनुरोध कर सकते हैं, सहमति पर आधारित उपयोग के लिए सहमति वापस ले सकते हैं, लागू अधिकारों के प्रयोग के लिए किसी अन्य व्यक्ति को नामित कर सकते हैं या शिकायत दर्ज कर सकते हैं। इसके लिए",
+      gu: "તમે વ્યક્તિગત ડેટાની ઍક્સેસ, સુધારો અથવા કાઢી નાખવાની વિનંતી કરી શકો છો, સંમતિ આધારિત પ્રક્રિયા માટે સંમતિ પાછી ખેંચી શકો છો, લાગુ અધિકારો વાપરવા માટે બીજી વ્યક્તિને નિયુક્ત કરી શકો છો અથવા ફરિયાદ કરી શકો છો. તેના માટે",
+    },
+  "contacting us": { hi: "हमसे संपर्क करें", gu: "અમારો સંપર્ક કરો" },
+  "Cookies and preferences": {
+    hi: "कुकीज़ और प्राथमिकताएँ",
+    gu: "કૂકીઝ અને પસંદગીઓ",
+  },
+  "The site uses cookies for account sessions and language selection. It stores display preferences in your browser so your chosen appearance is remembered. You can clear these through your browser settings, though signing in or saved preferences may be affected.":
+    {
+      hi: "साइट खाते के सत्र और भाषा चुनने के लिए कुकीज़ का उपयोग करती है। चुनी हुई दिखावट याद रखने के लिए प्रदर्शन की प्राथमिकताएँ आपके ब्राउज़र में रखी जाती हैं। आप इन्हें ब्राउज़र सेटिंग से हटा सकते हैं, लेकिन इससे साइन इन या सहेजी गई प्राथमिकताएँ प्रभावित हो सकती हैं।",
+      gu: "સાઇટ ખાતાના સત્રો અને ભાષા પસંદગી માટે કૂકીઝ વાપરે છે. તમારી પસંદ કરેલી દેખાવની ગોઠવણ યાદ રહે તે માટે પસંદગીઓ બ્રાઉઝરમાં સંગ્રહિત થાય છે. તમે બ્રાઉઝર સેટિંગ્સમાંથી તેને દૂર કરી શકો છો, પરંતુ તેનાથી સાઇન ઇન અથવા સાચવેલી પસંદગીઓ પર અસર થઈ શકે છે.",
+    },
+  "Changes to this notice": {
+    hi: "इस सूचना में बदलाव",
+    gu: "આ સૂચનામાં ફેરફારો",
+  },
+  "We may update this page when the service or our data practices change. The date at the top shows when this page was last updated.":
+    {
+      hi: "सेवा या डेटा से जुड़ी हमारी प्रक्रियाएँ बदलने पर हम इस पृष्ठ को अपडेट कर सकते हैं। ऊपर दी गई तारीख इस पृष्ठ के अंतिम अपडेट की है।",
+      gu: "સેવા અથવા અમારી ડેટા પ્રક્રિયાઓ બદલાય ત્યારે અમે આ પાનું અપડેટ કરી શકીએ છીએ. ઉપરની તારીખ આ પાનું છેલ્લે ક્યારે અપડેટ થયું તે બતાવે છે.",
+    },
+  "Mobile number": { hi: "मोबाइल नंबर", gu: "મોબાઇલ નંબર" },
+  "Enter a valid name using letters.": {
+    hi: "अक्षरों से सही नाम दर्ज करें।",
+    gu: "અક્ષરોમાં માન્ય નામ દાખલ કરો.",
+  },
+  "Enter a valid email address.": {
+    hi: "सही ईमेल पता दर्ज करें।",
+    gu: "માન્ય ઈમેલ સરનામું દાખલ કરો.",
+  },
+  "Enter a valid mobile number with 10 to 15 digits.": {
+    hi: "10 से 15 अंकों वाला सही मोबाइल नंबर दर्ज करें।",
+    gu: "10 થી 15 અંકોનો માન્ય મોબાઇલ નંબર દાખલ કરો.",
+  },
+  "Enter a subject with 3 to 150 characters.": {
+    hi: "3 से 150 अक्षरों का विषय दर्ज करें।",
+    gu: "3 થી 150 અક્ષરોનો વિષય દાખલ કરો.",
+  },
+  "Enter a message with 10 to 5000 characters.": {
+    hi: "10 से 5000 अक्षरों का संदेश दर्ज करें।",
+    gu: "10 થી 5000 અક્ષરોનો સંદેશ દાખલ કરો.",
+  },
+  "Add traveller information now or finish the primary contact details before issuing tickets.":
+    {
+      hi: "यात्री का विवरण अभी जोड़ें या टिकट जारी करने से पहले प्राथमिक संपर्क का विवरण पूरा करें।",
+      gu: "મુસાફરની વિગતો હમણાં ઉમેરો અથવા ટિકિટ જારી કરતા પહેલાં પ્રાથમિક સંપર્કની વિગતો પૂરી કરો.",
+    },
+  "Add primary traveller details later": {
+    hi: "प्राथमिक यात्री का विवरण बाद में जोड़ें",
+    gu: "પ્રાથમિક મુસાફરની વિગતો પછી ઉમેરો",
+  },
+  "The primary contact form will appear before tickets are issued. A valid phone number is required then.":
+    {
+      hi: "टिकट जारी करने से पहले प्राथमिक संपर्क का फ़ॉर्म दिखाई देगा। तब एक मान्य फ़ोन नंबर आवश्यक होगा।",
+      gu: "ટિકિટ જારી થાય તે પહેલાં પ્રાથમિક સંપર્કનું ફોર્મ દેખાશે. ત્યારે માન્ય ફોન નંબર જરૂરી રહેશે.",
+    },
+  "Complete primary traveller details": {
+    hi: "प्राथमिक यात्री का विवरण पूरा करें",
+    gu: "પ્રાથમિક મુસાફરની વિગતો પૂરી કરો",
+  },
+  "Enter the primary contact phone number before issuing tickets. Other fields are optional.":
+    {
+      hi: "टिकट जारी करने से पहले प्राथमिक संपर्क का फ़ोन नंबर दर्ज करें। अन्य फ़ील्ड वैकल्पिक हैं।",
+      gu: "ટિકિટ જારી કરતા પહેલાં પ્રાથમિક સંપર્કનો ફોન નંબર દાખલ કરો. અન્ય ક્ષેત્રો વૈકલ્પિક છે.",
+    },
+  "Close primary traveller details": {
+    hi: "प्राथमिक यात्री का विवरण बंद करें",
+    gu: "પ્રાથમિક મુસાફરની વિગતો બંધ કરો",
+  },
+  "Back to review": { hi: "समीक्षा पर वापस जाएँ", gu: "સમીક્ષા પર પાછા જાઓ" },
+  "Save details & issue tickets": {
+    hi: "विवरण सहेजें और टिकट जारी करें",
+    gu: "વિગતો સાચવો અને ટિકિટ જારી કરો",
+  },
+  "Primary contact details will be requested before tickets are issued.": {
+    hi: "टिकट जारी करने से पहले प्राथमिक संपर्क का विवरण माँगा जाएगा।",
+    gu: "ટિકિટ જારી કરતા પહેલાં પ્રાથમિક સંપર્કની વિગતો માંગવામાં આવશે.",
+  },
+  More: { hi: "और", gu: "વધુ" },
+  "Select all rows on this page": {
+    hi: "इस पृष्ठ की सभी पंक्तियाँ चुनें",
+    gu: "આ પાનાની બધી પંક્તિઓ પસંદ કરો",
+  },
   "Select row": { hi: "पंक्ति चुनें", gu: "પંક્તિ પસંદ કરો" },
   "Branch team": { hi: "शाखा की टीम", gu: "શાખાની ટીમ" },
   "View the people assigned to this operating location.": {
@@ -29,7 +175,7 @@ export const translations = {
   "Edit vehicle": { hi: "वाहन संपादित करें", gu: "વાહન સંપાદિત કરો" },
   "New vehicle": { hi: "नया वाहन", gu: "નવું વાહન" },
   "Trip details": { hi: "यात्रा का विवरण", gu: "મુસાફરીની વિગતો" },
-  "Pricing": { hi: "मूल्य", gu: "કિંમત" },
+  Pricing: { hi: "मूल्य", gu: "કિંમત" },
   "Start your workspace": {
     hi: "अपना वर्कस्पेस शुरू करें",
     gu: "તમારું વર્કસ્પેસ શરૂ કરો",
@@ -56,32 +202,35 @@ export const translations = {
     hi: "हर यात्रा के पीछे खड़े लोगों के लिए बनाया गया।",
     gu: "દરેક પ્રવાસ પાછળ ઊભા થયેલા લોકો માટે બનાવેલું.",
   },
-  "The operating system for bus operators and travel agencies. Built by DigolTech for the teams behind every departure.": {
-    hi: "बस ऑपरेटरों और ट्रैवल एजेंसियों के लिए ऑपरेटिंग सिस्टम। हर यात्रा के पीछे खड़ी टीमों के लिए डिगोल टेक द्वारा निर्मित।",
-    gu: "બસ ઓપરેટરો અને ટ્રાવેલ એજન્સીઓ માટે ઓપરેટિંગ સિસ્ટમ. દરેક પ્રવાસ પાછળ ઊભી ટીમો માટે ડિગોલ ટેક દ્વારા બનાવેલું.",
-  },
+  "The operating system for bus operators and travel agencies. Built by DigolTech for the teams behind every departure.":
+    {
+      hi: "बस ऑपरेटरों और ट्रैवल एजेंसियों के लिए ऑपरेटिंग सिस्टम। हर यात्रा के पीछे खड़ी टीमों के लिए डिगोल टेक द्वारा निर्मित।",
+      gu: "બસ ઓપરેટરો અને ટ્રાવેલ એજન્સીઓ માટે ઓપરેટિંગ સિસ્ટમ. દરેક પ્રવાસ પાછળ ઊભી ટીમો માટે ડિગોલ ટેક દ્વારા બનાવેલું.",
+    },
   "Operations notes for your team.": {
     hi: "आपकी टीम के लिए ऑपरेशन नोट्स।",
     gu: "તમારી ટીમ માટે ઓપરેશન નોંધો.",
   },
-  "Product releases and practical ideas for running routes, bookings and branches. Sent only when you opt in.": {
-    hi: "रूट, बुकिंग और शाखाएँ चलाने के लिए उत्पाद अपडेट और व्यावहारिक विचार। केवल आपके सहमति से भेजे जाते हैं।",
-    gu: "રૂટ, બુકિંગ અને શાખાઓ ચલાવવા માટે પ્રોડક્ટ અપડેટ અને ઉપયોગી વિચાર. ફક્ત તમારી સંમતિથી મોકલાય છે.",
-  },
-  "Include the best email address for a reply, plus how many branches and services you run. For a personal data request, use the dedicated request page linked below.": {
-    hi: "उत्तर के लिए सबसे अच्छा ईमेल पता दें, साथ ही यह बताएं कि आप कितनी शाखाएँ और सेवाएँ चलाते हैं। व्यक्तिगत डेटा अनुरोध के लिए नीचे दिए गए अनुरोध पृष्ठ का उपयोग करें।",
-    gu: "જવાબ માટે સાચો ઈમેલ સરનામો આપો, અને કેટલી શાખાઓ અને સેવાઓ ચલાવો છે તે પણ જણાવો. વ્યક્તિગત ડેટા વિનંતી માટે નીચે આપેલ વિનંતી પાનો વાપરો.",
-  },
-  "Trip": { hi: "यात्रा", gu: "મુસાફરી" },
-  "Bus": { hi: "बस", gu: "બસ" },
-  "Route": { hi: "मार्ग", gu: "રસ્તો" },
-  "Booking": { hi: "बुकिंग", gu: "બુકિંગ" },
-  "Passenger": { hi: "यात्री", gu: "પ્રવાસી" },
-  "Driver": { hi: "चालक", gu: "ચાલક" },
-  "Agency": { hi: "एजेंसी", gu: "એજન્સી" },
-  "Branch": { hi: "शाखा", gu: "શાખા" },
-  "Agent": { hi: "एजेंट", gu: "એજન્ટ" },
-  "Page": { hi: "पृष्ठ", gu: "પાનું" },
+  "Product releases and practical ideas for running routes, bookings and branches. Sent only when you opt in.":
+    {
+      hi: "रूट, बुकिंग और शाखाएँ चलाने के लिए उत्पाद अपडेट और व्यावहारिक विचार। केवल आपके सहमति से भेजे जाते हैं।",
+      gu: "રૂટ, બુકિંગ અને શાખાઓ ચલાવવા માટે પ્રોડક્ટ અપડેટ અને ઉપયોગી વિચાર. ફક્ત તમારી સંમતિથી મોકલાય છે.",
+    },
+  "Include the best email address for a reply, plus how many branches and services you run. For a personal data request, use the dedicated request page linked below.":
+    {
+      hi: "उत्तर के लिए सबसे अच्छा ईमेल पता दें, साथ ही यह बताएं कि आप कितनी शाखाएँ और सेवाएँ चलाते हैं। व्यक्तिगत डेटा अनुरोध के लिए नीचे दिए गए अनुरोध पृष्ठ का उपयोग करें।",
+      gu: "જવાબ માટે સાચો ઈમેલ સરનામો આપો, અને કેટલી શાખાઓ અને સેવાઓ ચલાવો છે તે પણ જણાવો. વ્યક્તિગત ડેટા વિનંતી માટે નીચે આપેલ વિનંતી પાનો વાપરો.",
+    },
+  Trip: { hi: "यात्रा", gu: "મુસાફરી" },
+  Bus: { hi: "बस", gu: "બસ" },
+  Route: { hi: "मार्ग", gu: "રસ્તો" },
+  Booking: { hi: "बुकिंग", gu: "બુકિંગ" },
+  Passenger: { hi: "यात्री", gu: "પ્રવાસી" },
+  Driver: { hi: "चालक", gu: "ચાલક" },
+  Agency: { hi: "एजेंसी", gu: "એજન્સી" },
+  Branch: { hi: "शाखा", gu: "શાખા" },
+  Agent: { hi: "एजेंट", gu: "એજન્ટ" },
+  Page: { hi: "पृष्ठ", gu: "પાનું" },
   "Jump to a workspace page": {
     hi: "कार्यक्षेत्र पृष्ठ पर जाएँ",
     gu: "કાર્યસ્થળ પાના પર જાઓ",
@@ -106,24 +255,24 @@ export const translations = {
     hi: "आपकी खोज से कोई बुकिंग, यात्री, यात्रा, बस या मार्ग मेल नहीं खाता।",
     gu: "તમારી શોધ સાથે કોઈ બુકિંગ, પ્રવાસી, મુસાફરી, બસ અથવા રસ્તો મેળ ખાતું નથી.",
   },
-  "OVERVIEW": { hi: "अवलोकन", gu: "અવલોકન" },
-  "OPERATIONS": { hi: "संचालन", gu: "કામગીરી" },
-  "FLEET": { hi: "वाहन बेड़ा", gu: "વાહન ફ્લીટ" },
-  "PEOPLE": { hi: "लोग", gu: "લોકો" },
-  "ORGANISATION": { hi: "संगठन", gu: "સંસ્થા" },
-  "INBOX": { hi: "इनबॉक्स", gu: "ઇનબૉક્સ" },
-  "ACTIVITY": { hi: "गतिविधि", gu: "પ્રવૃત્તિ" },
-  "DATA": { hi: "डेटा", gu: "ડેટા" },
-  "PRIVACY": { hi: "गोपनीयता", gu: "ગોપનીયતા" },
-  "SETTINGS": { hi: "सेटिंग्स", gu: "સેટિંગ્સ" },
-  "ACCOUNT": { hi: "खाता", gu: "ખાતું" },
-  "PLATFORM": { hi: "प्लेटफ़ॉर्म", gu: "પ્લેટફોર્મ" },
+  OVERVIEW: { hi: "अवलोकन", gu: "અવલોકન" },
+  OPERATIONS: { hi: "संचालन", gu: "કામગીરી" },
+  FLEET: { hi: "वाहन बेड़ा", gu: "વાહન ફ્લીટ" },
+  PEOPLE: { hi: "लोग", gu: "લોકો" },
+  ORGANISATION: { hi: "संगठन", gu: "સંસ્થા" },
+  INBOX: { hi: "इनबॉक्स", gu: "ઇનબૉક્સ" },
+  ACTIVITY: { hi: "गतिविधि", gu: "પ્રવૃત્તિ" },
+  DATA: { hi: "डेटा", gu: "ડેટા" },
+  PRIVACY: { hi: "गोपनीयता", gu: "ગોપનીયતા" },
+  SETTINGS: { hi: "सेटिंग्स", gu: "સેટિંગ્સ" },
+  ACCOUNT: { hi: "खाता", gu: "ખાતું" },
+  PLATFORM: { hi: "प्लेटफ़ॉर्म", gu: "પ્લેટફોર્મ" },
   "ACCESS CONTROL": { hi: "पहुँच नियंत्रण", gu: "ઍક્સેસ કંટ્રોલ" },
-  "FINANCE": { hi: "वित्त", gu: "નાણાકીય" },
+  FINANCE: { hi: "वित्त", gu: "નાણાકીય" },
   "SEAT LAYOUT": { hi: "सीट लेआउट", gu: "સીટ લેઆઉટ" },
-  "FILTERS": { hi: "फ़िल्टर", gu: "ફિલ્ટર" },
-  "TRIP": { hi: "यात्रा", gu: "મુસાફરી" },
-  "BRANDING": { hi: "ब्रांडिंग", gu: "બ્રાન્ડિંગ" },
+  FILTERS: { hi: "फ़िल्टर", gu: "ફિલ્ટર" },
+  TRIP: { hi: "यात्रा", gu: "મુસાફરી" },
+  BRANDING: { hi: "ब्रांडिंग", gu: "બ્રાન્ડિંગ" },
   "All buses": { hi: "सभी बसें", gu: "બધી બસો" },
   "All drivers": { hi: "सभी ड्राइवर", gu: "બધા ડ્રાઇવર્સ" },
   "All routes": { hi: "सभी मार्ग", gu: "બધા રસ્તા" },
@@ -132,8 +281,8 @@ export const translations = {
   "All branches": { hi: "सभी शाखाएँ", gu: "બધી શાખાઓ" },
   "All customers": { hi: "सभी ग्राहक", gu: "બધા ગ્રાહકો" },
   "All notifications": { hi: "सभी सूचनाएँ", gu: "બધી સૂચનાઓ" },
-  "Operations": { hi: "संचालन", gu: "કામગીરી" },
-  "Schedule": { hi: "समय सारणी", gu: "સમયસરણી" },
+  Operations: { hi: "संचालन", gu: "કામગીરી" },
+  Schedule: { hi: "समय सारणी", gu: "સમયસરણી" },
   "Your next scheduled departures.": {
     hi: "आपकी अगली निर्धारित यात्राएँ।",
     gu: "તમારી આગલી નિયોજિત મુસાફરીઓ.",
@@ -153,7 +302,10 @@ export const translations = {
   "Operator directory": { hi: "ऑपरेटर निर्देशिका", gu: "ઓપરેટર ડિરેક્ટરી" },
   "Add operator": { hi: "ऑपरेटर जोड़ें", gu: "ઓપરેટર ઉમેરો" },
   "Save operator": { hi: "ऑपरेटर सहेजें", gu: "ઓપરેટર સાચવો" },
-  "No operator assigned": { hi: "कोई ऑपरेटर असाइन नहीं है", gu: "કોઈ ઓપરેટર સોંપેલ નથી" },
+  "No operator assigned": {
+    hi: "कोई ऑपरेटर असाइन नहीं है",
+    gu: "કોઈ ઓપરેટર સોંપેલ નથી",
+  },
   "Add an operator here, then assign them to one or more buses.": {
     hi: "यहाँ ऑपरेटर जोड़ें, फिर उन्हें एक या अधिक बसों से जोड़ें।",
     gu: "અહીં ઓપરેટર ઉમેરો, પછી તેમને એક અથવા વધુ બસો સાથે જોડો.",
@@ -170,7 +322,10 @@ export const translations = {
     hi: "बसें असाइन करने से पहले ऑपरेटर जोड़ें।",
     gu: "બસો સોંપતા પહેલાં ઓપરેટર ઉમેરો.",
   },
-  "Unable to add operator": { hi: "ऑपरेटर नहीं जोड़ा जा सका", gu: "ઓપરેટર ઉમેરી શકાયો નથી" },
+  "Unable to add operator": {
+    hi: "ऑपरेटर नहीं जोड़ा जा सका",
+    gu: "ઓપરેટર ઉમેરી શકાયો નથી",
+  },
   "Trip status": { hi: "यात्रा की स्थिति", gu: "મુસાફરીની સ્થિતિ" },
   "Cancel this trip if it will no longer operate.": {
     hi: "यदि यह यात्रा अब संचालित नहीं होगी तो इसे रद्द करें।",
@@ -181,7 +336,7 @@ export const translations = {
   "Route sequence": { hi: "मार्ग क्रम", gu: "રસ્તાનો ક્રમ" },
   "Tour itinerary": { hi: "टूर यात्रा-क्रम", gu: "ટૂર ઇટિનરી" },
   "Day-by-day stops": { hi: "दिन-दिन के पड़ाव", gu: "દરિયેલા સ્ટોપ્સ" },
-  "Stops": { hi: "पड़ाव", gu: "સ્ટોપ્સ" },
+  Stops: { hi: "पड़ाव", gu: "સ્ટોપ્સ" },
   "Book a trip": { hi: "यात्रा बुक करें", gu: "મુસાફરી બુક કરો" },
   "Choose transport seats or places on a whole tour.": {
     hi: "परिवहन सीटें या पूरे टूर के स्थान चुनें।",
@@ -200,15 +355,24 @@ export const translations = {
     hi: "वह डेटा चुनें जिसके साथ आप काम करना चाहते हैं।",
     gu: "તમે કામ કરવા માંગતા હો તે ડેટા પસંદ કરો.",
   },
-  "Upload and validate": { hi: "अपलोड करें और सत्यापित करें", gu: "અપલોડ કરો અને ચકાસો" },
+  "Upload and validate": {
+    hi: "अपलोड करें और सत्यापित करें",
+    gu: "અપલોડ કરો અને ચકાસો",
+  },
   "LAYOUT SETUP": { hi: "लेआउट सेटअप", gu: "લેઆઉટ સેટઅપ" },
   "Choose a bus": { hi: "बस चुनें", gu: "બસ પસંદ કરો" },
-  "Plan the passenger seats": { hi: "यात्री सीटों की योजना बनाएँ", gu: "પ્રવાસી સીટની યોજના કરો" },
+  "Plan the passenger seats": {
+    hi: "यात्री सीटों की योजना बनाएँ",
+    gu: "પ્રવાસી સીટની યોજના કરો",
+  },
   "BUS SEAT MAP · FRONT": { hi: "बस सीट मैप · आगे", gu: "બસ સીટ મેપ · આગળ" },
   "Seat plan": { hi: "सीट योजना", gu: "સીટ યોજના" },
   "EDIT SEAT": { hi: "सीट संपादित करें", gu: "સીટ સંપાદિત કરો" },
   "Booking desk": { hi: "बुकिंग डेस्क", gu: "બુકિંગ ડેસ્ક" },
-  "Ready to book a trip?": { hi: "यात्रा बुक करने के लिए तैयार हैं?", gu: "મુસાફરી બુક કરવા તૈયાર છો?" },
+  "Ready to book a trip?": {
+    hi: "यात्रा बुक करने के लिए तैयार हैं?",
+    gu: "મુસાફરી બુક કરવા તૈયાર છો?",
+  },
   "SUPER ADMIN": { hi: "सुपर एडमिन", gu: "સુપર એડમિન" },
   "Agency subscription management": {
     hi: "एजेंसी सदस्यता प्रबंधन",
@@ -222,23 +386,35 @@ export const translations = {
   "CANCELLATION REVIEW": { hi: "रद्दीकरण समीक्षा", gu: "રદીकरણ સમીક્ષા" },
   "Recorded activity": { hi: "दर्ज गतिविधि", gu: "નોંધેલી પ્રવૃત્તિ" },
   "REPORT PERIOD": { hi: "रिपोर्ट अवधि", gu: "રિપોર્ટ સમયગાળો" },
-  "Filter your overview": { hi: "अपना अवलोकन फ़िल्टर करें", gu: "તમારું અવલોકન ફિલ્ટર કરો" },
-  "PERFORMANCE": { hi: "प्रदर्शन", gu: "કામગીરી" },
+  "Filter your overview": {
+    hi: "अपना अवलोकन फ़िल्टर करें",
+    gu: "તમારું અવલોકન ફિલ્ટર કરો",
+  },
+  PERFORMANCE: { hi: "प्रदर्शन", gu: "કામગીરી" },
   "CASH FLOW": { hi: "नकद प्रवाह", gu: "રોકડ પ્રવાહ" },
-  "TRANSACTIONS": { hi: "लेनदेन", gu: "વ્યવહારો" },
+  TRANSACTIONS: { hi: "लेनदेन", gu: "વ્યવહારો" },
   "FINANCE OPERATIONS": { hi: "वित्तीय संचालन", gu: "નાણાકીય કામગીરી" },
   "BOOKING COLLECTIONS": { hi: "बुकिंग संग्रह", gu: "બુકિંગ સંગ્રહ" },
   "AGENCY POLICY": { hi: "एजेंसी नीति", gu: "એજન્સી નીતિ" },
   "ACCOUNT ACTIVITY": { hi: "खाता गतिविधि", gu: "ખાતા પ્રવૃત્તિ" },
-  "YOUR DATA, YOUR CONTROL": { hi: "आपका डेटा, आपका नियंत्रण", gu: "તમારો ડેટા, તમારું નિયંત્રણ" },
+  "YOUR DATA, YOUR CONTROL": {
+    hi: "आपका डेटा, आपका नियंत्रण",
+    gu: "તમારો ડેટા, તમારું નિયંત્રણ",
+  },
   "REQUEST HISTORY": { hi: "अनुरोध इतिहास", gu: "વિનંતી ઇતિહાસ" },
   "Recent requests": { hi: "हाल के अनुरोध", gu: "તાજેતરની વિનંતીઓ" },
-  "Request your account data": { hi: "अपना खाता डेटा मांगें", gu: "તમારો ખાતા ડેટા માંગો" },
-  "Review requests": { hi: "अनुरोधों की समीक्षा करें", gu: "વિનંતીઓની સમીક્ષા કરો" },
+  "Request your account data": {
+    hi: "अपना खाता डेटा मांगें",
+    gu: "તમારો ખાતા ડેટા માંગો",
+  },
+  "Review requests": {
+    hi: "अनुरोधों की समीक्षा करें",
+    gu: "વિનંતીઓની સમીક્ષા કરો",
+  },
   "USER SETTINGS": { hi: "उपयोगकर्ता सेटिंग्स", gu: "વપરાશકર્તા સેટિંગ્સ" },
   "USER PROFILE": { hi: "उपयोगकर्ता प्रोफ़ाइल", gu: "વપરાશકર્તા પ્રોફાઇલ" },
   "AGENCY PROFILE": { hi: "एजेंसी प्रोफ़ाइल", gu: "એજન્સી પ્રોફાઇલ" },
-  "AGENCY": { hi: "एजेंसी", gu: "એજન્સી" },
+  AGENCY: { hi: "एजेंसी", gu: "એજન્સી" },
   "Business details": { hi: "व्यवसाय विवरण", gu: "વ્યવસાય વિગતો" },
   "Logo and signature": { hi: "लोगो और हस्ताक्षर", gu: "લોગો અને સહી" },
   "GET THINGS DONE": { hi: "काम पूरा करें", gu: "કામ પૂર્ણ કરો" },
@@ -425,7 +601,10 @@ export const translations = {
     gu: "આ સત્ર માટે પસંદગી લાગુ કરી. બ્રાઉઝર સંગ્રહ ઉપલબ્ધ નથી.",
   },
   Language: { hi: "भाषा", gu: "ભાષા" },
-  "Traos by DigolTech home": { hi: "Traos by DigolTech होम", gu: "Traos by DigolTech હોમ" },
+  "Traos by DigolTech home": {
+    hi: "Traos by DigolTech होम",
+    gu: "Traos by DigolTech હોમ",
+  },
   "Main navigation": { hi: "मुख्य नेविगेशन", gu: "મુખ્ય નેવિગેશન" },
   "Account navigation": { hi: "खाता नेविगेशन", gu: "ખાતા નેવિગેશન" },
   "Page navigation": { hi: "पृष्ठ नेविगेशन", gu: "પૃષ્ઠ નેવિગેશન" },

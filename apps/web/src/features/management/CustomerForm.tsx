@@ -10,6 +10,8 @@ import { Input } from "../../ui/Input";
 import { Button } from "../../ui/Button";
 import { ValidatedForm } from "../../ui/ValidatedForm";
 import { RequiredMark } from "../../ui/RequiredMark";
+import { QuickAddOption } from "../../ui/QuickAddOption";
+import { QuickTripCreateModal } from "../transport/QuickTripCreateModal";
 import "../../styles/customer-form.css";
 
 export const leadSources = [
@@ -39,6 +41,7 @@ export function CustomerForm() {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [tripLoading, setTripLoading] = useState(false);
   const [tripError, setTripError] = useState("");
+  const [quickTripType, setQuickTripType] = useState<"TRANSPORT" | "TOUR" | null>(null);
   const [docType, setDocType] = useState("");
   const [docRef, setDocRef] = useState("");
   const [docFileName, setDocFileName] = useState("");
@@ -290,7 +293,7 @@ export function CustomerForm() {
                     Interested trip
                     <select
                       value={tripId}
-                      onChange={(e) => setTripId(e.target.value)}
+                      onChange={(e) => { if (e.target.value === "__add_trip__" || e.target.value === "__add_tour__") { setQuickTripType(e.target.value === "__add_tour__" ? "TOUR" : "TRANSPORT"); return; } setTripId(e.target.value); }}
                       disabled={tripLoading}
                     >
                       <option value="">
@@ -303,6 +306,7 @@ export function CustomerForm() {
                           {trip.travelDate.slice(0, 10)}
                         </option>
                       ))}
+                      {(user?.role === "SUPER_ADMIN" || user?.permissions.includes("trip:create")) && <><QuickAddOption resource="trip" /><QuickAddOption resource="tour" /></>}
                     </select>
                   </label>
                   {tripError && (
@@ -325,6 +329,7 @@ export function CustomerForm() {
           </Button>
         </div>
       </ValidatedForm>
+      {quickTripType && <QuickTripCreateModal type={quickTripType} onClose={() => setQuickTripType(null)} onCreated={(trip) => { setTrips((rows) => [trip, ...rows]); setTripId(trip.id); setQuickTripType(null); }} />}
     </RecordPage>
   );
 }

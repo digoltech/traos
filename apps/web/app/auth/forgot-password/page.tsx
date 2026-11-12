@@ -1,6 +1,5 @@
 "use client";
 import { LocalizedValue } from "../../../src/i18n/LocalizedValue";
-import { localizeText } from "../../../src/i18n/errors";
 import { Translate } from "../../../src/i18n/Translate";
 
 import { cn } from "../../../src/lib/utils";
@@ -16,7 +15,6 @@ import {
 import { AuthLayout } from "../../../src/features/auth/components/AuthLayout";
 import { PasswordInput } from "../../../src/features/auth/components/PasswordInput";
 import { StepProgress } from "../../../src/ui/StepProgress";
-import { FormError } from "../../../src/ui/FormError";
 import { ValidatedForm } from "../../../src/ui/ValidatedForm";
 import { useStepFocus } from "../../../src/ui/useStepFocus";
 import { Button } from "../../../src/ui/Button";
@@ -36,7 +34,6 @@ export default function ForgotPasswordPage() {
   const [password, setPassword] = useState("");
   const [passwordConfirmation, setPasswordConfirmation] = useState("");
   const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [resendSeconds, setResendSeconds] = useState(0);
 
@@ -52,28 +49,18 @@ export default function ForgotPasswordPage() {
   async function submitEmail(event: React.FormEvent) {
     event.preventDefault();
     const result = emailSchema.safeParse(email);
-    if (!result.success) {
-      setError(
-        result.error.issues[0]?.message ?? localizeText("Enter a valid email"),
-      );
-      return;
-    }
+    if (!result.success) return;
     setLoading(true);
-    setError("");
     try {
       await requestPasswordReset(email);
+    } catch {
+      // The next step must not reveal whether this address can receive a code.
+    } finally {
       setStep(1);
       setResendSeconds(60);
       setNotice(
-        "If an account exists for this email, a reset code has been sent.",
+        "If an account exists for this email, you will receive a reset code.",
       );
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : localizeText("Unable to send reset code"),
-      );
-    } finally {
       setLoading(false);
     }
   }
@@ -81,41 +68,28 @@ export default function ForgotPasswordPage() {
   async function resendCode() {
     if (resendSeconds > 0 || loading) return;
     setLoading(true);
-    setError("");
     try {
       await requestPasswordReset(email);
+    } catch {
+      // Keep the response the same for every address and delivery outcome.
+    } finally {
       setResendSeconds(60);
       setNotice(
-        "If an account exists for this email, a new reset code has been sent.",
+        "If an account exists for this email, you will receive a new reset code.",
       );
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : localizeText("Unable to resend reset code"),
-      );
-    } finally {
       setLoading(false);
     }
   }
 
   async function submitOtp(event: React.FormEvent) {
     event.preventDefault();
-    if (!/^\d{6}$/.test(otp)) {
-      setError(localizeText("Enter the 6-digit code from your email"));
-      return;
-    }
+    if (!/^\d{6}$/.test(otp)) return;
     setLoading(true);
-    setError("");
     try {
       await verifyPasswordResetOtp(email, otp);
       setStep(2);
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : localizeText("The code is invalid or expired"),
-      );
+    } catch {
+      // Do not expose API error details on the recovery page.
     } finally {
       setLoading(false);
     }
@@ -124,28 +98,13 @@ export default function ForgotPasswordPage() {
   async function submitPassword(event: React.FormEvent) {
     event.preventDefault();
     const result = passwordSchema.safeParse(password);
-    if (!result.success) {
-      setError(
-        result.error.issues[0]?.message ??
-          localizeText("Choose a stronger password"),
-      );
-      return;
-    }
-    if (password !== passwordConfirmation) {
-      setError(localizeText("Passwords do not match"));
-      return;
-    }
+    if (!result.success || password !== passwordConfirmation) return;
     setLoading(true);
-    setError("");
     try {
       await resetPassword(email, otp, password);
       setStep(3);
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : localizeText("Unable to reset password"),
-      );
+    } catch {
+      // Do not expose API error details on the recovery page.
     } finally {
       setLoading(false);
     }
@@ -198,7 +157,6 @@ export default function ForgotPasswordPage() {
             complete={step === 3}
             label="Password recovery steps"
           />
-          <FormError message={error} />
           {step === 0 && (
             <ValidatedForm key={step} onSubmit={submitEmail}>
               <Input
@@ -289,7 +247,6 @@ export default function ForgotPasswordPage() {
                   setStep(0);
                   setOtp("");
                   setNotice("");
-                  setError("");
                 }}
               >
                 <Translate text={"Use a different email"} />

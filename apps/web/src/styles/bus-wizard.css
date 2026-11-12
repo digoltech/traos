@@ -1,0 +1,1197 @@
+.bus-form-workspace { padding: 22px !important; }
+.bus-form-workspace .step-form-panel { padding: 24px 0 0; }
+.bus-form-workspace .form-progress ol { gap: 8px; }
+.bus-form-workspace .form-progress li > button { min-height: 68px; border: 1px solid var(--line, #e2e8f0); border-radius: 9px; padding: 10px; background: var(--surface, #fff); }
+.bus-form-workspace .form-progress li.is-current > button { border-color: #e34b4b; background: #fff1f1; color: #172336; }
+.bus-form-workspace .form-progress li.is-current .form-progress-number, .bus-form-workspace .form-progress li.is-complete .form-progress-number { background: #cc1c24; border-color: #cc1c24; color: #fff; }
+.bus-form-workspace h2 { font-size: 21px; line-height: 1.25; letter-spacing: -.025em; margin: 0; }
+.bus-form-workspace h2 + p, .bus-form-workspace h2 + p + p { color: var(--muted, #667587); margin: 5px 0 0; font-size: 13px; }
+.bus-form-workspace .bus-form-style-241, .bus-form-workspace .bus-form-style-257, .bus-form-workspace .bus-form-style-280, .bus-form-workspace .bus-form-style-283 { display: grid; gap: 18px; }
+.bus-form-workspace .bus-form-style-244 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
+.bus-vehicle-card, .bus-amenities-card, .bus-photos-card, .bus-wizard-preview, .bus-review-details > .bus-form-style-285 > div { border: 1px solid var(--line, #e3e8ec); border-radius: 10px; background: var(--surface, #fff); padding: 16px; min-width: 0; }
+.bus-card-heading { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+.bus-card-heading > span { display:grid; place-items:center; width:34px; height:34px; border-radius:8px; color:#c91d27; background:#fff0f0; }
+.bus-card-heading strong, .bus-card-heading small { display:block; }
+.bus-card-heading strong { font-size:14px; }
+.bus-card-heading small { font-size:12px; color:var(--muted, #64748b); margin-top:2px; }
+.bus-vehicle-card .bus-form-style-259 { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:14px; }
+.bus-form-workspace .bus-form-label { gap:6px; font-size:13px; }
+.bus-form-workspace .bus-form-input { min-height:42px; }
+.bus-coach-grid { display:grid; grid-template-columns:minmax(0, 1.35fr) minmax(280px, .85fr); align-items:start; gap:16px; }
+.bus-coach-controls { display:grid; gap:10px; min-width:0; }
+.bus-form-workspace .bus-no-seats-choice { margin:0; padding:12px 14px; }
+.bus-form-workspace .bus-climate-field, .bus-form-workspace .bus-seating-config, .bus-form-workspace .bus-seat-calculation { min-width:0; margin:0; padding:12px 14px; border:1px solid var(--line, #e3e8ec); border-radius:9px; background:var(--surface, #fff); color:var(--ink, #172336); }
+.bus-form-workspace .bus-climate-field legend { padding:0 5px; font-size:13px; font-weight:700; }
+.bus-form-workspace .bus-climate-options { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.bus-form-workspace .bus-climate-options button { display:inline-flex; justify-content:center; align-items:center; gap:6px; flex:0 1 auto; min-height:40px; padding:8px 12px; border-radius:8px; }
+.bus-form-workspace .bus-climate-options label { display:flex; align-items:center; gap:6px; min-height:40px; padding-right:16px; font-size:13px; }
+.bus-form-workspace .bus-climate-options input { accent-color:#c71921; }
+.bus-form-workspace .bus-seat-calculation span { color:var(--muted, #64748b); }
+.bus-wizard-preview { padding:0; overflow:hidden; }
+.bus-preview-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:13px 15px; border-bottom:1px solid var(--line, #e3e8ec); font-size:13px; }
+.bus-preview-heading strong { display:flex; align-items:center; gap:7px; }
+.bus-preview-heading strong svg { color:#c71921; }
+.bus-preview-heading > span { padding:4px 7px; border-radius:6px; background:#fff0f0; color:#b91c24; font-size:10px; font-weight:700; text-align:right; }
+.bus-preview-map { padding:14px; max-height:510px; overflow:auto; }
+.bus-wizard-preview .bus-map-decks { flex-direction:column; gap:12px; }
+.bus-wizard-preview .bus-map-deck { flex:none; width:100%; max-width:none; background:var(--surface-subtle, #f8f9fa); }
+.bus-wizard-preview .bus-map-body { background:var(--surface, #fff); overflow-x:hidden; }
+.bus-wizard-preview .bus-map-grid { min-width:0; width:100%; }
+.bus-preview-seat, .bus-review-preview .seat-button { display:grid; place-items:center; min-height:30px; padding:4px; border:0; border-radius:6px; background:#fce2e4; color:#7a1920; font-size:11px; font-weight:700; }
+.bus-preview-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin:0 14px 14px; padding:10px; border-radius:8px; background:var(--surface-subtle, #f7f8fa); text-align:center; }
+.bus-preview-stats span { display:grid; gap:2px; }
+.bus-preview-stats small { color:var(--muted, #64748b); font-size:10px; }
+.bus-amenities-card { margin:0; }
+.bus-amenities-card legend { padding:0 6px; font-weight:700; }
+.bus-form-workspace .bus-form-style-268 { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.bus-form-workspace .bus-form-style-269 { display:flex; align-items:center; gap:10px; min-height:42px; padding:9px; border:1px solid var(--line, #e3e8ec); border-radius:7px; font-size:12px; cursor:pointer; }
+.bus-form-workspace .bus-form-style-269 input { accent-color:#c71921; }
+.bus-photos-card .bus-photo-dropzone { background:#fff6f6; border:1px dashed #e25b5b; color:#b71921; }
+.bus-review-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(280px,.8fr); gap:16px; align-items:start; }
+.bus-review-details { display:grid; gap:12px; min-width:0; }
+.bus-review-details .bus-form-style-285 { display:grid; grid-template-columns:1fr; gap:10px; }
+.bus-review-details .bus-form-style-286-5 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.bus-review-details dt { color:var(--muted, #64748b); font-size:11px; }
+.bus-review-details dd { margin:4px 0 0; font-size:13px; font-weight:700; }
+.bus-wizard-actions { display:flex; justify-content:space-between; gap:12px; padding-top:18px; margin-top:24px; border-top:1px solid var(--line, #e3e8ec); }
+.bus-wizard-actions > div { margin-left:auto; }
+@media (max-width: 900px) { .bus-coach-grid, .bus-review-grid { grid-template-columns:1fr; } .bus-vehicle-card .bus-form-style-259 { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width: 600px) { .bus-form-workspace { padding:14px !important; } .bus-form-workspace .step-form-panel { padding-top:18px; } .bus-form-workspace .bus-form-style-244, .bus-vehicle-card .bus-form-style-259 { grid-template-columns:1fr; } .bus-form-workspace .bus-form-style-268 { grid-template-columns:repeat(2,minmax(0,1fr)); } .bus-wizard-actions { flex-direction:column-reverse; } .bus-wizard-actions > div, .bus-wizard-actions button { width:100%; } .bus-wizard-preview .bus-map-deck { max-width:none; } }
+.bus-form-workspace .form-progress li { border:0; background:transparent; }
+.bus-form-workspace .form-progress li.is-current { background:transparent; }
+.bus-form-workspace .form-progress li.is-current .form-progress-copy > small { color:#536174; }
+.bus-items-step { display:grid; gap:10px; }
+.bus-items-step > p { margin:0 0 8px; color:var(--muted, #64748b); font-size:13px; }
+.bus-items-grid { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr); gap:16px; align-items:start; }
+.bus-items-controls { display:grid; gap:12px; min-width:0; }
+.bus-items-controls .bus-seating-config { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.bus-items-controls > button { justify-self:start; }
+.bus-review-amenities { padding:14px 16px; border:1px solid var(--line, #e3e8ec); border-radius:10px; background:var(--surface, #fff); }
+.bus-review-chips { display:flex; flex-wrap:wrap; gap:6px; }
+.bus-review-chips span { padding:6px 9px; border:1px solid var(--line, #e3e8ec); border-radius:6px; font-size:12px; }
+@media (max-width:900px) { .bus-items-grid { grid-template-columns:1fr; } }
+@media (max-width:600px) { .bus-items-controls .bus-seating-config { grid-template-columns:1fr; } }
+.bus-form-workspace .form-progress li.is-current > button:hover,
+.bus-form-workspace .form-progress li.is-current > button:focus-visible { background:#fff1f1; color:#172336; }
+.bus-form-workspace .form-progress li.is-current .form-progress-copy > strong { color:#172336; }
+.bus-form-workspace .bus-amenities-card legend,
+.bus-form-workspace .bus-form-style-269 { color:var(--ink, #172336); }
+.bus-form-workspace .bus-review-details :is(dd, .bus-form-style-287-4, .bus-form-style-287-5, .bus-form-style-287-6, .bus-form-style-287-7, .bus-form-style-287-8) { color:var(--ink, #172336); }
+.bus-form-workspace .bus-review-details :is(dt, .bus-form-style-286-3, .bus-form-style-287-2) { color:var(--muted, #64748b); }
+
+/* Keep the standalone bus wizard in one consistent, viewport-sized workspace. */
+.record-page:has(.bus-form-workspace[data-standalone="true"]) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.record-page:has(.bus-form-workspace[data-standalone="true"]) > .record-hero {
+  display: none;
+}
+.record-page:has(.bus-form-workspace[data-standalone="true"]) > .record-content {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+}
+.bus-form-workspace[data-standalone="true"] {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 14px 18px !important;
+}
+.bus-form-workspace[data-standalone="true"] > .form-progress {
+  flex: none;
+  padding: 0 6px 10px;
+}
+.bus-form-workspace[data-standalone="true"] .form-progress-summary {
+  margin-bottom: 7px;
+}
+.bus-form-workspace[data-standalone="true"] .form-progress ol {
+  gap: 6px;
+  margin-top: 9px;
+}
+.bus-form-workspace[data-standalone="true"] .form-progress li > button {
+  min-height: 58px;
+  gap: 7px;
+  padding: 8px;
+}
+.bus-form-workspace[data-standalone="true"] .form-progress-number {
+  width: 26px;
+  height: 26px;
+}
+.bus-form-workspace[data-standalone="true"] .form-progress-copy > strong {
+  font-size: 11px;
+  line-height: 1.3;
+}
+.bus-form-workspace[data-standalone="true"] .step-form-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding-top: 10px;
+  scrollbar-gutter: stable;
+}
+.bus-form-workspace[data-standalone="true"] .step-form-panel > .validated-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.bus-form-workspace[data-standalone="true"] .bus-form-style-241 {
+  gap: 12px;
+}
+.bus-form-workspace[data-standalone="true"] .bus-form-style-241 > * {
+  margin-block: 0 !important;
+}
+.bus-form-workspace[data-standalone="true"] .bus-form-style-244 {
+  gap: 12px;
+}
+.bus-form-workspace[data-standalone="true"] .bus-vehicle-card {
+  padding: 12px;
+}
+.bus-form-workspace[data-standalone="true"] .bus-card-heading {
+  margin-bottom: 9px;
+}
+.bus-form-workspace[data-standalone="true"] .bus-vehicle-card .bus-form-style-259 {
+  gap: 10px;
+  margin-bottom: 9px;
+}
+.bus-form-workspace[data-standalone="true"] .bus-form-label {
+  gap: 4px;
+}
+.bus-form-workspace[data-standalone="true"] .bus-form-input {
+  min-height: 38px;
+}
+.bus-form-workspace[data-standalone="true"] .bus-form-style-265-2 {
+  min-height: 54px;
+}
+.bus-form-workspace[data-standalone="true"] .bus-wizard-actions {
+  position: sticky;
+  bottom: -1px;
+  z-index: 2;
+  margin-top: auto;
+  padding: 10px 0 2px;
+  background: var(--surface, #fff);
+}
+.app-shell .content:has(.bus-form-workspace[data-standalone="true"]) {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 150px);
+  min-height: 0;
+  overflow: hidden;
+  padding-block: 16px;
+}
+.app-shell .content:has(.bus-form-workspace[data-standalone="true"]) > .record-page {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+@media (max-height: 820px) and (min-width: 901px) {
+  .bus-form-workspace[data-standalone="true"] .form-progress-copy > small {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .app-shell .content:has(.bus-form-workspace[data-standalone="true"]) {
+    height: auto;
+    min-height: calc(100dvh - 180px);
+    overflow: visible;
+  }
+  .record-page:has(.bus-form-workspace[data-standalone="true"]) {
+    min-height: calc(100dvh - 220px);
+  }
+  .bus-form-workspace[data-standalone="true"] {
+    min-height: 0;
+  }
+}
+
+/* Compact coach setup controls into paired rows beside the live map. */
+.bus-form-workspace .bus-coach-grid {
+  grid-template-columns: minmax(0, 1.55fr) minmax(360px, 1fr);
+  align-items: stretch;
+  gap: 14px;
+}
+.bus-form-workspace .bus-coach-controls {
+  align-content: start;
+  gap: 9px;
+}
+.bus-form-workspace .bus-coach-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(210px, .85fr);
+  gap: 9px;
+  min-width: 0;
+}
+.bus-form-workspace .bus-coach-row:nth-child(2) {
+  grid-template-columns: minmax(0, 1.35fr) minmax(190px, .85fr);
+}
+.bus-form-workspace .bus-coach-row .bus-climate-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  gap: 5px 10px;
+  min-height: 72px;
+  padding: 8px 10px;
+}
+.bus-form-workspace .bus-coach-row .bus-climate-field legend {
+  float: left;
+  width: 100%;
+  padding: 0 3px;
+  font-size: 11px;
+}
+.bus-form-workspace .bus-coach-row .bus-climate-options {
+  gap: 6px;
+}
+.bus-form-workspace .bus-coach-row .bus-climate-options button {
+  min-height: 34px;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+.bus-form-workspace .bus-coach-row .bus-climate-options label {
+  min-height: 30px;
+  padding-right: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.bus-coach-capacity-row {
+  display: grid;
+  grid-template-columns: minmax(150px, .7fr) minmax(0, 1.3fr);
+  gap: 9px;
+  align-items: stretch;
+}
+.bus-form-workspace .bus-mixed-capacity {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.bus-form-workspace .bus-mixed-capacity .bus-form-label {
+  gap: 7px;
+  padding: 11px 12px;
+  border: 1px solid var(--line, #e3e8ec);
+  border-radius: 9px;
+  background: var(--surface, #fff);
+  font-size: 12px;
+}
+.bus-form-workspace .bus-mixed-capacity .bus-form-label > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bus-form-workspace .bus-mixed-capacity .bus-form-input {
+  width: min(100%, 100px);
+}
+.bus-form-workspace .bus-coach-capacity-input input[readonly] {
+  background: var(--surface-subtle, #f8f9fa);
+  color: var(--ink, #172336);
+}
+.bus-form-workspace .bus-coach-capacity-row .bus-seating-config,
+.bus-form-workspace .bus-coach-capacity-row .bus-seat-calculation {
+  padding: 8px 10px;
+}
+.bus-form-workspace .bus-coach-capacity-row .bus-form-label {
+  gap: 3px;
+  font-size: 11px;
+}
+.bus-form-workspace .bus-seat-calculation {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 7px;
+  line-height: 1.4;
+}
+.bus-form-workspace .bus-seat-calculation strong {
+  font-size: 13px;
+}
+.bus-form-workspace .bus-seat-calculation span {
+  display: block;
+  font-size: 12px;
+}
+.bus-coach-preview .bus-preview-heading {
+  padding: 9px 11px;
+}
+.bus-preview-heading-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+.bus-preview-heading-actions > span {
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: #fff0f0;
+  color: #b91c24;
+  font-size: 10px;
+  font-weight: 700;
+  text-align: right;
+}
+.bus-form-workspace .bus-preview-expand {
+  min-height: 32px;
+  padding: 5px 8px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.bus-form-workspace .bus-coach-preview .bus-preview-map {
+  max-height: 340px;
+  padding: 9px;
+}
+.bus-form-workspace .bus-coach-preview .bus-map-decks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+}
+.bus-form-workspace .bus-coach-preview .bus-map-deck {
+  width: auto;
+  max-width: none;
+  padding: 7px;
+}
+.bus-form-workspace .bus-coach-preview .bus-map-heading {
+  min-height: 25px;
+  font-size: 11px;
+}
+.bus-form-workspace .bus-coach-preview .bus-map-body {
+  padding: 6px;
+}
+.bus-form-workspace .bus-coach-preview .bus-map-grid {
+  gap: 4px 3px;
+}
+.bus-form-workspace .bus-coach-preview .bus-map-grid-compact {
+  width: max-content;
+  max-width: none;
+  margin-inline: auto;
+  gap: 4px;
+}
+.bus-form-workspace .bus-coach-preview .bus-map-body:has(.bus-map-grid-compact) {
+  overflow-x: auto;
+}
+.bus-form-workspace .bus-coach-preview .bus-map-grid-compact .bus-preview-seat {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 6px;
+}
+.bus-form-workspace .bus-coach-preview .bus-map-grid-compact .seat-glyph-chair svg {
+  width: 19px;
+  height: 15px;
+}
+.bus-form-workspace .bus-coach-preview .bus-map-grid-compact .seat-glyph-berth svg {
+  width: 15px;
+  height: 23px;
+}
+.bus-form-workspace .bus-coach-preview .bus-preview-seat {
+  display: grid;
+  min-height: 37px;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  gap: 1px;
+  padding: 2px 1px;
+  font-size: 8px;
+  line-height: 1;
+}
+.bus-form-workspace .bus-coach-preview .seat-glyph-chair svg,
+.bus-form-workspace .bus-items-preview .seat-glyph-chair svg {
+  width: 21px;
+  height: 16px;
+}
+.bus-form-workspace .bus-coach-preview .seat-glyph-berth svg,
+.bus-form-workspace .bus-items-preview .seat-glyph-berth svg {
+  width: 14px;
+  height: 22px;
+}
+.bus-form-workspace .bus-coach-preview .bus-preview-seat.seat-sleeper-lower,
+.bus-form-workspace .bus-coach-preview .bus-preview-seat.seat-sleeper-upper,
+.bus-form-workspace .bus-items-preview .bus-preview-seat.seat-sleeper-lower,
+.bus-form-workspace .bus-items-preview .bus-preview-seat.seat-sleeper-upper {
+  min-height: 40px;
+}
+.bus-form-workspace .bus-coach-preview .bus-map-grid-compact .bus-preview-seat.seat-sleeper-lower,
+.bus-form-workspace .bus-coach-preview .bus-map-grid-compact .bus-preview-seat.seat-sleeper-upper {
+  min-height: 32px;
+}
+.bus-form-workspace .bus-preview-seat.seat-sleeper-lower {
+  color: #145a72;
+}
+.bus-form-workspace .bus-preview-seat.seat-sleeper-upper {
+  color: #41358d;
+}
+.bus-form-workspace .bus-coach-preview .bus-preview-stats {
+  margin: 0 9px 9px;
+  padding: 7px;
+}
+.bus-preview-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(15 23 42 / 58%);
+  backdrop-filter: blur(3px);
+}
+.bus-preview-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(1440px, calc(100vw - 48px));
+  max-height: calc(100dvh - 48px);
+  overflow: hidden;
+  border: 1px solid var(--line, #e3e8ec);
+  border-radius: 16px;
+  background: var(--surface, #fff);
+  color: var(--ink, #172336);
+  box-shadow: 0 24px 80px rgb(0 0 0 / 25%);
+}
+.bus-preview-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--line, #e3e8ec);
+}
+.bus-preview-dialog-header > div > span {
+  color: #b91c24;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.bus-preview-dialog-header h2 {
+  margin: 4px 0;
+  font-size: 20px;
+}
+.bus-preview-dialog-header p {
+  margin: 0;
+  color: var(--muted, #64748b);
+  font-size: 12px;
+}
+.bus-preview-modal-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line, #e3e8ec);
+  border-radius: 9px;
+  background: var(--surface, #fff);
+  color: var(--ink, #172336);
+  cursor: pointer;
+}
+.bus-preview-modal-close:hover {
+  border-color: #d64a50;
+  color: #b91c24;
+}
+.bus-preview-modal-close:focus-visible,
+.bus-preview-expand:focus-visible {
+  outline: 3px solid color-mix(in srgb, #c71921 35%, transparent);
+  outline-offset: 2px;
+}
+.bus-preview-dialog-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--line, #e3e8ec);
+  background: var(--surface-subtle, #f8f9fa);
+  font-size: 12px;
+}
+.bus-preview-dialog-summary > span {
+  padding: 6px 10px;
+  border: 1px solid var(--line, #e3e8ec);
+  border-radius: 7px;
+  background: var(--surface, #fff);
+}
+.bus-preview-dialog-map {
+  min-height: 0;
+  padding: 18px 24px 24px;
+  overflow: auto;
+}
+.bus-preview-dialog-map .bus-map-decks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.bus-preview-dialog-map .bus-map-deck {
+  width: auto;
+  max-width: none;
+  padding: 14px;
+}
+.bus-preview-dialog-map .bus-map-body {
+  overflow-x: auto;
+}
+.bus-preview-dialog-map .bus-map-grid {
+  gap: 8px 5px;
+}
+.bus-preview-dialog-map .bus-preview-seat {
+  min-height: 38px;
+  font-size: 12px;
+}
+@media (max-width: 1100px) {
+  .bus-form-workspace .bus-coach-grid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(330px, 1fr);
+  }
+  .bus-form-workspace .bus-coach-row {
+    grid-template-columns: minmax(0, 1fr) minmax(180px, .8fr);
+  }
+}
+@media (max-width: 900px) {
+  .bus-form-workspace .bus-coach-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bus-form-workspace .bus-coach-preview .bus-preview-map {
+    max-height: 360px;
+  }
+  .bus-preview-dialog-map .bus-map-decks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .bus-form-workspace .bus-mixed-capacity {
+    grid-template-columns: 1fr;
+  }
+  .bus-form-workspace .bus-coach-row,
+  .bus-form-workspace .bus-coach-row:nth-child(2),
+  .bus-coach-capacity-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bus-form-workspace .bus-coach-row .bus-climate-field {
+    min-height: 64px;
+  }
+  .bus-preview-modal-backdrop {
+    padding: 8px;
+  }
+  .bus-preview-dialog {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    border-radius: 12px;
+  }
+  .bus-preview-dialog-header {
+    padding: 14px;
+  }
+  .bus-preview-dialog-summary {
+    padding: 8px 14px;
+  }
+  .bus-preview-dialog-map {
+    padding: 12px;
+  }
+}
+
+/* Review step: remove spare vertical intro space and keep its summary in view. */
+.bus-form-workspace .bus-review-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 2px 2px 6px;
+}
+.bus-form-workspace .bus-review-intro h2 {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.bus-form-workspace .bus-review-intro p {
+  margin: 2px 0 0;
+  color: var(--muted, #64748b);
+  font-size: 12px;
+}
+.bus-form-workspace .bus-review-plate {
+  flex: none;
+  padding: 7px 10px;
+  border: 1px solid var(--line, #e3e8ec);
+  border-radius: 6px;
+  color: var(--ink, #172336);
+  background: var(--surface-subtle, #f8f9fa);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.bus-form-workspace .bus-form-style-283 {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: 8px;
+}
+.bus-form-workspace .bus-form-style-283 > * {
+  margin-block: 0 !important;
+}
+.bus-form-workspace .bus-review-grid {
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: start;
+  min-width: 0;
+  min-height: 0;
+  gap: 16px;
+}
+.bus-form-workspace .bus-review-details {
+  align-content: start;
+  grid-template-rows: auto auto;
+  gap: 12px;
+}
+.bus-form-workspace .bus-review-details .bus-form-style-285 {
+  gap: 12px;
+}
+.bus-form-workspace .bus-review-details .bus-form-style-285 > div {
+  padding: 16px;
+  border-radius: 10px;
+}
+.bus-form-workspace .bus-form-style-286-2 {
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line, #e3e8ec);
+}
+.bus-form-workspace .bus-review-details .bus-form-style-286-5 {
+  gap: 16px 20px;
+}
+.bus-form-workspace .bus-review-details .bus-form-style-286-4 {
+  margin-top: 4px;
+  font-size: 20px;
+}
+.bus-form-workspace .bus-review-details .bus-form-style-287-3,
+.bus-form-workspace .bus-review-details .bus-form-style-287-6,
+.bus-form-workspace .bus-review-details .bus-form-style-287-7,
+.bus-form-workspace .bus-review-details .bus-form-style-287-8 {
+  margin-top: 7px;
+}
+.bus-form-workspace .bus-review-details .bus-form-style-287-4 {
+  font-size: 25px;
+}
+.bus-form-workspace .bus-review-amenities {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.bus-form-workspace .bus-review-amenities .bus-card-heading {
+  margin-bottom: 0;
+}
+.bus-form-workspace .bus-review-preview {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  overflow: hidden;
+}
+.bus-form-workspace .bus-review-preview .bus-preview-heading {
+  flex: none;
+  min-height: 48px;
+  padding: 12px 16px;
+}
+.bus-form-workspace .bus-review-preview .bus-preview-map {
+  flex: none;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  max-height: 420px;
+  padding: 12px;
+  overflow: auto;
+}
+.bus-form-workspace .bus-review-preview .bus-map-decks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 480px));
+  gap: 12px;
+}
+.bus-form-workspace .bus-review-preview .bus-map-deck {
+  width: 100%;
+  max-width: none;
+  padding: 12px;
+  border-radius: 10px;
+}
+.bus-form-workspace .bus-review-preview .bus-map-heading {
+  min-height: 32px;
+  font-size: 12px;
+}
+.bus-form-workspace .bus-review-preview .bus-map-body {
+  padding: 8px;
+  border-radius: 8px;
+  overflow-x: auto;
+}
+.bus-form-workspace .bus-review-preview .bus-map-grid {
+  gap: 4px;
+}
+.bus-form-workspace .bus-review-preview .seat-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 38px;
+  height: 38px;
+  padding: 3px 2px;
+  border-radius: 6px;
+  font-size: 10px;
+  line-height: 1;
+}
+.bus-form-workspace .bus-review-preview .seat-glyph-chair svg {
+  width: 20px;
+  height: 15px;
+}
+.bus-form-workspace .bus-review-preview .seat-glyph-berth svg {
+  width: 14px;
+  height: 21px;
+}
+.bus-form-workspace .bus-review-preview .seat-button.seat-sleeper-lower {
+  color: #145a72;
+}
+.bus-form-workspace .bus-review-preview .seat-button.seat-sleeper-upper {
+  color: #41358d;
+}
+.bus-form-workspace .bus-review-preview .seat-button.seat-single,
+.bus-form-workspace .bus-review-preview .seat-button.seat-double {
+  color: #87232a;
+}
+.bus-form-workspace .bus-review-preview .bus-map-items {
+  margin-top: 5px;
+  font-size: 9px;
+}
+.bus-form-workspace .bus-form-style-290 {
+  flex: none;
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-size: 12px;
+}
+@media (max-width: 900px) {
+  .bus-form-workspace .bus-form-style-283 {
+    min-height: 0;
+  }
+  .bus-form-workspace .bus-review-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+  .bus-form-workspace .bus-review-preview {
+    min-height: 0;
+  }
+}
+@media (max-width: 600px) {
+  .bus-form-workspace .bus-review-intro {
+    align-items: flex-start;
+  }
+  .bus-form-workspace .bus-review-details .bus-form-style-285 > div {
+    padding: 14px;
+  }
+  .bus-form-workspace .bus-review-preview .bus-preview-map {
+    padding: 8px;
+  }
+  .bus-form-workspace .bus-review-preview .bus-map-deck {
+    padding: 8px;
+  }
+  .bus-form-workspace .bus-review-preview .bus-map-grid {
+    min-width: 320px;
+  }
+}
+
+/* Seat editing uses the same restrained red accent and full-width card system. */
+.bus-form-workspace .seat-layout-editor-style-82 {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+.bus-form-workspace .seat-layout-card {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--line, #e3e8ec);
+  border-top: 2px solid var(--brand, #c9252b);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+  box-shadow: 0 5px 18px rgb(16 42 54 / 4%);
+}
+.bus-form-workspace .seat-layout-card > .section-header {
+  align-items: center;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line, #e3e8ec);
+}
+.bus-form-workspace .seat-layout-card .section-header-eyebrow {
+  margin-bottom: 3px;
+  color: var(--brand, #c9252b);
+  font-size: 9px;
+}
+.bus-form-workspace .seat-layout-card .section-header-title {
+  font-size: 18px;
+  letter-spacing: -.02em;
+}
+.bus-form-workspace .seat-layout-card .bus-editor {
+  display: block;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+.bus-form-workspace .seat-layout-card .bus-outline {
+  width: 100%;
+  max-width: none;
+  padding: 12px;
+  border: 1px solid #efc6c9;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #fff8f8, #fff 72%);
+  box-shadow: inset 0 0 0 4px #fff;
+}
+.bus-form-workspace .seat-layout-card .bus-map-decks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+  width: 100%;
+  max-width: 100%;
+  gap: 10px;
+}
+.bus-form-workspace .seat-layout-card .bus-map-deck {
+  width: auto;
+  max-width: none;
+  padding: 9px;
+  border-color: var(--line, #e3e8ec);
+  border-radius: 11px;
+  background: var(--surface-subtle, #f8f9fa);
+}
+.bus-form-workspace .seat-layout-card .bus-map-heading {
+  min-height: 28px;
+  color: var(--ink, #172336);
+  font-size: 12px;
+}
+.bus-form-workspace .seat-layout-card .bus-map-heading span {
+  color: var(--brand, #a9262d);
+  font-size: 11px;
+}
+.bus-form-workspace .seat-layout-card .bus-map-body {
+  padding: 8px;
+  border-color: #e6e9ed;
+  border-radius: 9px;
+  background: #fff;
+}
+.bus-form-workspace .seat-layout-card .bus-map-grid {
+  gap: 7px 5px;
+}
+.bus-form-workspace .seat-layout-card .seat-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 3px 2px;
+  line-height: 1;
+}
+.bus-form-workspace .seat-layout-card .seat-glyph-chair svg {
+  width: 25px;
+  height: 19px;
+}
+.bus-form-workspace .seat-layout-card .seat-glyph-berth svg {
+  width: 19px;
+  height: 27px;
+}
+.bus-form-workspace .seat-layout-card .seat-button small {
+  margin: 0;
+  font-size: 9px;
+  line-height: 1;
+}
+.bus-form-workspace .seat-layout-card .seat-button.seat-single,
+.bus-form-workspace .seat-layout-card .seat-button.seat-double {
+  min-height: 44px;
+  border-color: #d88b90;
+  border-radius: 8px;
+  background: #fff0f1;
+  box-shadow: inset 0 -4px 0 #f5d7d9, 0 2px 5px rgb(80 20 25 / 8%);
+  color: #87232a;
+}
+.bus-form-workspace .seat-layout-card .seat-button.seat-sleeper-lower,
+.bus-form-workspace .seat-layout-card .seat-button.seat-sleeper-upper {
+  min-height: 48px;
+  border-radius: 8px;
+}
+.bus-form-workspace .seat-layout-card .seat-button.is-selected {
+  border-color: var(--brand, #c9252b);
+  background: var(--brand, #c9252b);
+  box-shadow: 0 0 0 3px var(--brand-soft, #fdeced);
+  color: #fff;
+}
+.bus-form-workspace .seat-layout-card .seat-button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--brand, #c9252b) 35%, transparent);
+  outline-offset: 2px;
+}
+.bus-form-workspace .seat-layout-card .seat-legend {
+  justify-content: flex-start;
+  gap: 8px 16px;
+  margin-top: 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--line, #e3e8ec);
+  border-radius: 9px;
+  background: var(--surface-subtle, #f8f9fa);
+  color: var(--ink, #172336);
+  font-size: 11px;
+}
+@media (max-width: 700px) {
+  .bus-form-workspace .seat-layout-card {
+    padding: 10px;
+  }
+  .bus-form-workspace .seat-layout-card .bus-outline {
+    padding: 8px;
+  }
+  .bus-form-workspace .seat-layout-card .bus-map-decks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Layout items step: compact editing tools and a map that fills its panel. */
+.bus-form-workspace .bus-items-step {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: 0;
+}
+.bus-form-workspace .bus-items-grid {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(310px, .78fr) minmax(0, 1.22fr);
+  align-items: stretch;
+  min-width: 0;
+  min-height: 0;
+  gap: 14px;
+}
+.bus-form-workspace .bus-items-controls {
+  display: grid;
+  grid-template-rows: repeat(4, max-content);
+  align-content: start;
+  min-width: 0;
+  min-height: 0;
+  gap: 8px;
+}
+.bus-form-workspace .bus-items-form-card {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line, #e3e8ec);
+  border-radius: 11px;
+  background: var(--surface, #fff);
+}
+.bus-form-workspace .bus-items-form-card .bus-form-label {
+  gap: 5px;
+  font-size: 12px;
+}
+.bus-form-workspace .bus-items-form-card .bus-form-input {
+  min-height: 40px;
+}
+.bus-form-workspace .bus-items-controls > .bus-items-add-button {
+  justify-self: stretch;
+  min-height: 42px;
+}
+.bus-form-workspace .bus-items-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 2px 0;
+  color: var(--ink, #172336);
+  font-size: 12px;
+}
+.bus-form-workspace .bus-items-list-heading > span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--brand-soft, #fff0f1);
+  color: var(--brand, #b91c24);
+  font-weight: 700;
+}
+.bus-form-workspace .bus-items-controls .bus-layout-item-list {
+  display: grid;
+  align-content: start;
+  grid-auto-rows: max-content;
+  gap: 7px;
+  min-width: 0;
+  min-height: 0;
+  max-height: 320px;
+  margin: 0;
+  padding: 0 3px 2px 0;
+  overflow: auto;
+  list-style: none;
+}
+.bus-form-workspace .bus-items-controls .bus-layout-item-list:empty {
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  border: 1px dashed var(--line, #d9e0e5);
+  border-radius: 10px;
+  background: var(--surface-subtle, #f8f9fa);
+}
+.bus-form-workspace .bus-items-controls .bus-layout-item-list:empty::after {
+  max-width: 28ch;
+  color: var(--muted, #64748b);
+  content: "No layout items yet. Add one here or place it on the map.";
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+.bus-form-workspace .bus-items-controls .bus-layout-item-list li {
+  display: grid;
+  grid-template-columns: minmax(80px, 1fr) 105px 48px 70px 60px;
+  align-items: center;
+  gap: 6px;
+  min-width: 395px;
+  padding: 7px 8px;
+  border: 1px solid var(--line, #e3e8ec);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+}
+.bus-form-workspace .bus-items-controls .bus-layout-item-list li > strong {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink, #172336);
+  font-size: 12px;
+  grid-column: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bus-form-workspace .bus-items-controls .bus-layout-item-list li > :is(select, input) {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid var(--line, #d6dfe5);
+  border-radius: 7px;
+  background: var(--surface, #fff);
+  color: var(--ink, #172336);
+  font: inherit;
+  font-size: 11px;
+}
+.bus-form-workspace .bus-items-controls .bus-layout-item-list li > button {
+  width: auto;
+  min-height: 36px;
+  padding: 6px 8px;
+  font-size: 11px;
+}
+.bus-form-workspace .bus-items-controls .bus-layout-item-list li > select:first-of-type {
+  grid-column: 2;
+}
+.bus-form-workspace .bus-items-controls .bus-layout-item-list li > input {
+  grid-column: 3;
+}
+.bus-form-workspace .bus-items-controls .bus-layout-item-list li > select:last-of-type {
+  grid-column: 4;
+}
+.bus-form-workspace .bus-items-controls .bus-layout-item-list li > button {
+  grid-column: 5;
+}
+.bus-form-workspace .bus-items-preview {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  border: 1px solid var(--line, #e3e8ec);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+  box-shadow: 0 5px 18px rgb(16 42 54 / 4%);
+}
+.bus-form-workspace .bus-items-preview .bus-preview-heading {
+  flex: none;
+  min-height: 46px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line, #e3e8ec);
+  background: linear-gradient(90deg, #fff7f7, #fff);
+}
+.bus-form-workspace .bus-items-preview .bus-preview-heading strong {
+  color: var(--ink, #172336);
+  font-size: 13px;
+}
+.bus-form-workspace .bus-items-preview .bus-preview-heading > span {
+  background: var(--brand-soft, #fff0f1);
+  color: var(--brand, #b91c24);
+}
+.bus-form-workspace .bus-items-preview .bus-preview-map {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  max-height: none;
+  padding: 12px;
+  overflow: auto;
+}
+.bus-form-workspace .bus-items-preview .bus-map-decks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
+  align-items: start;
+  gap: 10px;
+}
+.bus-form-workspace .bus-items-preview .bus-map-deck {
+  width: auto;
+  max-width: none;
+  padding: 9px;
+  border-color: var(--line, #e3e8ec);
+  border-radius: 10px;
+  background: var(--surface-subtle, #f8f9fa);
+}
+.bus-form-workspace .bus-items-preview .bus-map-heading {
+  min-height: 28px;
+  color: var(--ink, #172336);
+  font-size: 11px;
+}
+.bus-form-workspace .bus-items-preview .bus-map-heading span {
+  color: var(--brand, #b91c24);
+}
+.bus-form-workspace .bus-items-preview .bus-map-body {
+  padding: 7px;
+  border-color: #e6e9ed;
+  border-radius: 8px;
+  background: #fff;
+}
+.bus-form-workspace .bus-items-preview .bus-map-grid {
+  gap: 5px 4px;
+}
+.bus-form-workspace .bus-items-preview .bus-preview-seat {
+  min-height: 30px;
+  padding: 3px;
+  border-radius: 6px;
+  font-size: 10px;
+}
+.bus-form-workspace .bus-items-preview .bus-map-place {
+  width: 44px;
+  height: 44px;
+  border-color: #df999d;
+  border-radius: 7px;
+  color: var(--brand, #b91c24);
+}
+.bus-form-workspace .bus-items-preview .bus-map-place:hover {
+  border-style: solid;
+  background: var(--brand-soft, #fff0f1);
+}
+.bus-form-workspace .bus-items-preview .bus-map-items {
+  margin-top: 8px;
+  font-size: 10px;
+}
+@media (max-width: 900px) {
+  .bus-form-workspace .bus-items-step {
+    min-height: 520px;
+  }
+  .bus-form-workspace .bus-items-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(280px, 1fr);
+  }
+  .bus-form-workspace .bus-items-controls {
+    grid-template-rows: repeat(4, max-content);
+  }
+}
+@media (max-width: 600px) {
+  .bus-form-workspace .bus-items-form-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bus-form-workspace .bus-items-preview .bus-map-decks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

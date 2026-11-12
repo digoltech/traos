@@ -1,7 +1,6 @@
 import type { MetadataRoute } from "next";
 import { absoluteUrl, indexingEnabled } from "../src/lib/seo";
 import { featurePages, guidePages } from "../src/features/marketing/content";
-import { approvedPrivacyNotice } from "../src/lib/legal";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   if (!indexingEnabled) return [];
@@ -13,7 +12,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/guides",
     "/contact",
     "/terms-and-conditions",
-    ...(approvedPrivacyNotice() ? ["/privacy-policy"] : []),
+    "/privacy-policy",
     ...featurePages.map((page) => `/features/${page.slug}`),
     ...guidePages.map((page) => `/guides/${page.slug}`),
   ];

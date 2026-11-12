@@ -68,7 +68,7 @@ export async function assertActiveBranch(
 ) {
   if (!branchId) teamError("Select an active branch for this team member", 400);
   const branch = await prisma.branch.findFirst({
-    where: { id: branchId, agencyId, status: "ACTIVE" },
+    where: { id: branchId, agencyId, status: "ACTIVE", deletedAt: null },
   });
   if (!branch)
     teamError(
@@ -99,7 +99,7 @@ export async function protectLastOwner(
     return;
   if (
     (await tx.user.count({
-      where: { agencyId, status: "ACTIVE", role: { code: "AGENCY_ADMIN" } },
+      where: { agencyId, status: "ACTIVE", deletedAt: null, role: { code: "AGENCY_ADMIN" } },
     })) <= 1
   )
     teamError("The agency must retain at least one active owner", 400);

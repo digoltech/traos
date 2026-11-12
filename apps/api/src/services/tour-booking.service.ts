@@ -24,18 +24,21 @@ async function tour(context: AuthContext, tripId: string) {
     include: {
       route: true,
       itinerary: { orderBy: { sequence: "asc" } },
+      prices: { orderBy: { sequence: "asc" } },
       agency: true,
       branch: true,
     },
   });
-  if (!trip || trip.type !== "TOUR") fail(404, "NOT_FOUND", "Tour not found");
+  if (!trip || trip.deletedAt || trip.route.deletedAt || trip.type !== "TOUR") fail(404, "NOT_FOUND", "Tour not found");
   if (!canAccessTenant(context, trip.agencyId, trip.branchId))
     fail(403, "FORBIDDEN", "You cannot access this tour");
   if (
     trip.status !== "SCHEDULED" ||
     trip.travelDate < new Date(`${new Date().toISOString().slice(0,10)}T00:00:00.000Z`) ||
     trip.branch.status !== "ACTIVE" ||
+    trip.branch.deletedAt ||
     trip.agency.status !== "ACTIVE"
+    || trip.agency.deletedAt
   )
     fail(409, "TRIP_UNAVAILABLE", "This tour is not available for booking");
   return trip;
@@ -152,6 +155,7 @@ export type TourBookingInput = {
   tripId: string;
   holdToken: string;
   idempotencyKey: string;
+  categoryPriceId?: string;
   applyGst?: boolean;
   discountType?: DiscountType;
   discountValue?: number;
@@ -193,7 +197,20 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
   const trip = await tour(context, input.tripId);
   if (!input.passengers.length)
     fail(400, "INVALID_REQUEST", "Add at least one traveller");
-  const baseFare = money(Number(trip.fare) * input.passengers.length);
+  const categories = (trip.prices ?? []).filter((price) => price.kind === "PRICE" && price.busType && price.seatType);
+  const category = categories.length ? categories.find((price) => price.id === input.categoryPriceId) : null;
+  if (categories.length && !category)
+    fail(400, "INVALID_TOUR_CATEGORY", "Choose an available tour category");
+  const unitFare = Number(category?.amount ?? trip.fare);
+  const baseFare = money(unitFare * input.passengers.length);
+  const configuredDiscount = (trip.prices ?? []).filter((price) => price.kind === "DISCOUNT").reduce((sum, price) => {
+    const count = price.audience === "COUPLE" ? Number(input.passengers.length === 2) : price.audience === "CHILD" ? input.passengers.filter((passenger) => passenger.age <= 12).length : 0;
+    const each = price.amountType === "PERCENTAGE" ? unitFare * Number(price.amount) / 100 : Number(price.amount);
+    return sum + count * each;
+  }, 0);
+  const tourDiscountAmount = money(configuredDiscount);
+  if (tourDiscountAmount > baseFare)
+    fail(400, "INVALID_TOUR_DISCOUNT", "Configured discounts exceed the booking fare");
   const discountValue = input.discountValue ?? 0;
   if (
     discountValue < 0 ||
@@ -206,14 +223,15 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
       discountValue > Number(trip.agency.maxDiscountValue))
   )
     fail(400, "DISCOUNT_CAP_EXCEEDED", "Discount exceeds agency limit");
-  const discountAmount =
+  const operatorDiscount =
     input.discountType === "PERCENTAGE"
-      ? money((baseFare * discountValue) / 100)
+      ? money(((baseFare - tourDiscountAmount) * discountValue) / 100)
       : input.discountType === "FIXED"
         ? discountValue
         : 0;
-  if (discountAmount > baseFare)
+  if (operatorDiscount > baseFare - tourDiscountAmount)
     fail(400, "INVALID_DISCOUNT", "Discount exceeds fare");
+  const discountAmount = money(tourDiscountAmount + operatorDiscount);
   const settings = await prisma.financeSettings.findUnique({
     where: { agencyId: trip.agencyId },
   });
@@ -296,6 +314,9 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
             tripId: trip.id,
             bookedById: context.userId,
             baseFare,
+            tourCategoryLabel: category?.label ?? null,
+            tourCategoryFare: category ? unitFare : null,
+            tourDiscountAmount,
             discountType: input.discountType,
             discountValue,
             discountAmount,

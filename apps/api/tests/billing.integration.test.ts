@@ -33,6 +33,7 @@ function matches(row: Row, where: Row = {}): boolean {
       return value.some((condition: Row) => matches(row, condition));
     if (key === "AND")
       return value.every((condition: Row) => matches(row, condition));
+    if (key === "NOT") return !matches(row, value);
     if (value && typeof value === "object" && !(value instanceof Date)) {
       if ("contains" in value)
         return String(row[key] ?? "").toLowerCase().includes(String(value.contains).toLowerCase());
@@ -40,9 +41,10 @@ function matches(row: Row, where: Row = {}): boolean {
       if ("lte" in value) return row[key] <= value.lte;
       if ("in" in value) return value.in.includes(row[key]);
       if ("gt" in value) return row[key] > value.gt;
-      if ("not" in value) return row[key] !== value.not;
+      if ("not" in value) return (row[key] ?? null) !== value.not;
       return matches(row[key] ?? {}, value);
     }
+    if (value === null) return (row[key] ?? null) === null;
     return value instanceof Date
       ? row[key]?.getTime() === value.getTime()
       : row[key] === value;

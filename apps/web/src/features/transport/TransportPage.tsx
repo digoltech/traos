@@ -1,5 +1,6 @@
 "use client";
 import { DataTable } from "../../ui/DataTable";
+import { RestoreRecordButton } from "../../ui/RestoreRecordButton";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { useTablePageSize } from "../../ui/useTablePageSize";
 import { localizeText } from "../../i18n/errors";
@@ -25,6 +26,7 @@ import {
   type Route,
   getBranches,
   getAgencies,
+  restoreTransportRecord,
 } from "../auth/services/api-client";
 
 type Resource = "buses" | "drivers" | "routes";
@@ -54,6 +56,7 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
   const [branches, setBranches] = useState<Branch[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [visibility, setVisibility] = useState("active");
   const [branchFilter, setBranchFilter] = useState("");
   const [busTypeFilter, setBusTypeFilter] = useState("");
   const [page, setPage] = useState(1);
@@ -73,6 +76,7 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
               limit: String(pageSize),
               search,
               status: statusFilter,
+              visibility,
               branchId: branchFilter,
               climate: busTypeFilter,
               operatorId,
@@ -83,6 +87,7 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
                 limit: String(pageSize),
                 search,
                 status: statusFilter,
+                visibility,
                 branchId: branchFilter,
               })
             : await getRoutes({
@@ -90,6 +95,7 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
                 limit: String(pageSize),
                 search,
                 status: statusFilter,
+                visibility,
               });
       setRows(result.data as Row[]);
       setPages(result.meta.totalPages);
@@ -109,6 +115,7 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
     pageSize,
     search,
     statusFilter,
+    visibility,
     branchFilter,
     busTypeFilter,
     operatorId,
@@ -170,14 +177,15 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
           const params = {
             page: String(nextPage), limit: "100",
             search: scope === "filtered" ? search : "",
+            visibility,
             status: scope === "filtered" ? statusFilter : "",
             branchId: scope === "filtered" ? branchFilter : "",
           };
           if (resource === "buses") return getBuses({ ...params, climate: scope === "filtered" ? busTypeFilter : "", operatorId }) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
           if (resource === "drivers") return getDrivers(params) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
-          return getRoutes({ page: params.page, limit: params.limit, search: params.search, status: params.status }) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
+          return getRoutes({ page: params.page, limit: params.limit, search: params.search, status: params.status, visibility }) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
         })}
-        deletionResource={can("delete") ? resource : undefined}
+        deletionResource={can("delete") && visibility === "active" ? resource : undefined}
         onBulkDeleteComplete={() => void load()}
         data={rows}
         rowKey={(row) => row.id}
@@ -186,6 +194,8 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
         onSearchChange={setSearch}
         searchPlaceholder={`Search ${resource}`}
         filters={[
+          { id: "visibility", label: "Records", value: visibility, onChange: (value) => { setVisibility(value); setPage(1); },
+            options: [{ value: "active", label: "Active records" }, { value: "deleted", label: "Deleted records" }, { value: "all", label: "All records" }] },
           {
             id: "status",
             label: "Status",
@@ -253,7 +263,7 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
             ? ["Bus", "Type / seats", "Branch"]
             : resource === "drivers"
               ? ["Name", "Phone", "License", "Branch"]
-              : ["Route", "Code", "From", "To", "Stops"]),
+              : ["Route", "Used for", "Code", "From", "To", "Stops"]),
           "Status",
           "Actions",
         ].map((header) => ({
@@ -292,6 +302,7 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
               (
                 {
                   Route: route.name,
+                  "Used for": route.type === "TOUR" ? "Tour packages" : "Normal trips",
                   Code: route.code,
                   From: route.source,
                   To: route.destination,
@@ -307,12 +318,12 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
             {resource === "buses" ? (
               <>
                 <td>
-                  <Link
+                  {row.deletedAt ? <strong>{(row as Bus).busNumber}</strong> : <Link
                     className="text-link"
                     href={`/dashboard/buses/${row.id}`}
                   >
                     {(row as Bus).busNumber}
-                  </Link>
+                  </Link>}
                 </td>
                 <td><div className="bus-type-seats"><strong>{(row as Bus).climate === "AC" ? "AC" : "Non-AC"}</strong><small>{(row as Bus).totalSeats} seats</small></div></td>
                 <td>{(row as Bus).branch.name}</td>
@@ -320,12 +331,12 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
             ) : resource === "drivers" ? (
               <>
                 <td>
-                  <Link
+                  {row.deletedAt ? <strong>{(row as Driver).firstName} {(row as Driver).lastName}</strong> : <Link
                     className="text-link"
                     href={`/dashboard/drivers/${row.id}`}
                   >
                     {(row as Driver).firstName} {(row as Driver).lastName}
-                  </Link>
+                  </Link>}
                 </td>
                 <td>{(row as Driver).phone}</td>
                 <td>{(row as Driver).licenseNumber}</td>
@@ -334,13 +345,14 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
             ) : (
               <>
                 <td>
-                  <Link
+                  {row.deletedAt ? <strong>{(row as Route).name}</strong> : <Link
                     className="text-link"
                     href={`/dashboard/routes/${row.id}`}
                   >
                     {(row as Route).name}
-                  </Link>
+                  </Link>}
                 </td>
+                <td>{(row as Route).type === "TOUR" ? "Tour packages" : "Normal trips"}</td>
                 <td>{(row as Route).code}</td>
                 <td>{(row as Route).source}</td>
                 <td>{(row as Route).destination}</td>
@@ -348,10 +360,11 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
               </>
             )}
             <td>
-              <Badge>{row.status}</Badge>
+              <Badge>{row.deletedAt ? "Deleted" : row.status}</Badge>
             </td>
             <td className="data-table-actions-cell">
-              {can("update") ? (
+              {row.deletedAt && can("delete") ? <RestoreRecordButton deletedAt={row.deletedAt} purgeAt={row.purgeAt}
+                onRestore={async () => { await restoreTransportRecord(resource, row.id); await load(); }} /> : can("update") && !row.deletedAt ? (
                 <EditRecordLink
                   href={`/dashboard/${resource}/${row.id}/edit`}
                 />

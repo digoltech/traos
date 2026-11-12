@@ -307,18 +307,13 @@ export async function forgotPassword(request: Request, response: Response) {
     );
   try {
     await requestPasswordReset(result.data.email);
-    return response.json({
-      success: true,
-      data: { message: "If an account exists, a reset code has been sent." },
-    });
-  } catch {
-    return sendError(
-      response,
-      503,
-      "EMAIL_UNAVAILABLE",
-      "Password reset email could not be sent right now",
-    );
+  } catch (error) {
+    console.error("Password reset request failed", error);
   }
+  return response.json({
+    success: true,
+    data: { message: "If an account exists, you will receive a reset code." },
+  });
 }
 
 export async function confirmResetOtp(request: Request, response: Response) {

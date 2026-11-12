@@ -5,11 +5,13 @@ import { Bell, Check, MailOpen, Settings2, Trash2 } from "lucide-react";
 import { notificationCategories, notificationCategoryLabels, type NotificationCategory } from "@traos/shared";
 import { PageHeader } from "../../ui/PageHeader";
 import { DataTable, type TableColumn, type TableFilter } from "../../ui/DataTable";
+import { RestoreRecordButton } from "../../ui/RestoreRecordButton";
 import {
   getNotifications,
   markNotificationRead,
   markNotificationUnread,
   deleteNotification,
+  restoreNotification,
 } from "../auth/services/api-client";
 import { NotificationSettings } from "./NotificationSettings";
 import { announceNotificationsChanged } from "./notification-client";
@@ -36,6 +38,7 @@ export function NotificationsPage({
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [read, setRead] = useState<ReadFilter>("all");
+  const [visibility, setVisibility] = useState<"active" | "deleted" | "all">("active");
   const [category, setCategory] = useState("");
   const [busy, setBusy] = useState("");
   const [loading, setLoading] = useState(!preferencesOnly);
@@ -49,7 +52,7 @@ export function NotificationsPage({
     if (preferencesOnly) return;
     const currentRequest = ++requestId.current;
     try {
-      const page = await getNotifications({ search, read, category });
+      const page = await getNotifications({ search, read, category, visibility });
       if (currentRequest !== requestId.current) return;
       setItems(page.items);
       setNextCursor(page.nextCursor);
@@ -60,7 +63,7 @@ export function NotificationsPage({
     } catch (cause) {
       if (currentRequest === requestId.current) throw cause;
     }
-  }, [preferencesOnly, search, read, category]);
+  }, [preferencesOnly, search, read, category, visibility]);
   useEffect(() => {
     if (preferencesOnly) return;
     const refresh = () => {
@@ -118,7 +121,7 @@ export function NotificationsPage({
     setBusy("more");
     try {
       const currentRequest = requestId.current;
-      const page = await getNotifications({ cursor: nextCursor, search, read, category });
+      const page = await getNotifications({ cursor: nextCursor, search, read, category, visibility });
       if (currentRequest !== requestId.current) return;
       setItems((current) => [
         ...new Map(
@@ -139,7 +142,7 @@ export function NotificationsPage({
     do {
       const page = await getNotifications({
         ...(cursor ? { cursor } : {}),
-        ...(scope === "filtered" ? { search, read, category } : {}),
+        ...(scope === "filtered" ? { search, read, category } : {}), visibility,
       });
       rows.push(...page.items);
       cursor = page.nextCursor;
@@ -149,6 +152,8 @@ export function NotificationsPage({
   if (preferencesOnly) return <NotificationSettings />;
 
   const filters: TableFilter<Notice>[] = [
+    { id: "visibility", label: "Records", value: visibility, onChange: (value) => setVisibility(value as typeof visibility),
+      options: [{ value: "active", label: "Active records" }, { value: "deleted", label: "Deleted records" }, { value: "all", label: "All records" }] },
     {
       id: "read", label: "Status", allLabel: "All statuses",
       value: read === "all" ? "" : read,
@@ -170,14 +175,14 @@ export function NotificationsPage({
       exportValue: (item) => item.subject.replaceAll("_", " ") + " — " + item.message,
       render: (item) => (
         <div className="notice-table-message">
-          <Link
+          {item.deletedAt ? <strong>{item.subject.replaceAll("_", " ")}</strong> : <Link
             href={item.targetPath ?? (item.booking?.pnr
               ? "/dashboard/bookings/" + encodeURIComponent(item.booking.pnr)
               : "/dashboard/notifications")}
             onClick={() => { if (!item.readAt && item.userId) void update(item, "read"); }}
           >
             <strong>{item.subject.replaceAll("_", " ")}</strong>
-          </Link>
+          </Link>}
           <span>{item.message}</span>
         </div>
       ),
@@ -189,9 +194,9 @@ export function NotificationsPage({
     },
     {
       id: "status", header: "Status", sortable: false,
-      exportValue: (item) => item.userId ? item.readAt ? "Read" : "Unread" : "Shared",
+      exportValue: (item) => item.deletedAt ? "Deleted" : item.userId ? item.readAt ? "Read" : "Unread" : "Shared",
       render: (item) => <span className={"notice-table-status" + (item.userId && !item.readAt ? " is-unread" : "")}>
-        {item.userId ? item.readAt ? "Read" : "Unread" : "Shared"}
+        {item.deletedAt ? "Deleted" : item.userId ? item.readAt ? "Read" : "Unread" : "Shared"}
       </span>,
     },
     {
@@ -201,7 +206,7 @@ export function NotificationsPage({
     },
     {
       id: "actions", header: "Actions", sortable: false,
-      render: (item) => item.userId ? <div className="notice-table-actions">
+      render: (item) => item.deletedAt ? <RestoreRecordButton deletedAt={item.deletedAt} purgeAt={item.purgeAt} onRestore={async()=>{await restoreNotification(item.id);await load();announceNotificationsChanged();}} /> : item.userId ? <div className="notice-table-actions">
         <button type="button" disabled={busy === item.id} onClick={() => void update(item, item.readAt ? "unread" : "read")}
           aria-label={(item.readAt ? "Mark unread: " : "Mark read: ") + item.subject}
           title={item.readAt ? "Mark unread" : "Mark read"}>
@@ -210,7 +215,7 @@ export function NotificationsPage({
         </button>
         <button type="button" className="notice-table-delete" disabled={busy === item.id}
           onClick={async () => {
-            if (!(await confirm({ title: "Delete notification?", description: 'Delete notification "' + item.subject + '"?', confirmLabel: "Delete notification", destructive: true }))) return;
+            if (!(await confirm({ title: "Delete notification?", description: 'Move "' + item.subject + '" to Deleted for six months?', confirmLabel: "Delete notification", destructive: true }))) return;
             void update(item, "delete");
           }} aria-label={"Delete: " + item.subject} title="Delete notification">
           <Trash2 size={15} /><span>Delete</span>

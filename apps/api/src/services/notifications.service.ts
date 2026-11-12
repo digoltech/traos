@@ -17,8 +17,8 @@ import { pushConfigured, sendBrowserPush } from "./push.service.js";
 
 const userInclude = {
   role: { include: { permissions: { include: { permission: true } } } },
-  agency: { select: { status: true } },
-  branch: { select: { status: true } },
+  agency: { select: { status: true, deletedAt: true } },
+  branch: { select: { status: true, deletedAt: true } },
   notificationPreference: true,
 } as const;
 type Recipient = Prisma.UserGetPayload<{ include: typeof userInclude }>;
@@ -64,6 +64,7 @@ export function recipientCanReceive(
 function active(user: Recipient) {
   return (
     user.status === "ACTIVE" &&
+    !user.deletedAt && !user.role.deletedAt && !user.agency?.deletedAt && !user.branch?.deletedAt &&
     user.emailVerifiedAt !== null &&
     user.agency?.status !== "INACTIVE" &&
     user.branch?.status !== "INACTIVE"

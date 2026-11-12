@@ -82,7 +82,7 @@ async function branchByCode(
   code: string,
 ) {
   const branch = await prisma.branch.findFirst({
-    where: { agencyId, code: { equals: code, mode: "insensitive" } },
+    where: { agencyId, code: { equals: code, mode: "insensitive" }, deletedAt: null },
   });
   if (!branch || branch.status !== "ACTIVE")
     fail(`Active branch '${code}' was not found`);
@@ -92,7 +92,7 @@ async function branchByCode(
 }
 async function routeByCode(agencyId: string, code: string) {
   const route = await prisma.route.findFirst({
-    where: { agencyId, code: { equals: code, mode: "insensitive" } },
+    where: { agencyId, code: { equals: code, mode: "insensitive" }, deletedAt: null },
   });
   if (!route || route.status !== "ACTIVE")
     fail(`Active route '${code}' was not found`);
@@ -121,7 +121,7 @@ export async function exportRows(
     : undefined;
   if (entity === "buses") {
     const data = await prisma.bus.findMany({
-      where: { agencyId, ...(branchScope ? { branchId: branchScope } : {}) },
+      where: { agencyId, deletedAt: null, ...(branchScope ? { branchId: branchScope } : {}) },
       include: { branch: true },
       orderBy: { busNumber: "asc" },
       take: 10000,
@@ -146,7 +146,7 @@ export async function exportRows(
   }
   if (entity === "drivers") {
     const data = await prisma.driver.findMany({
-      where: { agencyId, ...(branchScope ? { branchId: branchScope } : {}) },
+      where: { agencyId, deletedAt: null, ...(branchScope ? { branchId: branchScope } : {}) },
       include: { branch: true },
       orderBy: { lastName: "asc" },
       take: 10000,
@@ -166,14 +166,14 @@ export async function exportRows(
   }
   if (entity === "routes") {
     const data = await prisma.route.findMany({
-      where: { agencyId },
+      where: { agencyId, deletedAt: null },
       orderBy: { code: "asc" },
       take: 10000,
     });
     return csv(data, columns.routes);
   }
   const data = await prisma.stop.findMany({
-    where: { route: { agencyId } },
+    where: { deletedAt: null, route: { agencyId, deletedAt: null } },
     include: { route: true },
     orderBy: [{ route: { code: "asc" } }, { sequence: "asc" }],
     take: 10000,
@@ -290,7 +290,7 @@ async function applyRow(
   if (entity === "routes") {
     requireFields(row, ["code", "name", "source", "destination"]);
     const conflict = await prisma.route.findFirst({
-      where: { agencyId, code: value(row, "code").toUpperCase() },
+      where: { agencyId, type: "TRANSPORT", code: value(row, "code").toUpperCase() },
     });
     if (conflict) fail("Route code already exists");
     if (validateOnly) return { code: value(row, "code") };
@@ -303,7 +303,7 @@ async function applyRow(
       description: value(row, "description"),
     });
   }
-  requireFields(row, ["routeCode", "name", "sequence"]);
+  requireFields(row, ["routeCode", "city", "name", "sequence"]);
   const route = await routeByCode(agencyId, value(row, "routeCode"));
   const sequence = num(row, "sequence");
   if (!Number.isInteger(sequence) || sequence < 1)

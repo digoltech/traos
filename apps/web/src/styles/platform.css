@@ -139,6 +139,14 @@
 .platform-topbar strong {
   font-size: 15px;
 }
+.platform-topbar .platform-language {
+  font-size: 12px;
+}
+@media (max-width: 700px) {
+  .platform-topbar .platform-language {
+    margin-left: auto;
+  }
+}
 .platform-readonly-note,
 .platform-readonly-chip {
   display: inline-flex;

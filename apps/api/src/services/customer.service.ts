@@ -44,6 +44,7 @@ export async function createCustomer(context: AuthContext, body: unknown) {
     const trip = await prisma.trip.findFirst({
       where: {
         id: input.tripId,
+        deletedAt: null,
         agencyId: context.agencyId,
         ...(isBranchScoped(context) ? { branchId: context.branchId! } : {}),
       },

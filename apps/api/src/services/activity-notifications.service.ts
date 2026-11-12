@@ -13,6 +13,7 @@ export async function notifyAgencyActivity(input: {
       where: {
         agencyId: input.agencyId,
         status: "ACTIVE",
+        deletedAt: null,
         ...(input.branchId ? { OR: [{ branchId: input.branchId }, { branchId: null }, { role: { name: "AGENCY_ADMIN" } }] } : {}),
       },
       select: { id: true, email: true, notificationPreference: { select: { inApp: true } } },

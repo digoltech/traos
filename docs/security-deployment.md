@@ -76,7 +76,7 @@ pm2 save
 
 ## Privacy release gate
 
-The `/privacy-policy` notice returns 404 until `PRIVACY_POLICY_APPROVED=true` and `PRIVACY_LEGAL_NAME`, `PRIVACY_POSTAL_ADDRESS`, `PRIVACY_EMAIL`, and `PRIVACY_RETENTION_SUMMARY` are supplied. Rebuild the web app after setting these variables so the footer link matches the notice. Have Indian privacy counsel review the notice, the actual processor list and transfer locations, lawful retention periods, grievance contact, and request handling before enabling it. The public request form remains available for intake and routes cases to Super Admin for manual identity verification. Record the verification method in the review note without copying identity documents into that note. Never send exports from an unverified request.
+The `/privacy-policy` page is public even when legal contact details have not been configured. With `PRIVACY_POLICY_APPROVED=true` and `PRIVACY_LEGAL_NAME`, `PRIVACY_POSTAL_ADDRESS`, `PRIVACY_EMAIL`, and `PRIVACY_RETENTION_SUMMARY` supplied, it displays those approved details; otherwise it links to the contact page and uses a general retention description. Have Indian privacy counsel review the notice, the actual processor list and transfer locations, lawful retention periods, grievance contact, and request handling before approving organization-specific details. The public request form remains available for intake and routes cases to Super Admin for manual identity verification. Record the verification method in the review note without copying identity documents into that note. Never send exports from an unverified request.
 
 ## Availability boundary
 

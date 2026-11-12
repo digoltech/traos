@@ -40,6 +40,7 @@ const trip = {
   departureTime: new Date("2099-06-01T04:00:00Z"),
   capacity: 2 as number | null,
   fare: 100,
+  prices: [] as { id: string; kind: string; busType: string | null; seatType: string | null; amount: number; amountType: string; audience: string | null; label: string }[],
   route: { source: "Delhi", destination: "Jaipur" },
   itinerary: [],
   branch: { status: "ACTIVE" },
@@ -183,6 +184,7 @@ const agent = {
 } as Parameters<typeof service.hold>[0];
 beforeEach(() => {
   trip.capacity = 2;
+  trip.prices = [];
   gstRate = 0;
   state.holds = [];
   state.bookings = [];
@@ -190,6 +192,21 @@ beforeEach(() => {
 });
 
 describe("whole-tour booking", () => {
+  test("category fare and configured discounts are calculated on the server", async () => {
+    trip.prices = [
+      { id: "ac-sleeper", kind: "PRICE", busType: "AC", seatType: "SLEEPER", amount: 200, amountType: "FIXED", audience: null, label: "AC — Sleeper" },
+      { id: "couple", kind: "DISCOUNT", busType: null, seatType: null, amount: 10, amountType: "PERCENTAGE", audience: "COUPLE", label: "Couple discount" },
+      { id: "child", kind: "DISCOUNT", busType: null, seatType: null, amount: 25, amountType: "FIXED", audience: "CHILD", label: "Children discount" },
+    ];
+    const held = await service.hold(agent, { tripId: trip.id, quantity: 2 });
+    const passengers = [
+      { firstName: "Adult", lastName: "One", age: 30, gender: "Female", phone: "9876543210" },
+      { firstName: "Child", lastName: "Two", age: 10, gender: "Male", phone: "9876543210" },
+    ];
+    await expect(service.confirm(agent, { tripId: trip.id, holdToken: held.holdToken, idempotencyKey: "bad-category", categoryPriceId: "forged", passengers })).rejects.toMatchObject({ code: "INVALID_TOUR_CATEGORY" });
+    const booking = await service.confirm(agent, { tripId: trip.id, holdToken: held.holdToken, idempotencyKey: "priced", categoryPriceId: "ac-sleeper", discountType: "PERCENTAGE", discountValue: 10, passengers });
+    expect(booking).toMatchObject({ discountAmount: 80.5, totalAmount: 319.5 });
+  });
   test("GST is recorded only when selected for a tour booking", async () => {
     gstRate = 5;
     const passenger = { firstName: "Riya", lastName: "Shah", age: 30, gender: "Female", phone: "9876543210" };

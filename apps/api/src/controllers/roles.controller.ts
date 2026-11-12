@@ -33,6 +33,7 @@ export const listRoles = (req: Request, res: Response) =>
     service.listRoles(
       req.auth!,
       typeof req.query.agencyId === "string" ? req.query.agencyId : undefined,
+      z.enum(["active", "deleted", "all"]).default("active").parse(req.query.visibility),
     ),
   );
 export const createRole = (req: Request, res: Response) =>
@@ -53,6 +54,9 @@ export const deleteRole = (req: Request, res: Response) =>
       typeof req.query.agencyId === "string" ? req.query.agencyId : undefined,
     ),
   );
+export const restoreRole = (req: Request, res: Response) =>
+  run(res, () => service.restoreRole(req.auth!, z.string().min(1).parse(req.params.id),
+    typeof req.query.agencyId === "string" ? req.query.agencyId : undefined));
 export const assignUserRole = (req: Request, res: Response) =>
   run(res, () => {
     const input = z

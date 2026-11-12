@@ -12,8 +12,10 @@ import { isBranchScoped } from "../middleware/tenant-policy.js";
 import { audit } from "./stage4.service.js";
 import { isAgencyOwner } from "@traos/shared/team-access";
 import { notifyAgencyActivity } from "./activity-notifications.service.js";
+import { deletionData, restoreData, visibilityWhere, type Visibility } from "./soft-delete.service.js";
 
 export type ListQuery = {
+  visibility?: Visibility;
   page?: number;
   limit?: number;
   search?: string;
@@ -89,6 +91,7 @@ async function branchInAgency(
   const branch = await prisma.branch.findUnique({ where: { id: branchId } });
   if (
     !branch ||
+    branch.deletedAt ||
     branch.status !== "ACTIVE" ||
     branch.agencyId !== agencyId ||
     !canAgency(context, agencyId, branchId)
@@ -128,6 +131,7 @@ export async function listBuses(context: AuthContext, query: ListQuery) {
   const { page, limit } = paging(query);
   const branchId = scopedListBranch(context, query.branchId);
   const where: Prisma.BusWhereInput = {
+    ...visibilityWhere(query.visibility),
     ...(context.role === "SUPER_ADMIN"
       ? (query.agencyId ? { agencyId: query.agencyId } : {})
       : {
@@ -173,7 +177,7 @@ export async function getBus(context: AuthContext, id: string) {
     where: { id },
     include: { branch: true, operator: true },
   });
-  if (!data) fail(404, "NOT_FOUND", "Bus not found");
+  if (!data || data.deletedAt) fail(404, "NOT_FOUND", "Bus not found");
   if (!canAgency(context, data.agencyId, data.branchId))
     fail(403, "FORBIDDEN", "You do not have access to this bus");
   return data;
@@ -201,16 +205,15 @@ export async function createBus(
 ) {
   const agencyId = scopedAgency(context, input.agencyId);
   await branchInAgency(context, agencyId, input.branchId);
-  if (!input.operatorId && !input.operatorName?.trim())
-    fail(400, "INVALID_REQUEST", "Select an operator before adding a bus");
   let operator = input.operatorId
-    ? await prisma.operator.findFirst({ where: { id: input.operatorId, agencyId } })
+    ? await prisma.operator.findFirst({ where: { id: input.operatorId, agencyId, deletedAt: null } })
     : null;
   if (!input.operatorId && input.operatorName?.trim()) {
     const name = input.operatorName.trim();
     operator = await prisma.operator.findFirst({
       where: { agencyId, name: { equals: name, mode: "insensitive" } },
     });
+    if (operator?.deletedAt) fail(409, "CONFLICT", "Restore the deleted operator or choose another name");
     if (!operator) operator = await prisma.operator.create({ data: { agencyId, name } });
   }
   if (input.operatorId && !operator)
@@ -260,12 +263,13 @@ export async function updateBus(
   }>,
 ) {
   const current = await getBus(context, id);
+  if (input.totalSeats !== undefined && input.totalSeats !== current.totalSeats && await prisma.tripSeat.count({ where: { trip: { busId: id }, status: { in: ["HELD", "BOOKED"] } } })) fail(409, "LAYOUT_IN_USE", "Cannot change capacity while this bus has held or booked seats.");
   if (input.branchId)
     await branchInAgency(context, current.agencyId, input.branchId);
   let operator = input.operatorId === undefined
     ? undefined
     : input.operatorId
-      ? await prisma.operator.findFirst({ where: { id: input.operatorId, agencyId: current.agencyId } })
+      ? await prisma.operator.findFirst({ where: { id: input.operatorId, agencyId: current.agencyId, deletedAt: null } })
       : null;
   if (input.operatorId === undefined && input.operatorName !== undefined) {
     const name = input.operatorName?.trim();
@@ -274,6 +278,7 @@ export async function updateBus(
       operator = await prisma.operator.findFirst({
         where: { agencyId: current.agencyId, name: { equals: name, mode: "insensitive" } },
       });
+      if (operator?.deletedAt) fail(409, "CONFLICT", "Restore the deleted operator or choose another name");
       if (!operator) operator = await prisma.operator.create({ data: { agencyId: current.agencyId, name } });
     }
   }
@@ -317,6 +322,7 @@ export async function deactivateBus(context: AuthContext, id: string) {
 export async function listOperators(context: AuthContext, query: ListQuery) {
   const { page, limit } = paging(query);
   const where: Prisma.OperatorWhereInput = {
+    ...visibilityWhere(query.visibility),
     ...(context.role === "SUPER_ADMIN"
       ? (query.agencyId ? { agencyId: query.agencyId } : {})
       : { agencyId: context.agencyId ?? "__missing__" }),
@@ -336,7 +342,7 @@ export async function listOperators(context: AuthContext, query: ListQuery) {
   const busStats = operators.length
     ? await prisma.bus.groupBy({
         by: ["operatorId"],
-        where: { operatorId: { in: operators.map((operator) => operator.id) } },
+        where: { operatorId: { in: operators.map((operator) => operator.id) }, deletedAt: null },
         _count: { _all: true },
         _sum: { totalSeats: true },
       })
@@ -344,7 +350,7 @@ export async function listOperators(context: AuthContext, query: ListQuery) {
   const activeStats = operators.length
     ? await prisma.bus.groupBy({
         by: ["operatorId"],
-        where: { operatorId: { in: operators.map((operator) => operator.id) }, status: "ACTIVE" },
+        where: { operatorId: { in: operators.map((operator) => operator.id) }, status: "ACTIVE", deletedAt: null },
         _count: { _all: true },
       })
     : [];
@@ -364,7 +370,7 @@ export async function listOperators(context: AuthContext, query: ListQuery) {
 
 export async function getOperator(context: AuthContext, id: string) {
   const operator = await prisma.operator.findUnique({ where: { id } });
-  if (!operator) fail(404, "NOT_FOUND", "Operator not found");
+  if (!operator || operator.deletedAt) fail(404, "NOT_FOUND", "Operator not found");
   if (context.role !== "SUPER_ADMIN" && context.agencyId !== operator.agencyId)
     fail(403, "FORBIDDEN", "You do not have access to this operator");
   return operator;
@@ -423,6 +429,7 @@ export async function listDrivers(context: AuthContext, query: ListQuery) {
   const { page, limit } = paging(query);
   const branchId = scopedListBranch(context, query.branchId);
   const where: Prisma.DriverWhereInput = {
+    ...visibilityWhere(query.visibility),
     ...(context.role === "SUPER_ADMIN"
       ? {}
       : {
@@ -458,7 +465,7 @@ export async function getDriver(context: AuthContext, id: string) {
     where: { id },
     include: { branch: true },
   });
-  if (!data) fail(404, "NOT_FOUND", "Driver not found");
+  if (!data || data.deletedAt) fail(404, "NOT_FOUND", "Driver not found");
   if (!canAgency(context, data.agencyId, data.branchId))
     fail(403, "FORBIDDEN", "You do not have access to this driver");
   return data;
@@ -557,10 +564,12 @@ export async function deactivateDriver(context: AuthContext, id: string) {
 export async function listRoutes(context: AuthContext, query: ListQuery) {
   const { page, limit } = paging(query);
   const where: Prisma.RouteWhereInput = {
+    ...visibilityWhere(query.visibility),
     ...(context.role === "SUPER_ADMIN"
       ? {}
       : { agencyId: context.agencyId ?? "__missing__" }),
     ...(status(query.status) ? { status: status(query.status) } : {}),
+    ...(query.type === "TOUR" || query.type === "TRANSPORT" ? { type: query.type } : {}),
     ...(query.search
       ? {
           OR: [
@@ -576,7 +585,7 @@ export async function listRoutes(context: AuthContext, query: ListQuery) {
     prisma.route.count({ where }),
     prisma.route.findMany({
       where,
-      include: { _count: { select: { stops: true } } },
+      include: { _count: { select: { stops: { where: { deletedAt: null } } } } },
       orderBy: { updatedAt: "desc" },
       skip: (page - 1) * limit,
       take: limit,
@@ -588,10 +597,10 @@ export async function getRoute(context: AuthContext, id: string) {
   const data = await prisma.route.findUnique({
     where: { id },
     include: {
-      stops: { include: { points: true }, orderBy: { sequence: "asc" } },
+      stops: { where: { deletedAt: null }, include: { points: true }, orderBy: { sequence: "asc" } },
     },
   });
-  if (!data) fail(404, "NOT_FOUND", "Route not found");
+  if (!data || data.deletedAt) fail(404, "NOT_FOUND", "Route not found");
   if (context.role !== "SUPER_ADMIN" && context.agencyId !== data.agencyId)
     fail(403, "FORBIDDEN", "You do not have access to this route");
   return data;
@@ -600,6 +609,7 @@ export async function createRoute(
   context: AuthContext,
   input: {
     agencyId?: string;
+    type?: TripType;
     name: string;
     code: string;
     source: string;
@@ -642,6 +652,7 @@ export async function updateRoute(
   context: AuthContext,
   id: string,
   input: Partial<{
+    type: TripType;
     name: string;
     code: string;
     source: string;
@@ -657,6 +668,8 @@ export async function updateRoute(
       "Only agency owners can manage shared routes and stops",
     );
   const current = await getRoute(context, id);
+  if (input.type && input.type !== current.type && await prisma.trip.count({ where: { routeId: id, type: current.type } }))
+    fail(400, "ROUTE_IN_USE", "A route with trips cannot change its trip type");
   try {
     const updated = await prisma.route.update({
       where: { id },
@@ -698,7 +711,7 @@ async function ownedStop(context: AuthContext, id: string) {
     where: { id },
     include: { route: true },
   });
-  if (!stop) fail(404, "NOT_FOUND", "Stop not found");
+  if (!stop || stop.deletedAt || stop.route.deletedAt) fail(404, "NOT_FOUND", "Stop not found");
   if (
     context.role !== "SUPER_ADMIN" &&
     context.agencyId !== stop.route.agencyId
@@ -706,10 +719,10 @@ async function ownedStop(context: AuthContext, id: string) {
     fail(403, "FORBIDDEN", "You do not have access to this stop");
   return stop;
 }
-export async function listStops(context: AuthContext, routeId: string) {
+export async function listStops(context: AuthContext, routeId: string, visibility: Visibility = "active") {
   await getRoute(context, routeId);
   return prisma.stop.findMany({
-    where: { routeId },
+    where: { routeId, ...visibilityWhere(visibility) },
     include: { points: true },
     orderBy: { sequence: "asc" },
   });
@@ -720,7 +733,7 @@ export async function createStop(
   input: {
     name: string;
     address?: string;
-    city?: string;
+    city: string;
     sequence?: number;
     estimatedMinutesFromOrigin?: number;
     estimatedMinutesToDestination?: number | null;
@@ -881,7 +894,7 @@ async function ownedTrip(context: AuthContext, id: string) {
       _count: { select: { bookings: true } },
     },
   });
-  if (!trip) fail(404, "NOT_FOUND", "Trip not found");
+  if (!trip || trip.deletedAt) fail(404, "NOT_FOUND", "Trip not found");
   if (!canAgency(context, trip.agencyId, trip.branchId))
     fail(403, "FORBIDDEN", "You do not have access to this trip");
   return trip;
@@ -911,7 +924,7 @@ async function validateTripResources(
           where: { id: input.routeId },
           include: {
             stops: {
-              where: { status: "ACTIVE" },
+              where: { status: "ACTIVE", deletedAt: null },
               include: { points: { where: { status: "ACTIVE" } } },
             },
           },
@@ -924,13 +937,16 @@ async function validateTripResources(
   ]);
   if (
     !branch ||
+    branch.deletedAt ||
     branch.status !== "ACTIVE" ||
     branch.agencyId !== agencyId ||
     !canAgency(context, agencyId, input.branchId)
   )
     fail(403, "FORBIDDEN", "Branch is outside your tenant");
-  if (input.routeId && (!route || route.agencyId !== agencyId))
+  if (input.routeId && (!route || route.deletedAt || route.agencyId !== agencyId))
     fail(403, "FORBIDDEN", "Route is outside your tenant");
+  if (route && input.type && route.type !== input.type)
+    fail(400, "INVALID_ROUTE_TYPE", "Choose a route for the selected trip type");
   if (route && route.status !== "ACTIVE" && !excludeId)
     fail(400, "INVALID_REQUEST", "Select an active route");
   if (input.type !== "TOUR" && route && (!excludeId || checkRouteStops)) {
@@ -970,6 +986,7 @@ async function validateTripResources(
   if (
     input.busId &&
     (!bus ||
+      bus.deletedAt ||
       bus.agencyId !== agencyId ||
       bus.branchId !== input.branchId ||
       bus.status !== "ACTIVE")
@@ -984,6 +1001,7 @@ async function validateTripResources(
   if (
     input.driverId &&
     (!driver ||
+      driver.deletedAt ||
       driver.agencyId !== agencyId ||
       driver.branchId !== input.branchId ||
       driver.status !== "ACTIVE")
@@ -1051,6 +1069,7 @@ export async function listTrips(context: AuthContext, query: ListQuery) {
   const { page, limit } = paging(query);
   const branchId = scopedListBranch(context, query.branchId);
   const where: Prisma.TripWhereInput = {
+    ...visibilityWhere(query.visibility),
     ...(context.role === "SUPER_ADMIN"
       ? {}
       : {
@@ -1153,6 +1172,7 @@ export async function getTrip(context: AuthContext, id: string) {
 }
 type ItineraryInput = {
   kind?: string;
+  city?: string | null;
   place?: string | null;
   title?: string | null;
   dayNumber?: number | null;
@@ -1172,6 +1192,7 @@ export function itineraryRows(rows: ItineraryInput[] | undefined, durationDays?:
     return {
       sequence: index + 1,
       kind: row.kind || "STOP",
+      city: row.city?.trim() || null,
       place: row.place?.trim() || null,
       title: row.title?.trim() || null,
       dayNumber: row.dayNumber ?? null,
@@ -1202,7 +1223,7 @@ export async function createTrip(
     type?: TripType;
     capacity?: number | null;
     itinerary?: ItineraryInput[];
-    prices?: { kind: string; label: string; amount: number; amountType?: string; basis?: string; audience?: string | null; details?: string | null }[];
+    prices?: { kind: string; label: string; amount: number; amountType?: string; basis?: string; audience?: string | null; details?: string | null; busType?: string | null; seatType?: string | null; isDefault?: boolean }[];
     tripCode: string;
     travelDate: string;
     returnDate?: string | null;
@@ -1225,6 +1246,18 @@ export async function createTrip(
     fail(400, "INVALID_REQUEST", "Enter the destination for a transport trip");
   if (input.type !== "TOUR" && input.itinerary?.length)
     fail(400, "INVALID_REQUEST", "Itinerary stops are for whole tours");
+  if (input.type === "TOUR") {
+    const categories = input.prices?.filter((price) => price.kind === "PRICE") ?? [];
+    if (!categories.length || categories.some((price) => !price.busType || !price.seatType || price.amount <= 0 || price.amountType !== "FIXED") || categories.filter((price) => price.isDefault).length !== 1)
+      fail(400, "INVALID_TOUR_PRICING", "Add positive category fares and choose one default category");
+    if (new Set(categories.map((price) => `${price.busType}:${price.seatType}`)).size !== categories.length)
+      fail(400, "INVALID_TOUR_PRICING", "Each bus and seat combination needs one fare");
+    if (input.prices?.some((price) => price.kind === "DISCOUNT" && (!(["COUPLE", "CHILD"].includes(price.audience ?? "")) || price.amount <= 0 || (price.amountType === "PERCENTAGE" && price.amount > 100))))
+      fail(400, "INVALID_TOUR_PRICING", "Tour discounts must have a valid audience and value");
+    const discounts = input.prices?.filter((price) => price.kind === "DISCOUNT") ?? [];
+    if (new Set(discounts.map((price) => price.audience)).size !== discounts.length)
+      fail(400, "INVALID_TOUR_PRICING", "Add each tour discount only once");
+  }
   const resources = await validateTripResources(context, input);
   const itinerary = itineraryRows(input.itinerary, input.durationDays);
   try {
@@ -1240,6 +1273,7 @@ export async function createTrip(
               description: input.newRoute!.description?.trim() || null,
               destination: input.newRoute!.destination?.trim() ?? "",
               agencyId: resources.agencyId,
+              type: input.type ?? "TRANSPORT",
               code: input.newRoute!.code.trim().toUpperCase(),
               ...(input.type !== "TOUR"
                 ? {
@@ -1286,7 +1320,7 @@ export async function createTrip(
           departureTime: resources.departure,
           arrivalTime: resources.arrival,
           status: input.status ?? "SCHEDULED",
-          fare: input.fare ?? input.prices?.find((price) => price.kind === "PRICE")?.amount ?? 0,
+          fare: input.type === "TOUR" ? input.prices?.find((price) => price.kind === "PRICE" && price.isDefault)?.amount ?? 0 : input.fare ?? 0,
           itinerary: { create: itinerary },
           prices: input.prices?.length ? { create: input.prices.map((price, sequence) => ({ ...price, amountType: price.amountType ?? "FIXED", basis: price.basis ?? "PERSON", sequence })) } : undefined,
         },
@@ -1556,7 +1590,7 @@ export async function updateTrip(
     type: TripType;
     capacity: number | null;
     itinerary: ItineraryInput[];
-    prices: { kind: string; label: string; amount: number; amountType?: string; basis?: string; audience?: string | null; details?: string | null }[];
+    prices: { kind: string; label: string; amount: number; amountType?: string; basis?: string; audience?: string | null; details?: string | null; busType?: string | null; seatType?: string | null; isDefault?: boolean }[];
     tripCode: string;
     travelDate: string;
     returnDate: string | null;
@@ -1568,6 +1602,12 @@ export async function updateTrip(
   }>,
 ) {
   const current = await ownedTrip(context, id);
+  if (input.prices && (input.type ?? current.type) === "TOUR") {
+    const categories = input.prices.filter((price) => price.kind === "PRICE");
+    const discounts = input.prices.filter((price) => price.kind === "DISCOUNT");
+    if (!categories.length || categories.filter((price) => price.isDefault).length !== 1 || categories.some((price) => !price.busType || !price.seatType || price.amount <= 0 || price.amountType === "PERCENTAGE") || new Set(categories.map((price) => `${price.busType}:${price.seatType}`)).size !== categories.length || discounts.some((price) => !["COUPLE", "CHILD"].includes(price.audience ?? "") || price.amount <= 0 || (price.amountType === "PERCENTAGE" && price.amount > 100)) || new Set(discounts.map((price) => price.audience)).size !== discounts.length)
+      fail(400, "INVALID_TOUR_PRICING", "Choose valid category fares, one default, and valid discounts");
+  }
   const merged = {
     agencyId: current.agencyId,
     branchId: input.branchId ?? current.branchId,
@@ -1668,7 +1708,7 @@ export async function updateTrip(
           arrivalTime: resources.arrival,
           ...(itinerary ? { itinerary: { create: itinerary } } : {}),
           ...(input.prices ? { prices: { create: input.prices.map((price, sequence) => ({ ...price, amountType: price.amountType ?? "FIXED", basis: price.basis ?? "PERSON", sequence })) } } : {}),
-          ...(input.prices ? { fare: input.fare ?? input.prices.find((price) => price.kind === "PRICE")?.amount ?? 0 } : {}),
+          ...(input.prices ? { fare: input.type === "TOUR" ? input.prices.find((price) => price.kind === "PRICE" && price.isDefault)?.amount ?? 0 : input.fare ?? input.prices.find((price) => price.kind === "PRICE")?.amount ?? 0 } : {}),
         },
         include: { itinerary: { orderBy: { sequence: "asc" } }, prices: { orderBy: { sequence: "asc" } } },
       });
@@ -1695,12 +1735,13 @@ export async function cancelTrip(context: AuthContext, id: string) {
   return updated;
 }
 
-export async function listTripDrafts(context: AuthContext) {
+export async function listTripDrafts(context: AuthContext, visibility: Visibility = "active") {
   const agencyId = context.agencyId;
   if (!agencyId && context.role !== "SUPER_ADMIN") return [];
   return prisma.tripDraft.findMany({
     where: {
       ...(context.role === "SUPER_ADMIN" ? {} : { agencyId: agencyId! }),
+      ...visibilityWhere(visibility),
       ...(isAgencyOwner(context.role) || context.role === "SUPER_ADMIN" ? {} : { createdById: context.userId }),
     },
     orderBy: { updatedAt: "desc" },
@@ -1708,7 +1749,7 @@ export async function listTripDrafts(context: AuthContext) {
 }
 export async function getTripDraft(context: AuthContext, id: string) {
   const draft = await prisma.tripDraft.findUnique({ where: { id } });
-  if (!draft) fail(404, "NOT_FOUND", "Trip draft not found");
+  if (!draft || draft.deletedAt) fail(404, "NOT_FOUND", "Trip draft not found");
   const draftData = draft.data as { draft?: { branchId?: string } };
   const agencyAccess = context.role === "SUPER_ADMIN" || context.agencyId === draft.agencyId;
   const branchAccess = !isBranchScoped(context) || (draft.createdById === context.userId && (!draftData.draft?.branchId || draftData.draft.branchId === context.branchId));
@@ -1726,6 +1767,24 @@ export async function saveTripDraft(context: AuthContext, input: { agencyId?: st
 }
 export async function deleteTripDraft(context: AuthContext, id: string) {
   const draft = await getTripDraft(context, id);
-  await prisma.tripDraft.delete({ where: { id: draft.id } });
+  await prisma.tripDraft.update({ where: { id: draft.id }, data: deletionData() });
   return { deleted: true };
+}
+export async function completeTripDraft(context: AuthContext, id: string, tripId: string) {
+  const draft = await getTripDraft(context, id);
+  const trip = await prisma.trip.findFirst({ where: { id: tripId, agencyId: draft.agencyId, deletedAt: null } });
+  if (!trip) fail(409, "TRIP_NOT_FOUND", "Save the trip before clearing its draft");
+  await prisma.tripDraft.delete({ where: { id } });
+  return { completed: true };
+}
+export async function restoreTripDraft(context: AuthContext, id: string) {
+  const draft = await prisma.tripDraft.findFirst({ where: { id,
+    deletedAt: { not: null }, purgedAt: null, purgeAt: { gt: new Date() },
+    ...(context.role === "SUPER_ADMIN" ? {} : { agencyId: context.agencyId ?? "__missing__" }),
+    ...(isAgencyOwner(context.role) || context.role === "SUPER_ADMIN" ? {} : { createdById: context.userId }),
+  } });
+  if (!draft) fail(404, "NOT_FOUND", "Deleted draft is unavailable");
+  const agency = await prisma.agency.findUnique({ where: { id: draft.agencyId } });
+  if (agency?.deletedAt) fail(409, "PARENT_DELETED", "Restore the agency first");
+  return prisma.tripDraft.update({ where: { id }, data: restoreData() });
 }

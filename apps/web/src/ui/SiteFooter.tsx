@@ -13,7 +13,7 @@ export function SiteFooter() {
           <h3>The platform</h3>
           <Link href="/features">Features</Link>
           <Link href="/faq">FAQs</Link>
-          <Link href="/#how-to-use">How it works</Link>
+          <Link href="/#how-it-works">How it works</Link>
           <Link href="/pricing">Plans & pricing</Link>
           <Link href="/guides">Operations guides</Link>
         </nav>

@@ -1,0 +1,204 @@
+.tour-repeat-step {
+  display: grid;
+  gap: 16px;
+  margin-top: 12px;
+}
+.tour-repeat-step > h2 { margin: 0; }
+.tour-repeat-description {
+  margin: 0 0 2px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.tour-repeat-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.tour-repeat-mode-grid > button {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 74px;
+  padding: 15px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+}
+.tour-repeat-mode-grid > button.selected {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+.tour-repeat-mode-grid > button > svg {
+  flex: 0 0 auto;
+  color: var(--brand);
+}
+.tour-repeat-mode-grid > button > span:last-child { display: grid; gap: 4px; }
+.tour-repeat-mode-grid strong { font-size: 13px; line-height: 1.3; }
+.tour-repeat-mode-grid small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.tour-repeat-radio {
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  margin-top: 2px;
+  border: 1px solid #9aabb2;
+  border-radius: 50%;
+  background: var(--surface);
+}
+.tour-repeat-mode-grid .selected .tour-repeat-radio {
+  border: 5px solid var(--brand);
+}
+.tour-repeat-default-note {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  margin: 0;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-subtle);
+  color: var(--muted);
+  font-size: 12px;
+}
+.tour-repeat-detail-panel {
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface);
+}
+.tour-repeat-detail-panel > h3 {
+  margin: 0 0 18px;
+  font-size: 14px;
+}
+.tour-repeat-dates-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 250px;
+}
+.tour-repeat-calendar-pane {
+  min-width: 0;
+  padding: 0 24px 0 8px;
+  border-right: 1px solid var(--line);
+}
+.tour-repeat-selected-pane {
+  min-width: 0;
+  padding: 10px 8px 0 24px;
+}
+.tour-repeat-selected-pane h4 {
+  margin: 0 0 14px;
+  font-size: 13px;
+}
+.tour-repeat-date-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.tour-repeat-date-chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 5px 9px;
+  border: 1px solid var(--brand-border);
+  border-radius: 7px;
+  background: var(--brand-soft);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+}
+.tour-repeat-date-chips svg { color: var(--brand); }
+.tour-repeat-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.tour-repeat-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 11px 12px;
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.tour-repeat-info svg { flex: 0 0 auto; }
+.tour-repeat-step .tour-calendar-heading {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  min-height: 34px;
+  margin-bottom: 12px;
+}
+.tour-repeat-step .tour-calendar-heading > div { display: contents; }
+.tour-repeat-step .tour-calendar-heading button { position: absolute; top: 0; }
+.tour-repeat-step .tour-calendar-heading button:first-child { left: 0; }
+.tour-repeat-step .tour-calendar-heading button:last-child { right: 0; }
+.tour-repeat-step .tour-calendar-grid { gap: 4px; }
+.tour-repeat-step .tour-calendar-weekday { font-size: 10px; }
+.tour-repeat-step .tour-calendar-grid button {
+  height: 34px;
+  border-color: var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 11px;
+}
+.tour-repeat-step .tour-calendar-grid button[aria-pressed="true"] {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
+}
+.tour-repeat-step .tour-calendar-grid button:disabled { opacity: .35; }
+.tour-repeat-weekdays { display: flex; flex-wrap: wrap; gap: 8px; }
+.tour-repeat-weekdays label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 12px;
+}
+.tour-repeat-weekdays label.selected {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+.tour-repeat-weekdays input { accent-color: var(--brand); }
+.tour-repeat-end-date {
+  display: grid;
+  gap: 7px;
+  max-width: 270px;
+  margin-top: 18px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.tour-repeat-preview {
+  display: grid;
+  gap: 5px;
+  padding: 13px 16px;
+  border: 1px solid var(--brand-border);
+  border-radius: 9px;
+  background: var(--brand-soft);
+  font-size: 12px;
+}
+.tour-repeat-preview span { color: var(--muted); line-height: 1.5; }
+@media (max-width: 720px) {
+  .tour-repeat-dates-layout { grid-template-columns: 1fr; }
+  .tour-repeat-calendar-pane { padding: 0 0 18px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .tour-repeat-selected-pane { padding: 18px 0 0; }
+}
+@media (max-width: 500px) {
+  .tour-repeat-mode-grid { grid-template-columns: 1fr; }
+  .tour-repeat-detail-panel { padding: 16px; }
+}
