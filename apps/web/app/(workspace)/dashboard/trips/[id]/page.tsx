@@ -63,6 +63,7 @@ export default function TripDetailPage() {
   const [brochureBusy, setBrochureBusy] = useState(false);
   const [brochureError, setBrochureError] = useState("");
   const [duplicateOpen, setDuplicateOpen] = useState(false);
+  const tripLabel = trip?.type === "TOUR" ? "tour package" : "normal trip";
   useEffect(() => {
     void getTrip(id)
       .then(setTrip)
@@ -98,6 +99,7 @@ export default function TripDetailPage() {
       let profile = null;
       try { profile = await getProfile(); } catch { /* Agency name fallback is available from the signed-in user. */ }
       const pdf = await createTripBrochurePdf({
+        type: trip.type,
         agencyName: profile?.agency?.name ?? user?.agencyName ?? "Travel Agency",
         contact: [profile?.agency?.phone, profile?.agency?.email].filter(Boolean).join(" · "),
         agencyAddress: [profile?.agency?.address, profile?.agency?.city, profile?.agency?.state].filter(Boolean).join(", "),
@@ -131,9 +133,9 @@ export default function TripDetailPage() {
     if (cancelling) return;
     if (
       !(await confirm({
-        title: "Cancel trip?",
-        description: `${trip?.tripCode ?? "This trip"} will no longer operate. Confirm that you want to cancel it.`,
-        confirmLabel: "Cancel trip",
+        title: `Cancel ${tripLabel}?`,
+        description: `${trip?.tripCode ?? `This ${tripLabel}`} will no longer operate. Confirm that you want to cancel it.`,
+        confirmLabel: `Cancel ${tripLabel}`,
       }))
     )
       return;
@@ -144,7 +146,7 @@ export default function TripDetailPage() {
       setTrip(await getTrip(id));
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : "Unable to cancel trip",
+        cause instanceof Error ? cause.message : `Unable to cancel ${tripLabel}`,
       );
     } finally {
       setCancelling(false);
@@ -153,21 +155,21 @@ export default function TripDetailPage() {
 
   return (
     <RecordPage
-      title={trip?.tripCode ?? "Trip detail"}
+      title={trip?.tripCode ?? "Journey details"}
       description={
         trip
           ? `${trip.route.name} · ${new Date(trip.travelDate).toLocaleDateString(locale)}`
-          : "Loading trip"
+          : "Loading journey"
       }
       backHref="/dashboard/trips"
-      eyebrow="Trip details"
+      eyebrow={trip ? trip.type === "TOUR" ? "Tour package details" : "Normal trip details" : "Journey details"}
       summary={
         trip
           ? [
               { label: "Status", value: trip.status.replaceAll("_", " ") },
               {
                 label: "Type",
-                value: trip.type === "TOUR" ? "Tour package" : "Regular trip",
+                value: trip.type === "TOUR" ? "Tour package" : "Normal trip",
               },
               ...(trip.type === "TOUR"
                 ? [
@@ -184,7 +186,7 @@ export default function TripDetailPage() {
                 label: "Bus",
                 value:
                   trip.bus?.busNumber ??
-                  (trip.type === "TOUR" ? "Whole tour" : "—"),
+                  (trip.type === "TOUR" ? "Tour package" : "—"),
               },
               { label: "Branch", value: trip.branch.name },
             ]
@@ -199,7 +201,7 @@ export default function TripDetailPage() {
               </Link>
             )}
           {trip && (user?.role === "SUPER_ADMIN" || user?.permissions.includes("trip:create")) && (
-            <Button variant="secondary" onClick={() => setDuplicateOpen(true)}><Copy size={16} /> Duplicate trip</Button>
+            <Button variant="secondary" onClick={() => setDuplicateOpen(true)}><Copy size={16} /> Duplicate {tripLabel}</Button>
           )}
           {trip && (
             <div className="trip-detail-brochure-actions">
@@ -232,16 +234,16 @@ export default function TripDetailPage() {
             trip.status !== "CANCELLED" && (
               <Card className="record-section">
                 <SectionHeader
-                  eyebrow="TRIP"
-                  title="Trip status"
-                  description="Cancel this trip if it will no longer operate."
+                  eyebrow={trip.type === "TOUR" ? "TOUR PACKAGE" : "NORMAL TRIP"}
+                  title={`${trip.type === "TOUR" ? "Tour package" : "Normal trip"} status`}
+                  description={`Cancel this ${tripLabel} if it will no longer operate.`}
                   action={
                     <Button
                       variant="secondary"
                       disabled={cancelling}
                       onClick={() => void cancel()}
                     >
-                      Cancel trip
+                      Cancel {tripLabel}
                     </Button>
                   }
                 />
@@ -336,7 +338,7 @@ export default function TripDetailPage() {
                   <span>
                     {trip.bus
                       ? `${trip.bus.registrationNumber} · ${trip.bus.busType.replaceAll("_", " ")}`
-                      : "Optional for tours"}
+                      : "Optional for tour packages"}
                   </span>
                 </div>
                 <ArrowRight className="trip-resource-arrow" size={18} />
@@ -354,7 +356,7 @@ export default function TripDetailPage() {
                       ? `${trip.driver.firstName} ${trip.driver.lastName}`
                       : "Not assigned"}
                   </strong>
-                  <span>{trip.driver?.phone ?? "Optional for tours"}</span>
+                  <span>{trip.driver?.phone ?? "Optional for tour packages"}</span>
                 </div>
                 <ArrowRight className="trip-resource-arrow" size={18} />
             </button>
@@ -378,7 +380,7 @@ export default function TripDetailPage() {
                 eyebrow={
                   <Translate
                     text={
-                      trip.type === "TOUR" ? "Tour itinerary" : "Route sequence"
+                      trip.type === "TOUR" ? "Tour package itinerary" : "Normal trip route"
                     }
                   />
                 }
@@ -437,8 +439,8 @@ export default function TripDetailPage() {
                 <button className="trip-resource-modal-close" type="button" onClick={() => setResourcePreview(null)} aria-label="Close details"><X size={19} /></button>
                 <span className="eyebrow">Assigned resource</span>
                 <h2 id="trip-resource-modal-title">{resourcePreview === "bus" ? "Bus" : resourcePreview === "driver" ? "Driver" : "Branch"}</h2>
-                {resourcePreview === "bus" && (trip.bus ? <div className="trip-resource-modal-info"><strong>{trip.bus.busNumber}</strong><span>{trip.bus.registrationNumber} · {trip.bus.busType.replaceAll("_", " ")}</span><span>{trip.bus.totalSeats} seats · {trip.bus.status.replaceAll("_", " ")}</span></div> : <p>No bus has been assigned to this trip.</p>)}
-                {resourcePreview === "driver" && (trip.driver ? <div className="trip-resource-modal-info"><strong>{trip.driver.firstName} {trip.driver.lastName}</strong><span>{trip.driver.phone}</span>{trip.driver.email && <span>{trip.driver.email}</span>}<span>License {trip.driver.licenseNumber} · {trip.driver.status.replaceAll("_", " ")}</span></div> : <p>No driver has been assigned to this trip.</p>)}
+                {resourcePreview === "bus" && (trip.bus ? <div className="trip-resource-modal-info"><strong>{trip.bus.busNumber}</strong><span>{trip.bus.registrationNumber} · {trip.bus.busType.replaceAll("_", " ")}</span><span>{trip.bus.totalSeats} seats · {trip.bus.status.replaceAll("_", " ")}</span></div> : <p>No bus has been assigned to this {tripLabel}.</p>)}
+                {resourcePreview === "driver" && (trip.driver ? <div className="trip-resource-modal-info"><strong>{trip.driver.firstName} {trip.driver.lastName}</strong><span>{trip.driver.phone}</span>{trip.driver.email && <span>{trip.driver.email}</span>}<span>License {trip.driver.licenseNumber} · {trip.driver.status.replaceAll("_", " ")}</span></div> : <p>No driver has been assigned to this {tripLabel}.</p>)}
                 {resourcePreview === "branch" && <div className="trip-resource-modal-info"><strong>{trip.branch.name}</strong><span>Branch code: {trip.branch.code}</span></div>}
                 {(resourcePreview === "bus" && trip.bus || resourcePreview === "driver" && trip.driver || resourcePreview === "branch") && <Link className="trip-resource-modal-link" href={resourcePreview === "bus" ? `/dashboard/buses/${trip.bus!.id}` : resourcePreview === "driver" ? `/dashboard/drivers/${trip.driver!.id}` : `/dashboard/branches/${trip.branch.id}`} onClick={() => setResourcePreview(null)}>View details <ArrowRight size={16} /></Link>}
               </section>
@@ -449,8 +451,8 @@ export default function TripDetailPage() {
       {brochureError && <div className="state-message state-error" role="alert">{brochureError}</div>}
       {brochureUrl && <div className="trip-brochure-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setBrochureUrl(null); }}>
         <section className="trip-brochure-dialog" role="dialog" aria-modal="true" aria-labelledby="trip-brochure-title">
-          <header><div><span>SHARE-READY PDF</span><h2 id="trip-brochure-title">{trip?.route.name ?? "Trip brochure"}</h2><p>Preview the brochure before sharing or downloading it.</p></div><button type="button" onClick={() => setBrochureUrl(null)} aria-label="Close brochure preview"><X size={20} /></button></header>
-          <iframe src={brochureUrl} title="Trip brochure PDF preview" />
+          <header><div><span>SHARE-READY PDF</span><h2 id="trip-brochure-title">{trip?.route.name ?? `${tripLabel} brochure`}</h2><p>Preview the brochure before sharing or downloading it.</p></div><button type="button" onClick={() => setBrochureUrl(null)} aria-label="Close brochure preview"><X size={20} /></button></header>
+          <iframe src={brochureUrl} title={`${tripLabel} brochure PDF preview`} />
           <footer><Button variant="secondary" onClick={() => setBrochureUrl(null)}>Close preview</Button><a className="button button-primary" href={brochureUrl} download={`${trip?.tripCode ?? "trip"}-brochure.pdf`}><Download size={16} /> Download PDF</a></footer>
         </section>
       </div>}

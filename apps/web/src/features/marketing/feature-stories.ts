@@ -141,7 +141,7 @@ export const featureStories: FeatureStory[] = [
     problem:
       "A multi-day tour needs a traveller count and itinerary, while a normal bus trip needs seats and boarding points. Using the same notes for both leaves important details unclear.",
     solution:
-      "Create whole tours with traveller capacity and timed itinerary stops. Hold places, collect traveller details, and confirm the group against that tour’s availability.",
+      "Create tour packages with traveller capacity and timed itinerary stops. Hold places, collect traveller details, and confirm the group against that package’s availability.",
     capabilities: [
       "Traveller capacity and place holds",
       "Multi-day itinerary stops",
@@ -151,7 +151,7 @@ export const featureStories: FeatureStory[] = [
       "Optional bus and driver assignments",
     ],
     limits:
-      "Whole-tour capacity is managed by traveller places. It is separate from seat selection on a scheduled transport trip.",
+      "Tour package capacity is managed by traveller places. Normal trips use seat selection.",
     example: {
       title: "A three-day group tour",
       steps: [

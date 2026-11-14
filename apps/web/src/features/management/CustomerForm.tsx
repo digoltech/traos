@@ -290,18 +290,18 @@ export function CustomerForm() {
                     placeholder="Search trip code or route"
                   />
                   <label className="field-label">
-                    Interested trip
+                    Interested normal trip or tour package
                     <select
                       value={tripId}
                       onChange={(e) => { if (e.target.value === "__add_trip__" || e.target.value === "__add_tour__") { setQuickTripType(e.target.value === "__add_tour__" ? "TOUR" : "TRANSPORT"); return; } setTripId(e.target.value); }}
                       disabled={tripLoading}
                     >
                       <option value="">
-                        {tripLoading ? "Loading trips…" : "No trip selected"}
+                        {tripLoading ? "Loading normal trips and tour packages…" : "None selected"}
                       </option>
                       {trips.map((trip) => (
                         <option key={trip.id} value={trip.id}>
-                          {trip.tripCode} · {trip.route.source} →{" "}
+                          {trip.type === "TOUR" ? "Tour package" : "Normal trip"} · {trip.tripCode} · {trip.route.source} →{" "}
                           {trip.route.destination} ·{" "}
                           {trip.travelDate.slice(0, 10)}
                         </option>

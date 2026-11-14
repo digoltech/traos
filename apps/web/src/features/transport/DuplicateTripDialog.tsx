@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
   createTrip,
-  getBranches,
+  getBranchesPage,
   getBuses,
   getDrivers,
   getRoutes,
@@ -18,6 +18,7 @@ import {
   type Trip,
   type TripPrice,
 } from "../auth/services/api-client";
+import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { Button } from "../../ui/Button";
 import { FormError } from "../../ui/FormError";
 import { QuickAddOption } from "../../ui/QuickAddOption";
@@ -71,6 +72,7 @@ export function DuplicateTripDialog({
   const [buses, setBuses] = useState<Bus[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
+  const [selectedBranchIds, setSelectedBranchIds] = useState<string[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
   const [prices, setPrices] = useState<TripPrice[]>([]);
   const [itinerary, setItinerary] = useState<NonNullable<Trip["itinerary"]>>([]);
@@ -98,7 +100,7 @@ export function DuplicateTripDialog({
           getRoutes({ limit: "100", type: loadedTrip.type }),
           getBuses({ limit: "100" }),
           getDrivers({ limit: "100" }),
-          getBranches(tripAgencyId),
+          fetchAllPages((page) => getBranchesPage(tripAgencyId, page)),
         ]);
         if (!active) return;
         setTrip(loadedTrip);
@@ -108,6 +110,7 @@ export function DuplicateTripDialog({
         setDrivers(driverResult.status === "fulfilled" ? driverResult.value.data : []);
         const branchOptions = branchResult.status === "fulfilled" ? branchResult.value as Branch[] : [];
         setBranches(branchOptions.some((branch) => branch.id === loadedTrip.branch.id) ? branchOptions : [loadedTrip.branch, ...branchOptions]);
+        setSelectedBranchIds(loadedTrip.branchIds?.length ? loadedTrip.branchIds : [loadedTrip.branch.id]);
         if ([routeResult, busResult, driverResult, branchResult].some((result) => result.status === "rejected")) {
           setLoadWarning("Some options could not be loaded. The copied trip details are available; refresh to load all route, branch, bus, and driver choices.");
         }
@@ -150,6 +153,19 @@ export function DuplicateTripDialog({
   }, [onClose, saving]);
 
   const agencyId = useMemo(() => user?.agencyId ?? (trip as (Trip & { agencyId?: string }) | null)?.agencyId, [trip, user?.agencyId]);
+  const availableBranches = branches.filter((branch) => branch.status === "ACTIVE");
+  function selectBranches(ids: string[]) {
+    setError("");
+    setSelectedBranchIds(ids);
+    setValues((current) => {
+      const primary = ids.includes(current.branchId) ? current.branchId : ids[0] ?? "";
+      return {
+        ...current,
+        branchId: primary,
+        ...(primary !== current.branchId ? { busId: "", driverId: "" } : {}),
+      };
+    });
+  }
   function update(key: string, value: string) {
     if (key === "travelDate") {
       const previousDate = values.travelDate;
@@ -198,7 +214,7 @@ export function DuplicateTripDialog({
 
   async function duplicate() {
     if (!trip || saving) return;
-    if (!values.tripCode.trim() || !values.travelDate || !values.branchId || !values.routeId) {
+    if (!values.tripCode.trim() || !values.travelDate || !values.branchId || !selectedBranchIds.length || !values.routeId) {
       setError("Add a trip code, branch, route, and travel date to continue.");
       return;
     }
@@ -212,6 +228,7 @@ export function DuplicateTripDialog({
       const result = await createTrip({
         agencyId,
         branchId: values.branchId,
+        branchIds: selectedBranchIds,
         routeId: values.routeId,
         tripCode: values.tripCode.trim(),
         type: trip.type,
@@ -225,7 +242,7 @@ export function DuplicateTripDialog({
         capacity: trip.type === "TOUR" && values.capacity ? Number(values.capacity) : null,
         fare: Number(values.fare || 0),
         status: "SCHEDULED",
-        prices: prices.map(({ kind, label, amount, amountType, basis, audience, details }) => ({ kind, label, amount: Number(amount), amountType, basis, audience, details })),
+        prices: prices.map(({ kind, label, amount, amountType, basis, audience, details, busType, seatType, berthType, isDefault }) => ({ kind, label, amount: Number(amount), amountType, basis, audience, details, busType, seatType, berthType, isDefault })),
         itinerary: itinerary.map((stop) => ({
           kind: stop.kind,
           title: stop.title,
@@ -252,7 +269,7 @@ export function DuplicateTripDialog({
     <div className="trip-modal-backdrop trip-duplicate-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) onClose(); }}>
       <section className="trip-modal trip-duplicate-modal" role="dialog" aria-modal="true" aria-labelledby="duplicate-trip-title">
         <header className="trip-duplicate-heading">
-          <div><span className="eyebrow">COPY EXISTING TRIP</span><h2 id="duplicate-trip-title">Duplicate {trip?.type === "TOUR" ? "tour package" : "trip"}</h2><p>The route, schedule, and prices are copied. Choose a new travel date, then assign a bus and driver now or later. You can edit the other details before creating the trip.</p></div>
+          <div><span className="eyebrow">COPY EXISTING {trip?.type === "TOUR" ? "TOUR PACKAGE" : "NORMAL TRIP"}</span><h2 id="duplicate-trip-title">Duplicate {trip?.type === "TOUR" ? "tour package" : "normal trip"}</h2><p>The route, schedule, and prices are copied. Choose a new travel date, then assign a bus and driver now or later. You can edit the other details before creating the trip.</p></div>
           <button className="trip-modal-close" type="button" aria-label="Close" onClick={onClose}><X size={18} /></button>
         </header>
         {error && <FormError message={error} />}
@@ -260,9 +277,16 @@ export function DuplicateTripDialog({
         {loading ? <p className="muted">Loading trip details…</p> : trip && <>
           <div className="trip-duplicate-grid">
             <label>Trip code *<input value={values.tripCode ?? ""} onChange={(event) => update("tripCode", event.target.value)} /></label>
-            <label>Trip type<input value={trip.type === "TOUR" ? "Tour package" : "Regular trip"} readOnly /></label>
+            <label>Trip type<input value={trip.type === "TOUR" ? "Tour package" : "Normal trip"} readOnly /></label>
             <label>Route<select value={values.routeId ?? ""} onChange={(event) => { if (event.target.value === "__add_route__") { setQuickResource("route"); return; } update("routeId", event.target.value); }}>{routes.map((route) => <option key={route.id} value={route.id}>{route.name} · {route.source} → {route.destination}</option>)}{(user?.role === "SUPER_ADMIN" || user?.permissions.includes("route:create")) && <QuickAddOption resource="route" />}</select></label>
-            <label>Branch<select value={values.branchId ?? ""} onChange={(event) => update("branchId", event.target.value)}>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
+            <div className="trip-branches-field" role="group" aria-label="Branches">
+              <span className="field-caption">Branches</span>
+              <div className="trip-branch-options">
+                <label className="trip-branch-select-all"><input type="checkbox" checked={availableBranches.length > 0 && availableBranches.every((branch) => selectedBranchIds.includes(branch.id))} onChange={(event) => selectBranches(event.target.checked ? availableBranches.map((branch) => branch.id) : [])} /><span>Select all branches</span></label>
+                {availableBranches.map((branch) => <label key={branch.id}><input type="checkbox" checked={selectedBranchIds.includes(branch.id)} onChange={(event) => selectBranches(event.target.checked ? [...selectedBranchIds, branch.id] : selectedBranchIds.filter((id) => id !== branch.id))} /><span>{branch.name}</span></label>)}
+              </div>
+              <small>{selectedBranchIds.length} {selectedBranchIds.length === 1 ? "branch" : "branches"} selected. One trip code is shared across them.</small>
+            </div>
             <label>New travel date *<input type="date" required value={values.travelDate ?? ""} onChange={(event) => update("travelDate", event.target.value)} /></label>
             {trip.type === "TOUR" ? <>
               <label>Return date (optional)<input type="date" min={values.travelDate} value={values.returnDate ?? ""} onChange={(event) => update("returnDate", event.target.value)} /></label>
@@ -309,7 +333,7 @@ export function DuplicateTripDialog({
               </div>
             </div>) : <p className="muted">No prices configured for this trip.</p>}
           </section>
-          {trip.type !== "TOUR" && <div className="trip-duplicate-copied"><strong>Copied along with this trip</strong><span>Transport route and service configuration</span></div>}
+          {trip.type !== "TOUR" && <div className="trip-duplicate-copied"><strong>Copied along with this normal trip</strong><span>Normal trip route and service configuration</span></div>}
         </>}
         <footer className="trip-duplicate-footer"><Button variant="secondary" onClick={onClose} disabled={saving}>Cancel</Button><Button onClick={() => void duplicate()} disabled={loading || saving || !trip}><Copy size={16} /> {saving ? "Creating…" : "Create duplicate"}</Button></footer>
       </section>

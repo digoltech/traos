@@ -160,7 +160,7 @@ export function BookingRecordPage({
                 ),
               },
               {
-                label: "Trip",
+                label: booking.trip.type === "TOUR" ? "Tour package" : "Normal trip",
                 value: booking.trip.tripCode,
                 href: `/dashboard/trips/${booking.trip.id}`,
               },
@@ -193,7 +193,7 @@ export function BookingRecordPage({
                   fields={[
                     { label: "PNR", value: booking.pnr },
                     {
-                      label: "Trip",
+                      label: booking.trip.type === "TOUR" ? "Tour package" : "Normal trip",
                       value: (
                         <Link
                           className="text-link"

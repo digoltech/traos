@@ -104,7 +104,7 @@
   }
 }
 
-/* All stats in single row, only in overview tab */
+/* Keep overview stats readable as the available card width changes. */
 .finance-stat-single-row {
   display: grid !important;
   grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
@@ -126,6 +126,7 @@
   white-space: nowrap !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
+  min-width: 0 !important;
 }
 
 .finance-stat-single-row .finance-stat-copy span {
@@ -133,6 +134,8 @@
   text-transform: uppercase !important;
   letter-spacing: 0.5px !important;
   white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
 }
 
 .finance-stat-single-row .finance-stat-copy small {
@@ -144,15 +147,32 @@
 
 @media (max-width: 1180px) {
   .finance-stat-single-row {
-    display: flex !important;
-    flex-direction: row !important;
-    flex-wrap: nowrap !important;
-    overflow-x: auto !important;
-    padding-bottom: 6px !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   }
   .finance-stat-single-row .finance-stat-card {
-    flex: 0 0 175px !important;
-    min-width: 175px !important;
+    min-width: 0 !important;
+  }
+}
+
+@media (max-width: 600px) {
+  .finance-stat-single-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .finance-stat-single-row .finance-stat-card {
+    padding: 12px !important;
+    gap: 9px !important;
+  }
+  .finance-stat-single-row .finance-stat-icon {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+  }
+  .finance-stat-single-row .finance-stat-copy {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .finance-stat-single-row .finance-stat-copy :is(strong, span, small) {
+    max-width: 100%;
   }
 }
 

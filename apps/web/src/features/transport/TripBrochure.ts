@@ -3,6 +3,7 @@ import type { PreviewStop } from "./itinerary-preview";
 import type { TripPrice } from "../auth/services/api-client";
 
 export type TripBrochureData = {
+  type: "TOUR" | "TRANSPORT";
   agencyName: string;
   contact?: string;
   agencyAddress?: string;
@@ -62,13 +63,13 @@ export async function createTripBrochurePdf(data: TripBrochureData): Promise<jsP
       return;
     }
     pdf.setFontSize(25);
-    const titleLines = textLines(data.routeName || "Tour package", 25, contentWidth);
+    const titleLines = textLines(data.routeName || (data.type === "TOUR" ? "Tour package" : "Normal trip"), 25, contentWidth);
     pdf.setFont("helvetica", "bold"); pdf.text(titleLines, margin, 31);
     const routeY = 31 + titleLines.length * 9;
     pdf.setFont("helvetica", "normal"); pdf.setFontSize(11);
     pdf.text(`${data.source || "Starting location"}  >  ${data.destination || "Multiple destinations"}`, margin, Math.min(routeY + 2, 57), { maxWidth: contentWidth });
     pdf.setTextColor(219, 229, 232); pdf.setFontSize(8);
-    pdf.text(`TRIP ${data.tripCode}`, margin, 68);
+    pdf.text(`${data.type === "TOUR" ? "TOUR PACKAGE" : "NORMAL TRIP"} ${data.tripCode}`, margin, 68);
     y = 89;
   };
   const nextPage = () => { pdf.addPage(); pageHeader(true); };
@@ -82,7 +83,7 @@ export async function createTripBrochurePdf(data: TripBrochureData): Promise<jsP
   };
 
   pageHeader();
-  sectionTitle("Trip at a glance", "The key details for your upcoming journey");
+  sectionTitle(data.type === "TOUR" ? "Tour package at a glance" : "Normal trip at a glance", "The key details for your upcoming journey");
   const dateRange = [displayDate(data.travelDate), displayDate(data.returnDate)].filter(Boolean).join(" – ") || "Date to be confirmed";
   const cards = [
     ["TRAVEL DATES", dateRange],

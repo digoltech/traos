@@ -77,6 +77,18 @@ function canAgency(context: AuthContext, agencyId: string, branchId?: string) {
   if (context.agencyId !== agencyId) return false;
   return !isBranchScoped(context) || context.branchId === branchId;
 }
+function canAccessTrip(context: AuthContext, trip: { agencyId: string; branchId: string; branchIds: string[] }) {
+  if (context.role === "SUPER_ADMIN") return true;
+  if (context.agencyId !== trip.agencyId) return false;
+  return !isBranchScoped(context) || Boolean(context.branchId && (trip.branchId === context.branchId || trip.branchIds.includes(context.branchId)));
+}
+async function validatedTripBranches(context: AuthContext, agencyId: string, branchId: string, requested?: string[]) {
+  const ids = [...new Set(requested ?? [branchId])];
+  if (!ids.length || !ids.includes(branchId))
+    fail(400, "INVALID_REQUEST", "Include the primary branch in the selected branches");
+  await Promise.all(ids.map((id) => branchInAgency(context, agencyId, id)));
+  return ids;
+}
 export function scopedListBranch(context: AuthContext, requested?: string) {
   if (!isBranchScoped(context)) return requested;
   if (requested && requested !== context.branchId)
@@ -895,7 +907,7 @@ async function ownedTrip(context: AuthContext, id: string) {
     },
   });
   if (!trip || trip.deletedAt) fail(404, "NOT_FOUND", "Trip not found");
-  if (!canAgency(context, trip.agencyId, trip.branchId))
+  if (!canAccessTrip(context, trip))
     fail(403, "FORBIDDEN", "You do not have access to this trip");
   return trip;
 }
@@ -1080,7 +1092,7 @@ export async function listTrips(context: AuthContext, query: ListQuery) {
     ...(query.routeId ? { routeId: query.routeId } : {}),
     ...(query.busId ? { busId: query.busId } : {}),
     ...(query.driverId ? { driverId: query.driverId } : {}),
-    ...(branchId ? { branchId } : {}),
+    ...(branchId ? { AND: [{ OR: [{ branchId }, { branchIds: { has: branchId } }] }] } : {}),
     ...(query.travelDate ? { travelDate: new Date(query.travelDate) } : {}),
     ...(query.departureAfter
       ? { departureTime: { gte: new Date(query.departureAfter) } }
@@ -1209,6 +1221,7 @@ export async function createTrip(
   input: {
     agencyId?: string;
     branchId: string;
+    branchIds?: string[];
     routeId?: string;
     newRoute?: {
       name: string;
@@ -1223,7 +1236,7 @@ export async function createTrip(
     type?: TripType;
     capacity?: number | null;
     itinerary?: ItineraryInput[];
-    prices?: { kind: string; label: string; amount: number; amountType?: string; basis?: string; audience?: string | null; details?: string | null; busType?: string | null; seatType?: string | null; isDefault?: boolean }[];
+    prices?: { kind: string; label: string; amount: number; amountType?: string; basis?: string; audience?: string | null; details?: string | null; busType?: string | null; seatType?: string | null; berthType?: string | null; isDefault?: boolean }[];
     tripCode: string;
     travelDate: string;
     returnDate?: string | null;
@@ -1243,15 +1256,15 @@ export async function createTrip(
     input.type !== "TOUR" &&
     !input.newRoute.destination?.trim()
   )
-    fail(400, "INVALID_REQUEST", "Enter the destination for a transport trip");
+    fail(400, "INVALID_REQUEST", "Enter the destination for a normal trip");
   if (input.type !== "TOUR" && input.itinerary?.length)
-    fail(400, "INVALID_REQUEST", "Itinerary stops are for whole tours");
+    fail(400, "INVALID_REQUEST", "Itinerary stops are for tour packages");
   if (input.type === "TOUR") {
     const categories = input.prices?.filter((price) => price.kind === "PRICE") ?? [];
-    if (!categories.length || categories.some((price) => !price.busType || !price.seatType || price.amount <= 0 || price.amountType !== "FIXED") || categories.filter((price) => price.isDefault).length !== 1)
+    if (!categories.length || categories.some((price) => !price.busType || !["SLEEPER", "SEATER"].includes(price.seatType ?? "") || (price.seatType === "SEATER" && price.berthType) || (price.seatType === "SLEEPER" && price.berthType && !["UPPER", "LOWER"].includes(price.berthType)) || price.amount <= 0 || price.amountType !== "FIXED") || categories.filter((price) => price.isDefault).length !== 1)
       fail(400, "INVALID_TOUR_PRICING", "Add positive category fares and choose one default category");
-    if (new Set(categories.map((price) => `${price.busType}:${price.seatType}`)).size !== categories.length)
-      fail(400, "INVALID_TOUR_PRICING", "Each bus and seat combination needs one fare");
+    if (new Set(categories.map((price) => `${price.busType}:${price.seatType}:${price.berthType ?? ""}`)).size !== categories.length)
+      fail(400, "INVALID_TOUR_PRICING", "Each bus, seat and berth combination needs one fare");
     if (input.prices?.some((price) => price.kind === "DISCOUNT" && (!(["COUPLE", "CHILD"].includes(price.audience ?? "")) || price.amount <= 0 || (price.amountType === "PERCENTAGE" && price.amount > 100))))
       fail(400, "INVALID_TOUR_PRICING", "Tour discounts must have a valid audience and value");
     const discounts = input.prices?.filter((price) => price.kind === "DISCOUNT") ?? [];
@@ -1259,6 +1272,7 @@ export async function createTrip(
       fail(400, "INVALID_TOUR_PRICING", "Add each tour discount only once");
   }
   const resources = await validateTripResources(context, input);
+  const branchIds = await validatedTripBranches(context, resources.agencyId, input.branchId, input.branchIds);
   const itinerary = itineraryRows(input.itinerary, input.durationDays);
   try {
     const created = await prisma.$transaction(async (tx) => {
@@ -1307,6 +1321,7 @@ export async function createTrip(
       return tx.trip.create({
         data: {
           branchId: input.branchId,
+          branchIds,
           routeId,
           busId: input.busId ?? null,
           driverId: input.driverId ?? null,
@@ -1349,6 +1364,7 @@ export async function createTrip(
 export type RecurringTripInput = {
   agencyId?: string;
   branchId: string;
+  branchIds?: string[];
   routeId: string;
   busId?: string | null;
   driverId?: string | null;
@@ -1584,13 +1600,14 @@ export async function updateTrip(
   id: string,
   input: Partial<{
     branchId: string;
+    branchIds: string[];
     routeId: string;
     busId: string | null;
     driverId: string | null;
     type: TripType;
     capacity: number | null;
     itinerary: ItineraryInput[];
-    prices: { kind: string; label: string; amount: number; amountType?: string; basis?: string; audience?: string | null; details?: string | null; busType?: string | null; seatType?: string | null; isDefault?: boolean }[];
+    prices: { kind: string; label: string; amount: number; amountType?: string; basis?: string; audience?: string | null; details?: string | null; busType?: string | null; seatType?: string | null; berthType?: string | null; isDefault?: boolean }[];
     tripCode: string;
     travelDate: string;
     returnDate: string | null;
@@ -1605,7 +1622,7 @@ export async function updateTrip(
   if (input.prices && (input.type ?? current.type) === "TOUR") {
     const categories = input.prices.filter((price) => price.kind === "PRICE");
     const discounts = input.prices.filter((price) => price.kind === "DISCOUNT");
-    if (!categories.length || categories.filter((price) => price.isDefault).length !== 1 || categories.some((price) => !price.busType || !price.seatType || price.amount <= 0 || price.amountType === "PERCENTAGE") || new Set(categories.map((price) => `${price.busType}:${price.seatType}`)).size !== categories.length || discounts.some((price) => !["COUPLE", "CHILD"].includes(price.audience ?? "") || price.amount <= 0 || (price.amountType === "PERCENTAGE" && price.amount > 100)) || new Set(discounts.map((price) => price.audience)).size !== discounts.length)
+    if (!categories.length || categories.filter((price) => price.isDefault).length !== 1 || categories.some((price) => !price.busType || !["SLEEPER", "SEATER"].includes(price.seatType ?? "") || (price.seatType === "SEATER" && price.berthType) || (price.seatType === "SLEEPER" && price.berthType && !["UPPER", "LOWER"].includes(price.berthType)) || price.amount <= 0 || price.amountType === "PERCENTAGE") || new Set(categories.map((price) => `${price.busType}:${price.seatType}:${price.berthType ?? ""}`)).size !== categories.length || discounts.some((price) => !["COUPLE", "CHILD"].includes(price.audience ?? "") || price.amount <= 0 || (price.amountType === "PERCENTAGE" && price.amount > 100)) || new Set(discounts.map((price) => price.audience)).size !== discounts.length)
       fail(400, "INVALID_TOUR_PRICING", "Choose valid category fares, one default, and valid discounts");
   }
   const merged = {
@@ -1629,8 +1646,9 @@ export async function updateTrip(
     id,
     merged.routeId !== current.routeId || merged.type !== current.type,
   );
+  const branchIds = await validatedTripBranches(context, resources.agencyId, merged.branchId, input.branchIds ?? (input.branchId && input.branchId !== current.branchId ? [input.branchId] : current.branchIds));
   if (merged.type !== "TOUR" && input.itinerary?.length)
-    fail(400, "INVALID_REQUEST", "Itinerary stops are for whole tours");
+    fail(400, "INVALID_REQUEST", "Itinerary stops are for tour packages");
   if (merged.type === "TOUR") itineraryRows(input.itinerary ?? current.itinerary.map(row => ({...row, arrivalTime:row.arrivalTime?.toISOString() ?? null, departureTime:row.departureTime?.toISOString() ?? null, visitDate:row.visitDate?.toISOString().slice(0,10) ?? null})), input.durationDays ?? current.durationDays);
   const itinerary =
     input.itinerary === undefined
@@ -1692,6 +1710,7 @@ export async function updateTrip(
         where: { id },
         data: {
           branchId: input.branchId,
+          branchIds,
           routeId: input.routeId,
           busId: input.busId,
           driverId: input.driverId,

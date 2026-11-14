@@ -68,6 +68,13 @@ export function MobileFilterPanel({
               </button>
             </header>
             {children}
+            <button
+              type="button"
+              className="button button-primary mobile-filter-done"
+              onClick={close}
+            >
+              {t("Done")}
+            </button>
           </section>
         </div>
       )}

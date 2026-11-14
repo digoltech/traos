@@ -89,7 +89,7 @@ export function TripReview({
             ) : (
               <BusFront size={15} aria-hidden="true" />
             )}
-            {tour ? "Whole tour" : "Transport trip"}
+            {tour ? "Tour package" : "Normal trip"}
           </span>
           <span className="trip-summary-code">{d.tripCode}</span>
           {edit(0, "trip type")}
@@ -231,7 +231,7 @@ export function TripReview({
           </dl>
         </section>
       </div>
-      {tour && d.repeatDates?.length ? <section className="trip-summary-section"><div className="trip-summary-section-heading"><h3>Tour dates ({d.repeatDates.length})</h3>{edit(4, "repeat tour")}</div><p>{d.repeatDates.join(", ")}</p></section> : null}
+      {tour && d.repeatDates?.length ? <section className="trip-summary-section"><div className="trip-summary-section-heading"><h3>Tour package dates ({d.repeatDates.length})</h3>{edit(4, "repeat tour package")}</div><p>{d.repeatDates.join(", ")}</p></section> : null}
       {tour && (
         <section className="trip-summary-itinerary">
           <div className="trip-summary-section-heading">

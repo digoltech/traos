@@ -30,6 +30,14 @@ function assertAccess(
   if (!canAccessTenant(context, agencyId, branchId))
     fail(403, "FORBIDDEN", "You do not have access to this trip");
 }
+function assertTripAccess(context: AuthContext, trip: { agencyId: string; branchId: string; branchIds: string[] }) {
+  if (!canAccessTenant(context, trip.agencyId))
+    fail(403, "FORBIDDEN", "You do not have access to this trip");
+  if (isBranchScoped(context) && !context.branchId)
+    fail(403, "FORBIDDEN", "You do not have access to this trip");
+  if (isBranchScoped(context) && context.branchId !== trip.branchId && !trip.branchIds.includes(context.branchId!))
+    fail(403, "FORBIDDEN", "You do not have access to this trip");
+}
 function seatName(index: number, columns: number) {
   return `${String.fromCharCode(65 + Math.floor(index / columns))}${(index % columns) + 1}`;
 }
@@ -53,7 +61,7 @@ async function loadTrip(context: AuthContext, tripId: string) {
   });
   if (!trip || trip.deletedAt || trip.route.deletedAt || trip.branch.deletedAt || trip.agency.deletedAt || trip.bus?.deletedAt)
     fail(404, "NOT_FOUND", "Trip not found");
-  assertAccess(context, trip.agencyId, trip.branchId);
+  assertTripAccess(context, trip);
   if (
     trip.status !== "SCHEDULED" ||
     (trip.type === "TRANSPORT" &&
@@ -202,7 +210,7 @@ export async function searchTrips(
       : {
           agencyId: context.agencyId ?? "__missing__",
           ...(isBranchScoped(context)
-            ? { branchId: context.branchId ?? "__missing__" }
+            ? { AND: [{ OR: [{ branchId: context.branchId ?? "__missing__" }, { branchIds: { has: context.branchId ?? "__missing__" } }] }] }
             : {}),
         }),
     route: { status: "ACTIVE", deletedAt: null },
@@ -411,7 +419,7 @@ export async function searchTrips(
 export async function tripAvailability(context: AuthContext, tripId: string) {
   const trip = await loadTrip(context, tripId);
   if (trip.type === "TOUR" || !trip.bus)
-    fail(400, "INVALID_REQUEST", "Tour trips do not have bus seats");
+    fail(400, "INVALID_REQUEST", "Tour packages do not have bus seats");
   const { names, allNames, rows, columns, seatDetails, mapData } = seatsFor(trip.bus);
   const now = new Date();
   await prisma.tripSeat.updateMany({
@@ -560,7 +568,7 @@ export async function holdSeats(
     fail(400, "INVALID_REQUEST", "Select one or more unique seats");
   const trip = await loadTrip(context, input.tripId);
   if (trip.type === "TOUR" || !trip.bus)
-    fail(400, "INVALID_REQUEST", "Tour trips use place holds");
+    fail(400, "INVALID_REQUEST", "Tour packages use place holds");
   const { names } = seatsFor(trip.bus);
   if (input.seats.some((name) => !names.includes(name)))
     fail(400, "INVALID_REQUEST", "One or more seats are not part of this trip");
@@ -638,6 +646,7 @@ export async function confirmBooking(
     dropOffStopId: string;
     discountType?: DiscountType;
     discountValue?: number;
+    applyGst?: boolean;
     initialPayment?: {
       mode: "FULL" | "PARTIAL";
       amount?: number;
@@ -672,7 +681,8 @@ export async function confirmBooking(
   }
   const trip = await loadTrip(context, input.tripId);
   if (trip.type === "TOUR" || !trip.bus)
-    fail(400, "INVALID_REQUEST", "Use whole-tour booking for this trip");
+    fail(400, "INVALID_REQUEST", "Use tour package booking for this journey");
+  const bookingBranchId = isBranchScoped(context) ? context.branchId! : trip.branchId;
   if (
     !input.passengers.length ||
     new Set(input.passengers.map((p) => p.seatName)).size !==
@@ -840,7 +850,7 @@ export async function confirmBooking(
   const financeSettings = await prisma.financeSettings.findUnique({
     where: { agencyId: trip.agencyId },
   });
-  const taxRate = Number(financeSettings?.gstRate ?? 0);
+  const taxRate = input.applyGst === false ? 0 : Number(financeSettings?.gstRate ?? 0);
   const taxAmount = calculateTax(
     baseFare,
     discountAmount,
@@ -923,7 +933,7 @@ export async function confirmBooking(
             idempotencyKey: input.idempotencyKey,
             holdToken: input.holdToken,
             agencyId: trip.agencyId,
-            branchId: trip.branchId,
+            branchId: bookingBranchId,
             tripId: trip.id,
             bookedById: context.userId,
             boardingStopId: boarding.id,
@@ -971,7 +981,7 @@ export async function confirmBooking(
           await tx.financeLedger.create({
             data: {
               agencyId: trip.agencyId,
-              branchId: trip.branchId,
+              branchId: bookingBranchId,
               bookingId: booking.id,
               type: "PAYMENT",
               amount: paymentAmount,
@@ -981,7 +991,7 @@ export async function confirmBooking(
           await tx.auditLog.create({
             data: {
               agencyId: trip.agencyId,
-              branchId: trip.branchId,
+              branchId: bookingBranchId,
               actorId: context.userId,
               action: "PAYMENT_RECORDED",
               entityType: "Booking",
@@ -1003,7 +1013,7 @@ export async function confirmBooking(
         });
         await tx.financeLedger.create({
           data: {
-            branchId: trip.branchId,
+            branchId: bookingBranchId,
             agencyId: trip.agencyId,
             bookingId: booking.id,
             type: "COMMISSION",
@@ -1018,7 +1028,7 @@ export async function confirmBooking(
             agencyId: trip.agencyId,
             bookingId: booking.id,
             type: "OPERATOR_PAYABLE",
-            branchId: trip.branchId,
+            branchId: bookingBranchId,
             party: "OPERATOR",
             partyId: trip.agencyId,
             amount: Math.max(0, totalAmount - taxAmount - commissionAmount),
@@ -1028,7 +1038,7 @@ export async function confirmBooking(
         await tx.auditLog.create({
           data: {
             agencyId: trip.agencyId,
-            branchId: trip.branchId,
+            branchId: bookingBranchId,
             actorId: context.userId,
             action: "BOOKING_CONFIRMED",
             entityType: "Booking",

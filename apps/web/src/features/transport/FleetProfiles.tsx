@@ -600,7 +600,7 @@ export function BusProfile({ id }: { id: string }) {
                   ))}
                 </div>
               ) : (
-                <p>{t("No trips scheduled.")}</p>
+                <p>{t("No normal trips scheduled.")}</p>
               )}
             </RecordSection>
             {canEdit && (

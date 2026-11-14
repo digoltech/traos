@@ -1080,6 +1080,7 @@ export type Trip = {
   }[];
   _count?: { bookings: number };
   tripCode: string;
+  branchIds?: string[];
   travelDate: string;
   departureTime: string | null;
   arrivalTime: string | null;
@@ -1101,7 +1102,8 @@ export type TripPrice = {
   audience?: string | null;
   details?: string | null;
   busType?: "AC" | "NON_AC" | null;
-  seatType?: "SLEEPER" | "SEATER" | "UPPER" | "LOWER" | null;
+  seatType?: "SLEEPER" | "SEATER" | null;
+  berthType?: "UPPER" | "LOWER" | null;
   isDefault?: boolean;
 };
 export type TripDraft = {
@@ -1221,6 +1223,7 @@ export function confirmBooking(data: {
   dropOffStopId: string;
   discountType?: "FIXED" | "PERCENTAGE";
   discountValue?: number;
+  applyGst?: boolean;
   initialPayment?: {
     mode: "FULL" | "PARTIAL";
     amount?: number;
@@ -1819,6 +1822,7 @@ export function createTrip(data: Record<string, unknown>) {
 export type RecurringTripInput = {
   agencyId?: string;
   branchId: string;
+  branchIds?: string[];
   routeId: string;
   busId?: string | null;
   driverId?: string | null;

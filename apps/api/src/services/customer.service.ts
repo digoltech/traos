@@ -46,13 +46,15 @@ export async function createCustomer(context: AuthContext, body: unknown) {
         id: input.tripId,
         deletedAt: null,
         agencyId: context.agencyId,
-        ...(isBranchScoped(context) ? { branchId: context.branchId! } : {}),
+        ...(isBranchScoped(context)
+          ? { OR: [{ branchId: context.branchId! }, { branchIds: { has: context.branchId! } }] }
+          : {}),
       },
       select: { branchId: true },
     });
     if (!trip)
       fail(404, "The selected trip is not available in your workspace");
-    branchId = trip.branchId;
+    branchId = isBranchScoped(context) ? context.branchId! : trip.branchId;
   }
   try {
     const customer = await prisma.$transaction(async (tx) => {

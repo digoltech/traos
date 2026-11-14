@@ -153,6 +153,29 @@
 .app-shell .mobile-filter-dialog > .button {
   width: 100%;
 }
+.app-shell .mobile-filter-done {
+  margin-top: 8px;
+}
+.app-shell .data-table .data-table-applied {
+  padding-top: 4px;
+}
+.app-shell .data-table .data-table-capsule {
+  border-color: color-mix(in srgb, var(--brand) 35%, transparent);
+  background: color-mix(in srgb, var(--brand) 9%, hsl(var(--card)));
+  color: var(--brand);
+}
+.app-shell .activity-active-filters {
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: hsl(var(--card));
+}
+.app-shell .activity-filter-chip {
+  border-color: color-mix(in srgb, var(--brand) 35%, transparent);
+  background: color-mix(in srgb, var(--brand) 9%, hsl(var(--card)));
+  color: var(--brand);
+}
 .app-shell
   :is(.mobile-tabbar, .mobile-filter-dialog, .mobile-record-card)
   :is(a, button, input, select):focus-visible {

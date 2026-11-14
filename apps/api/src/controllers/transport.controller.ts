@@ -364,6 +364,7 @@ export const upsertPointController = wrap(async (r) =>
 const tripPayload = z.object({
   agencyId: agency,
   branchId: id,
+  branchIds: z.array(id).min(1).optional(),
   routeId: id.optional(),
   newRoute: routePayload
     .omit({ agencyId: true })
@@ -391,7 +392,8 @@ const tripPayload = z.object({
     amount: z.coerce.number().min(0), amountType: z.enum(["FIXED", "PERCENTAGE"]).default("FIXED"),
     basis: z.string().default("PERSON"), audience: z.string().nullish(), details: z.string().nullish(),
     busType: z.enum(["AC", "NON_AC"]).nullish(),
-    seatType: z.enum(["SLEEPER", "SEATER", "UPPER", "LOWER"]).nullish(),
+    seatType: z.enum(["SLEEPER", "SEATER"]).nullish(),
+    berthType: z.enum(["UPPER", "LOWER"]).nullish(),
     isDefault: z.boolean().optional(),
   })).optional(),
   tripCode: z.string().min(1),
@@ -424,6 +426,7 @@ export const restoreTripDraftController = wrap(async (r) => service.restoreTripD
 const recurringTripPayload = z.object({
   agencyId: agency,
   branchId: id,
+  branchIds: z.array(id).min(1).optional(),
   routeId: id,
   busId: id.nullish(),
   driverId: id.nullish(),

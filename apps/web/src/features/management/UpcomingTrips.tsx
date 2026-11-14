@@ -69,16 +69,16 @@ export function UpcomingTrips({
       <SectionHeader
         className="section-header-inset"
         eyebrow={<Translate text="Schedule" />}
-        title={<Translate text="Upcoming trips" />}
+        title={<Translate text="Upcoming normal trips & tour packages" />}
         description={<Translate text="Your next scheduled departures." />}
         action={
           <div className="journey-section-actions">
             <div className="journey-type-switch" role="group" aria-label="Upcoming trip type">
-              <button type="button" aria-pressed={type === "TRANSPORT"} onClick={() => setType("TRANSPORT")}><Translate text="Trips" /></button>
+              <button type="button" aria-pressed={type === "TRANSPORT"} onClick={() => setType("TRANSPORT")}><Translate text="Normal trips" /></button>
               <button type="button" aria-pressed={type === "TOUR"} onClick={() => setType("TOUR")}><Translate text="Tour packages" /></button>
             </div>
             <Link prefetch={false} href="/dashboard/trips" className="button button-secondary">
-              <Translate text="All trips" /> <ArrowRight size={16} />
+              <Translate text="All normal trips & tour packages" /> <ArrowRight size={16} />
             </Link>
           </div>
         }
@@ -93,7 +93,7 @@ export function UpcomingTrips({
         <div className="journey-empty">
           <CalendarDays size={28} />
           <strong>
-            <Translate text={type === "TOUR" ? "No upcoming tour packages" : "No upcoming trips scheduled"} />
+            <Translate text={type === "TOUR" ? "No upcoming tour packages" : "No upcoming normal trips scheduled"} />
           </strong>
           <span>
             <Translate text={type === "TOUR" ? "New tour packages will appear here." : "New scheduled departures will appear here."} />
@@ -120,7 +120,7 @@ export function UpcomingTrips({
                   <BusFront size={54} strokeWidth={1.3} aria-hidden="true" />
                 )}
                 <span className="journey-tile-bus">
-                  {trip.type === "TOUR" ? "Whole tour" : trip.bus?.busNumber ?? "Bus pending"}
+                  {trip.type === "TOUR" ? "Tour package" : `Normal trip · ${trip.bus?.busNumber ?? "Bus pending"}`}
                 </span>
               </div>
               <div className="journey-tile-body">
@@ -157,7 +157,7 @@ export function UpcomingTrips({
                     <MapPin size={14} /> {trip.branch.name}
                   </span>
                   <span>
-                    <Translate text="View trip" /> <ArrowRight size={15} />
+                    <Translate text={trip.type === "TOUR" ? "View tour package" : "View normal trip"} /> <ArrowRight size={15} />
                   </span>
                 </div>
               </div>

@@ -67,6 +67,8 @@ type DataTableProps<T> = {
   searchText?: (row: T) => string;
   filters?: TableFilter<T>[];
   toolbarActions?: ReactNode;
+  /** Place the full data export control alongside the filter controls. */
+  downloadInFilters?: boolean;
   loading?: boolean;
   emptyMessage?: string;
   pagination?: TablePagination;
@@ -111,6 +113,7 @@ export function DataTable<T>({
   searchText,
   filters = emptyTableFilters as TableFilter<T>[],
   toolbarActions,
+  downloadInFilters = false,
   loading = false,
   emptyMessage = "No records found. Adjust your search or filters.",
   pagination,
@@ -266,12 +269,10 @@ export function DataTable<T>({
     ...filter,
     current: filter.value ?? localFilters[filter.id] ?? "",
   }));
-  const recordViewFilter = activeFilters.find(
-    (filter) => filter.id === "visibility" && filter.options,
-  );
-  const visibleFilters = activeFilters.filter(
-    (filter) => filter !== recordViewFilter,
-  );
+  const visibleFilters = activeFilters;
+  const isAppliedFilter = (filter: (typeof activeFilters)[number]) =>
+    Boolean(filter.current) &&
+    (filter.id !== "visibility" || filter.current !== "active");
   const showSortingControls =
     (!hideSortControls || phone) &&
     (sortableColumns.length > 0 || Boolean(sortId));
@@ -322,13 +323,13 @@ export function DataTable<T>({
   const start = total && visible.length ? (page - 1) * size + 1 : 0;
   const end = start ? Math.min(start + visible.length - 1, total) : 0;
   const hasTableFilters = Boolean(
-    search || visibleFilters.some((filter) => filter.current),
+    search || visibleFilters.some(isAppliedFilter),
   );
   const hasFilters = hasTableFilters || externalFiltersActive;
   const exportFilterSummary = [
     ...(search ? [`${t("Search")}: ${search}`] : []),
     ...visibleFilters
-      .filter((filter) => filter.current)
+      .filter(isAppliedFilter)
       .map(
         (filter) =>
           `${t(filter.label)}: ${t(filter.options?.find((option) => option.value === filter.current)?.label ?? filter.current)}`,
@@ -440,7 +441,8 @@ export function DataTable<T>({
   function clear() {
     changeSearch("");
     visibleFilters.forEach((filter) => {
-      if (filter.current) changeFilter(filter, "");
+      if (isAppliedFilter(filter))
+        changeFilter(filter, filter.id === "visibility" ? "active" : "");
     });
   }
   const filterControls = (
@@ -456,12 +458,14 @@ export function DataTable<T>({
                   value={filter.current}
                   onChange={(event) => changeFilter(filter, event.target.value)}
                 >
-                  <option value="">
-                    {t(
-                      filter.allLabel ??
-                        (filter.label === "Status" ? "All statuses" : "All"),
-                    )}
-                  </option>
+                  {filter.id !== "visibility" && (
+                    <option value="">
+                      {t(
+                        filter.allLabel ??
+                          (filter.label === "Status" ? "All statuses" : "All"),
+                      )}
+                    </option>
+                  )}
                   {filter.options.map((option) => (
                     <option key={option.value} value={option.value}>
                       {t(option.label)}
@@ -478,6 +482,16 @@ export function DataTable<T>({
               )}
             </label>
           ))}
+          {downloadInFilters && (
+            <button
+              type="button"
+              className="data-table-download data-table-filter-download"
+              onClick={() => openExport()}
+              disabled={loading}
+            >
+              <Download size={16} /> {t("Download data")}
+            </button>
+          )}
         </div>
       )}
       {showSortingControls && (
@@ -594,34 +608,19 @@ export function DataTable<T>({
               )}
             </label>
           )}
-          {toolbarActions && (
-            <div className="data-table-toolbar-actions">{toolbarActions}</div>
-          )}
-          {recordViewFilter && (
-            <label className="data-table-record-view">
-              <span>{t("Records")}</span>
-              <select
-                value={recordViewFilter.current}
-                onChange={(event) =>
-                  changeFilter(recordViewFilter, event.target.value)
-                }
-              >
-                {recordViewFilter.options?.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {t(option.label)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <button
-            type="button"
-            className="data-table-download"
-            onClick={() => openExport()}
-            disabled={loading}
-          >
-            <Download size={16} /> {t("Download data")}
-          </button>
+          <div className="data-table-toolbar-end">
+            {toolbarActions && (
+              <div className="data-table-toolbar-actions">{toolbarActions}</div>
+            )}
+            {!downloadInFilters && <button
+              type="button"
+              className="data-table-download"
+              onClick={() => openExport()}
+              disabled={loading}
+            >
+              <Download size={16} /> {t("Download data")}
+            </button>}
+          </div>
         </div>
         {(visibleFilters.length > 0 || showSortingControls) &&
           (phone ? (
@@ -634,7 +633,7 @@ export function DataTable<T>({
                 onClick={() => setFiltersOpen(true)}
               >
                 {t("Filters")} (
-                {visibleFilters.filter((filter) => filter.current).length +
+                {visibleFilters.filter(isAppliedFilter).length +
                   Number(Boolean(sortId))}
                 )
               </button>
@@ -694,13 +693,13 @@ export function DataTable<T>({
               </button>
             )}
             {visibleFilters
-              .filter((filter) => filter.current)
+              .filter(isAppliedFilter)
               .map((filter) => (
                 <button
                   type="button"
                   key={filter.id}
                   className="data-table-capsule"
-                  onClick={() => changeFilter(filter, "")}
+                  onClick={() => changeFilter(filter, filter.id === "visibility" ? "active" : "")}
                   aria-label={`${t("Clear")} ${t(filter.label)}`}
                 >
                   <span>

@@ -74,6 +74,8 @@ export function OperatorsPage() {
       <DataTable
         mobileCards
         title="Operators"
+        deletionResource={(user?.role === "SUPER_ADMIN" || user?.permissions.includes("bus:delete")) && visibility === "active" ? "operators" : undefined}
+        onBulkDeleteComplete={() => window.location.reload()}
         data={operators}
         rowKey={(operator) => operator.id}
         loading={loading}

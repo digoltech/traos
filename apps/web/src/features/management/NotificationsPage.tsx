@@ -5,6 +5,7 @@ import { Bell, Check, MailOpen, Settings2, Trash2 } from "lucide-react";
 import { notificationCategories, notificationCategoryLabels, type NotificationCategory } from "@traos/shared";
 import { PageHeader } from "../../ui/PageHeader";
 import { DataTable, type TableColumn, type TableFilter } from "../../ui/DataTable";
+import { BulkDeleteRecordsButton } from "../../ui/BulkDeleteRecordsButton";
 import { RestoreRecordButton } from "../../ui/RestoreRecordButton";
 import {
   getNotifications,
@@ -257,6 +258,14 @@ export function NotificationsPage({
         hideSorting
         emptyMessage={read === "unread" && !search && !category ? "You're all caught up. No unread notifications." : "No notifications match your search or filters."}
         exportRows={exportRows}
+        selectionActions={(selected, clearSelection) => visibility === "active" && selected.length ? (
+          <BulkDeleteRecordsButton
+            rows={selected}
+            getName={(item) => item.subject.replaceAll("_", " ")}
+            onDelete={(item) => deleteNotification(item.id)}
+            onComplete={() => { clearSelection(); void load().then(announceNotificationsChanged); }}
+          />
+        ) : null}
         externalFiltersActive={Boolean(search || read !== "all" || category)}
       />
       {!loading && <div className="notice-inbox-load-more">

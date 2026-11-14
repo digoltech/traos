@@ -380,8 +380,8 @@ export function TripPage({
         <>
           <PageHeader
             eyebrow="OPERATIONS"
-            title="Trips"
-            description="Schedule reusable routes with active buses and drivers."
+            title="Normal trips & tour packages"
+            description="Manage normal trips and tour packages in one place."
           />
         </>
       )}
@@ -397,7 +397,7 @@ export function TripPage({
               <LocalizedValue value={editingId ? "Edit trip" : "Create trip"} />
             }
             description={
-              <Translate text="Set up a transport service or a complete tour." />
+              <Translate text="Set up a normal trip or a tour package." />
             }
           />
           <div className="record-form-grid">
@@ -717,7 +717,7 @@ export function TripPage({
       {mode === "list" && (
         <DataTable
           mobileCards
-          title="Trips"
+          title="Normal trips & tour packages"
           exportRows={(scope) => fetchAllPages((nextPage) => getTrips({
             page: String(nextPage), limit: "100",
             search: scope === "filtered" ? search : "",
@@ -731,7 +731,7 @@ export function TripPage({
           onBulkDeleteComplete={() => void load()}
           selectionActions={(selectedRows) => can("create") && selectedRows.length === 1 ? (
             <button type="button" className="data-table-selection-action" onClick={() => setDuplicateTrip(selectedRows[0])}>
-              <Copy size={16} /> Duplicate trip
+              <Copy size={16} /> Duplicate {selectedRows[0].type === "TOUR" ? "tour package" : "normal trip"}
             </button>
           ) : null}
           data={trips}
@@ -745,7 +745,7 @@ export function TripPage({
           searchPlaceholder="Search trip code or route"
           filters={[
             { id: "visibility", label: "Records", value: visibility, onChange: value => {setVisibility(value);setPage(1);}, options:[{value:"active",label:"Active records"},{value:"deleted",label:"Deleted records"},{value:"all",label:"All records"}] },
-            { id:"type", label:"Trip type", value:tripType, onChange:value=>{setTripType(value);setPage(1);}, options:[{value:"TOUR",label:"Tour package"},{value:"TRANSPORT",label:"Regular trip"}] },
+            { id:"type", label:"Trip type", value:tripType, onChange:value=>{setTripType(value);setPage(1);}, options:[{value:"TOUR",label:"Tour packages"},{value:"TRANSPORT",label:"Normal trips"}] },
             {
               id: "status",
               label: "Status",
@@ -802,7 +802,7 @@ export function TripPage({
                 href="/dashboard/trips/new"
               >
                 <Plus size={16} />
-                <Translate text="Add trip" />
+                <Translate text="Add normal trip or tour package" />
               </Link>
               )}
             </>
@@ -815,7 +815,7 @@ export function TripPage({
               render: (trip) => (
                 <div className="trip-table-journey">
                   {trip.deletedAt ? <strong>{trip.tripCode}</strong> : <Link prefetch={false} className="text-link" href={`/dashboard/trips/${trip.id}`}><strong>{trip.tripCode}</strong></Link>}
-                  {isPastTrip(trip) && <span className="trip-past-label">{trip.status === "CANCELLED" ? "Cancelled trip" : "Past trip"}</span>}
+                  {isPastTrip(trip) && <span className="trip-past-label">{trip.status === "CANCELLED" ? `Cancelled ${trip.type === "TOUR" ? "tour package" : "normal trip"}` : `Past ${trip.type === "TOUR" ? "tour package" : "normal trip"}`}</span>}
                   <span>{trip.route.source} → {trip.route.destination || "Multiple locations"}</span>
                   <small>{trip.route.name}</small>
                 </div>
@@ -825,7 +825,7 @@ export function TripPage({
               id: "type",
               header: "Type",
               render: (trip) =>
-                <Badge className={trip.type === "TOUR" ? "trip-type-badge trip-type-tour" : "trip-type-badge trip-type-transport"}>{trip.type === "TOUR" ? "Tour package" : "Regular trip"}</Badge>,
+                <Badge className={trip.type === "TOUR" ? "trip-type-badge trip-type-tour" : "trip-type-badge trip-type-transport"}>{trip.type === "TOUR" ? "Tour package" : "Normal trip"}</Badge>,
             },
             {
               id: "date",

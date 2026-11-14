@@ -263,7 +263,7 @@ export function TourBookingFlow({
         void getTourAvailability(selected.id)
           .then(setAvailability)
           .catch(() =>
-            setError("Unable to refresh tour availability. Please try again."),
+            setError("Unable to refresh tour package availability. Please try again."),
           );
       }
     };
@@ -441,7 +441,7 @@ export function TourBookingFlow({
       void getTourAvailability(selected.id)
         .then(setAvailability)
         .catch(() =>
-          setError("Unable to refresh tour availability. Please try again."),
+          setError("Unable to refresh tour package availability. Please try again."),
         );
       return;
     }
@@ -496,7 +496,7 @@ export function TourBookingFlow({
       setError(
         cause instanceof Error
           ? cause.message
-          : "Unable to confirm tour booking",
+          : "Unable to confirm tour package booking",
       );
     } finally {
       setBusy(false);
@@ -713,7 +713,7 @@ export function TourBookingFlow({
       <>
         <PageHeader
           eyebrow="BOOKING DESK"
-          title="Tour booking confirmed"
+          title="Tour package booking confirmed"
           description="Review the travellers and itinerary."
           action={<TicketExportMenu booking={booking} autoOpenOnConfirm />}
         />
@@ -738,9 +738,9 @@ export function TourBookingFlow({
         description={`${selected.route.name} · ${selected.route.source} → ${selected.route.destination}`}
       />
       <StepProgress
-        steps={["Tour & places", "Traveller details", "Review & payment"]}
+        steps={["Tour package & places", "Traveller details", "Review & payment"]}
         current={step}
-        label="Tour booking steps"
+        label="Tour package booking steps"
         busy={busy}
       />
       <FormError message={error} />
@@ -868,7 +868,7 @@ export function TourBookingFlow({
               <div className="tour-itinerary-box">
                 <div className="tour-itinerary-header">
                   <h3>
-                    Tour Itinerary ({selected.itinerary?.length} Destinations & Stops)
+                    Tour package itinerary ({selected.itinerary?.length} Destinations & Stops)
                   </h3>
                 </div>
                 <div className="tour-timeline">
@@ -907,7 +907,7 @@ export function TourBookingFlow({
 
           {/* Traveller count and preliminary fare */}
           <div className="tour-selection-grid" style={{ marginTop: "24px" }}>
-            {categories.length > 0 && <label className="tour-category-choice">Tour category<select value={selectedCategory?.id ?? ""} onChange={event => setSelectedCategoryId(event.target.value)}>{categories.map(category => <option value={category.id} key={category.id}>{category.label} · ₹{Number(category.amount).toLocaleString("en-IN")} per person</option>)}</select></label>}
+            {categories.length > 0 && <label className="tour-category-choice">Tour package category<select value={selectedCategory?.id ?? ""} onChange={event => setSelectedCategoryId(event.target.value)}>{categories.map(category => <option value={category.id} key={category.id}>{category.label} · ₹{Number(category.amount).toLocaleString("en-IN")} per person</option>)}</select></label>}
             <div className="tour-quantity-card">
               <div className="tour-quantity-header">
                 <h3>Select Number of Travellers</h3>
@@ -1112,7 +1112,7 @@ export function TourBookingFlow({
                     .then(setAvailability)
                     .catch(() =>
                       setError(
-                        "Unable to refresh tour availability. Please try again.",
+                        "Unable to refresh tour package availability. Please try again.",
                       ),
                     );
                 }}
@@ -1252,7 +1252,7 @@ export function TourBookingFlow({
                     <span>Base fare (₹{unitFare.toFixed(2)} × {quantity})</span>
                     <strong>₹{base.toFixed(2)}</strong>
                   </div>
-                  {configuredDiscount > 0 && <div className="tour-price-row bold"><span>Tour discounts</span><strong>−₹{configuredDiscount.toFixed(2)}</strong></div>}
+                  {configuredDiscount > 0 && <div className="tour-price-row bold"><span>Tour package discounts</span><strong>−₹{configuredDiscount.toFixed(2)}</strong></div>}
                   {discount > 0 && (
                     <div className="tour-price-row bold">
                       <span>Operator discount{discountType === "PERCENTAGE" ? ` (${discountNumber}%)` : ""}</span>

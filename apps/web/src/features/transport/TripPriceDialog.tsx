@@ -73,7 +73,7 @@ export function TripPriceDialog({
             <strong>₹{money(trip.fare)}</strong>
             <small>per {trip.type === "TOUR" ? "person" : "seat"}</small>
           </div>
-          <span className="trip-price-type">{trip.type === "TOUR" ? "Tour package" : "Regular trip"}</span>
+          <span className="trip-price-type">{trip.type === "TOUR" ? "Tour package" : "Normal trip"}</span>
         </div>
 
         <section className="trip-price-rules" aria-label="Additional pricing rules">

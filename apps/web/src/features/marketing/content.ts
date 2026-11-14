@@ -45,7 +45,7 @@ const coreFeaturePages: MarketingPage[] = [
       caption: "What staff do at each booking step",
       headings: ["Step", "Staff action", "What to verify"],
       rows: [
-        ["Trip", "Search the planned journey", "Travel date and route"],
+        ["Normal trip", "Search the planned journey", "Travel date and route"],
         [
           "Bus and timing",
           "Choose an available departure",
@@ -249,7 +249,7 @@ const coreFeaturePages: MarketingPage[] = [
           "Boarding and destination are correct",
         ],
         [
-          "Trip",
+          "Normal trip",
           "Prepare a specific departure",
           "Timing, vehicle and fare details agree",
         ],

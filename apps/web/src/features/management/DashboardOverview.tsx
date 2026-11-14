@@ -122,7 +122,7 @@ export function DashboardOverview({
       href: "/dashboard/routes",
     },
     {
-      label: "Trips",
+      label: "Normal trips & tour packages",
       value: summary?.totalTrips,
       detail: "Scheduled operations",
       icon: CalendarDays,

@@ -40,6 +40,12 @@ const navGroups: { label: string; items: WorkspaceNavItem[] }[] = [
         permission: "booking:read",
       },
       {
+        label: "Normal trips & tour packages",
+        path: "/dashboard/trips",
+        icon: CalendarDays,
+        permission: "trip:read",
+      },
+      {
         label: "Customers",
         path: "/dashboard/customers",
         icon: UserRound,
@@ -50,12 +56,6 @@ const navGroups: { label: string; items: WorkspaceNavItem[] }[] = [
         path: "/dashboard/finance",
         icon: CircleDollarSign,
         permission: "finance:read",
-      },
-      {
-        label: "Trips",
-        path: "/dashboard/trips",
-        icon: CalendarDays,
-        permission: "trip:read",
       },
       {
         label: "Buses",

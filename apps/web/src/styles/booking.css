@@ -10,3 +10,12 @@
 .booking-history-journey small { color: var(--muted, #647884); font-size: 11px; }
 .booking-history-status { display: grid; justify-items: start; gap: 5px; }
 .booking-history-status > span { color: var(--muted, #647884); font-size: 12px; white-space: nowrap; }
+.data-table table tbody tr.booking-row-past > td { background: #fff1f1; }
+.data-table table tbody tr.booking-row-past:hover > td { background: #ffe7e7; }
+.data-table table tbody tr.booking-row-past > td:first-child { box-shadow: inset 3px 0 #d87878; }
+.booking-history-journey .booking-past-label { color: #a52a2a; font-size: 11px; font-weight: 600; }
+.app-shell .mobile-record-card.booking-row-past { background: #fff1f1; border-color: #efcece; }
+html[data-theme="dark"] .app-shell .data-table table tbody tr.booking-row-past > td,
+html[data-theme="dark"] .app-shell .mobile-record-card.booking-row-past { background: #3b2429; }
+html[data-theme="dark"] .app-shell .data-table table tbody tr.booking-row-past:hover > td { background: #492c32; }
+html[data-theme="dark"] .app-shell .booking-history-journey .booking-past-label { color: #ffb8b8; }

@@ -121,7 +121,7 @@ export function WorkspaceDashboard({
       ...(can("finance:read") ? { href: "/dashboard/finance" } : {}),
     },
     {
-      label: "Upcoming trips",
+      label: "Upcoming normal trips & tour packages",
       value: summary?.upcomingTrips,
       detail: "Scheduled departures",
       icon: CalendarDays,

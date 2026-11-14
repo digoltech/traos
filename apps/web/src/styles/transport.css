@@ -6,16 +6,19 @@
 .trip-drafts-menu > summary {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  padding: 8px 14px;
+  min-height: 38px;
+  padding: 6px 10px;
   border: 1px solid var(--line);
   border-radius: 9px;
   background: hsl(var(--card));
   color: var(--ink);
   cursor: pointer;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   list-style: none;
+}
+@media (max-width: 640px) {
+  .trip-drafts-menu > summary { min-height: 44px; }
 }
 .trip-drafts-menu > summary::-webkit-details-marker { display: none; }
 .trip-drafts-menu > summary:focus-visible { outline: 2px solid var(--accent, #b91c1c); outline-offset: 2px; }

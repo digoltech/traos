@@ -47,7 +47,7 @@ export function TourCatalog({
           setError(
             cause instanceof Error
               ? cause.message
-              : "Unable to load tours. Please try again.",
+              : "Unable to load tour packages. Please try again.",
           );
       })
       .finally(() => {
@@ -70,10 +70,10 @@ export function TourCatalog({
     >
       <div className="booking-catalog-heading">
         <div>
-          <span className="booking-type-eyebrow">ORGANIZED WHOLE TOURS</span>
-          <h2 id="tour-catalog-heading">Choose your next journey</h2>
+          <span className="booking-type-eyebrow">TOUR PACKAGES</span>
+          <h2 id="tour-catalog-heading">Choose a tour package</h2>
           <p>
-            All available upcoming tours. Choose a tour to view the itinerary
+            All available upcoming tour packages. Choose a package to view the itinerary
             and book travellers.
           </p>
         </div>
@@ -86,7 +86,7 @@ export function TourCatalog({
       {loading ? (
         <div className="booking-tour-loading" role="status">
           <Compass size={26} aria-hidden="true" />
-          Loading available tours…
+          Loading available tour packages…
         </div>
       ) : error ? (
         <Button variant="secondary" onClick={refresh}>
@@ -96,20 +96,20 @@ export function TourCatalog({
       ) : !tours.length ? (
         <div className="booking-tour-empty">
           <Compass size={32} aria-hidden="true" />
-          <h3>No tours available right now</h3>
+          <h3>No tour packages available right now</h3>
           <p>
-            New tours will appear here once they are scheduled and have places
+            New tour packages will appear here once they are scheduled and have places
             available.
           </p>
           <Button variant="secondary" onClick={refresh}>
             <RefreshCw size={15} aria-hidden="true" />
-            Refresh tours
+            Refresh tour packages
           </Button>
         </div>
       ) : (
         <>
           <p className="booking-tour-count">
-            {tours.length} {tours.length === 1 ? "tour" : "tours"} available
+            {tours.length} {tours.length === 1 ? "tour package" : "tour packages"} available
           </p>
           <div className="booking-tour-grid">
             {tours.map((tour) => (
@@ -172,9 +172,9 @@ export function TourCatalog({
                     </div>
                     <Button
                       onClick={() => onBook(tour)}
-                      aria-label={`Book tour: ${tour.route.name}`}
+                      aria-label={`Book tour package: ${tour.route.name}`}
                     >
-                      Book tour <ArrowRight size={15} aria-hidden="true" />
+                      Book tour package <ArrowRight size={15} aria-hidden="true" />
                     </Button>
                   </div>
                 </div>

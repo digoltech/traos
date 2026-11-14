@@ -6,12 +6,14 @@ const state: {
   payments: Array<Record<string, unknown>>;
   ledger: Array<Record<string, unknown>>;
   serial: Promise<void>;
+  gstRate: number;
 } = {
   seats: [],
   bookings: [],
   payments: [],
   ledger: [],
   serial: Promise.resolve(),
+  gstRate: 0,
 };
 const future = new Date("2099-06-01T12:00:00.000Z");
 const stops = [
@@ -34,6 +36,7 @@ const trip = {
   id: "trip-1",
   agencyId: "agency-1",
   branchId: "branch-1",
+  branchIds: ["branch-1", "branch-2"],
   status: "SCHEDULED",
   fare: 100,
   travelDate: new Date("2099-06-01T00:00:00.000Z"),
@@ -155,7 +158,7 @@ const tx = {
 };
 const prisma = {
   tourHold: { findMany: async () => [] },
-  financeSettings: { findUnique: async () => null },
+  financeSettings: { findUnique: async () => ({ gstRate: state.gstRate, gstAfterDiscount: true }) },
   trip: {
     findUnique: async () => trip,
     findMany: mock(async (query: unknown) => {
@@ -285,6 +288,7 @@ beforeEach(() => {
   state.payments = [];
   state.ledger = [];
   state.serial = Promise.resolve();
+  state.gstRate = 0;
 });
 describe("booking service", () => {
   test("whole tour browsing spans future dates and preserves branch scope", async () => {
@@ -316,7 +320,7 @@ describe("booking service", () => {
     expect(query.where.type).toBe("TOUR");
     expect(query.where.travelDate).toBeUndefined();
     expect(query.where.agencyId).toBe(agent.agencyId);
-    expect(query.where.branchId).toBe(agent.branchId);
+    expect(query.where.AND).toEqual([{ OR: [{ branchId: agent.branchId }, { branchIds: { has: agent.branchId } }] }]);
     expect(query.where.status).toBe("SCHEDULED");
   });
   test("normal booking browses upcoming transport trips and optionally filters by date", async () => {
@@ -328,7 +332,7 @@ describe("booking service", () => {
     expect(browseQuery.where.type).toBe("TRANSPORT");
     expect(browseQuery.where.travelDate).toBeUndefined();
     expect(browseQuery.where.agencyId).toBe(agent.agencyId);
-    expect(browseQuery.where.branchId).toBe(agent.branchId);
+    expect(browseQuery.where.AND).toEqual([{ OR: [{ branchId: agent.branchId }, { branchIds: { has: agent.branchId } }] }]);
     expect(browseQuery.where.OR).toEqual(expect.arrayContaining([
       expect.objectContaining({
         type: "TRANSPORT",
@@ -379,16 +383,16 @@ describe("booking service", () => {
     expect(prisma.trip.findMany.mock.calls).toHaveLength(2);
     expect(prisma.tripSeat.groupBy.mock.calls).toHaveLength(2);
     const query = prisma.trip.findMany.mock.calls[0][0] as {
-      where: { agencyId: string; branchId: string };
+      where: { agencyId: string; AND: unknown };
     };
     expect(query.where.agencyId).toBe(agent.agencyId);
-    expect(query.where.branchId).toBe(agent.branchId);
+    expect(query.where.AND).toEqual([{ OR: [{ branchId: agent.branchId }, { branchIds: { has: agent.branchId } }] }]);
     const hydration = prisma.trip.findMany.mock.calls[1][0] as {
-      where: { id: { in: string[] }; agencyId: string; branchId: string };
+      where: { id: { in: string[] }; agencyId: string; AND: unknown };
     };
     expect(hydration.where.id.in).toEqual(["trip-1", "trip-2"]);
     expect(hydration.where.agencyId).toBe(agent.agencyId);
-    expect(hydration.where.branchId).toBe(agent.branchId);
+    expect(hydration.where.AND).toEqual([{ OR: [{ branchId: agent.branchId }, { branchIds: { has: agent.branchId } }] }]);
   });
   test("trip search includes ordered intermediate cities and rejects reverse travel", async () => {
     const via = {
@@ -464,6 +468,21 @@ describe("booking service", () => {
       (result) => result.status === "rejected",
     ) as PromiseRejectedResult;
     expect(rejection.reason.code).toBe("SEAT_UNAVAILABLE");
+  });
+  test("branches share one transport trip and record bookings in their own branches", async () => {
+    const secondBranch = { ...agent, userId: "agent-2", branchId: "branch-2" };
+    const firstHold = await holdSeats(agent, { tripId: trip.id, seats: ["A1"] });
+    const secondHold = await holdSeats(secondBranch, { tripId: trip.id, seats: ["A2"] });
+    const first = await confirmBooking(agent, confirmInput(firstHold.holdToken, crypto.randomUUID()));
+    const second = await confirmBooking(secondBranch, {
+      ...confirmInput(secondHold.holdToken, crypto.randomUUID()),
+      passengers: [{ ...confirmInput("", "").passengers[0]!, seatName: "A2" }],
+    });
+    expect(first.tripId).toBe(trip.id);
+    expect(second.tripId).toBe(trip.id);
+    expect(first.branchId).toBe("branch-1");
+    expect(second.branchId).toBe("branch-2");
+    expect((await tripAvailability(secondBranch, trip.id)).seats.every((seat) => seat.status === "BOOKED")).toBe(true);
   });
   test("availability preserves layout metadata and non-bookable positions", async () => {
     const original = trip.bus.seatLayout;
@@ -555,6 +574,25 @@ describe("booking service", () => {
     expect(retry.id).toBe(result.id);
     expect(state.bookings).toHaveLength(1);
     expect((await getBookingByPnr(agent, result.pnr)).pnr).toBe(result.pnr);
+  });
+  test("applies the selected GST option to the saved booking total", async () => {
+    state.gstRate = 5;
+    const firstHold = await holdSeats(agent, { tripId: trip.id, seats: ["A1"] });
+    const withGst = await confirmBooking(agent, {
+      ...confirmInput(firstHold.holdToken, crypto.randomUUID()),
+      applyGst: true,
+    });
+    expect(Number(withGst.taxAmount)).toBe(5);
+    expect(Number(withGst.totalAmount)).toBe(105);
+
+    const secondHold = await holdSeats(agent, { tripId: trip.id, seats: ["A2"] });
+    const withoutGst = await confirmBooking(agent, {
+      ...confirmInput(secondHold.holdToken, crypto.randomUUID()),
+      passengers: [{ seatName: "A2", firstName: "Riya", lastName: "Shah", age: 29, gender: "Female", phone: "9876543210" }],
+      applyGst: false,
+    });
+    expect(Number(withoutGst.taxAmount)).toBe(0);
+    expect(Number(withoutGst.totalAmount)).toBe(100);
   });
   test("initial payments are recorded once with booking and ledger", async () => {
     const hold = await holdSeats(agent, { tripId: trip.id, seats: ["A1"] });

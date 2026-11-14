@@ -133,8 +133,8 @@ export function buildWalkthroughSteps(
     steps.push(
       ...workspaceSection(
         "trips",
-        "Trips",
-        "Review upcoming departures, schedules, and trip details.",
+        "Normal trips & tour packages",
+        "Review upcoming normal trips, tour packages, and schedules.",
       ),
     );
   if (can("finance:read"))

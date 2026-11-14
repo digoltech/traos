@@ -2,6 +2,8 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import type { Request, Response } from "express";
 
+process.env.JWT_SECRET ||= "trip-creation-test-secret-at-least-32-characters";
+
 const createRoute = mock(
   async ({ data }: { data: Record<string, unknown> }) => ({
     id: "route-1",
@@ -19,8 +21,8 @@ const tx = { route: { create: createRoute }, trip: { create: createTrip } };
 mock.module("../src/config/prisma.js", () => ({
   prisma: {
     branch: {
-      findUnique: async () => ({
-        id: "branch-1",
+      findUnique: async ({ where }: { where: { id: string } }) => ({
+        id: where.id,
         agencyId: "agency-1",
         status: "ACTIVE",
       }),
@@ -43,6 +45,8 @@ async function submit(
   capacity: number | null | undefined = 20,
   stops?: { name: string; city: string; pointType: "BOARDING" | "DROP_OFF" | "BOTH" }[],
   departureTime: string | null = "2099-06-01T04:00:00Z",
+  branchIds?: string[],
+  tourPrices?: Record<string, unknown>[],
 ) {
   let status = 200;
   let body: any;
@@ -66,6 +70,7 @@ async function submit(
       },
       body: {
         branchId: "branch-1",
+        ...(branchIds ? { branchIds } : {}),
         type,
         capacity,
         newRoute: {
@@ -78,7 +83,7 @@ async function submit(
         tripCode: "TRP-TEST",
         travelDate: "2099-06-01T00:00:00Z",
         departureTime,
-        prices: type === "TOUR" ? [{
+        prices: type === "TOUR" ? tourPrices ?? [{
           kind: "PRICE",
           label: "AC seater",
           amount: 1000,
@@ -124,6 +129,26 @@ describe("trip creation destination", () => {
     expect(createRoute.mock.calls[0][0].data.type).toBe("TOUR");
     expect(createTrip.mock.calls[0][0].data.capacity).toBeNull();
   });
+  test("saves separate lower and upper sleeper prices on one tour package", async () => {
+    const common = { kind: "PRICE", amountType: "FIXED", basis: "PERSON", busType: "AC", seatType: "SLEEPER" };
+    const result = await submit("TOUR", "", 20, undefined, null, undefined, [
+      { ...common, label: "AC · Sleeper · Lower berth", berthType: "LOWER", amount: 1200, isDefault: true },
+      { ...common, label: "AC · Sleeper · Upper berth", berthType: "UPPER", amount: 1000 },
+    ]);
+    expect(result.status).toBe(201);
+    expect(createTrip).toHaveBeenCalledTimes(1);
+    expect(createTrip.mock.calls[0][0].data.prices).toMatchObject({ create: [
+      { seatType: "SLEEPER", berthType: "LOWER", amount: 1200 },
+      { seatType: "SLEEPER", berthType: "UPPER", amount: 1000 },
+    ] });
+  });
+  test("rejects a berth on a seater category", async () => {
+    const result = await submit("TOUR", "", 20, undefined, null, undefined, [
+      { kind: "PRICE", label: "Invalid seater berth", amount: 1000, amountType: "FIXED", basis: "PERSON", busType: "AC", seatType: "SEATER", berthType: "UPPER", isDefault: true },
+    ]);
+    expect(result.status).toBe(400);
+    expect(createTrip).not.toHaveBeenCalled();
+  });
   test("rejects an explicitly invalid capacity", async () => {
     expect((await submit("TOUR", "", 0)).status).toBe(400);
     expect(createTrip).not.toHaveBeenCalled();
@@ -151,6 +176,16 @@ describe("trip creation destination", () => {
     expect(createRoute.mock.calls[0][0].data.type).toBe("TRANSPORT");
     expect(createRoute.mock.calls[0][0].data.stops).toMatchObject({
       create: [{ name: "Delhi" }, { name: "Jaipur" }],
+    });
+  });
+  test("creates one normal trip shared by selected branches", async () => {
+    const result = await submit("TRANSPORT", "Jaipur", 20, undefined, null, ["branch-1", "branch-2"]);
+    expect(result.status).toBe(201);
+    expect(createTrip).toHaveBeenCalledTimes(1);
+    expect(createTrip.mock.calls[0][0].data).toMatchObject({
+      branchId: "branch-1",
+      branchIds: ["branch-1", "branch-2"],
+      tripCode: "TRP-TEST",
     });
   });
   test("creates a transport trip using its travel date without a departure time", async () => {

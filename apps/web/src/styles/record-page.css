@@ -138,6 +138,57 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
 }
+.record-form-grid > .record-branch-field {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.record-branch-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.record-branch-select-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.record-branch-select-row select {
+  flex: 1;
+  min-width: 0;
+}
+.record-current-badge {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  border-radius: 999px;
+  padding: 4px 9px;
+  background: #e7f7ed;
+  color: #18733a;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.record-inline-branch-form {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+}
+.record-inline-branch-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+.record-inline-branch-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
 .record-form label {
   display: grid;
   align-content: start;

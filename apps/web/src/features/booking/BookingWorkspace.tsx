@@ -19,7 +19,6 @@ import { cn } from "../../lib/utils";
 import Link from "next/link";
 import { StepProgress } from "../../ui/StepProgress";
 import { FormError } from "../../ui/FormError";
-import { useStepFocus } from "../../ui/useStepFocus";
 import { useRouter } from "next/navigation";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -33,6 +32,7 @@ import {
   MapPin,
   Search,
   Ticket,
+  X,
 } from "lucide-react";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import { Badge } from "../../ui/Badge";
@@ -120,7 +120,7 @@ export function BookingWorkspace({
     window.history.pushState(null, "", nextUrl.pathname + nextUrl.search);
   }
   const searchInFlight = useRef(false);
-  const panelRef = useStepFocus(step);
+  const bookingDialogRef = useRef<HTMLDialogElement>(null);
   const [paymentMode, setPaymentMode] = useState<"LATER" | "FULL" | "PARTIAL">(
     "LATER",
   );
@@ -131,25 +131,12 @@ export function BookingWorkspace({
   const [paymentReference, setPaymentReference] = useState("");
   const [searched, setSearched] = useState(false);
   const [hasManualSearch, setHasManualSearch] = useState(false);
-  const steps = [
-    "Journey",
-    "Bus & timing",
-    "Seats",
-    "Passengers",
-    "Review & payment",
-  ];
-  const panelTitle =
-    step <= 1
-      ? "Find a standard trip"
-      : "Passenger & boarding details";
-  const panelDescription =
-    step <= 1
-      ? "Browse upcoming departures below, or narrow them by city and travel date."
-      : "Enter each passenger’s details and confirm their boarding and drop-off points.";
+  const panelTitle = "Find a normal trip";
+  const panelDescription = "Browse upcoming departures below, or narrow them by city and travel date.";
   function goToStep(next: number) {
     setStep(next);
     setError("");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (next < 2) window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   const confirm = useConfirmation();
@@ -168,10 +155,9 @@ export function BookingWorkspace({
   const [passengers, setPassengers] = useState<Passenger[]>([]);
   const [boardingStopId, setBoardingStopId] = useState("");
   const [dropOffStopId, setDropOffStopId] = useState("");
-  const [discountType, setDiscountType] = useState<"FIXED" | "PERCENTAGE">(
-    "PERCENTAGE",
-  );
+  const [discountMode, setDiscountMode] = useState<"NONE" | "FIXED" | "PERCENTAGE" | "FINAL_PRICE">("NONE");
   const [discountValue, setDiscountValue] = useState(0);
+  const [applyGst, setApplyGst] = useState(true);
   const [booking, setBooking] = useState<BookingRecord | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState("");
   const [loading, setLoading] = useState(false);
@@ -179,6 +165,18 @@ export function BookingWorkspace({
   const [error, setError] = useState("");
   const availabilityTripId = availability?.trip.id;
   const availableTrips = trips.filter((trip) => trip.availableSeats == null || trip.availableSeats > 0);
+
+  useEffect(() => {
+    const dialog = bookingDialogRef.current;
+    if (!dialog) return;
+    if (step >= 2) {
+      if (!dialog.open) dialog.showModal();
+      dialog.querySelector<HTMLElement>("#booking-flow-dialog-title")?.focus({ preventScroll: true });
+      dialog.querySelector<HTMLElement>(".booking-flow-dialog-body")?.scrollTo({ top: 0 });
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [step]);
 
   useEffect(() => {
     const onPop = () => {
@@ -242,7 +240,7 @@ export function BookingWorkspace({
       .then(({ trip, availablePlaces }) => {
         if (!active) return;
         if (trip.type !== "TOUR") {
-          setError("This trip is not a tour package.");
+          setError("Choose a tour package to continue.");
           return;
         }
         setTourTrip({ ...trip, availableSeats: availablePlaces });
@@ -367,8 +365,9 @@ export function BookingWorkspace({
     try {
       const data = await getSeatAvailability(trip.id);
       setAvailability(data);
-      setDiscountType(data.discountCap.type);
+      setDiscountMode("NONE");
       setDiscountValue(0);
+      setApplyGst(true);
       goToStep(2);
     } catch (cause) {
       setError(
@@ -379,6 +378,22 @@ export function BookingWorkspace({
     } finally {
       setSaving(false);
     }
+  }
+  async function cancelBookingFlow() {
+    if (saving) return;
+    const token = hold?.holdToken;
+    setStep(0);
+    setAvailability(null);
+    setHold(null);
+    setSelectedSeats([]);
+    setPassengers([]);
+    setBoardingStopId("");
+    setDropOffStopId("");
+    setPaymentMode("LATER");
+    setPaymentAmount("");
+    setPaymentReference("");
+    setError("");
+    if (token) await releaseSeatHold(token).catch(() => undefined);
   }
   function toggleSeat(name: string) {
     if (hold) return;
@@ -468,9 +483,9 @@ export function BookingWorkspace({
   async function submit() {
     if (!availability || !hold || saving) return;
     if (
-      discountValue < 0 ||
-      discount > baseFare ||
-      discountValue > (cap?.type === discountType ? cap.value : 0)
+      !Number.isFinite(discountValue) || discountValue < 0 ||
+      requestedDiscount < -0.001 || requestedDiscount > baseFare ||
+      normalizedDiscountValue > (cap?.value ?? 0) + 0.000001
     ) {
       setError(
         "Enter a discount within the allowed limit and no more than the base fare.",
@@ -486,7 +501,7 @@ export function BookingWorkspace({
       }))
     )
       return;
-    if (new Date(hold.expiresAt).getTime() <= Date.now()) {
+    if (secondsLeft <= 0) {
       setError(localizeText("Your seat hold expired. Select the seats again."));
       return;
     }
@@ -499,7 +514,8 @@ export function BookingWorkspace({
         idempotencyKey,
         boardingStopId,
         dropOffStopId,
-        ...(discountValue > 0 ? { discountType, discountValue } : {}),
+        ...(discount > 0 ? { discountType: cap?.type, discountValue: normalizedDiscountValue } : {}),
+        applyGst,
         passengers: passengers.map((passenger, index) => {
           const primary = passengers[0];
           const seatObj = availability.seats.find((s) => s.name === passenger.seatName);
@@ -555,22 +571,26 @@ export function BookingWorkspace({
   const cap = availability?.discountCap;
   const baseFare =
     Number(availability?.trip.fare ?? 0) * Math.max(1, selectedSeats.length);
-  const discount =
-    discountType === "PERCENTAGE"
-      ? (baseFare * discountValue) / 100
-      : discountValue;
-
-  const tax =
-    Math.round(
-      Math.max(
-        0,
-        availability?.pricing?.gstAfterDiscount === false
-          ? baseFare
-          : baseFare - discount,
-      ) * (availability?.pricing?.taxRate ?? 0),
-    ) / 100;
+  const gstRate = applyGst ? (availability?.pricing?.taxRate ?? 0) : 0;
+  const gstAfterDiscount = availability?.pricing?.gstAfterDiscount !== false;
+  const undiscountedTotal = Math.round(baseFare * (1 + gstRate / 100) * 100) / 100;
+  const requestedDiscount = discountMode === "NONE" ? 0
+    : discountMode === "PERCENTAGE" ? baseFare * discountValue / 100
+    : discountMode === "FIXED" ? discountValue
+    : gstAfterDiscount
+      ? (baseFare * (1 + gstRate / 100) - discountValue) / (1 + gstRate / 100)
+      : undiscountedTotal - discountValue;
+  const normalizedDiscountValue = cap?.type === "PERCENTAGE"
+    ? baseFare > 0 ? requestedDiscount * 100 / baseFare : 0
+    : Math.round(requestedDiscount * 100) / 100;
+  const calculatedDiscount = cap?.type === "PERCENTAGE"
+    ? Math.round(baseFare * normalizedDiscountValue) / 100
+    : normalizedDiscountValue;
+  const discount = Math.max(0, Math.min(baseFare, calculatedDiscount));
+  const tax = Math.round(Math.max(0, gstAfterDiscount ? baseFare - discount : baseFare) * gstRate) / 100;
   const totalFare =
     Math.round((Math.max(0, baseFare - discount) + tax) * 100) / 100;
+  const journeyDate = date ? new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(new Date(`${date}T00:00:00`)) : "";
   if (tourTrip)
     return (
       <TourBookingFlow selected={tourTrip} onBack={() => setTourTrip(null)} />
@@ -616,7 +636,7 @@ export function BookingWorkspace({
         />
         <FormError message={error} />
         {tourPrefillLoading ? (
-          <Card className="booking-flow step-form-panel">Loading selected tour…</Card>
+          <Card className="booking-flow step-form-panel">Loading selected tour package…</Card>
         ) : (
           <TourCatalog
             onBook={(trip) => setTourTrip(trip)}
@@ -628,92 +648,18 @@ export function BookingWorkspace({
 
   return (
     <>
-      <PageHeader
-        eyebrow="BOOKING DESK"
-        title="New trip booking"
-        description="Browse upcoming standard trips, then select seats and passengers."
-      />
-      <FormError message={error} />
-      <div ref={panelRef} className="booking-flow step-form-panel">
-        <div className="booking-flow-heading">
-          <SectionHeader
-            className="booking-flow-header"
-            level={2}
-            eyebrow={t("BOOKING DESK")}
-            title={t("Book a trip")}
-            description={t(
-              "Find a bus service, select seats, and book passengers.",
-            )}
-            action={
-              <div className="booking-entry-header-actions">
-                {step === 0 && (
-                  <Button
-                    variant="secondary"
-                    onClick={() => handleChooseType(null)}
-                    disabled={loading || saving}
-                  >
-                    Change booking type
-                  </Button>
-                )}
-                <Link
-                  href="/dashboard/bookings"
-                  className="button button-secondary"
-                >
-                  {t("Back to bookings")}
-                </Link>
-              </div>
-            }
-          />
-        </div>
-        <StepProgress
-          steps={steps}
-          current={step}
-          label="Booking steps"
-          busy={saving || loading}
-        />
-        {step > 0 && (
-          <div className="booking-journey-bar">
-            <div>
-              <strong>
-                {source} → {destination}
-              </strong>
-              <span>
-                {date}
-                {availability ? ` · ${availability.trip.bus.busNumber}` : ""}
-                {selectedSeats.length
-                  ? ` · ${t("Seats")}: ${selectedSeats.join(", ")}`
-                  : ""}
-              </span>
-            </div>
-            {step !== 3 && (
-              <Button
-                variant="secondary"
-                disabled={saving}
-                onClick={() => goToStep(step === 4 ? 3 : step - 1)}
-              >
-                <ArrowLeft size={16} />
-                {t(step === 4 ? "Passenger details" : "Back")}
-              </Button>
-            )}
-          </div>
-        )}
-        {hold && (
-          <div className="booking-hold-bar">
-            <Clock3 size={16} />
-            <span>
-              {t("Seat hold active")} · {Math.floor(secondsLeft / 60)}:
-              {String(secondsLeft % 60).padStart(2, "0")}
-            </span>
-            <Button
-              variant="secondary"
-              disabled={saving}
-              onClick={() => void cancelHold()}
-            >
-              {t("Change seats")}
+      {step < 2 && <FormError message={error} />}
+      <div className="booking-flow step-form-panel">
+        {step === 0 && (
+          <div className="booking-entry-header-actions">
+            <Button variant="secondary" onClick={() => handleChooseType(null)} disabled={loading || saving}>
+              Change booking type
             </Button>
+            <Link href="/dashboard/bookings" className="button button-secondary">{t("Back to bookings")}</Link>
           </div>
         )}
-        {(step === 0 || step === 1) && (
+        <div>
+        {(
           <Card className={cn("management-form", "booking-search-panel")}>
             <div className="form-step-intro">
               <span className="booking-search-eyebrow">PLAN YOUR JOURNEY</span>
@@ -787,15 +733,15 @@ export function BookingWorkspace({
             </ValidatedForm>
           </Card>
         )}
-        {(step === 0 || step === 1) && searched && availableTrips.length === 0 && (
+        {searched && availableTrips.length === 0 && (
           <Card className={cn("management-card")}>
             <div style={{ textAlign: "center", padding: "36px 20px" }}>
               <Bus size={36} style={{ margin: "0 auto 12px", color: "var(--muted)" }} />
-              <h3 style={{ margin: "0 0 8px" }}>No available standard trips found</h3>
+              <h3 style={{ margin: "0 0 8px" }}>No available normal trips found</h3>
               <p style={{ color: "var(--muted)", maxWidth: "480px", margin: "0 auto 16px", fontSize: "14px" }}>
                 {source || destination
                   ? `No scheduled departures match these cities${date ? ` on ${date}` : ""}. Try changing a filter or browse all upcoming trips.`
-                  : date ? `No standard trips with available seats depart on ${date}. Try another date or browse all upcoming trips.` : "No upcoming standard trips with available seats are scheduled yet."}
+                  : date ? `No normal trips with available seats depart on ${date}. Try another date or browse all upcoming normal trips.` : "No upcoming normal trips with available seats are scheduled yet."}
               </p>
               {(source || destination || date) && (
                 <Button
@@ -813,16 +759,16 @@ export function BookingWorkspace({
             </div>
           </Card>
         )}
-        {(step === 0 || step === 1) && loading && !searched && availableTrips.length === 0 && (
+        {loading && !searched && availableTrips.length === 0 && (
           <Card className={cn("management-card", "booking-results-loading")}>
             <Bus size={22} aria-hidden="true" />
-            <span role="status">Loading available standard trips…</span>
+            <span role="status">Loading available normal trips…</span>
           </Card>
         )}
-        {(step === 0 || step === 1) && availableTrips.length > 0 && (
+        {availableTrips.length > 0 && (
             <Card className={cn("management-card", "booking-results-panel")}>
               <div className="booking-results-heading">
-                <div><span className="booking-search-eyebrow">READY TO BOOK</span><h2>Available standard trips</h2><p>Choose a departure, or use the fields above to narrow the list.</p></div>
+                <div><span className="booking-search-eyebrow">READY TO BOOK</span><h2>Available normal trips</h2><p>Choose a departure, or use the fields above to narrow the list.</p></div>
                 <span className="booking-results-count">{availableTrips.length} {availableTrips.length === 1 ? "trip" : "trips"}</span>
               </div>
               {availableTrips.map((trip) => (
@@ -831,7 +777,7 @@ export function BookingWorkspace({
                     <div>
                       <p className="eyebrow">
                         {trip.type === "TOUR"
-                          ? "Whole tour"
+                          ? "Tour package"
                           : trip.bus?.operatorName || trip.bus?.busNumber}
                       </p>
                       <strong>
@@ -865,7 +811,7 @@ export function BookingWorkspace({
                           : "Arrival not set"}
                         ·{" "}
                         {trip.type === "TOUR"
-                          ? "Complete tour"
+                          ? "Tour package"
                           : trip.bus?.busType.replaceAll("_", " ")}{" "}
                         ·{" "}
                         {trip.availableSeats == null ? (
@@ -894,7 +840,7 @@ export function BookingWorkspace({
                       onClick={() => void chooseTrip(trip)}
                     >
                       <Translate
-                        text={trip.type === "TOUR" ? "Book tour" : "Select bus"}
+                        text={trip.type === "TOUR" ? "Book tour package" : "Select seats"}
                       />{" "}
                       <ArrowRight size={15} />
                     </Button>
@@ -902,6 +848,31 @@ export function BookingWorkspace({
                 ))}
             </Card>
           )}
+        </div>
+        <dialog
+          ref={bookingDialogRef}
+          className="booking-flow-dialog"
+          aria-labelledby="booking-flow-dialog-title"
+          onCancel={(event) => { event.preventDefault(); void cancelBookingFlow(); }}
+        >
+          <div className="booking-flow-dialog-content">
+            <header className="booking-flow-dialog-header">
+              <div>
+                <span className="booking-search-eyebrow">STANDARD TRIP BOOKING</span>
+                <h2 id="booking-flow-dialog-title" tabIndex={-1}>
+                  {step === 2 ? "Choose your seats" : step === 3 ? "Passenger details" : "Price & payment"}
+                </h2>
+                {availability && <p>Step {step - 1} of 3 · {availability.trip.route.source} → {availability.trip.route.destination} · {journeyDate} · {availability.trip.bus.busNumber}</p>}
+              </div>
+              <button type="button" className="booking-flow-cancel" disabled={saving} onClick={() => void cancelBookingFlow()}>
+                <X size={18} aria-hidden="true" /> Cancel booking
+              </button>
+            </header>
+            <div className="booking-flow-dialog-body">
+              <FormError message={error} />
+              <StepProgress steps={["Seats", "Passengers", "Price & payment"]} current={step - 2} label="Booking progress" busy={saving} />
+              {hold && <div className="booking-hold-bar"><Clock3 size={16} /><span>{t("Seat hold active")} · {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}</span><Button variant="secondary" disabled={saving} onClick={() => void cancelHold()}>{t("Change seats")}</Button></div>}
+              {step === 4 && <Button variant="secondary" onClick={() => goToStep(3)} disabled={saving}><ArrowLeft size={16} /> Passenger details</Button>}
         {step === 2 && availability && (
           <Card className={cn("seat-layout-card")}>
             <SectionHeader
@@ -1047,8 +1018,8 @@ export function BookingWorkspace({
         {step === 3 && hold && availability && (
           <Card className={cn("management-form")}>
             <div className="form-step-intro">
-              <h2 data-step-heading>{panelTitle}</h2>
-              <p>{panelDescription}</p>
+              <h2 data-step-heading>Passenger & boarding details</h2>
+              <p>Enter each passenger’s details and confirm their boarding and drop-off points.</p>
             </div>
             <ValidatedForm
               key={step}
@@ -1418,79 +1389,58 @@ export function BookingWorkspace({
                 void submit();
               }}
             >
-              <div className={cn("form-grid")}>
-                <label>
-                  <Translate text={"Discount type"} />
-                  <select
-                    value={discountType}
-                    onChange={(e) =>
-                      setDiscountType(e.target.value as "FIXED" | "PERCENTAGE")
-                    }
-                  >
-                    <option value={cap?.type ?? "PERCENTAGE"}>
-                      <LocalizedValue
-                        value={
-                          cap?.type === "FIXED" ? "Fixed amount" : "Percentage"
-                        }
-                      />
-                    </option>
-                  </select>
-                </label>
-                <label>
-                  <Translate text={"Discount"} />{" "}
-                  {discountType === "PERCENTAGE" ? "%" : "₹"}{" "}
-                  <Translate text={"(cap"} />{" "}
-                  {cap?.type === discountType ? cap.value : 0})
-                  <input
-                    type="number"
-                    min="0"
-                    max={cap?.type === discountType ? cap.value : 0}
-                    step="0.01"
-                    value={discountValue}
-                    onChange={(e) => setDiscountValue(Number(e.target.value))}
-                  />
-                </label>
-              </div>
-              <div className="booking-review">
-                <h3>
-                  <Translate text="Review your booking" />
-                </h3>
-                <p>
-                  {availability.trip.route.source} →{" "}
-                  {availability.trip.route.destination} · {date}
-                </p>
-                <p>
-                  <Translate text="Selected:" /> {selectedSeats.join(", ")}
-                </p>
-                <p>
-                  <strong>
-                    <Translate text={"Fare:"} />
-                  </strong>{" "}
-                  ₹{formatDecimal(baseFare)} ·{" "}
-                  <strong>
-                    <Translate text={"Discount:"} />
-                  </strong>{" "}
-                  ₹{formatDecimal(discount)} ·{" "}
-                  <strong>
-                    <Translate text={"Total:"} />
-                  </strong>{" "}
-                  ₹{formatDecimal(totalFare)}
-                </p>
-                <p className="muted">
-                  {t("Tax / GST")}: ₹{formatDecimal(tax)}
-                </p>
-              </div>
-              <div className="booking-payment-entry">
-                <h3>{t("Payment entry")}</h3>
-                <p className="muted">
-                  {t(
-                    "Record money already received, or leave payment pending.",
+              <section className="booking-pricing-controls" aria-labelledby="booking-pricing-title">
+                <div className="booking-section-heading">
+                  <div><h3 id="booking-pricing-title">Price adjustments</h3><p>Set the discount and GST before issuing the ticket</p></div>
+                </div>
+                <div className="booking-control-grid">
+                  <label>
+                    Discount type
+                    <select value={discountMode} onChange={(event) => { const nextMode = event.target.value as typeof discountMode; setDiscountMode(nextMode); setDiscountValue(nextMode === "FINAL_PRICE" ? undiscountedTotal : 0); }}>
+                      <option value="NONE">No discount</option>
+                      <option value="PERCENTAGE" disabled={!cap?.value}>Percentage off</option>
+                      <option value="FIXED" disabled={!cap?.value}>Amount off</option>
+                      <option value="FINAL_PRICE" disabled={!cap?.value}>Set final price</option>
+                    </select>
+                  </label>
+                  {discountMode !== "NONE" && (
+                    <label>
+                      {discountMode === "PERCENTAGE" ? "Discount (%)" : discountMode === "FIXED" ? "Discount (₹)" : "Final price (₹)"}
+                      <input type="number" min="0" step="0.01" value={discountValue || ""} placeholder="0.00" onChange={(event) => setDiscountValue(Number(event.target.value))} />
+                    </label>
                   )}
-                </p>
+                  <label>
+                    GST
+                    <select value={applyGst ? "APPLY" : "NONE"} onChange={(event) => setApplyGst(event.target.value === "APPLY")}>
+                      <option value="APPLY">Apply agency GST ({formatDecimal(availability.pricing.taxRate)}%)</option>
+                      <option value="NONE">No GST for this booking</option>
+                    </select>
+                  </label>
+                </div>
+                <p className="record-help">{cap?.value ? `Agency discount limit: ${cap.type === "PERCENTAGE" ? `${formatDecimal(cap.value)}%` : `₹${formatDecimal(cap.value)}`}.` : "Discounts are unavailable because the agency limit is zero."} GST is calculated {gstAfterDiscount ? "after" : "before"} discount.</p>
+                {discountMode !== "NONE" && (requestedDiscount < 0 || requestedDiscount > baseFare || normalizedDiscountValue > (cap?.value ?? 0) + 0.000001) && (
+                  <p className="booking-field-error" role="alert">{requestedDiscount < 0 ? "Final price cannot exceed the original total." : requestedDiscount > baseFare ? "Discount cannot exceed the fare." : "This price exceeds the agency discount limit. Adjust the discount or final price."}</p>
+                )}
+              </section>
+              <section className="booking-review" aria-labelledby="booking-invoice-title">
+                <div className="booking-section-heading">
+                  <div><span className="booking-kicker">Fare summary</span><h3 id="booking-invoice-title">{availability.trip.route.source} → {availability.trip.route.destination}</h3><p>{journeyDate} · {availability.trip.bus.busNumber} · {selectedSeats.length} {selectedSeats.length === 1 ? "seat" : "seats"}</p></div>
+                </div>
+                <div className="booking-invoice-rows">
+                  <div><span>Fare · {selectedSeats.length} × ₹{formatDecimal(Number(availability.trip.fare))}</span><strong>₹{formatDecimal(baseFare)}</strong></div>
+                  <div><span>Discount</span><strong>−₹{formatDecimal(discount)}</strong></div>
+                  <div><span>GST {applyGst ? `(${formatDecimal(gstRate)}%)` : "(not applied)"}</span><strong>₹{formatDecimal(tax)}</strong></div>
+                  <div className="booking-invoice-total"><span>Final price</span><strong>₹{formatDecimal(totalFare)}</strong></div>
+                </div>
+                <p className="booking-invoice-note">Seats {selectedSeats.join(", ")} · Amount in INR</p>
+              </section>
+              <div className="booking-payment-entry">
+                <div className="booking-section-heading"><div><h3>Payment</h3><p>Record money received now, or collect it later</p></div></div>
                 <label>
-                  {t("Payment status")}
+                  Payment status
                   <select
                     value={paymentMode}
+                    disabled={!canPay}
                     onChange={(event) =>
                       setPaymentMode(event.target.value as typeof paymentMode)
                     }
@@ -1508,6 +1458,7 @@ export function BookingWorkspace({
                     )}
                   </select>
                 </label>
+                {!canPay && <p className="record-help">A staff member with payment access can record money received later.</p>}
                 {paymentMode !== "LATER" && (
                   <div className="form-grid">
                     {paymentMode === "PARTIAL" && (
@@ -1557,21 +1508,21 @@ export function BookingWorkspace({
                     </label>
                   </div>
                 )}
-                <p className="record-help">
-                  {t(
-                    "Full payment includes the final tax calculated by the agency. No online charge is made.",
-                  )}
-                </p>
+                <div className="booking-invoice-rows booking-payment-totals">
+                  <div><span>Amount received</span><strong>₹{formatDecimal(paymentMode === "FULL" ? totalFare : paymentMode === "PARTIAL" ? Math.min(totalFare, Math.max(0, Number(paymentAmount) || 0)) : 0)}</strong></div>
+                  <div className="booking-invoice-total"><span>Balance to collect</span><strong>₹{formatDecimal(paymentMode === "FULL" ? 0 : paymentMode === "PARTIAL" ? Math.max(0, totalFare - (Number(paymentAmount) || 0)) : totalFare)}</strong></div>
+                </div>
+                <p className="record-help">This records a payment made to your team. It does not charge the customer online.</p>
               </div>
-              <div className="booking-passenger-review">
+              <section className="booking-passenger-review" aria-labelledby="booking-passengers-title">
+                <div className="booking-section-heading"><div><h3 id="booking-passengers-title">Passengers</h3><p>{selectedSeats.length} {selectedSeats.length === 1 ? "traveller" : "travellers"} · seats {selectedSeats.join(", ")}</p></div></div>
                 {passengers.map((passenger) => (
-                  <p key={passenger.seatName}>
-                    <strong>{passenger.seatName}</strong> {passenger.firstName}{" "}
-                    {passenger.lastName} · {passenger.age} ·{" "}
-                    {t(passenger.gender)} · {passenger.phone}
-                  </p>
+                  <div className="booking-passenger-row" key={passenger.seatName}>
+                    <strong className="booking-seat-label">{passenger.seatName}</strong>
+                    <div><strong>{[passenger.firstName, passenger.lastName].filter(Boolean).join(" ") || "Name pending"}</strong><span>{[Number.isFinite(passenger.age) ? `${passenger.age} years` : "", passenger.gender ? t(passenger.gender) : "", passenger.phone || passengers[0]?.phone || ""].filter(Boolean).join(" · ") || "Details pending"}</span></div>
+                  </div>
                 ))}
-              </div>
+              </section>
               <Button
                 type="submit"
                 loading={saving}
@@ -1593,18 +1544,9 @@ export function BookingWorkspace({
             </ValidatedForm>
           </Card>
         )}
-        {step === 1 &&
-          searched &&
-          !trips.some(
-            (trip) => trip.availableSeats == null || trip.availableSeats > 0,
-          ) &&
-          !loading && (
-            <p className={cn("muted")}>
-              <Translate
-                text={"No buses found. Try another journey or travel date."}
-              />
-            </p>
-          )}
+            </div>
+          </div>
+        </dialog>
       </div>
       {!hideHistory && <BookingHistory />}
     </>
@@ -1665,7 +1607,7 @@ export function AgentBookingsDashboard({
         </Card>
         <Card className={cn("metric-card")}>
           <p>
-            <Translate text={"Upcoming trips"} />
+            <Translate text={"Upcoming normal trips & tour packages"} />
           </p>
           <strong>
             {summary?.upcomingTrips.toLocaleString(formattingLocale) ?? "—"}

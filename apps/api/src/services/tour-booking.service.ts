@@ -2,7 +2,7 @@ import { isTransactionConflict } from "../utils/database-conflict.js";
 import { Prisma, type DiscountType } from "@prisma/client";
 import { randomBytes, randomUUID } from "node:crypto";
 import { prisma } from "../config/prisma.js";
-import { canAccessTenant } from "../middleware/tenant-policy.js";
+import { canAccessTenant, isBranchScoped } from "../middleware/tenant-policy.js";
 import type { AuthContext } from "../types/auth.js";
 import {
   calculateCommission,
@@ -29,9 +29,10 @@ async function tour(context: AuthContext, tripId: string) {
       branch: true,
     },
   });
-  if (!trip || trip.deletedAt || trip.route.deletedAt || trip.type !== "TOUR") fail(404, "NOT_FOUND", "Tour not found");
-  if (!canAccessTenant(context, trip.agencyId, trip.branchId))
-    fail(403, "FORBIDDEN", "You cannot access this tour");
+  if (!trip || trip.deletedAt || trip.route.deletedAt || trip.type !== "TOUR") fail(404, "NOT_FOUND", "Tour package not found");
+  if (!canAccessTenant(context, trip.agencyId) ||
+      (isBranchScoped(context) && (!context.branchId || (context.branchId !== trip.branchId && !trip.branchIds.includes(context.branchId)))))
+    fail(403, "FORBIDDEN", "You cannot access this tour package");
   if (
     trip.status !== "SCHEDULED" ||
     trip.travelDate < new Date(`${new Date().toISOString().slice(0,10)}T00:00:00.000Z`) ||
@@ -40,7 +41,7 @@ async function tour(context: AuthContext, tripId: string) {
     trip.agency.status !== "ACTIVE"
     || trip.agency.deletedAt
   )
-    fail(409, "TRIP_UNAVAILABLE", "This tour is not available for booking");
+    fail(409, "TRIP_UNAVAILABLE", "This tour package is not available for booking");
   return trip;
 }
 async function remaining(
@@ -107,7 +108,7 @@ export async function hold(
           current.status !== "SCHEDULED" ||
           current.travelDate < new Date(`${new Date().toISOString().slice(0,10)}T00:00:00.000Z`)
         )
-          fail(409, "TRIP_UNAVAILABLE", "This tour is no longer available");
+          fail(409, "TRIP_UNAVAILABLE", "This tour package is no longer available");
         const existing = await tx.tourHold.findUnique({ where: { token } });
         if (
           existing &&
@@ -119,7 +120,7 @@ export async function hold(
           (await remaining(tx, trip.id, current.capacity, existing?.token))! <
             input.quantity
         )
-          fail(409, "PLACES_UNAVAILABLE", "Not enough tour places remain");
+          fail(409, "PLACES_UNAVAILABLE", "Not enough tour package places remain");
         await tx.tourHold.upsert({
           where: { token },
           create: {
@@ -195,12 +196,13 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
     return existing;
   }
   const trip = await tour(context, input.tripId);
+  const bookingBranchId = isBranchScoped(context) ? context.branchId! : trip.branchId;
   if (!input.passengers.length)
     fail(400, "INVALID_REQUEST", "Add at least one traveller");
   const categories = (trip.prices ?? []).filter((price) => price.kind === "PRICE" && price.busType && price.seatType);
   const category = categories.length ? categories.find((price) => price.id === input.categoryPriceId) : null;
   if (categories.length && !category)
-    fail(400, "INVALID_TOUR_CATEGORY", "Choose an available tour category");
+    fail(400, "INVALID_TOUR_CATEGORY", "Choose an available tour package category");
   const unitFare = Number(category?.amount ?? trip.fare);
   const baseFare = money(unitFare * input.passengers.length);
   const configuredDiscount = (trip.prices ?? []).filter((price) => price.kind === "DISCOUNT").reduce((sum, price) => {
@@ -282,7 +284,7 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
           current.status !== "SCHEDULED" ||
           current.travelDate < new Date(`${new Date().toISOString().slice(0,10)}T00:00:00.000Z`)
         )
-          fail(409, "TRIP_UNAVAILABLE", "This tour is no longer available");
+          fail(409, "TRIP_UNAVAILABLE", "This tour package is no longer available");
         const held = await tx.tourHold.findUnique({
           where: { token: input.holdToken },
         });
@@ -293,7 +295,7 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
           held.expiresAt <= new Date() ||
           held.quantity !== input.passengers.length
         )
-          fail(409, "HOLD_EXPIRED", "Tour place hold expired or changed");
+          fail(409, "HOLD_EXPIRED", "Tour package place hold expired or changed");
         if (
           current.capacity != null &&
           (await remaining(tx, trip.id, current.capacity, held.token))! <
@@ -310,7 +312,7 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
             idempotencyKey: input.idempotencyKey,
             holdToken: input.holdToken,
             agencyId: trip.agencyId,
-            branchId: trip.branchId,
+            branchId: bookingBranchId,
             tripId: trip.id,
             bookedById: context.userId,
             baseFare,
@@ -360,7 +362,7 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
           await tx.financeLedger.create({
             data: {
               agencyId: trip.agencyId,
-              branchId: trip.branchId,
+              branchId: bookingBranchId,
               bookingId: created.id,
               type: "PAYMENT",
               amount: paymentAmount,
@@ -370,7 +372,7 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
           await tx.auditLog.create({
             data: {
               agencyId: trip.agencyId,
-              branchId: trip.branchId,
+              branchId: bookingBranchId,
               actorId: context.userId,
               action: "PAYMENT_RECORDED",
               entityType: "Booking",
@@ -393,7 +395,7 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
         await tx.financeLedger.create({
           data: {
             agencyId: trip.agencyId,
-            branchId: trip.branchId,
+            branchId: bookingBranchId,
             bookingId: created.id,
             type: "COMMISSION",
             party: "AGENT",
@@ -405,7 +407,7 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
         await tx.financeLedger.create({
           data: {
             agencyId: trip.agencyId,
-            branchId: trip.branchId,
+            branchId: bookingBranchId,
             bookingId: created.id,
             type: "OPERATOR_PAYABLE",
             party: "OPERATOR",
@@ -417,7 +419,7 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
         await tx.auditLog.create({
           data: {
             agencyId: trip.agencyId,
-            branchId: trip.branchId,
+            branchId: bookingBranchId,
             actorId: context.userId,
             action: "BOOKING_CONFIRMED",
             entityType: "Booking",

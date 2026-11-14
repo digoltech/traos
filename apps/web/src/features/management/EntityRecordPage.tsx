@@ -227,6 +227,11 @@ export function EntityRecordPage({
   );
   const [agencies, setAgencies] = useState<{ id: string; name: string }[]>([]);
   const [branches, setBranches] = useState<api.Branch[]>([]);
+  const [addBranchOpen, setAddBranchOpen] = useState(false);
+  const [newBranchName, setNewBranchName] = useState("");
+  const [newBranchCode, setNewBranchCode] = useState("");
+  const [branchCreateError, setBranchCreateError] = useState("");
+  const [branchCreating, setBranchCreating] = useState(false);
   const [roles, setRoles] = useState<api.WorkspaceRole[]>([]);
   const [loading, setLoading] = useState(Boolean(id));
   const [optionsLoading, setOptionsLoading] = useState(mode !== "detail");
@@ -243,6 +248,26 @@ export function EntityRecordPage({
   const generatedRouteCode = resource === "routes" && mode === "new"
     ? generateRouteCode(form.source ?? "", form.destination ?? "", !form.destination?.trim(), routeCodes)
     : "";
+  const createBranchFromTeamForm = async () => {
+    if (!agencyId || !newBranchName.trim() || !newBranchCode.trim()) return;
+    setBranchCreating(true);
+    setBranchCreateError("");
+    try {
+      const created = await api.createBranch(agencyId, {
+        name: newBranchName.trim(),
+        code: newBranchCode.trim(),
+      }) as api.Branch;
+      setBranches((current) => [...current, created]);
+      update("branchId", created.id);
+      setNewBranchName("");
+      setNewBranchCode("");
+      setAddBranchOpen(false);
+    } catch (cause) {
+      setBranchCreateError(cause instanceof Error ? cause.message : "Unable to create branch");
+    } finally {
+      setBranchCreating(false);
+    }
+  };
   const parentHref =
     resource === "stops"
       ? `/dashboard/routes/${routeId ?? record?.routeId ?? ""}`
@@ -588,6 +613,7 @@ export function EntityRecordPage({
             ? "Edit record"
             : config.singular
       }
+      hideHero={resource === "agents" && mode === "new"}
       actions={
         mode === "detail" && record ? (
           <>
@@ -866,8 +892,8 @@ export function EntityRecordPage({
                 </label>
               ))}
               {(resource === "agents" || resource === "drivers") && (
-                <label>
-                  <span>
+                <div className="record-branch-field">
+                  <span className="record-branch-label">
                     {t("Branch")}
                     <RequiredMark
                       required={
@@ -879,6 +905,7 @@ export function EntityRecordPage({
                       }
                     />
                   </span>
+                  <div className="record-branch-select-row">
                   <select
                     required={
                       resource === "drivers" ||
@@ -889,18 +916,50 @@ export function EntityRecordPage({
                     }
                     value={form.branchId ?? ""}
                     disabled={optionsLoading || user?.role === "BRANCH_ADMIN"}
-                    onChange={(event) => update("branchId", event.target.value)}
+                    onChange={(event) => {
+                      if (event.target.value === "__add_branch__") {
+                        setAddBranchOpen(true);
+                        setBranchCreateError("");
+                      } else {
+                        update("branchId", event.target.value);
+                        setAddBranchOpen(false);
+                      }
+                    }}
                   >
                     <option value="">{t("Select branch")}</option>
                     {branches
                       .filter((branch) => branch.status !== "INACTIVE")
                       .map((branch) => (
                         <option key={branch.id} value={branch.id}>
-                          {branch.name}
+                          {branch.name}{resource === "agents" && branch.id === user?.branchId ? " (Current)" : ""}
                         </option>
                       ))}
+                    {resource === "agents" && isAgencyOwner(user?.role) && agencyId && (
+                      <option value="__add_branch__">＋ Add new branch</option>
+                    )}
                   </select>
-                </label>
+                  {resource === "agents" && form.branchId === user?.branchId && (
+                    <span className="record-current-badge">Current</span>
+                  )}
+                  </div>
+                  {addBranchOpen && resource === "agents" && (
+                    <div className="record-inline-branch-form">
+                      <label>
+                        <span>{t("Branch name")} *</span>
+                        <input required minLength={2} value={newBranchName} onChange={(event) => setNewBranchName(event.target.value)} />
+                      </label>
+                      <label>
+                        <span>{t("Code")} *</span>
+                        <input required minLength={2} value={newBranchCode} onChange={(event) => setNewBranchCode(event.target.value)} />
+                      </label>
+                      {branchCreateError && <p className="state-message state-error" role="alert">{branchCreateError}</p>}
+                      <div className="record-inline-branch-actions">
+                        <Button type="button" variant="secondary" onClick={() => setAddBranchOpen(false)}>{t("Cancel")}</Button>
+                        <Button type="button" disabled={branchCreating || newBranchName.trim().length < 2 || newBranchCode.trim().length < 2} onClick={() => void createBranchFromTeamForm()}>{branchCreating ? t("Creating…") : t("Add branch")}</Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
               {resource === "agents" && (
                 <label>

@@ -1188,6 +1188,11 @@
 .footer-new-bottom > span a {
   color: inherit;
   text-underline-offset: 3px;
+  transition: color 0.2s;
+}
+.footer-new-bottom > span a:hover,
+.footer-new-bottom nav a:hover {
+  color: #b72830;
 }
 
 :is(.public-site-shell, .plan-picker) .billing-public-foot {

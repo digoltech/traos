@@ -9,6 +9,7 @@ import { Button } from "../../ui/Button";
 import "../../styles/experience.css";
 
 export type TripCreationResult = {
+  type: "TOUR" | "TRANSPORT";
   tripId: string;
   tripCode: string;
   count: number;
@@ -38,6 +39,8 @@ export function TripCreated({
   agencyName?: string;
   contact?: string;
 }) {
+  const item = result.type === "TOUR" ? "tour package" : "normal trip";
+  const items = result.type === "TOUR" ? "tour packages" : "normal trips";
   const heading = useRef<HTMLHeadingElement>(null);
   const [brochureUrl, setBrochureUrl] = useState<string | null>(null);
   const [brochureBusy, setBrochureBusy] = useState(false);
@@ -48,6 +51,7 @@ export function TripCreated({
     setBrochureError("");
     try {
       const pdf = await createTripBrochurePdf({
+        type: result.type,
         agencyName, contact, tripCode: result.tripCode, routeName, source, destination,
         travelDate: result.travelDate || departure, returnDate: result.returnDate,
         durationDays: result.durationDays, capacity: result.capacity,
@@ -105,13 +109,13 @@ export function TripCreated({
         <span className="trip-created-eyebrow">ALL SET FOR THE JOURNEY</span>
         <h1 id="trip-created-heading" ref={heading} tabIndex={-1}>
           {result.count === 1
-            ? "Trip added successfully!"
-            : `${result.count} trips added successfully!`}
+            ? `${result.type === "TOUR" ? "Tour package" : "Normal trip"} added successfully!`
+            : `${result.count} ${items} added successfully!`}
         </h1>
         <p className="trip-created-description">
           {result.count === 1
-            ? "Your trip is saved. You can view the details and manage everything from your trip page."
-            : "Your weekly schedule is saved. View the created trips and manage each departure from the trips page."}
+            ? `Your ${item} is saved. You can view its details below.`
+            : `Your schedule is saved. View the created ${items} and manage each departure from the list.`}
         </p>
         <div className="trip-created-ticket">
           <div className="trip-created-ticket-top">
@@ -161,11 +165,11 @@ export function TripCreated({
             href={`/dashboard/trips/${result.tripId}`}
             className="button button-primary"
           >
-            {result.count > 1 ? "View first trip" : "View trip"}
+            {result.count > 1 ? `View first ${item}` : `View ${item}`}
             <ArrowRight size={16} aria-hidden="true" />
           </Link>
           <Link href="/dashboard/trips" className="button button-secondary">
-            All trips
+            All normal trips & tour packages
           </Link>
           {result.count === 1 && result.tripId && <>
             <Button variant="secondary" disabled={brochureBusy} onClick={() => void makeBrochure("preview")}><Eye size={16} /> View brochure</Button>
@@ -176,8 +180,8 @@ export function TripCreated({
       </section>
       {brochureUrl && <div className="trip-brochure-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setBrochureUrl(null); }}>
         <section className="trip-brochure-dialog" role="dialog" aria-modal="true" aria-labelledby="created-brochure-title">
-          <header><div><span>TRIP BROCHURE</span><h2 id="created-brochure-title">{routeName}</h2><p>Review the PDF before downloading it.</p></div><button type="button" onClick={() => setBrochureUrl(null)} aria-label="Close brochure preview"><X size={20} /></button></header>
-          <iframe src={brochureUrl} title="Trip brochure PDF preview" />
+          <header><div><span>{result.type === "TOUR" ? "TOUR PACKAGE BROCHURE" : "NORMAL TRIP BROCHURE"}</span><h2 id="created-brochure-title">{routeName}</h2><p>Review the PDF before downloading it.</p></div><button type="button" onClick={() => setBrochureUrl(null)} aria-label="Close brochure preview"><X size={20} /></button></header>
+          <iframe src={brochureUrl} title={`${item} brochure PDF preview`} />
           <footer><Button variant="secondary" onClick={() => setBrochureUrl(null)}>Close preview</Button><a className="button button-primary" href={brochureUrl} download={`${result.tripCode}-brochure.pdf`}><Download size={16} /> Download PDF</a></footer>
         </section>
       </div>}

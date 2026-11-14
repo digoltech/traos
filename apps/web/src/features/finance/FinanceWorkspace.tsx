@@ -92,6 +92,7 @@ type AgentOption = {
   email?: string;
 };
 type TripOption = {
+  type: "TOUR" | "TRANSPORT";
   branchId?: string;
   agencyId?: string;
   id: string;
@@ -935,13 +936,13 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
             </select>
           </label>
           <label>
-            <Translate text={"Trip"} />
+            <Translate text={"Normal trip or tour package"} />
             <select
               value={tripId}
               onChange={(event) => { if (event.target.value === "__add_trip__" || event.target.value === "__add_tour__") { setQuickTripType(event.target.value === "__add_tour__" ? "TOUR" : "TRANSPORT"); return; } setTripId(event.target.value); }}
             >
               <option value="">
-                <Translate text={"All trips"} />
+                <Translate text={"All normal trips & tour packages"} />
               </option>
               {trips
                 .filter(
@@ -951,7 +952,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                 )
                 .map((trip) => (
                   <option key={trip.id} value={trip.id}>
-                    {trip.route.name} ·{" "}
+                    {trip.type === "TOUR" ? "Tour package" : "Normal trip"} · {trip.route.name} ·{" "}
                     {new Date(trip.travelDate).toLocaleDateString(
                       getFormattingLocale(),
                     )}

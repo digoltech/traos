@@ -147,6 +147,7 @@ const bookingPayload = z.object({
   dropOffStopId: id,
   discountType: z.enum(["FIXED", "PERCENTAGE"]).optional(),
   discountValue: z.number().min(0).optional(),
+  applyGst: z.boolean().optional(),
   initialPayment: z
     .object({
       mode: z.enum(["FULL", "PARTIAL"]),

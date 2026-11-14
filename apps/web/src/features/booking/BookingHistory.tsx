@@ -25,6 +25,12 @@ import { BookingRecord, getBookingByPnr, getBookings } from "../auth/services/ap
 import { cancelBookingFinance } from "../auth/services/api-client";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 
+function todayInIndia() {
+  return new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+}
+
+const initialTodayInIndia = todayInIndia();
+
 export function BookingHistory({
   compact = false,
   initialSearch = "",
@@ -48,6 +54,8 @@ export function BookingHistory({
   const [error, setError] = useState("");
   const [bulkCancelling, setBulkCancelling] = useState(false);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [today, setToday] = useState(initialTodayInIndia);
+  const isPastBooking = (row: BookingRecord) => row.trip.travelDate.slice(0, 10) < today;
 
   async function downloadTicket(row: BookingRecord) {
     if (downloadingId) return;
@@ -115,6 +123,11 @@ export function BookingHistory({
     return () => window.clearTimeout(timer);
   }, [load]);
 
+  useEffect(() => {
+    const timer = window.setInterval(() => setToday(todayInIndia()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   return (
     <section
       aria-labelledby={
@@ -155,6 +168,7 @@ export function BookingHistory({
         title={compact ? "Recent bookings" : "Booking history"}
         data={rows}
         rowKey={(row) => row.id}
+        rowClassName={(row) => isPastBooking(row) ? "booking-row-past" : undefined}
         loading={loading}
         toolbarActions={
           <>
@@ -236,13 +250,13 @@ export function BookingHistory({
             id: "3",
             header: "Status",
             sortValue: (row: BookingRecord) => `${row.status} ${row.trip.type}`,
-            exportValue: (row: BookingRecord) => `${row.status} · ${row.trip.type === "TOUR" ? "Tour package" : "Regular trip"}`,
-            render: (row: BookingRecord) => `${row.status} · ${row.trip.type === "TOUR" ? "Tour package" : "Regular trip"}`,
+            exportValue: (row: BookingRecord) => `${row.status} · ${row.trip.type === "TOUR" ? "Tour package" : "Normal trip"}`,
+            render: (row: BookingRecord) => `${row.status} · ${row.trip.type === "TOUR" ? "Tour package" : "Normal trip"}`,
           },
           { id: "4", header: "Actions", sortable: false },
         ]}
         renderRow={(row, selectionCell) => (
-          <tr key={row.id}>
+          <tr key={row.id} className={isPastBooking(row) ? "booking-row-past" : undefined}>
             {selectionCell}
             <td>
               <Link
@@ -258,6 +272,7 @@ export function BookingHistory({
                 <Link prefetch={false} className="text-link" href={`/dashboard/trips/${encodeURIComponent(row.trip.id)}`}><strong>{row.trip.tripCode}</strong></Link>
                 <span>{row.trip.route.source} → {row.trip.route.destination}</span>
                 <small>{new Date(row.trip.travelDate).toLocaleDateString(getFormattingLocale())}</small>
+                {isPastBooking(row) && <small className="booking-past-label">Past trip</small>}
               </div>
             </td>
             <td>
@@ -269,7 +284,7 @@ export function BookingHistory({
             <td>
               <div className="booking-history-status">
                 <Badge>{row.status}</Badge>
-                <span><Translate text={row.trip.type === "TOUR" ? "Tour package" : "Regular trip"} /></span>
+                <span><Translate text={row.trip.type === "TOUR" ? "Tour package" : "Normal trip"} /></span>
               </div>
             </td>
             <td className="data-table-actions-cell">

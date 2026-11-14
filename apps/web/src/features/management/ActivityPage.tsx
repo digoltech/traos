@@ -364,6 +364,8 @@ export function ActivityPage() {
         <p className="activity-scroll-hint">
           <Translate text="Scroll across to see all filters and Apply filters." />
         </p>
+      </Card>
+      </MobileFilterPanel>
         <div
           className="activity-active-filters"
           aria-label="Applied activity filters"
@@ -399,8 +401,6 @@ export function ActivityPage() {
             </span>
           )}
         </div>
-      </Card>
-      </MobileFilterPanel>
       {error && (
         <div className="state-message state-error" role="alert">
           {error}

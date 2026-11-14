@@ -20,7 +20,7 @@
 }
 .data-table .data-table-search {
   display: flex;
-  flex: 1 1 360px;
+  flex: 1 1 280px;
   align-items: center;
   gap: 12px;
   min-width: 0;
@@ -30,6 +30,15 @@
   border-radius: 9px;
   background: var(--canvas);
   color: var(--muted);
+}
+.data-table .data-table-toolbar-end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+  min-width: 0;
 }
 .data-table .data-table-search input {
   flex: 1;
@@ -70,40 +79,35 @@
   gap: 8px;
   white-space: nowrap;
 }
-.data-table .data-table-record-view {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 12px;
+.data-table .management-team-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
 }
-.data-table .data-table-record-view select {
+.data-table .management-team-actions .button {
+  justify-content: center;
+}
+.data-table .data-table-filter-download {
   min-height: 40px;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: hsl(var(--card));
-  color: var(--ink);
-  font: inherit;
-  font-size: 13px;
 }
 .data-table .data-table-download {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px 14px;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 10px;
   border: 1px solid var(--line);
   border-radius: 9px;
   background: hsl(var(--card));
   color: var(--ink);
   font: inherit;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
   white-space: nowrap;
-  margin-left: auto;
 }
+.data-table .data-table-download svg { width: 14px; height: 14px; }
 .data-table-export-backdrop {
   position: fixed;
   inset: 0;
@@ -244,7 +248,7 @@
     grid-template-columns: 1fr;
   }
   .data-table .data-table-download {
-    margin-left: 0;
+    min-height: 44px;
   }
 }
 .data-table-selection-bar {
@@ -339,6 +343,16 @@
 .bulk-delete-plan-list li small {
   color: var(--muted);
 }
+.bulk-delete-show-all {
+  border: 0;
+  padding: 4px 0;
+  background: transparent;
+  color: var(--teal);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
 .data-table .data-table-select-cell {
   width: 42px;
   padding-inline: 12px;
@@ -392,6 +406,7 @@
   font: inherit;
   font-size: 13px;
 }
+.data-table .data-table-filters select { max-width: 190px; }
 .data-table .data-table-applied {
   display: flex;
   align-items: center;
@@ -649,6 +664,15 @@ html[data-theme="dark"][data-row-hover="off"][data-table-stripes="on"]
   }
   .data-table .data-table-search {
     flex-basis: 100%;
+  }
+  .data-table .data-table-toolbar-end {
+    width: 100%;
+    justify-content: flex-start;
+    margin-left: 0;
+  }
+  .data-table .data-table-filters select {
+    max-width: none;
+    width: 100%;
   }
   .data-table .data-table-filters :is(input, select),
   .data-table .data-table-toolbar-actions select,

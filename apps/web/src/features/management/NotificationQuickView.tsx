@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { Bell, Check, MailOpen, Trash2, X } from "lucide-react";
 import {
@@ -15,6 +15,13 @@ import { useConfirmation } from "../../ui/ConfirmationModal";
 
 type Notice = Awaited<ReturnType<typeof getNotifications>>["items"][number];
 
+function formatNoticeSubject(subject: string) {
+  return subject
+    .replaceAll("_", " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
 export function NotificationQuickView() {
   const confirm = useConfirmation();
   const [items, setItems] = useState<Notice[]>([]);
@@ -23,6 +30,22 @@ export function NotificationQuickView() {
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
   const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [panelPosition, setPanelPosition] = useState<CSSProperties>();
+  const positionMobilePanel = useCallback(() => {
+    if (!window.matchMedia("(max-width: 900px)").matches || !trigger.current) {
+      setPanelPosition(undefined);
+      return;
+    }
+    const bounds = trigger.current.getBoundingClientRect();
+    const width = Math.min(480, window.innerWidth - 24);
+    setPanelPosition({
+      position: "fixed",
+      top: Math.max(8, bounds.bottom + 8),
+      left: Math.max(12, Math.min(bounds.right - width, window.innerWidth - width - 12)),
+      width,
+    });
+  }, []);
   const load = useCallback(() => {
     void getNotifications()
       .then((page) => {
@@ -59,12 +82,17 @@ export function NotificationQuickView() {
   }, [load]);
   useEffect(() => {
     if (!open) return;
+    positionMobilePanel();
+    window.addEventListener("resize", positionMobilePanel);
     const close = (event: MouseEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [open]);
+    return () => {
+      window.removeEventListener("resize", positionMobilePanel);
+      document.removeEventListener("mousedown", close);
+    };
+  }, [open, positionMobilePanel]);
   const unread = unreadCount;
   async function update(item: Notice, action: "read" | "unread" | "delete") {
     setBusyId(item.id);
@@ -120,11 +148,16 @@ export function NotificationQuickView() {
     >
       <button
         type="button"
+        ref={trigger}
         className={`icon-button notification-button ${unread ? "notification-has-new" : ""}`}
         aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
         aria-expanded={open}
         onClick={() => {
-          setOpen((value) => !value);
+          if (open) setOpen(false);
+          else {
+            positionMobilePanel();
+            setOpen(true);
+          }
           load();
         }}
       >
@@ -140,12 +173,11 @@ export function NotificationQuickView() {
           className="notification-quick-panel"
           role="dialog"
           aria-label="Latest notifications"
+          style={panelPosition}
         >
           <div className="notification-quick-heading">
-            <div>
-              <strong>Notifications</strong>
-              <small>{unread} unread</small>
-            </div>
+            <strong>Notifications</strong>
+            <small>{unread === 1 ? "1 unread" : `${unread} unread`}</small>
             <button
               type="button"
               aria-label="Close notifications"
@@ -160,7 +192,7 @@ export function NotificationQuickView() {
             </p>
           )}
           {items.length ? (
-            items.slice(0, 5).map((item) => (
+            items.slice(0, 7).map((item) => (
               <article
                 className={`notification-quick-item ${!item.readAt ? "is-unread" : ""}`}
                 key={item.id}
@@ -179,9 +211,9 @@ export function NotificationQuickView() {
                     if (!item.readAt && item.userId) void update(item, "read");
                   }}
                 >
-                  <strong>{item.subject.replaceAll("_", " ")}</strong>
-                  <span>{item.message}</span>
                   <small>{new Date(item.createdAt).toLocaleString()}</small>
+                  <strong>{formatNoticeSubject(item.subject)}</strong>
+                  <span>{item.message}</span>
                 </Link>
                 {item.channel === "IN_APP" && item.userId && (
                   <div className="notification-quick-actions" aria-label="Notification actions">

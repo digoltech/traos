@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { DataTable } from "../../ui/DataTable";
 import { RestoreRecordButton } from "../../ui/RestoreRecordButton";
+import { BulkDeleteRecordsButton } from "../../ui/BulkDeleteRecordsButton";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { EditRecordLink, ViewRecordLink } from "../../ui/RecordPage";
 import { Badge } from "../../ui/Badge";
@@ -21,6 +22,7 @@ import {
   getBranches,
   getBranchesPage,
   restoreManagementRecord,
+  deleteManagementRecord,
 } from "../auth/services/api-client";
 
 type Resource = "agencies" | "branches" | "agents";
@@ -175,6 +177,7 @@ export function ManagementPage({
       )}
       <DataTable
         mobileCards
+        downloadInFilters={resource === "agents"}
         title={labels[resource].title}
         exportRows={(scope) => fetchAllPages(async (nextPage) => {
           const query = scope === "filtered" ? search : "";
@@ -183,6 +186,14 @@ export function ManagementPage({
           if (resource === "branches") return getBranchesPage(scopeAgencyId, nextPage, query, status, visibility) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
           return getAgentsPage(scopeAgencyId, nextPage, query, status, scope === "filtered" ? branchFilter : "", visibility) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
         })}
+        selectionActions={(selectedRows, clearSelection) => can("delete") && (resource === "agencies" || resource === "branches" || resource === "agents") ? (
+          <BulkDeleteRecordsButton
+            rows={selectedRows}
+            getName={(row) => String(row.name ?? `${row.firstName ?? ""} ${row.lastName ?? ""}`.trim())}
+            onDelete={(row) => deleteManagementRecord(resource, row.id)}
+            onComplete={() => { clearSelection(); void load(); }}
+          />
+        ) : null}
         data={rows}
         rowKey={(row) => row.id}
         loading={loading}
@@ -239,26 +250,36 @@ export function ManagementPage({
                 </select>
               </label>
             )}
-            {resource === "agents" && isAgencyOwner(user?.role) && (
-              <Link
+            {resource === "agents" && (isAgencyOwner(user?.role) || can("create")) && (
+              <div className="management-team-actions">
+              {isAgencyOwner(user?.role) && <Link
                 prefetch={false}
                 className="button button-secondary"
                 href={`/dashboard/team/roles/new${scopeAgencyId ? `?agencyId=${encodeURIComponent(scopeAgencyId)}` : ""}`}
               >
                 <Plus size={16} />
                 {t("Add custom role")}
-              </Link>
+              </Link>}
+              {can("create") && (
+                <Link
+                  prefetch={false}
+                  className="button button-primary"
+                  href={`/dashboard/${path}/new${scopeAgencyId ? `?agencyId=${encodeURIComponent(scopeAgencyId)}` : ""}`}
+                >
+                  <Plus size={16} />
+                  {t("Add team member")}
+                </Link>
+              )}
+              </div>
             )}
-            {can("create") && (
+            {resource !== "agents" && can("create") && (
               <Link
                 prefetch={false}
                 className="button button-primary"
                 href={`/dashboard/${path}/new${scopeAgencyId ? `?agencyId=${encodeURIComponent(scopeAgencyId)}` : ""}`}
               >
                 <Plus size={16} />
-                {t(
-                  resource === "agents" ? "Add team member" : `Add ${singular}`,
-                )}
+                {t(`Add ${singular}`)}
               </Link>
             )}
           </>

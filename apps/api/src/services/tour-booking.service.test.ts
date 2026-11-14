@@ -36,11 +36,12 @@ const trip = {
   type: "TOUR",
   agencyId: "agency-1",
   branchId: "branch-1",
+  branchIds: ["branch-1", "branch-2"],
   status: "SCHEDULED",
   departureTime: new Date("2099-06-01T04:00:00Z"),
   capacity: 2 as number | null,
   fare: 100,
-  prices: [] as { id: string; kind: string; busType: string | null; seatType: string | null; amount: number; amountType: string; audience: string | null; label: string }[],
+  prices: [] as { id: string; kind: string; busType: string | null; seatType: string | null; berthType?: string | null; amount: number; amountType: string; audience: string | null; label: string }[],
   route: { source: "Delhi", destination: "Jaipur" },
   itinerary: [],
   branch: { status: "ACTIVE" },
@@ -192,6 +193,18 @@ beforeEach(() => {
 });
 
 describe("whole-tour booking", () => {
+  test("two branches book the same tour reference and share capacity", async () => {
+    const secondBranch = { ...agent, userId: "agent-2", branchId: "branch-2" };
+    const firstHold = await service.hold(agent, { tripId: trip.id, quantity: 1 });
+    const secondHold = await service.hold(secondBranch, { tripId: trip.id, quantity: 1 });
+    const passenger = { firstName: "Riya", lastName: "Shah", age: 30, gender: "Female", phone: "9876543210" };
+    const first = await service.confirm(agent, { tripId: trip.id, holdToken: firstHold.holdToken, idempotencyKey: "branch-one", passengers: [passenger] });
+    const second = await service.confirm(secondBranch, { tripId: trip.id, holdToken: secondHold.holdToken, idempotencyKey: "branch-two", passengers: [passenger] });
+    expect(first.tripId).toBe(second.tripId);
+    expect(first.branchId).toBe("branch-1");
+    expect(second.branchId).toBe("branch-2");
+    expect((await service.availability(secondBranch, trip.id)).availablePlaces).toBe(0);
+  });
   test("category fare and configured discounts are calculated on the server", async () => {
     trip.prices = [
       { id: "ac-sleeper", kind: "PRICE", busType: "AC", seatType: "SLEEPER", amount: 200, amountType: "FIXED", audience: null, label: "AC — Sleeper" },
@@ -206,6 +219,19 @@ describe("whole-tour booking", () => {
     await expect(service.confirm(agent, { tripId: trip.id, holdToken: held.holdToken, idempotencyKey: "bad-category", categoryPriceId: "forged", passengers })).rejects.toMatchObject({ code: "INVALID_TOUR_CATEGORY" });
     const booking = await service.confirm(agent, { tripId: trip.id, holdToken: held.holdToken, idempotencyKey: "priced", categoryPriceId: "ac-sleeper", discountType: "PERCENTAGE", discountValue: 10, passengers });
     expect(booking).toMatchObject({ discountAmount: 80.5, totalAmount: 319.5 });
+  });
+  test("lower and upper berth categories charge their own saved prices", async () => {
+    trip.prices = [
+      { id: "lower", kind: "PRICE", busType: "AC", seatType: "SLEEPER", berthType: "LOWER", amount: 150, amountType: "FIXED", audience: null, label: "AC · Sleeper · Lower berth" },
+      { id: "upper", kind: "PRICE", busType: "AC", seatType: "SLEEPER", berthType: "UPPER", amount: 120, amountType: "FIXED", audience: null, label: "AC · Sleeper · Upper berth" },
+    ];
+    const passenger = { firstName: "Riya", lastName: "Shah", age: 30, gender: "Female", phone: "9876543210" };
+    const lowerHold = await service.hold(agent, { tripId: trip.id, quantity: 1 });
+    const lower = await service.confirm(agent, { tripId: trip.id, holdToken: lowerHold.holdToken, idempotencyKey: "lower-berth", categoryPriceId: "lower", passengers: [passenger] });
+    const upperHold = await service.hold(agent, { tripId: trip.id, quantity: 1 });
+    const upper = await service.confirm(agent, { tripId: trip.id, holdToken: upperHold.holdToken, idempotencyKey: "upper-berth", categoryPriceId: "upper", passengers: [passenger] });
+    expect(lower.totalAmount).toBe(150);
+    expect(upper.totalAmount).toBe(120);
   });
   test("GST is recorded only when selected for a tour booking", async () => {
     gstRate = 5;

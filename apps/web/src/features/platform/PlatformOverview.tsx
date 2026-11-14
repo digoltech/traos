@@ -59,9 +59,9 @@ export function PlatformOverview({
       icon: Route,
     },
     {
-      label: "Trips",
+      label: "Normal trips & tour packages",
       value: summary?.totalTrips ?? 0,
-      detail: "All scheduled trips",
+      detail: "All scheduled journeys",
       icon: CalendarDays,
     },
   ];

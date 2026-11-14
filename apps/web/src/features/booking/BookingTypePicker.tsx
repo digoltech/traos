@@ -13,7 +13,7 @@ export function BookingTypePicker({
       <span className="booking-type-eyebrow">LET’S PLAN THE BOOKING</span>
       <h2 id="booking-type-heading">What would you like to book?</h2>
       <p>
-        Choose a complete organized tour or book seats on a regular bus service.
+        Choose a tour package or book seats on a normal trip.
       </p>
       <div className="booking-type-options">
         <button type="button" onClick={() => onChoose("TOUR")}>
@@ -33,13 +33,13 @@ export function BookingTypePicker({
           <span className="booking-type-icon">
             <BusFront size={28} aria-hidden="true" />
           </span>
-          <strong>Normal booking</strong>
+          <strong>Normal trips</strong>
           <span>
             Search by departure city, destination, and date. Choose a bus,
             select seats, and add passengers.
           </span>
           <span className="booking-type-action">
-            Find a bus <ArrowRight size={16} aria-hidden="true" />
+            Explore normal trips <ArrowRight size={16} aria-hidden="true" />
           </span>
         </button>
       </div>

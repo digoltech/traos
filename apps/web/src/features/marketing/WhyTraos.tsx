@@ -32,7 +32,7 @@ const reasons = [
   {
     slug: "tour-booking-software",
     title: "Room for more than bus trips",
-    text: "Manage whole tours with traveller capacity and a timed, multi-day itinerary.",
+    text: "Manage tour packages with traveller capacity and a timed, multi-day itinerary.",
   },
 ];
 export function WhyTraos() {

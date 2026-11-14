@@ -338,9 +338,9 @@ export function PlatformReports() {
                 setPage(1);
               }}
             >
-              <option value="">Transport and tours</option>
-              <option value="TRANSPORT">Transport</option>
-              <option value="TOUR">Tours</option>
+              <option value="">Normal trips & tour packages</option>
+              <option value="TRANSPORT">Normal trips</option>
+              <option value="TOUR">Tour packages</option>
             </select>
           </label>
         </div>
@@ -437,7 +437,7 @@ export function PlatformReports() {
             section === "routes" ||
             section === "branches" ? (
               <Metric
-                label="Trips"
+                label="Normal trips & tour packages"
                 value={number.format(summary.trips)}
                 basis="Travel dates in period"
               />
@@ -502,7 +502,7 @@ export function PlatformReports() {
                     <th>Name</th>
                     <th>Status</th>
                     <th>Bookings</th>
-                    <th>Trips</th>
+                    <th>Normal trips & tour packages</th>
                     <th>Occupancy</th>
                     <th>Gross booked</th>
                     <th>Net collections</th>

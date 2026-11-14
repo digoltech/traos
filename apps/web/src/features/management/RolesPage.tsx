@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Plus, Shield } from "lucide-react";
 import { DataTable } from "../../ui/DataTable";
+import { BulkDeleteRecordsButton } from "../../ui/BulkDeleteRecordsButton";
 import { RestoreRecordButton } from "../../ui/RestoreRecordButton";
 import { EditRecordLink } from "../../ui/RecordPage";
 import { PageHeader } from "../../ui/PageHeader";
@@ -16,6 +17,7 @@ import {
   getAgencies,
   getWorkspaceRoles,
   restoreWorkspaceRole,
+  deleteManagementRecord,
   type WorkspaceRole,
   type WorkspaceMember,
 } from "../auth/services/api-client";
@@ -183,6 +185,14 @@ export function RolesPage() {
               data={members}
               rowKey={(member) => member.id}
               loading={loading}
+              selectionActions={(selected, clearSelection) => admin && visibility === "active" ? (
+                <BulkDeleteRecordsButton
+                  rows={selected}
+                  getName={(member) => `${member.firstName} ${member.lastName}`.trim() || member.email}
+                  onDelete={(member) => deleteManagementRecord("agents", member.id)}
+                  onComplete={() => { clearSelection(); void load(); }}
+                />
+              ) : null}
               toolbarActions={
                 admin ? (
                   <Link

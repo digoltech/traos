@@ -138,6 +138,14 @@
   gap: 24px 22px;
 }
 .trip-wizard .trip-route-layout > .record-form-grid { display: contents; }
+.trip-branches-field { display: grid; gap: 8px; min-width: 0; align-content: start; }
+.trip-branch-options { display: grid; gap: 0; max-height: 220px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.trip-branch-options label { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 8px 12px; cursor: pointer; }
+.trip-branch-options label + label { border-top: 1px solid var(--line); }
+.trip-branch-options input { width: 18px; height: 18px; min-height: 18px; flex: none; accent-color: var(--brand); }
+.trip-branch-options .trip-branch-select-all { font-weight: 600; background: var(--surface-subtle); }
+.trip-branches-field > small { color: var(--muted); font-size: 12px; }
+.trip-branch-options label:focus-within { outline: 2px solid var(--brand); outline-offset: -2px; }
 .trip-wizard .trip-route-layout .trip-agency-field,
 .trip-wizard .trip-route-layout .trip-route-select-field,
 .trip-wizard .trip-route-layout .trip-route-summary,

@@ -592,6 +592,7 @@ model Trip {
   id            String     @id @default(cuid())
   agencyId      String
   branchId      String
+  branchIds     String[]   @default([])
   routeId       String
   busId         String?
   driverId      String?
@@ -619,6 +620,7 @@ model Trip {
   bookings      Booking[]
 
   @@unique([agencyId, tripCode])
+  @@unique([id, agencyId])
   @@unique([id, agencyId, branchId])
   @@index([agencyId, travelDate])
   @@index([busId, departureTime, arrivalTime])
@@ -664,6 +666,7 @@ model TripPrice {
   details     String?
   busType     String?
   seatType    String?
+  berthType   String?
   isDefault   Boolean  @default(false)
   trip        Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
 
@@ -776,7 +779,7 @@ model Booking {
   cancellationFee     Decimal              @default(0) @db.Decimal(10, 2)
   createdAt           DateTime             @default(now())
   agency              Agency               @relation(fields: [agencyId], references: [id], onDelete: Restrict)
-  trip                Trip                 @relation(fields: [tripId, agencyId, branchId], references: [id, agencyId, branchId], onDelete: Restrict, onUpdate: Restrict)
+  trip                Trip                 @relation(fields: [tripId, agencyId], references: [id, agencyId], onDelete: Restrict, onUpdate: Restrict)
   boardingStop        Stop?                @relation("BookingBoardingStop", fields: [boardingStopId], references: [id], onDelete: Restrict)
   dropOffStop         Stop?                @relation("BookingDropOffStop", fields: [dropOffStopId], references: [id], onDelete: Restrict)
   passengers          BookingPassenger[]
@@ -815,7 +818,7 @@ model Customer {
   updatedAt DateTime @updatedAt
   agency Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
   branch Branch? @relation(fields: [branchId, agencyId], references: [id, agencyId], onDelete: Restrict, onUpdate: Restrict)
-  trip Trip? @relation(fields: [tripId, agencyId, branchId], references: [id, agencyId, branchId], onDelete: Restrict, onUpdate: Restrict)
+  trip Trip? @relation(fields: [tripId, agencyId], references: [id, agencyId], onDelete: Restrict, onUpdate: Restrict)
   @@unique([agencyId, firstName, lastName, phone])
   @@index([agencyId, branchId, createdAt])
   @@index([tripId, agencyId, branchId])

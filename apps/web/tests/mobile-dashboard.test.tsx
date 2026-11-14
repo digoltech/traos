@@ -122,4 +122,32 @@ describe("responsive record presentation", () => {
     expect(html).toContain("one");
     expect(html).not.toContain('class="mobile-record-list"');
   });
+
+  test("record visibility shares the filter row and toolbar actions stay with download", () => {
+    const html = renderToStaticMarkup(
+      <DataTable
+        title="Trips"
+        data={[{ id: "one" }]}
+        rowKey={(row) => row.id}
+        columns={[{ id: "id", header: "ID", render: (row) => row.id }]}
+        filters={[{
+          id: "visibility",
+          label: "Records",
+          value: "active",
+          options: [
+            { value: "active", label: "Active records" },
+            { value: "deleted", label: "Deleted records" },
+          ],
+        }]}
+        toolbarActions={<button type="button">Drafts</button>}
+      />,
+    );
+    const filterRow = html.match(/<div class="data-table-filters">([\s\S]*?)<\/div>/)?.[1] ?? "";
+    const toolbarEnd = html.match(/<div class="data-table-toolbar-end">([\s\S]*?)<\/div>\s*<\/div>/)?.[1] ?? "";
+    expect(filterRow).toContain("Active records");
+    expect(toolbarEnd).toContain("Drafts");
+    expect(toolbarEnd).toContain("Download data");
+    expect(html).not.toContain('class="data-table-record-view"');
+    expect(html).not.toContain('class="data-table-applied"');
+  });
 });
