@@ -1166,14 +1166,15 @@ export async function listBookings(
     search?: string;
     tripCode?: string;
     date?: string;
-    status?: "CONFIRMED" | "CANCELLED";
+    status?: "CONFIRMED" | "CANCELLED" | "PAST" | "DELAYED";
+    type?: "TRANSPORT" | "TOUR";
     sortBy?: "createdAt" | "pnr" | "totalAmount" | "status" | "travelDate";
     sortOrder?: "asc" | "desc";
   },
 ) {
   const page = Math.max(1, query.page);
   const limit = Math.min(100, Math.max(1, query.limit));
-  let travelDate: { gte: Date; lt: Date } | undefined;
+  let travelDate: { gte: Date; lt: Date } | { lt: Date } | undefined;
   if (query.date) {
     const start = new Date(`${query.date}T00:00:00.000Z`);
     if (!Number.isFinite(start.getTime()))
@@ -1181,9 +1182,33 @@ export async function listBookings(
     const end = new Date(start);
     end.setUTCDate(end.getUTCDate() + 1);
     travelDate = { gte: start, lt: end };
+  } else if (query.status === "PAST") {
+    travelDate = { lt: new Date() };
   }
+
+  const tripWhere: Prisma.TripWhereInput = {
+    ...(query.tripCode
+      ? { tripCode: { contains: query.tripCode.trim(), mode: "insensitive" } }
+      : {}),
+    ...(travelDate ? { travelDate } : {}),
+    ...(query.type ? { type: query.type } : {}),
+    ...(query.status === "DELAYED"
+      ? {
+          status: "SCHEDULED",
+          OR: [
+            { departureTime: { lt: new Date() } },
+            { departureTime: null, travelDate: { lt: new Date() } },
+          ],
+        }
+      : {}),
+  };
+
   const where: Prisma.BookingWhereInput = {
-    ...(query.status ? { status: query.status } : {}),
+    ...(query.status === "CONFIRMED" || query.status === "DELAYED"
+      ? { status: "CONFIRMED" }
+      : query.status === "CANCELLED"
+      ? { status: "CANCELLED" }
+      : {}),
     ...(context.role === "SUPER_ADMIN"
       ? {}
       : {
@@ -1234,28 +1259,7 @@ export async function listBookings(
     ...(query.pnr
       ? { pnr: { contains: query.pnr.trim(), mode: "insensitive" } }
       : {}),
-    ...(query.tripCode
-      ? {
-          trip: {
-            tripCode: { contains: query.tripCode.trim(), mode: "insensitive" },
-          },
-        }
-      : {}),
-    ...(travelDate
-      ? {
-          trip: {
-            ...(query.tripCode
-              ? {
-                  tripCode: {
-                    contains: query.tripCode.trim(),
-                    mode: "insensitive",
-                  },
-                }
-              : {}),
-            travelDate,
-          },
-        }
-      : {}),
+    ...(Object.keys(tripWhere).length > 0 ? { trip: tripWhere } : {}),
   };
   const order = query.sortOrder ?? "desc";
   const orderBy: Prisma.BookingOrderByWithRelationInput =

@@ -4,9 +4,9 @@ import { redirect } from "next/navigation";
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ pnr?: string; search?: string }>;
+  searchParams: Promise<{ pnr?: string; search?: string; status?: string; type?: string }>;
 }) {
-  const { pnr, search } = await searchParams;
+  const { pnr, search, status, type } = await searchParams;
   if (pnr) redirect(`/dashboard/bookings/${encodeURIComponent(pnr)}`);
   return (
     <>
@@ -15,7 +15,7 @@ export default async function Page({
         title="Bookings"
         description="Browse passenger bookings and open a ticket to manage its details."
       />
-      <BookingHistory initialSearch={search} />
+      <BookingHistory initialSearch={search} initialStatus={status} initialType={type} />
     </>
   );
 }

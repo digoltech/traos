@@ -493,6 +493,47 @@
   .app-shell .finance-stat-single-row {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
+  .app-shell .finance-toolbar-header {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+  }
+  .app-shell .finance-toolbar-left {
+    justify-content: space-between !important;
+    width: 100% !important;
+  }
+  .app-shell .finance-presets {
+    width: 100% !important;
+    display: flex !important;
+    justify-content: space-between !important;
+  }
+  .app-shell .finance-presets .finance-preset-btn {
+    flex: 1 1 0 !important;
+    text-align: center !important;
+    padding: 6px 4px !important;
+  }
+  .app-shell .finance-toolbar-actions {
+    width: 100% !important;
+    display: flex !important;
+    justify-content: stretch !important;
+  }
+  .app-shell .finance-toolbar-actions > * {
+    flex: 1 1 auto !important;
+  }
+  .app-shell .finance-export-group {
+    flex: 2 1 auto !important;
+    display: flex !important;
+  }
+  .app-shell .finance-export-group .finance-action-btn {
+    flex: 1 1 0 !important;
+    justify-content: center !important;
+  }
+  .app-shell .finance-filters-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .app-shell .finance-filter-field :is(input, select) {
+    font-size: 16px !important;
+  }
   .app-shell .finance-filters-single-row {
     flex-wrap: wrap !important;
     overflow: visible !important;

@@ -14,6 +14,7 @@
 .booking-history-status > .badge.booking-status-confirmed { border-color: #b5ddc6; background: #e7f6ed; color: #146b44; }
 .booking-history-status > .badge.booking-status-cancelled { border-color: #eda9af; background: #ffe3e5; color: #a71924; }
 .booking-history-status > .badge.booking-status-past { border-color: #edca92; background: #fff0d8; color: #93500a; }
+.booking-history-status > .badge.booking-status-delayed { border-color: #f59e0b; background: #fef3c7; color: #b45309; }
 .data-table table tbody tr.booking-row-past > td { background: #fff5e9; }
 .data-table table tbody tr.booking-row-past:hover > td { background: #ffedd5; }
 .data-table table tbody tr.booking-row-past > td:first-child { box-shadow: inset 3px 0 #df922f; }
@@ -31,3 +32,4 @@ html[data-theme="dark"] .app-shell .data-table table tbody tr.booking-row-cancel
 html[data-theme="dark"] .app-shell .booking-history-status > .badge.booking-status-confirmed { border-color: #347858; background: #203e31; color: #a0e2b9; }
 html[data-theme="dark"] .app-shell .booking-history-status > .badge.booking-status-cancelled { border-color: #a35159; background: #542b33; color: #ffc2c7; }
 html[data-theme="dark"] .app-shell .booking-history-status > .badge.booking-status-past { border-color: #9e6c36; background: #4d3924; color: #ffd097; }
+html[data-theme="dark"] .app-shell .booking-history-status > .badge.booking-status-delayed { border-color: #b45309; background: #451a03; color: #fcd34d; }

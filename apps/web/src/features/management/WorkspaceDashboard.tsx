@@ -22,6 +22,7 @@ import {
   type DashboardMetric,
 } from "./DashboardPanels";
 import { UpcomingTrips } from "./UpcomingTrips";
+import { RecentUpdates } from "./RecentUpdates";
 
 export function WorkspaceDashboard({
   summary,
@@ -162,6 +163,9 @@ export function WorkspaceDashboard({
       {can("trip:read") && (
         <Suspense fallback={null}><UpcomingTrips initialTrips={trips} initialError={tripsError} /></Suspense>
       )}
+      <Suspense fallback={null}>
+        <RecentUpdates />
+      </Suspense>
     </>
   );
 }

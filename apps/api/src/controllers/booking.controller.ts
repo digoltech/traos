@@ -191,7 +191,8 @@ export const list = (r: Request, s: Response) =>
           search: z.string().trim().max(200).optional(),
           tripCode: z.string().optional(),
           date: z.string().optional(),
-          status: z.enum(["CONFIRMED", "CANCELLED"]).optional(),
+          status: z.enum(["CONFIRMED", "CANCELLED", "PAST", "DELAYED"]).optional(),
+          type: z.enum(["TRANSPORT", "TOUR"]).optional(),
           sortBy: z
             .enum(["createdAt", "pnr", "totalAmount", "status", "travelDate"])
             .optional(),

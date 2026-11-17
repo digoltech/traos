@@ -182,6 +182,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
   const [branchId, setBranchId] = useState("");
   const [agentId, setAgentId] = useState("");
   const [tripId, setTripId] = useState("");
+  const [datePreset, setDatePreset] = useState<"all" | "7d" | "30d" | "90d" | "custom">("all");
   const [quickTripType, setQuickTripType] = useState<"TRANSPORT" | "TOUR" | null>(null);
   const [agencies, setAgencies] = useState<AgencyOption[]>([]);
   const [branches, setBranches] = useState<BranchOption[]>([]);
@@ -475,13 +476,33 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
     };
   }, [reports?.totals]);
 
-  function setDateRange(days: number) {
+  function applyDatePreset(preset: "all" | "7d" | "30d" | "90d") {
+    setDatePreset(preset);
+    if (preset === "all") {
+      setFrom("");
+      setTo("");
+      return;
+    }
+    const days = preset === "7d" ? 7 : preset === "30d" ? 30 : 90;
     const today = new Date();
     setTo(localDate(today));
     today.setDate(today.getDate() - days + 1);
     setFrom(localDate(today));
   }
+
+  function setDateRange(days: number) {
+    if (days === 7) setDatePreset("7d");
+    else if (days === 30) setDatePreset("30d");
+    else if (days === 90) setDatePreset("90d");
+    else setDatePreset("custom");
+    const today = new Date();
+    setTo(localDate(today));
+    today.setDate(today.getDate() - days + 1);
+    setFrom(localDate(today));
+  }
+
   function clearFilters() {
+    setDatePreset("all");
     setFrom("");
     setTo("");
     setBranchId("");
@@ -489,6 +510,16 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
     setTripId("");
     if (user?.role === "SUPER_ADMIN") setAgencyId("");
   }
+
+  const activeFiltersCount = useMemo(() => {
+    let count = 0;
+    if (from || to) count++;
+    if (agencyId) count++;
+    if (branchId) count++;
+    if (agentId) count++;
+    if (tripId) count++;
+    return count;
+  }, [from, to, agencyId, branchId, agentId, tripId]);
 
   async function act(
     operation: () => Promise<unknown>,
@@ -737,16 +768,6 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
             : "Monitor agency finances and compare performance across branches."
         }
       />
-      <div className="finance-scope-note">
-        <ShieldCheck size={17} />
-        <span>
-          {branchScoped ? (
-            <Translate text="Assigned branch only" />
-          ) : (
-            <Translate text="Agency and all branches" />
-          )}
-        </span>
-      </div>
       <div className="workspace-tabs" role="tablist" aria-label="Finance sections">
         {[
           { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -804,200 +825,266 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
         )}
       {["overview", "reports", "payments", "ledger"].includes(tab) && (
         <div className={cn("finance-toolbar-card")}>
-        <SectionHeader
-          eyebrow={<Translate text={"REPORT PERIOD"} />}
-          title={
-            tab === "overview" ? (
-              <Translate text={"Filter your overview"} />
-            ) : tab === "reports" ? (
-              <Translate text={"Filter reports & bookings"} />
-            ) : tab === "payments" ? (
-              <Translate text={"Filter payments & settlements"} />
-            ) : (
-              <Translate text={"Filter ledger"} />
-            )
-          }
-          action={
-            <>
-              <div className={cn("finance-presets")} aria-label="Date presets">
+          <div className={cn("finance-toolbar-header")}>
+            <div className={cn("finance-toolbar-left")}>
+              <div className={cn("finance-presets")} aria-label="Date presets" role="group">
                 <button
                   type="button"
-                  onClick={() => {
-                    setFrom("");
-                    setTo("");
-                  }}
+                  className={cn("finance-preset-btn", datePreset === "all" || (!from && !to) ? "active" : "")}
+                  aria-pressed={datePreset === "all" || (!from && !to)}
+                  onClick={() => applyDatePreset("all")}
                 >
                   <Translate text={"All time"} />
                 </button>
-                <button type="button" onClick={() => setDateRange(7)}>
+                <button
+                  type="button"
+                  className={cn("finance-preset-btn", datePreset === "7d" ? "active" : "")}
+                  aria-pressed={datePreset === "7d"}
+                  onClick={() => applyDatePreset("7d")}
+                >
                   7 days
                 </button>
-                <button type="button" onClick={() => setDateRange(30)}>
+                <button
+                  type="button"
+                  className={cn("finance-preset-btn", datePreset === "30d" ? "active" : "")}
+                  aria-pressed={datePreset === "30d"}
+                  onClick={() => applyDatePreset("30d")}
+                >
                   30 days
                 </button>
-                <button type="button" onClick={() => setDateRange(90)}>
+                <button
+                  type="button"
+                  className={cn("finance-preset-btn", datePreset === "90d" ? "active" : "")}
+                  aria-pressed={datePreset === "90d"}
+                  onClick={() => applyDatePreset("90d")}
+                >
                   90 days
                 </button>
               </div>
+
+              {activeFiltersCount > 0 && (
+                <div className={cn("finance-active-badge")}>
+                  <span className={cn("finance-active-dot")} />
+                  <span>
+                    {activeFiltersCount}{" "}
+                    {activeFiltersCount === 1 ? (
+                      <Translate text={"filter active"} />
+                    ) : (
+                      <Translate text={"filters active"} />
+                    )}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className={cn("finance-toolbar-actions")}>
+              {activeFiltersCount > 0 && (
+                <button
+                  className={cn("finance-clear-btn")}
+                  type="button"
+                  onClick={clearFilters}
+                  title="Clear all filters"
+                >
+                  <FilterX size={14} />
+                  <Translate text={"Clear filters"} />
+                </button>
+              )}
+
               <Button
                 variant="secondary"
+                className={cn("finance-action-btn")}
                 onClick={() => void refresh()}
                 disabled={loading}
               >
                 <RefreshCw
-                  size={15}
+                  size={14}
                   className={cn(loading ? "finance-spin" : "")}
                 />{" "}
                 <Translate text={"Refresh"} />
               </Button>
-            </>
-          }
-        />
-        <div className={cn("finance-filters finance-filters-single-row")}>
-          <label>
-            <Translate text={"Date from"} />
-            <input
-              type="date"
-              value={from}
-              max={to || undefined}
-              onChange={(event) => setFrom(event.target.value)}
-            />
-          </label>
-          <label>
-            <Translate text={"Date to"} />
-            <input
-              type="date"
-              value={to}
-              min={from || undefined}
-              onChange={(event) => setTo(event.target.value)}
-            />
-          </label>
-          {user?.role === "SUPER_ADMIN" && (
-            <label>
-              <Translate text={"Agency"} />
-              <select
-                value={agencyId}
+
+              <div className={cn("finance-export-group")}>
+                <a
+                  className={cn("button button-secondary finance-action-btn")}
+                  href={financeExportUrl(
+                    "excel",
+                    from,
+                    to,
+                    filters,
+                    tab === "cancellations"
+                      ? { reportType: "cancellations" }
+                      : { search: debouncedSearch, status: reportStatus },
+                  )}
+                  title="Export to Excel"
+                >
+                  <FileSpreadsheet size={14} />
+                  <span><Translate text={"Export Excel"} /></span>
+                </a>
+                <a
+                  className={cn("button button-secondary finance-action-btn")}
+                  href={financeExportUrl(
+                    "pdf",
+                    from,
+                    to,
+                    filters,
+                    tab === "cancellations"
+                      ? { reportType: "cancellations" }
+                      : { search: debouncedSearch, status: reportStatus },
+                  )}
+                  title="Export to PDF"
+                >
+                  <Download size={14} />
+                  <span><Translate text={"Export PDF"} /></span>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div className={cn("finance-filters-grid")}>
+            <label className={cn("finance-filter-field")}>
+              <span className={cn("finance-field-label")}>
+                <CalendarDays size={13} />
+                <Translate text={"Date from"} />
+              </span>
+              <input
+                type="date"
+                value={from}
+                max={to || undefined}
                 onChange={(event) => {
-                  setAgencyId(event.target.value);
-                  setBranchId("");
-                  setAgentId("");
-                  setTripId("");
+                  setDatePreset("custom");
+                  setFrom(event.target.value);
+                }}
+              />
+            </label>
+            <label className={cn("finance-filter-field")}>
+              <span className={cn("finance-field-label")}>
+                <CalendarDays size={13} />
+                <Translate text={"Date to"} />
+              </span>
+              <input
+                type="date"
+                value={to}
+                min={from || undefined}
+                onChange={(event) => {
+                  setDatePreset("custom");
+                  setTo(event.target.value);
+                }}
+              />
+            </label>
+            {user?.role === "SUPER_ADMIN" && (
+              <label className={cn("finance-filter-field")}>
+                <span className={cn("finance-field-label")}>
+                  <Building2 size={13} />
+                  <Translate text={"Agency"} />
+                </span>
+                <select
+                  value={agencyId}
+                  onChange={(event) => {
+                    setAgencyId(event.target.value);
+                    setBranchId("");
+                    setAgentId("");
+                    setTripId("");
+                  }}
+                >
+                  <option value="">
+                    <Translate text={"All agencies"} />
+                  </option>
+                  {agencies.map((agency) => (
+                    <option key={agency.id} value={agency.id}>
+                      {agency.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {!branchScoped && (
+              <label className={cn("finance-filter-field")}>
+                <span className={cn("finance-field-label")}>
+                  <Building2 size={13} />
+                  <Translate text={"Branch"} />
+                </span>
+                <select
+                  value={branchId}
+                  onChange={(event) => {
+                    setBranchId(event.target.value);
+                    setAgentId("");
+                    setTripId("");
+                  }}
+                >
+                  <option value="">
+                    <Translate text={"All branches"} />
+                  </option>
+                  {branches.map((branch) => (
+                    <option key={branch.id} value={branch.id}>
+                      {branch.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label className={cn("finance-filter-field")}>
+              <span className={cn("finance-field-label")}>
+                <Users size={13} />
+                <Translate text={"Team member"} />
+              </span>
+              <select
+                value={agentId}
+                onChange={(event) => setAgentId(event.target.value)}
+              >
+                <option value="">
+                  <Translate text={"All team members"} />
+                </option>
+                {agents
+                  .filter((agent) => !branchId || agent.branchId === branchId)
+                  .map((agent) => (
+                    <option key={agent.id} value={agent.id}>
+                      {agent.firstName} {agent.lastName}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label className={cn("finance-filter-field finance-filter-field-wide")}>
+              <span className={cn("finance-field-label")}>
+                <SlidersHorizontal size={13} />
+                <Translate text={"Trip or tour package"} />
+              </span>
+              <select
+                value={tripId}
+                onChange={(event) => {
+                  if (event.target.value === "__add_trip__" || event.target.value === "__add_tour__") {
+                    setQuickTripType(event.target.value === "__add_tour__" ? "TOUR" : "TRANSPORT");
+                    return;
+                  }
+                  setTripId(event.target.value);
                 }}
               >
                 <option value="">
-                  <Translate text={"All agencies"} />
+                  <Translate text={"All normal trips & tour packages"} />
                 </option>
-                {agencies.map((agency) => (
-                  <option key={agency.id} value={agency.id}>
-                    {agency.name}
-                  </option>
-                ))}
+                {trips
+                  .filter(
+                    (trip) =>
+                      (!branchId || trip.branchId === branchId) &&
+                      (!optionAgencyId || trip.agencyId === optionAgencyId),
+                  )
+                  .map((trip) => (
+                    <option key={trip.id} value={trip.id}>
+                      {trip.type === "TOUR" ? "Tour package" : "Normal trip"} · {trip.route.name} ·{" "}
+                      {new Date(trip.travelDate).toLocaleDateString(
+                        getFormattingLocale(),
+                      )}
+                    </option>
+                  ))}
+                {(user?.role === "SUPER_ADMIN" || user?.permissions.includes("trip:create")) && (
+                  <>
+                    <QuickAddOption resource="trip" />
+                    <QuickAddOption resource="tour" />
+                  </>
+                )}
               </select>
             </label>
-          )}
-          {!branchScoped && (
-            <label>
-              <Translate text={"Branch"} />
-              <select
-                value={branchId}
-                onChange={(event) => {
-                  setBranchId(event.target.value);
-                  setAgentId("");
-                  setTripId("");
-                }}
-              >
-                <option value="">
-                  <Translate text={"All branches"} />
-                </option>
-                {branches.map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <label>
-            <Translate text={"Team member"} />
-            <select
-              value={agentId}
-              onChange={(event) => setAgentId(event.target.value)}
-            >
-              <option value="">
-                <Translate text={"All team members"} />
-              </option>
-              {agents
-                .filter((agent) => !branchId || agent.branchId === branchId)
-                .map((agent) => (
-                  <option key={agent.id} value={agent.id}>
-                    {agent.firstName} {agent.lastName}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <label>
-            <Translate text={"Normal trip or tour package"} />
-            <select
-              value={tripId}
-              onChange={(event) => { if (event.target.value === "__add_trip__" || event.target.value === "__add_tour__") { setQuickTripType(event.target.value === "__add_tour__" ? "TOUR" : "TRANSPORT"); return; } setTripId(event.target.value); }}
-            >
-              <option value="">
-                <Translate text={"All normal trips & tour packages"} />
-              </option>
-              {trips
-                .filter(
-                  (trip) =>
-                    (!branchId || trip.branchId === branchId) &&
-                    (!optionAgencyId || trip.agencyId === optionAgencyId),
-                )
-                .map((trip) => (
-                  <option key={trip.id} value={trip.id}>
-                    {trip.type === "TOUR" ? "Tour package" : "Normal trip"} · {trip.route.name} ·{" "}
-                    {new Date(trip.travelDate).toLocaleDateString(
-                      getFormattingLocale(),
-                    )}
-                  </option>
-                ))}
-              {(user?.role === "SUPER_ADMIN" || user?.permissions.includes("trip:create")) && <><QuickAddOption resource="trip" /><QuickAddOption resource="tour" /></>}
-            </select>
-          </label>
-          <button
-            className={cn("finance-clear-filters")}
-            type="button"
-            onClick={clearFilters}
-          >
-            <FilterX size={15} /> <Translate text={"Clear filters"} />
-          </button>
-          <a
-            className={cn("button button-secondary finance-export-button")}
-            href={financeExportUrl(
-              "excel",
-              from,
-              to,
-              filters,
-              tab === "cancellations"
-                ? { reportType: "cancellations" }
-                : { search: debouncedSearch, status: reportStatus },
-            )}
-          >
-            <FileSpreadsheet size={15} /> <Translate text={"Export Excel"} />
-          </a>
-          <a
-            className={cn("button button-secondary finance-export-button")}
-            href={financeExportUrl(
-              "pdf",
-              from,
-              to,
-              filters,
-              tab === "cancellations"
-                ? { reportType: "cancellations" }
-                : { search: debouncedSearch, status: reportStatus },
-            )}
-          >
-            <Download size={15} /> <Translate text={"Export PDF"} />
-          </a>
+          </div>
         </div>
-      </div>
       )}
 
       {error && (

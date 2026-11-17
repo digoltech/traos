@@ -590,9 +590,42 @@ html[data-theme="dark"] .app-shell .finance-chart-line {
   stroke: #78cfae;
 }
 
-html[data-theme="dark"] .app-shell .finance-presets button:hover {
+html[data-theme="dark"] .app-shell .finance-presets button:hover,
+html[data-theme="dark"] .app-shell .finance-preset-btn:hover {
   background: var(--brand-soft);
   color: #ffabb0;
+}
+
+html[data-theme="dark"] .app-shell .finance-presets .finance-preset-btn.active,
+html[data-theme="dark"] .app-shell .finance-presets .finance-preset-btn[aria-pressed="true"] {
+  background: var(--surface-subtle);
+  color: var(--brand);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+html[data-theme="dark"] .app-shell .finance-active-badge {
+  background: var(--brand-soft);
+  color: var(--brand);
+  border-color: var(--brand-border);
+}
+
+html[data-theme="dark"] .app-shell .finance-clear-btn:hover {
+  background: var(--brand-soft);
+  color: var(--brand);
+  border-color: var(--brand-border);
+}
+
+html[data-theme="dark"] .app-shell .finance-filter-field input,
+html[data-theme="dark"] .app-shell .finance-filter-field select {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"] .app-shell .finance-filter-field input:focus,
+html[data-theme="dark"] .app-shell .finance-filter-field select:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-soft);
 }
 
 /* The confirmation dialog is a sibling of the shell in the workspace layout. */
