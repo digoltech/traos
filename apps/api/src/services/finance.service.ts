@@ -2,7 +2,7 @@ import { queueNotificationEvent } from "./notification-events.js";
 import { financeBookingSummary } from "./finance-report-summary.js";
 import { Prisma, type BookingStatus } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
-import { calculateCancellationSettlement } from "./finance-calculations.js";
+import { calculateCancellation, calculateCancellationSettlement } from "./finance-calculations.js";
 import type { AuthContext } from "../types/auth.js";
 import {
   canAccessTenant,
@@ -76,11 +76,23 @@ export async function getCancellationQuote(
   const booking = await loadBooking(context, bookingId);
   if (booking.status !== "CONFIRMED")
     fail(409, "BOOKING_CLOSED", "Booking is already cancelled");
-  return cancellationQuote(booking, charge);
+  const tiers = await prisma.cancellationTier.findMany({
+    where: { agencyId: booking.agencyId },
+    orderBy: { hoursBeforeDeparture: "desc" },
+  });
+  return cancellationQuote(
+    booking,
+    charge,
+    tiers.map((tier) => ({
+      hoursBeforeDeparture: Number(tier.hoursBeforeDeparture),
+      feePercent: Number(tier.feePercent),
+    })),
+  );
 }
 function cancellationQuote(
   booking: Awaited<ReturnType<typeof loadBooking>>,
   charge: CancellationCharge,
+  tiers: { hoursBeforeDeparture: number; feePercent: number }[] = [],
 ) {
   const totalAmount = Number(booking.totalAmount);
   const paidAmount =
@@ -90,16 +102,18 @@ function cancellationQuote(
         0,
       ) * 100,
     ) / 100;
-  const hoursBeforeDeparture =
-    ((booking.trip.departureTime ?? booking.trip.travelDate).getTime() -
-      Date.now()) /
-    3600000;
-  const { feeAmount, feePercent, eligibleRefund } =
-    calculateCancellationSettlement(
-      totalAmount,
-      paidAmount,
-      charge.mode === "FIXED" ? (charge.amount ?? 0) : 0,
-    );
+  const scheduledDeparture = booking.trip.departureTime ?? new Date(booking.trip.travelDate.getTime() + 24 * 60 * 60 * 1000);
+  const hoursBeforeDeparture = (scheduledDeparture.getTime() - Date.now()) / 3600000;
+  const policyCharge = calculateCancellation(
+    totalAmount,
+    hoursBeforeDeparture,
+    tiers,
+  );
+  const feeAmount = charge.mode === "FIXED"
+    ? Math.min(totalAmount, charge.amount ?? 0)
+    : policyCharge.feeAmount;
+  const eligibleRefund = Math.round(Math.max(0, paidAmount - feeAmount) * 100) / 100;
+  const feePercent = totalAmount ? Math.round((feeAmount / totalAmount) * 10000) / 100 : 0;
   return {
     bookingId: booking.id,
     totalAmount,
@@ -305,6 +319,7 @@ export async function cancelBooking(
   reason?: string,
   charge: CancellationCharge = { mode: "NONE" },
   review?: { requestId: string; note?: string },
+  refundSettlement?: { method: FinanceMethod; reference?: string },
 ) {
   assertChargePermission(context, charge);
   const booking = await loadBooking(context, bookingId);
@@ -318,7 +333,21 @@ export async function cancelBooking(
     });
     if (current.status !== "CONFIRMED")
       fail(409, "BOOKING_CLOSED", "Booking has already been cancelled");
-    const quote = cancellationQuote(current, charge);
+    const departure = current.trip.departureTime ?? new Date(current.trip.travelDate.getTime() + 24 * 60 * 60 * 1000);
+    if (departure.getTime() <= Date.now())
+      fail(409, "DEPARTURE_PASSED", "This booking can no longer be cancelled after departure");
+    const tiers = await tx.cancellationTier.findMany({
+      where: { agencyId: current.agencyId },
+      orderBy: { hoursBeforeDeparture: "desc" },
+    });
+    const quote = cancellationQuote(
+      current,
+      charge,
+      tiers.map((tier) => ({
+        hoursBeforeDeparture: Number(tier.hoursBeforeDeparture),
+        feePercent: Number(tier.feePercent),
+      })),
+    );
     const { feeAmount, eligibleRefund } = quote;
     const { reverseRatio } = calculateCancellationSettlement(
       quote.totalAmount,
@@ -346,8 +375,8 @@ export async function cancelBooking(
           bookingId,
           agencyId: booking.agencyId,
           amount: eligibleRefund,
-          method: "OTHER",
-          reference: "AUTO-CANCELLATION-RECORD",
+          method: refundSettlement?.method ?? "OTHER",
+          reference: refundSettlement?.reference?.trim() || (refundSettlement ? null : "AUTO-CANCELLATION-RECORD"),
           recordedById: context.userId,
         },
       });
@@ -358,7 +387,7 @@ export async function cancelBooking(
           bookingId,
           type: "REFUND",
           amount: -eligibleRefund,
-          description: `Refund automatically recorded for cancelled booking ${booking.pnr}`,
+          description: `Refund recorded for cancelled booking ${booking.pnr}`,
         },
       });
       await tx.auditLog.create({
@@ -366,12 +395,12 @@ export async function cancelBooking(
           agencyId: booking.agencyId,
           branchId: booking.branchId,
           actorId: context.userId,
-          action: "REFUND_AUTO_RECORDED",
+          action: "REFUND_RECORDED",
           entityType: "Booking",
           entityId: bookingId,
           details: {
             amount: eligibleRefund,
-            method: "OTHER",
+            method: refundSettlement?.method ?? "OTHER",
             transferInitiated: false,
           },
         },

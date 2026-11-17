@@ -20,7 +20,7 @@ export function buildTourRepeatDates(startDate: string, endDate: string, weekday
   return [...selected].sort();
 }
 
-export function TourRepeatCalendar({ startDate, selected, onChange, showSummary = true }: { startDate: string; selected: string[]; onChange: (dates: string[]) => void; showSummary?: boolean }) {
+export function TourRepeatCalendar({ startDate, selected, onChange, showSummary = true, itemLabel = "tour" }: { startDate: string; selected: string[]; onChange: (dates: string[]) => void; showSummary?: boolean; itemLabel?: string }) {
   const start = startDate && Number.isFinite(parseDay(startDate).getTime()) ? parseDay(startDate) : new Date();
   const [month, setMonth] = useState(() => new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1)));
   const first = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1));
@@ -35,7 +35,7 @@ export function TourRepeatCalendar({ startDate, selected, onChange, showSummary 
   const move = (offset: number) => setMonth(new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + offset, 1)));
   return <div className="tour-repeat-calendar">
     <div className="tour-calendar-heading"><strong>{new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }).format(first)}</strong><div><button type="button" aria-label="Previous month" disabled={first.getTime() <= firstAllowedMonth} onClick={() => move(-1)}><ChevronLeft size={17} /></button><button type="button" aria-label="Next month" disabled={first.getTime() >= lastAllowedMonth} onClick={() => move(1)}><ChevronRight size={17} /></button></div></div>
-    <div className="tour-calendar-grid" role="group" aria-label="Select individual tour dates">
+    <div className="tour-calendar-grid" role="group" aria-label={`Select individual ${itemLabel} dates`}>
       {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => <span className="tour-calendar-weekday" key={day}>{day}</span>)}
       {cells.map((date, index) => date ? <button key={date} type="button" disabled={date < (startDate || isoDay(start)) || date > max} aria-pressed={selected.includes(date)} aria-label={new Intl.DateTimeFormat("en-IN", { dateStyle: "full", timeZone: "UTC" }).format(parseDay(date))} onClick={() => onChange(selected.includes(date) ? selected.filter((item) => item !== date) : [...selected, date].sort())}>{Number(date.slice(-2))}</button> : <span key={`blank-${index}`} />)}
     </div>

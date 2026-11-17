@@ -23,6 +23,7 @@ import { Button } from "../../ui/Button";
 import { FormError } from "../../ui/FormError";
 import { QuickAddOption } from "../../ui/QuickAddOption";
 import { QuickTripResourceModal } from "./QuickTripResourceModal";
+import { BranchMultiSelect } from "../../ui/BranchMultiSelect";
 import { countTourDays } from "./tour-duration";
 import "../../styles/transport.css";
 import "../../styles/trip-wizard.css";
@@ -279,14 +280,11 @@ export function DuplicateTripDialog({
             <label>Trip code *<input value={values.tripCode ?? ""} onChange={(event) => update("tripCode", event.target.value)} /></label>
             <label>Trip type<input value={trip.type === "TOUR" ? "Tour package" : "Normal trip"} readOnly /></label>
             <label>Route<select value={values.routeId ?? ""} onChange={(event) => { if (event.target.value === "__add_route__") { setQuickResource("route"); return; } update("routeId", event.target.value); }}>{routes.map((route) => <option key={route.id} value={route.id}>{route.name} · {route.source} → {route.destination}</option>)}{(user?.role === "SUPER_ADMIN" || user?.permissions.includes("route:create")) && <QuickAddOption resource="route" />}</select></label>
-            <div className="trip-branches-field" role="group" aria-label="Branches">
-              <span className="field-caption">Branches</span>
-              <div className="trip-branch-options">
-                <label className="trip-branch-select-all"><input type="checkbox" checked={availableBranches.length > 0 && availableBranches.every((branch) => selectedBranchIds.includes(branch.id))} onChange={(event) => selectBranches(event.target.checked ? availableBranches.map((branch) => branch.id) : [])} /><span>Select all branches</span></label>
-                {availableBranches.map((branch) => <label key={branch.id}><input type="checkbox" checked={selectedBranchIds.includes(branch.id)} onChange={(event) => selectBranches(event.target.checked ? [...selectedBranchIds, branch.id] : selectedBranchIds.filter((id) => id !== branch.id))} /><span>{branch.name}</span></label>)}
-              </div>
-              <small>{selectedBranchIds.length} {selectedBranchIds.length === 1 ? "branch" : "branches"} selected. One trip code is shared across them.</small>
-            </div>
+            <BranchMultiSelect
+              branches={availableBranches}
+              selectedIds={selectedBranchIds}
+              onChange={selectBranches}
+            />
             <label>New travel date *<input type="date" required value={values.travelDate ?? ""} onChange={(event) => update("travelDate", event.target.value)} /></label>
             {trip.type === "TOUR" ? <>
               <label>Return date (optional)<input type="date" min={values.travelDate} value={values.returnDate ?? ""} onChange={(event) => update("returnDate", event.target.value)} /></label>

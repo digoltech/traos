@@ -380,8 +380,8 @@ export function TripPage({
         <>
           <PageHeader
             eyebrow="OPERATIONS"
-            title="Normal trips & tour packages"
-            description="Manage normal trips and tour packages in one place."
+            title="Trips"
+            description="Manage trips and tour packages in one place."
           />
         </>
       )}
@@ -802,7 +802,7 @@ export function TripPage({
                 href="/dashboard/trips/new"
               >
                 <Plus size={16} />
-                <Translate text="Add normal trip or tour package" />
+                <Translate text="Add trip" />
               </Link>
               )}
             </>

@@ -484,7 +484,7 @@ export function BookingWorkspace({
     if (!availability || !hold || saving) return;
     if (
       !Number.isFinite(discountValue) || discountValue < 0 ||
-      requestedDiscount < -0.001 || requestedDiscount > baseFare ||
+      requestedDiscount < -0.001 || requestedDiscount > manualDiscountBase ||
       normalizedDiscountValue > (cap?.value ?? 0) + 0.000001
     ) {
       setError(
@@ -569,27 +569,55 @@ export function BookingWorkspace({
     (stop) => stop.id === dropOffStopId,
   )?.sequence;
   const cap = availability?.discountCap;
-  const baseFare =
-    Number(availability?.trip.fare ?? 0) * Math.max(1, selectedSeats.length);
+  const priceForSeat = (seatName: string) => {
+    if (!availability) return 0;
+    const categories = availability.trip.prices?.filter((price) => price.kind === "PRICE" && price.busType && price.seatType) ?? [];
+    if (!categories.length) return Number(availability.trip.fare ?? 0);
+    const seat = availability.seats.find((item) => item.name === seatName);
+    const type = (seat?.type ?? "SINGLE").toUpperCase();
+    const seatType = type.includes("SLEEPER") ? "SLEEPER" : "SEATER";
+    const berthType = type.includes("UPPER") ? "UPPER" : type.includes("LOWER") ? "LOWER" : null;
+    const matches = categories.filter((price) => price.busType === availability.trip.bus.climate && price.seatType === seatType);
+    const category = matches.find((price) => price.berthType === berthType) ?? matches.find((price) => !price.berthType) ?? categories.find((price) => price.isDefault);
+    return Number(category?.amount ?? availability.trip.fare ?? 0);
+  };
+  const baseFare = Math.round(selectedSeats.reduce((sum, seatName) => sum + priceForSeat(seatName), 0) * 100) / 100;
+  const startingSeatFare = availability?.seats.length
+    ? Math.min(...availability.seats.map((seat) => priceForSeat(seat.name)))
+    : Number(availability?.trip.fare ?? 0);
+  const configuredDiscount = Math.round((availability?.trip.prices ?? []).filter((price) => price.kind === "DISCOUNT").reduce((sum, price) => {
+    const applicablePassengers = price.audience === "COUPLE"
+      ? passengers.length === 2 ? [passengers[0]] : []
+      : price.audience === "CHILD" ? passengers.filter((passenger) => passenger.age <= 12) : [];
+    return sum + applicablePassengers.reduce((subtotal, passenger) => {
+      const unitFare = priceForSeat(passenger.seatName ?? "");
+      return subtotal + (price.amountType === "PERCENTAGE" ? unitFare * Number(price.amount) / 100 : Number(price.amount));
+    }, 0);
+  }, 0) * 100) / 100;
+  const manualDiscountBase = Math.max(0, baseFare - configuredDiscount);
   const gstRate = applyGst ? (availability?.pricing?.taxRate ?? 0) : 0;
   const gstAfterDiscount = availability?.pricing?.gstAfterDiscount !== false;
-  const undiscountedTotal = Math.round(baseFare * (1 + gstRate / 100) * 100) / 100;
+  const afterConfiguredDiscountTotal = gstAfterDiscount
+    ? manualDiscountBase * (1 + gstRate / 100)
+    : baseFare * (1 + gstRate / 100) - configuredDiscount;
+  const undiscountedTotal = Math.round(afterConfiguredDiscountTotal * 100) / 100;
   const requestedDiscount = discountMode === "NONE" ? 0
-    : discountMode === "PERCENTAGE" ? baseFare * discountValue / 100
+    : discountMode === "PERCENTAGE" ? manualDiscountBase * discountValue / 100
     : discountMode === "FIXED" ? discountValue
     : gstAfterDiscount
-      ? (baseFare * (1 + gstRate / 100) - discountValue) / (1 + gstRate / 100)
+      ? manualDiscountBase - discountValue / (1 + gstRate / 100)
       : undiscountedTotal - discountValue;
   const normalizedDiscountValue = cap?.type === "PERCENTAGE"
-    ? baseFare > 0 ? requestedDiscount * 100 / baseFare : 0
+    ? manualDiscountBase > 0 ? requestedDiscount * 100 / manualDiscountBase : 0
     : Math.round(requestedDiscount * 100) / 100;
   const calculatedDiscount = cap?.type === "PERCENTAGE"
-    ? Math.round(baseFare * normalizedDiscountValue) / 100
+    ? Math.round(manualDiscountBase * normalizedDiscountValue) / 100
     : normalizedDiscountValue;
-  const discount = Math.max(0, Math.min(baseFare, calculatedDiscount));
-  const tax = Math.round(Math.max(0, gstAfterDiscount ? baseFare - discount : baseFare) * gstRate) / 100;
+  const discount = Math.max(0, Math.min(manualDiscountBase, calculatedDiscount));
+  const totalDiscount = Math.min(baseFare, configuredDiscount + discount);
+  const tax = Math.round(Math.max(0, gstAfterDiscount ? baseFare - totalDiscount : baseFare) * gstRate) / 100;
   const totalFare =
-    Math.round((Math.max(0, baseFare - discount) + tax) * 100) / 100;
+    Math.round((Math.max(0, baseFare - totalDiscount) + tax) * 100) / 100;
   const journeyDate = date ? new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(new Date(`${date}T00:00:00`)) : "";
   if (tourTrip)
     return (
@@ -894,8 +922,8 @@ export function BookingWorkspace({
                 <div style={{ fontWeight: 700, fontSize: "14px", color: "#16a34a" }}>{availability.seats.filter((s) => s.status === "AVAILABLE").length} seats available</div>
               </div>
               <div>
-                <span style={{ fontSize: "11px", color: "var(--muted, #64748b)", textTransform: "uppercase", fontWeight: 700 }}>Fare / seat</span>
-                <div style={{ fontWeight: 700, fontSize: "14px", color: "var(--brand, #c62828)" }}>₹{formatDecimal(Number(availability.trip.fare))}</div>
+                <span style={{ fontSize: "11px", color: "var(--muted, #64748b)", textTransform: "uppercase", fontWeight: 700 }}>Starting fare / seat</span>
+                <div style={{ fontWeight: 700, fontSize: "14px", color: "var(--brand, #c62828)" }}>₹{formatDecimal(startingSeatFare)}</div>
               </div>
             </div>
             <p className={cn("muted booking-seat-help")}>
@@ -1427,8 +1455,9 @@ export function BookingWorkspace({
                   <div><span className="booking-kicker">Fare summary</span><h3 id="booking-invoice-title">{availability.trip.route.source} → {availability.trip.route.destination}</h3><p>{journeyDate} · {availability.trip.bus.busNumber} · {selectedSeats.length} {selectedSeats.length === 1 ? "seat" : "seats"}</p></div>
                 </div>
                 <div className="booking-invoice-rows">
-                  <div><span>Fare · {selectedSeats.length} × ₹{formatDecimal(Number(availability.trip.fare))}</span><strong>₹{formatDecimal(baseFare)}</strong></div>
-                  <div><span>Discount</span><strong>−₹{formatDecimal(discount)}</strong></div>
+                  <div><span>Fare by seat category</span><strong>₹{formatDecimal(baseFare)}</strong></div>
+                  {configuredDiscount > 0 && <div><span>Configured couple / child discounts</span><strong>−₹{formatDecimal(configuredDiscount)}</strong></div>}
+                  <div><span>Additional discount</span><strong>−₹{formatDecimal(discount)}</strong></div>
                   <div><span>GST {applyGst ? `(${formatDecimal(gstRate)}%)` : "(not applied)"}</span><strong>₹{formatDecimal(tax)}</strong></div>
                   <div className="booking-invoice-total"><span>Final price</span><strong>₹{formatDecimal(totalFare)}</strong></div>
                 </div>

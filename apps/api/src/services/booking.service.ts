@@ -55,6 +55,7 @@ async function loadTrip(context: AuthContext, tripId: string) {
         },
       },
       bus: { include: { seatLayout: true } },
+      prices: { orderBy: { sequence: "asc" } },
       branch: true,
       agency: true,
     },
@@ -821,7 +822,30 @@ export async function confirmBooking(
       "Choose valid boarding and drop-off points in route order",
     );
   const expectedSeats = input.passengers.map((p) => p.seatName).sort();
-  const baseFare = Number(trip.fare) * expectedSeats.length;
+  const transportPrices = trip.prices.filter((price) => price.kind === "PRICE" && price.busType && price.seatType);
+  const seatFare = (seatName: string) => {
+    if (!transportPrices.length) return Number(trip.fare);
+    const seat = layout.seatDetails[seatName];
+    const type = (seat?.type ?? "SINGLE").toUpperCase();
+    const seatType = type.includes("SLEEPER") ? "SLEEPER" : "SEATER";
+    const berthType = type.includes("UPPER") ? "UPPER" : type.includes("LOWER") ? "LOWER" : null;
+    const matches = transportPrices.filter((price) => price.busType === trip.bus!.climate && price.seatType === seatType);
+    const category = matches.find((price) => price.berthType === berthType) ?? matches.find((price) => !price.berthType) ?? transportPrices.find((price) => price.isDefault);
+    return Number(category?.amount ?? trip.fare);
+  };
+  const baseFare = money(expectedSeats.reduce((sum, seatName) => sum + seatFare(seatName), 0));
+  const configuredDiscountAmount = money((trip.prices ?? []).filter((price) => price.kind === "DISCOUNT").reduce((sum, price) => {
+    const applicablePassengers = price.audience === "COUPLE"
+      ? normalizedPassengers.length === 2 ? [normalizedPassengers[0]] : []
+      : price.audience === "CHILD" ? normalizedPassengers.filter((passenger) => passenger.age <= 12) : [];
+    return sum + applicablePassengers.reduce((subtotal, passenger) => {
+      const unitFare = seatFare(passenger.seatName);
+      return subtotal + (price.amountType === "PERCENTAGE" ? unitFare * Number(price.amount) / 100 : Number(price.amount));
+    }, 0);
+  }, 0));
+  if (configuredDiscountAmount > baseFare)
+    fail(400, "INVALID_TRIP_DISCOUNT", "Configured trip discounts exceed the booking fare");
+  const manualDiscountBase = Math.max(0, baseFare - configuredDiscountAmount);
   const discountType = input.discountType;
   const discountValue = input.discountValue ?? 0;
   if (
@@ -841,19 +865,20 @@ export async function confirmBooking(
     );
   const discountAmount =
     discountType === "PERCENTAGE"
-      ? Math.round(baseFare * discountValue) / 100
+      ? Math.round(manualDiscountBase * discountValue) / 100
       : discountType === "FIXED"
         ? discountValue
         : 0;
-  if (discountAmount > baseFare)
+  if (discountAmount > manualDiscountBase)
     fail(400, "INVALID_DISCOUNT", "Discount cannot exceed the fare");
+  const totalDiscountAmount = money(configuredDiscountAmount + discountAmount);
   const financeSettings = await prisma.financeSettings.findUnique({
     where: { agencyId: trip.agencyId },
   });
   const taxRate = input.applyGst === false ? 0 : Number(financeSettings?.gstRate ?? 0);
   const taxAmount = calculateTax(
     baseFare,
-    discountAmount,
+    totalDiscountAmount,
     taxRate,
     financeSettings?.gstAfterDiscount !== false,
   );
@@ -861,12 +886,12 @@ export async function confirmBooking(
   const commissionRate = Number(financeSettings?.commissionValue ?? 0);
   const commissionAmount = calculateCommission(
     baseFare,
-    discountAmount,
+    totalDiscountAmount,
     expectedSeats.length,
     commissionType,
     commissionRate,
   );
-  const totalAmount = money(baseFare - discountAmount + taxAmount);
+  const totalAmount = money(baseFare - totalDiscountAmount + taxAmount);
   const paymentAmount =
     input.initialPayment?.mode === "FULL"
       ? totalAmount
@@ -941,7 +966,7 @@ export async function confirmBooking(
             baseFare,
             discountType,
             discountValue,
-            discountAmount,
+            discountAmount: totalDiscountAmount,
             totalAmount,
             taxRate,
             taxAmount,

@@ -1270,6 +1270,17 @@ export async function createTrip(
     const discounts = input.prices?.filter((price) => price.kind === "DISCOUNT") ?? [];
     if (new Set(discounts.map((price) => price.audience)).size !== discounts.length)
       fail(400, "INVALID_TOUR_PRICING", "Add each tour discount only once");
+  } else if (input.prices?.length) {
+    const categories = input.prices.filter((price) => price.kind === "PRICE");
+    const discounts = input.prices.filter((price) => price.kind === "DISCOUNT");
+    if (!categories.length || categories.filter((price) => price.isDefault).length !== 1 || categories.some((price) => !["AC", "NON_AC"].includes(price.busType ?? "") || !["SEATER", "SLEEPER"].includes(price.seatType ?? "") || (price.seatType === "SEATER" && price.berthType) || (price.seatType === "SLEEPER" && price.berthType && !["UPPER", "LOWER"].includes(price.berthType)) || price.amount < 0 || price.amountType !== "FIXED"))
+      fail(400, "INVALID_TRIP_PRICING", "Add valid fixed fare categories and choose one default fare");
+    if (new Set(categories.map((price) => `${price.busType}:${price.seatType}:${price.berthType ?? ""}`)).size !== categories.length)
+      fail(400, "INVALID_TRIP_PRICING", "Each bus, seat and berth combination can have one fare");
+    if (discounts.some((price) => !["COUPLE", "CHILD"].includes(price.audience ?? "") || price.amount <= 0 || (price.amountType === "PERCENTAGE" && price.amount > 100)))
+      fail(400, "INVALID_TRIP_PRICING", "Trip discounts must have a valid audience and value");
+    if (new Set(discounts.map((price) => price.audience)).size !== discounts.length)
+      fail(400, "INVALID_TRIP_PRICING", "Add each trip discount only once");
   }
   const resources = await validateTripResources(context, input);
   const branchIds = await validatedTripBranches(context, resources.agencyId, input.branchId, input.branchIds);
@@ -1372,6 +1383,7 @@ export type RecurringTripInput = {
   startDate: string;
   endDate?: string;
   weekdays: number[];
+  dates?: string[];
   departureTime: string;
   arrivalTime?: string | null;
   dayTimings?: {
@@ -1380,6 +1392,7 @@ export type RecurringTripInput = {
     arrivalTime?: string;
   }[];
   fare?: number;
+  prices?: { kind: string; label: string; amount: number; amountType?: string; basis?: string; audience?: string | null; details?: string | null; busType?: string | null; seatType?: string | null; berthType?: string | null; isDefault?: boolean }[];
 };
 
 export function recurrenceDates(
@@ -1426,11 +1439,21 @@ export function weeklyOccurrences(input: RecurringTripInput) {
   if (!Number.isFinite(start.getTime()))
     fail(400, "INVALID_REQUEST", "The start date is invalid");
   const defaultEnd = new Date(start.getTime() + 27 * 86400000);
-  const dates = recurrenceDates(
-    input.startDate,
-    input.endDate ?? defaultEnd.toISOString().slice(0, 10),
-    input.weekdays,
-  );
+  const dates = input.dates
+    ? (() => {
+        if (!input.dates!.length || new Set(input.dates).size !== input.dates!.length)
+          fail(400, "INVALID_REQUEST", "Choose one or more unique trip dates");
+        const max = new Date(start.getTime() + 365 * 86400000);
+        const explicit = input.dates!.map((value) => new Date(`${value}T00:00:00.000Z`)).sort((a, b) => a.getTime() - b.getTime());
+        if (explicit.some((date) => !Number.isFinite(date.getTime()) || date < start || date > max))
+          fail(400, "INVALID_REQUEST", "Trip dates must be on or after the start date and within one year");
+        return explicit;
+      })()
+    : recurrenceDates(
+        input.startDate,
+        input.endDate ?? defaultEnd.toISOString().slice(0, 10),
+        input.weekdays,
+      );
   const baseDeparture = new Date(input.departureTime);
   const baseArrival = input.arrivalTime ? new Date(input.arrivalTime) : null;
   if (
@@ -1624,6 +1647,11 @@ export async function updateTrip(
     const discounts = input.prices.filter((price) => price.kind === "DISCOUNT");
     if (!categories.length || categories.filter((price) => price.isDefault).length !== 1 || categories.some((price) => !price.busType || !["SLEEPER", "SEATER"].includes(price.seatType ?? "") || (price.seatType === "SEATER" && price.berthType) || (price.seatType === "SLEEPER" && price.berthType && !["UPPER", "LOWER"].includes(price.berthType)) || price.amount <= 0 || price.amountType === "PERCENTAGE") || new Set(categories.map((price) => `${price.busType}:${price.seatType}:${price.berthType ?? ""}`)).size !== categories.length || discounts.some((price) => !["COUPLE", "CHILD"].includes(price.audience ?? "") || price.amount <= 0 || (price.amountType === "PERCENTAGE" && price.amount > 100)) || new Set(discounts.map((price) => price.audience)).size !== discounts.length)
       fail(400, "INVALID_TOUR_PRICING", "Choose valid category fares, one default, and valid discounts");
+  } else if (input.prices?.length && (input.type ?? current.type) === "TRANSPORT") {
+    const categories = input.prices.filter((price) => price.kind === "PRICE");
+    const discounts = input.prices.filter((price) => price.kind === "DISCOUNT");
+    if (!categories.length || categories.filter((price) => price.isDefault).length !== 1 || categories.some((price) => !["AC", "NON_AC"].includes(price.busType ?? "") || !["SLEEPER", "SEATER"].includes(price.seatType ?? "") || (price.seatType === "SEATER" && price.berthType) || (price.seatType === "SLEEPER" && price.berthType && !["UPPER", "LOWER"].includes(price.berthType)) || price.amount < 0 || price.amountType !== "FIXED") || new Set(categories.map((price) => `${price.busType}:${price.seatType}:${price.berthType ?? ""}`)).size !== categories.length || discounts.some((price) => !["COUPLE", "CHILD"].includes(price.audience ?? "") || price.amount <= 0 || (price.amountType === "PERCENTAGE" && price.amount > 100)) || new Set(discounts.map((price) => price.audience)).size !== discounts.length)
+      fail(400, "INVALID_TRIP_PRICING", "Choose valid fare categories, one default fare, and valid discounts");
   }
   const merged = {
     agencyId: current.agencyId,
@@ -1727,7 +1755,7 @@ export async function updateTrip(
           arrivalTime: resources.arrival,
           ...(itinerary ? { itinerary: { create: itinerary } } : {}),
           ...(input.prices ? { prices: { create: input.prices.map((price, sequence) => ({ ...price, amountType: price.amountType ?? "FIXED", basis: price.basis ?? "PERSON", sequence })) } } : {}),
-          ...(input.prices ? { fare: input.type === "TOUR" ? input.prices.find((price) => price.kind === "PRICE" && price.isDefault)?.amount ?? 0 : input.fare ?? input.prices.find((price) => price.kind === "PRICE")?.amount ?? 0 } : {}),
+          ...(input.prices ? { fare: input.prices.find((price) => price.kind === "PRICE" && price.isDefault)?.amount ?? input.fare ?? input.prices.find((price) => price.kind === "PRICE")?.amount ?? 0 } : {}),
         },
         include: { itinerary: { orderBy: { sequence: "asc" } }, prices: { orderBy: { sequence: "asc" } } },
       });

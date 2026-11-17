@@ -1363,6 +1363,7 @@ export function cancelBookingFinance(
   id: string,
   reason?: string,
   charge: { mode: "NONE" | "FIXED"; amount?: number } = { mode: "NONE" },
+  refund?: { method: FinanceMethod; reference?: string },
 ) {
   return request<{
     eligibleRefund: number;
@@ -1374,6 +1375,8 @@ export function cancelBookingFinance(
       reason,
       chargeMode: charge.mode,
       chargeAmount: charge.amount,
+      refundMethod: refund?.method,
+      refundReference: refund?.reference,
     }),
   });
 }
@@ -1830,6 +1833,7 @@ export type RecurringTripInput = {
   startDate: string;
   endDate?: string;
   weekdays: number[];
+  dates?: string[];
   departureTime: string;
   arrivalTime?: string | null;
   dayTimings?: {
@@ -1838,6 +1842,7 @@ export type RecurringTripInput = {
     arrivalTime?: string;
   }[];
   fare?: number;
+  prices?: Omit<TripPrice, "id" | "sequence">[];
 };
 export function previewRecurringTrips(data: RecurringTripInput) {
   return request<

@@ -640,7 +640,7 @@ export function Shell({ children }: { children: ReactNode }) {
     buses: "Buses",
     drivers: "Drivers",
     routes: "Routes & Stops",
-    trips: "Normal trips & tour packages",
+    trips: "Trips",
     "seat-layout": "Seat layouts",
     settings: "Settings",
     profile: "Profile",

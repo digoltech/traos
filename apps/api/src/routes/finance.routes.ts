@@ -26,7 +26,7 @@ financeRouter.get(
 );
 financeRouter.get(
   "/bookings/:id/cancellation-quote",
-  requirePermission("finance:read"),
+  requirePermission("finance:cancel"),
   controller.cancellationQuote,
 );
 financeRouter.post(

@@ -109,6 +109,8 @@ export const cancellation = (req: Request, res: Response) =>
         reason: z.string().max(500).optional(),
         chargeMode: z.enum(["NONE", "FIXED"]).default("NONE"),
         chargeAmount: z.number().min(0).multipleOf(0.01).optional(),
+        refundMethod: method.optional(),
+        refundReference: z.string().max(200).optional(),
       })
       .parse(req.body);
     const result = await service.cancelBooking(
@@ -116,6 +118,10 @@ export const cancellation = (req: Request, res: Response) =>
       z.string().min(1).parse(req.params.id),
       input.reason,
       { mode: input.chargeMode, amount: input.chargeAmount },
+      undefined,
+      input.refundMethod
+        ? { method: input.refundMethod, reference: input.refundReference }
+        : undefined,
     );
     await sendBookingNotifications(
       result.bookingId,

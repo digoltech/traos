@@ -433,7 +433,8 @@ const recurringTripPayload = z.object({
   tripCode: z.string().trim().min(1).max(60),
   startDate: z.iso.date(),
   endDate: z.iso.date().optional(),
-  weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+  weekdays: z.array(z.number().int().min(0).max(6)).max(7).default([]),
+  dates: z.array(z.iso.date()).max(366).optional(),
   departureTime: z.string().datetime(),
   arrivalTime: z.string().datetime().nullish(),
   dayTimings: z
@@ -447,6 +448,13 @@ const recurringTripPayload = z.object({
     .max(7)
     .optional(),
   fare: z.coerce.number().min(0).optional(),
+  prices: z.array(z.object({
+    kind: z.enum(["PRICE", "DISCOUNT"]), label: z.string().trim().min(1),
+    amount: z.coerce.number().min(0), amountType: z.enum(["FIXED", "PERCENTAGE"]).default("FIXED"),
+    basis: z.string().default("PERSON"), audience: z.string().nullish(), details: z.string().nullish(),
+    busType: z.enum(["AC", "NON_AC"]).nullish(), seatType: z.enum(["SLEEPER", "SEATER"]).nullish(),
+    berthType: z.enum(["UPPER", "LOWER"]).nullish(), isDefault: z.boolean().optional(),
+  })).optional(),
 });
 export const previewRecurringTripsController = wrap(async (r) =>
   service.previewRecurringTrips(r.auth!, recurringTripPayload.parse(r.body)),
