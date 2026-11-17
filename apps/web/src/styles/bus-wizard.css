@@ -871,6 +871,9 @@
 .bus-form-workspace .seat-layout-card .bus-map-grid {
   gap: 7px 5px;
 }
+.bus-form-workspace .seat-layout-card .bus-map-grid-fixed {
+  width: max-content;
+}
 .bus-form-workspace .seat-layout-card .seat-button {
   display: flex;
   flex-direction: column;
@@ -880,6 +883,14 @@
   min-height: 52px;
   padding: 3px 2px;
   line-height: 1;
+}
+.bus-form-workspace .seat-layout-card .seat-button.seat-single,
+.bus-form-workspace .seat-layout-card .seat-button.seat-double {
+  height: 80px;
+}
+.bus-form-workspace .seat-layout-card .seat-button.seat-sleeper-lower,
+.bus-form-workspace .seat-layout-card .seat-button.seat-sleeper-upper {
+  height: 120px;
 }
 .bus-form-workspace .seat-layout-card .seat-glyph-chair svg {
   width: 25px;
@@ -1150,15 +1161,25 @@
   border-color: #e6e9ed;
   border-radius: 8px;
   background: #fff;
+  overflow-x: auto;
 }
 .bus-form-workspace .bus-items-preview .bus-map-grid {
   gap: 5px 4px;
 }
+.bus-form-workspace .bus-items-preview .bus-map-grid-fixed {
+  width: max-content;
+}
 .bus-form-workspace .bus-items-preview .bus-preview-seat {
-  min-height: 30px;
+  width: 72px;
+  height: 72px;
+  min-height: 0;
   padding: 3px;
   border-radius: 6px;
   font-size: 10px;
+}
+.bus-form-workspace .bus-items-preview .bus-preview-seat.seat-sleeper-lower,
+.bus-form-workspace .bus-items-preview .bus-preview-seat.seat-sleeper-upper {
+  height: 108px;
 }
 .bus-form-workspace .bus-items-preview .bus-map-place {
   width: 44px;

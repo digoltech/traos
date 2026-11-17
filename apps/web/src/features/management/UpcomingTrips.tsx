@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   BusFront,
@@ -30,11 +31,22 @@ export function UpcomingTrips({
   initialError?: string;
 }) {
   const locale = useFormattingLocale();
-  const [type, setType] = useState<UpcomingType>("TRANSPORT");
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const type: UpcomingType = searchParams.get("upcoming") === "tour-packages" ? "TOUR" : "TRANSPORT";
   const [trips, setTrips] = useState<Trip[]>(initialTrips ?? []);
-  const [loading, setLoading] = useState(initialTrips === undefined);
+  const [loadedType, setLoadedType] = useState<UpcomingType>("TRANSPORT");
+  const [loading, setLoading] = useState(initialTrips === undefined || type === "TOUR");
   const [error, setError] = useState(initialError);
-  const skipInitialFetch = useRef(initialTrips !== undefined && !initialError);
+  const skipInitialFetch = useRef(initialTrips !== undefined && !initialError && type === "TRANSPORT");
+
+  function changeType(next: UpcomingType) {
+    if (next === type) return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("upcoming", next === "TOUR" ? "tour-packages" : "normal-trips");
+    router.push(`${pathname}?${params.toString()}`, { scroll: false });
+  }
 
   useEffect(() => {
     if (skipInitialFetch.current) {
@@ -51,7 +63,10 @@ export function UpcomingTrips({
       limit: "6",
     })
       .then((result) => {
-        if (active) setTrips(result.data.filter((trip) => isUpcomingDeparture(trip)));
+        if (active) {
+          setTrips(result.data.filter((trip) => isUpcomingDeparture(trip)));
+          setLoadedType(type);
+        }
       })
       .catch((cause) => {
         if (active) setError(
@@ -74,11 +89,11 @@ export function UpcomingTrips({
         action={
           <div className="journey-section-actions">
             <div className="journey-type-switch" role="group" aria-label="Upcoming trip type">
-              <button type="button" aria-pressed={type === "TRANSPORT"} onClick={() => setType("TRANSPORT")}><Translate text="Normal trips" /></button>
-              <button type="button" aria-pressed={type === "TOUR"} onClick={() => setType("TOUR")}><Translate text="Tour packages" /></button>
+              <button type="button" aria-pressed={type === "TRANSPORT"} onClick={() => changeType("TRANSPORT")}><Translate text="Normal trips" /></button>
+              <button type="button" aria-pressed={type === "TOUR"} onClick={() => changeType("TOUR")}><Translate text="Tour packages" /></button>
             </div>
-            <Link prefetch={false} href="/dashboard/trips" className="button button-secondary">
-              <Translate text="All normal trips & tour packages" /> <ArrowRight size={16} />
+            <Link prefetch={false} href="/dashboard/trips" className="button button-primary journey-view-all">
+              <Translate text="View all" /> <ArrowRight size={16} />
             </Link>
           </div>
         }
@@ -87,7 +102,7 @@ export function UpcomingTrips({
         <div className="state-message state-error" role="alert">
           {error}
         </div>
-      ) : loading ? (
+      ) : loading || loadedType !== type ? (
         <SkeletonList rows={3} />
       ) : trips.length === 0 ? (
         <div className="journey-empty">

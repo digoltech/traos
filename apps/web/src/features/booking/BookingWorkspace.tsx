@@ -621,7 +621,7 @@ export function BookingWorkspace({
   const journeyDate = date ? new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(new Date(`${date}T00:00:00`)) : "";
   if (tourTrip)
     return (
-      <TourBookingFlow selected={tourTrip} onBack={() => setTourTrip(null)} />
+      <TourBookingFlow key={tourTrip.id} selected={tourTrip} onBack={() => setTourTrip(null)} />
     );
   if (booking)
     return (

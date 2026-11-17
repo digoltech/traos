@@ -111,6 +111,7 @@ model User {
   roleId                  String
   agencyId                String?
   branchId                String?
+  branchIds               String[]                 @default([])
   status                  RecordStatus             @default(ACTIVE)
   onboardingCompleted     Boolean                  @default(false)
   walkthroughVersion      Int                      @default(0)
@@ -143,6 +144,7 @@ model User {
 
   @@index([agencyId])
   @@index([branchId])
+  @@index([branchIds], type: Gin)
   @@index([roleId])
   @@index([agencyId, branchId, status])
   @@index([purgeAt])
@@ -431,6 +433,7 @@ model Bus {
   id                 String         @id @default(cuid())
   agencyId           String
   branchId           String
+  branchIds          String[]       @default([])
   registrationNumber String?
   busNumber          String
   operatorName       String?
@@ -456,8 +459,10 @@ model Bus {
 
   @@unique([agencyId, registrationNumber])
   @@unique([agencyId, busNumber])
+  @@unique([id, agencyId])
   @@unique([id, agencyId, branchId])
   @@index([agencyId, branchId])
+  @@index([branchIds], type: Gin)
   @@index([status])
   @@index([purgeAt])
 }
@@ -492,6 +497,7 @@ model Driver {
   id                String       @id @default(cuid())
   agencyId          String
   branchId          String
+  branchIds         String[]     @default([])
   firstName         String
   lastName          String
   phone             String
@@ -506,8 +512,10 @@ model Driver {
   trips             Trip[]
 
   @@unique([agencyId, licenseNumber])
+  @@unique([id, agencyId])
   @@unique([id, agencyId, branchId])
   @@index([agencyId, branchId])
+  @@index([branchIds], type: Gin)
   @@index([status])
   @@index([purgeAt])
 }
@@ -549,6 +557,7 @@ model Stop {
   id                         String          @id @default(cuid())
   routeId                    String
   name                       String
+  category                   String          @default("STOP")
   address                    String?
   city                       String?
   latitude                   Decimal?        @db.Decimal(10, 7)
@@ -599,6 +608,7 @@ model Trip {
   type          TripType   @default(TRANSPORT)
   capacity      Int?
   tripCode      String
+  seriesId      String?
   travelDate    DateTime   @db.Date
   returnDate    DateTime?  @db.Date
   durationDays  Int?
@@ -611,8 +621,8 @@ model Trip {
   agency        Agency     @relation(fields: [agencyId], references: [id], onDelete: Cascade)
   branch        Branch     @relation(fields: [branchId, agencyId], references: [id, agencyId], onDelete: Restrict, onUpdate: Restrict)
   route         Route      @relation(fields: [routeId, agencyId], references: [id, agencyId], onDelete: Restrict, onUpdate: Restrict)
-  bus           Bus?       @relation(fields: [busId, agencyId, branchId], references: [id, agencyId, branchId], onDelete: Restrict, onUpdate: Restrict)
-  driver        Driver?    @relation(fields: [driverId, agencyId, branchId], references: [id, agencyId, branchId], onDelete: Restrict, onUpdate: Restrict)
+  bus           Bus?       @relation(fields: [busId, agencyId], references: [id, agencyId], onDelete: Restrict, onUpdate: Restrict)
+  driver        Driver?    @relation(fields: [driverId, agencyId], references: [id, agencyId], onDelete: Restrict, onUpdate: Restrict)
   itinerary     TripItineraryStop[]
   prices        TripPrice[]
   tourHolds     TourHold[]
@@ -623,6 +633,7 @@ model Trip {
   @@unique([id, agencyId])
   @@unique([id, agencyId, branchId])
   @@index([agencyId, travelDate])
+  @@index([agencyId, seriesId, travelDate])
   @@index([busId, departureTime, arrivalTime])
   @@index([driverId, departureTime, arrivalTime])
   @@index([branchId, status])
@@ -836,6 +847,8 @@ model BookingPassenger {
   email             String?
   documentType      String?
   documentReference String?
+  tourCategoryLabel String?
+  tourCategoryFare Decimal? @db.Decimal(10, 2)
   booking           Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
   @@unique([bookingId, seatName])

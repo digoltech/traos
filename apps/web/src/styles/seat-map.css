@@ -5,6 +5,7 @@
 .bus-map-heading span { display:flex; align-items:center; gap:4px; color:var(--muted, #64748b); }
 .bus-map-body { padding:12px; border:1px solid var(--border, #d9dee5); border-radius:12px; overflow-x:auto; }
 .bus-map-grid { display:grid; gap:8px 4px; align-items:start; min-width:max-content; }
+.bus-map-grid-fixed { width:max-content; margin-inline:auto; }
 .bus-map-scroll-hint { display:none; margin:0 0 8px; color:var(--muted, #475569); font-size:12px; }
 .bus-map-position { min-width:0; }
 .bus-map-position .seat-button { width:100%; min-width:0; }

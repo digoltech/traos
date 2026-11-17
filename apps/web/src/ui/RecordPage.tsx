@@ -77,7 +77,7 @@ export function RecordPage({
   eyebrow?: string;
   actions?: ReactNode;
   children: ReactNode;
-  summary?: { label: string; value: ReactNode; href?: string }[];
+  summary?: { label: string; value: ReactNode; href?: string; onClick?: () => void; className?: string }[];
   hideHero?: boolean;
 }) {
   const t = useTranslations();
@@ -143,8 +143,8 @@ export function RecordPage({
       </header>}
       {summary?.length ? (
         <dl className="record-summary">
-          {summary.map(({ label, value, href }) => (
-            <div key={label}>
+          {summary.map(({ label, value, href, onClick, className }) => (
+            <div key={label} className={[className, onClick ? "record-summary-interactive" : ""].filter(Boolean).join(" ")}>
               <dt>{t(label)}</dt>
               <dd>
                 {href ? (
@@ -156,6 +156,7 @@ export function RecordPage({
                   (value ?? "—")
                 )}
               </dd>
+              {onClick && <button type="button" className="record-summary-trigger" aria-label={t(`View ${label.toLowerCase()} details`)} onClick={onClick} />}
             </div>
           ))}
         </dl>

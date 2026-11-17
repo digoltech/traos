@@ -9,13 +9,25 @@
 .booking-history-customer { font-weight: 650; }
 .booking-history-journey small { color: var(--muted, #647884); font-size: 11px; }
 .booking-history-status { display: grid; justify-items: start; gap: 5px; }
-.booking-history-status > span { color: var(--muted, #647884); font-size: 12px; white-space: nowrap; }
-.data-table table tbody tr.booking-row-past > td { background: #fff1f1; }
-.data-table table tbody tr.booking-row-past:hover > td { background: #ffe7e7; }
-.data-table table tbody tr.booking-row-past > td:first-child { box-shadow: inset 3px 0 #d87878; }
-.booking-history-journey .booking-past-label { color: #a52a2a; font-size: 11px; font-weight: 600; }
-.app-shell .mobile-record-card.booking-row-past { background: #fff1f1; border-color: #efcece; }
+.booking-history-status > span:not(.badge) { color: var(--muted, #647884); font-size: 12px; white-space: nowrap; }
+.booking-history-status > .badge { display: inline-flex; align-items: center; min-height: 25px; padding: 4px 9px; border: 1px solid; font-size: 10px; font-weight: 800; letter-spacing: .04em; line-height: 1; white-space: nowrap; }
+.booking-history-status > .badge.booking-status-confirmed { border-color: #b5ddc6; background: #e7f6ed; color: #146b44; }
+.booking-history-status > .badge.booking-status-cancelled { border-color: #eda9af; background: #ffe3e5; color: #a71924; }
+.booking-history-status > .badge.booking-status-past { border-color: #edca92; background: #fff0d8; color: #93500a; }
+.data-table table tbody tr.booking-row-past > td { background: #fff5e9; }
+.data-table table tbody tr.booking-row-past:hover > td { background: #ffedd5; }
+.data-table table tbody tr.booking-row-past > td:first-child { box-shadow: inset 3px 0 #df922f; }
+.data-table table tbody tr.booking-row-cancelled > td { background: #fff0f1; }
+.data-table table tbody tr.booking-row-cancelled:hover > td { background: #ffe3e5; }
+.data-table table tbody tr.booking-row-cancelled > td:first-child { box-shadow: inset 3px 0 #cb2d37; }
+.app-shell .mobile-record-card.booking-row-past { background: #fff5e9; border-color: #ebcd9e; }
+.app-shell .mobile-record-card.booking-row-cancelled { background: #fff0f1; border-color: #e7a4a9; }
 html[data-theme="dark"] .app-shell .data-table table tbody tr.booking-row-past > td,
-html[data-theme="dark"] .app-shell .mobile-record-card.booking-row-past { background: #3b2429; }
-html[data-theme="dark"] .app-shell .data-table table tbody tr.booking-row-past:hover > td { background: #492c32; }
-html[data-theme="dark"] .app-shell .booking-history-journey .booking-past-label { color: #ffb8b8; }
+html[data-theme="dark"] .app-shell .mobile-record-card.booking-row-past { background: #463422; }
+html[data-theme="dark"] .app-shell .data-table table tbody tr.booking-row-past:hover > td { background: #533c25; }
+html[data-theme="dark"] .app-shell .data-table table tbody tr.booking-row-cancelled > td,
+html[data-theme="dark"] .app-shell .mobile-record-card.booking-row-cancelled { background: #48272c; }
+html[data-theme="dark"] .app-shell .data-table table tbody tr.booking-row-cancelled:hover > td { background: #583036; }
+html[data-theme="dark"] .app-shell .booking-history-status > .badge.booking-status-confirmed { border-color: #347858; background: #203e31; color: #a0e2b9; }
+html[data-theme="dark"] .app-shell .booking-history-status > .badge.booking-status-cancelled { border-color: #a35159; background: #542b33; color: #ffc2c7; }
+html[data-theme="dark"] .app-shell .booking-history-status > .badge.booking-status-past { border-color: #9e6c36; background: #4d3924; color: #ffd097; }

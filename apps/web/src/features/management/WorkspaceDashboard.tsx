@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import {
   Armchair,
   Bus,
@@ -159,7 +160,7 @@ export function WorkspaceDashboard({
       <DashboardActions actions={actions} />
       <DashboardStats metrics={metrics} error={summaryError} />
       {can("trip:read") && (
-        <UpcomingTrips initialTrips={trips} initialError={tripsError} />
+        <Suspense fallback={null}><UpcomingTrips initialTrips={trips} initialError={tripsError} /></Suspense>
       )}
     </>
   );

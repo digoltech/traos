@@ -35,8 +35,8 @@ export function SeatGlyph({ type }: { type: string }) {
   );
 }
 
-export function SeatMap({ seats, columns, mapData, renderSeat, onPlace, upperFirst = false, compact = false }: { seats: MapSeat[]; columns: number; mapData?: BusMapData; renderSeat: (seat: MapSeat) => ReactNode; onPlace?: (deck: "LOWER" | "UPPER", row: number) => void; upperFirst?: boolean; compact?: boolean }) {
-  const hasUpper = seats.some((seat) => seat.type === "SLEEPER_UPPER") || (mapData?.items ?? []).some((item) => item.deck === "UPPER") || Boolean(onPlace && mapData?.berths?.includes("UPPER"));
+export function SeatMap({ seats, columns, mapData, renderSeat, onPlace, upperFirst = false, compact = false, fixedSeatWidth }: { seats: MapSeat[]; columns: number; mapData?: BusMapData; renderSeat: (seat: MapSeat) => ReactNode; onPlace?: (deck: "LOWER" | "UPPER", row: number) => void; upperFirst?: boolean; compact?: boolean; fixedSeatWidth?: number }) {
+  const hasUpper = seats.some((seat) => seat.type === "SLEEPER_UPPER");
   const decks: Array<"LOWER" | "UPPER"> = hasUpper ? upperFirst ? ["UPPER", "LOWER"] : ["LOWER", "UPPER"] : ["LOWER"];
   const left = Math.min(columns - 1, Math.max(1, mapData?.leftSeats ?? Math.floor(columns / 2)));
   return <div className="bus-map-decks">{decks.map((deck) => {
@@ -53,7 +53,7 @@ export function SeatMap({ seats, columns, mapData, renderSeat, onPlace, upperFir
     return <section key={deck} className="bus-map-deck" aria-label={`${deck === "LOWER" ? "Lower" : "Upper"} deck`}>
       <div className="bus-map-heading"><strong>{hasUpper ? `${deck === "LOWER" ? "Lower" : "Upper"} deck` : "Front of bus"}</strong>{deck === "LOWER" && <span aria-label="Driver on the right"><CircleGauge size={20} /> Driver</span>}</div>
       {columns >= 5 && <p className="bus-map-scroll-hint">Swipe sideways to see the whole map.</p>}
-      <div className="bus-map-body" role={onPlace && columns >= 5 ? "region" : undefined} aria-label={onPlace && columns >= 5 ? `${deck === "LOWER" ? "Lower" : "Upper"} deck, scrollable seat map` : undefined} tabIndex={onPlace && columns >= 5 ? 0 : undefined}><div className={`bus-map-grid${compact ? " bus-map-grid-compact" : ""}`} style={{ gridTemplateColumns: compact ? `repeat(${left}, 32px) 16px repeat(${columns - left}, 32px)` : `repeat(${left}, minmax(${onPlace ? 44 : 0}px, 1fr)) ${onPlace ? 44 : 24}px repeat(${columns - left}, minmax(${onPlace ? 44 : 0}px, 1fr))` }}>
+      <div className="bus-map-body" role={onPlace && columns >= 5 ? "region" : undefined} aria-label={onPlace && columns >= 5 ? `${deck === "LOWER" ? "Lower" : "Upper"} deck, scrollable seat map` : undefined} tabIndex={onPlace && columns >= 5 ? 0 : undefined}><div className={`bus-map-grid${compact ? " bus-map-grid-compact" : ""}${fixedSeatWidth ? " bus-map-grid-fixed" : ""}`} style={{ gridTemplateColumns: compact ? `repeat(${left}, 32px) 16px repeat(${columns - left}, 32px)` : fixedSeatWidth ? `repeat(${left}, ${fixedSeatWidth}px) ${onPlace ? 44 : 24}px repeat(${columns - left}, ${fixedSeatWidth}px)` : `repeat(${left}, minmax(${onPlace ? 44 : 0}px, 1fr)) ${onPlace ? 44 : 24}px repeat(${columns - left}, minmax(${onPlace ? 44 : 0}px, 1fr))` }}>
         {deckSeats.map((seat, index) => {
           const position = index % columns;
           return <div key={seat.name} className="bus-map-position" style={{ gridColumn: position + 1 + (position >= left ? 1 : 0), gridRow: Math.floor(index / columns) + 1 }}>{renderSeat(seat)}</div>;

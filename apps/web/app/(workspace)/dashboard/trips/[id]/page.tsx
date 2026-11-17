@@ -14,6 +14,7 @@ import {
   MapPin,
   Route as RouteIcon,
   Ticket,
+  Ban,
   UserRound,
   X,
 } from "lucide-react";
@@ -21,7 +22,6 @@ import { localizeText } from "../../../../../src/i18n/errors";
 import { useFormattingLocale } from "../../../../../src/i18n/format-client";
 import { Translate } from "../../../../../src/i18n/Translate";
 import { Badge } from "../../../../../src/ui/Badge";
-import { useConfirmation } from "../../../../../src/ui/ConfirmationModal";
 import { Button } from "../../../../../src/ui/Button";
 import { Card } from "../../../../../src/ui/Card";
 import { RecordPage, EditRecordLink } from "../../../../../src/ui/RecordPage";
@@ -31,12 +31,17 @@ import { useAuth } from "../../../../../src/features/auth/components/AuthProvide
 import {
   getTrip,
   cancelTrip,
+  cancelTripSeries,
+  getTripSeries,
+  type TripOccurrence,
   getProfile,
   type Trip,
 } from "../../../../../src/features/auth/services/api-client";
 import { createTripBrochurePdf } from "../../../../../src/features/transport/TripBrochure";
 import { DuplicateTripDialog } from "../../../../../src/features/transport/DuplicateTripDialog";
+import { TripResourceDetailsModal } from "../../../../../src/features/transport/TripResourceDetailsModal";
 import "../../../../../src/styles/experience.css";
+import "../../../../../src/styles/trip-cancellation.css";
 
 type TripDetail = Trip & {
   route: Trip["route"] & {
@@ -54,10 +59,13 @@ export default function TripDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
   const locale = useFormattingLocale();
-  const confirm = useConfirmation();
   const [trip, setTrip] = useState<TripDetail | null>(null);
   const [error, setError] = useState("");
   const [cancelling, setCancelling] = useState(false);
+  const [series, setSeries] = useState<TripOccurrence[]>([]);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancellingOccurrenceId, setCancellingOccurrenceId] = useState<string | null>(null);
+  const [stopDate, setStopDate] = useState("");
   const [resourcePreview, setResourcePreview] = useState<"bus" | "driver" | "branch" | null>(null);
   const [brochureUrl, setBrochureUrl] = useState<string | null>(null);
   const [brochureBusy, setBrochureBusy] = useState(false);
@@ -76,13 +84,17 @@ export default function TripDetailPage() {
       );
   }, [id]);
   useEffect(() => {
-    if (!resourcePreview) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setResourcePreview(null);
-    };
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [resourcePreview]);
+    void getTripSeries(id).then((rows) => {
+      setSeries(rows);
+      setStopDate(rows.find((row) => row.status === "SCHEDULED")?.travelDate.slice(0, 10) ?? rows[0]?.travelDate.slice(0, 10) ?? "");
+    }).catch(() => setSeries([]));
+  }, [id]);
+  useEffect(() => {
+    if (!cancelOpen) return;
+    const onEscape = (event: KeyboardEvent) => { if (event.key === "Escape" && !cancelling) setCancelOpen(false); };
+    document.addEventListener("keydown", onEscape);
+    return () => document.removeEventListener("keydown", onEscape);
+  }, [cancelOpen, cancelling]);
   useEffect(() => {
     if (!brochureUrl) return;
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setBrochureUrl(null); };
@@ -129,25 +141,37 @@ export default function TripDetailPage() {
     } finally { setBrochureBusy(false); }
   }
 
-  async function cancel() {
+  async function cancelOccurrence(occurrenceId: string) {
     if (cancelling) return;
-    if (
-      !(await confirm({
-        title: `Cancel ${tripLabel}?`,
-        description: `${trip?.tripCode ?? `This ${tripLabel}`} will no longer operate. Confirm that you want to cancel it.`,
-        confirmLabel: `Cancel ${tripLabel}`,
-      }))
-    )
-      return;
     setCancelling(true);
+    setCancellingOccurrenceId(occurrenceId);
     setError("");
     try {
-      await cancelTrip(id);
-      setTrip(await getTrip(id));
+      await cancelTrip(occurrenceId);
+      const [updatedTrip, updatedSeries] = await Promise.all([getTrip(id), getTripSeries(id)]);
+      setTrip(updatedTrip);
+      setSeries(updatedSeries);
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : `Unable to cancel ${tripLabel}`,
       );
+    } finally {
+      setCancelling(false);
+      setCancellingOccurrenceId(null);
+    }
+  }
+
+  async function cancelRepetitions() {
+    if (cancelling || !stopDate) return;
+    setCancelling(true);
+    setError("");
+    try {
+      await cancelTripSeries(id, stopDate);
+      const [updatedTrip, updatedSeries] = await Promise.all([getTrip(id), getTripSeries(id)]);
+      setTrip(updatedTrip);
+      setSeries(updatedSeries);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : `Unable to cancel ${tripLabel} repetitions`);
     } finally {
       setCancelling(false);
     }
@@ -162,6 +186,7 @@ export default function TripDetailPage() {
           : "Loading journey"
       }
       backHref="/dashboard/trips"
+      hideHero
       eyebrow={trip ? trip.type === "TOUR" ? "Tour package details" : "Normal trip details" : "Journey details"}
       summary={
         trip
@@ -187,41 +212,29 @@ export default function TripDetailPage() {
                 value:
                   trip.bus?.busNumber ??
                   (trip.type === "TOUR" ? "Tour package" : "—"),
+                onClick: () => setResourcePreview("bus"),
               },
-              { label: "Branch", value: trip.branch.name },
+              { label: "Branch", value: trip.branch.name, onClick: () => setResourcePreview("branch") },
             ]
           : undefined
       }
-      actions={
+    >
+      <div className="trip-detail-toolbar">
+        <strong>{trip?.tripCode ?? "Journey details"}</strong>
         <div className="trip-detail-actions">
           {trip?.type === "TOUR" && trip.status === "SCHEDULED" &&
             (user?.role === "SUPER_ADMIN" || user?.permissions.includes("booking:create")) && (
-              <Link className="button button-primary" href={`/dashboard/bookings/new?type=tour&tourId=${encodeURIComponent(trip.id)}`}>
-                <Ticket size={16} /> Add booking
-              </Link>
+              <Link className="button button-primary" href={`/dashboard/bookings/new?type=tour&tourId=${encodeURIComponent(trip.id)}`}><Ticket size={16} /> Add booking</Link>
             )}
-          {trip && (user?.role === "SUPER_ADMIN" || user?.permissions.includes("trip:create")) && (
-            <Button variant="secondary" onClick={() => setDuplicateOpen(true)}><Copy size={16} /> Duplicate {tripLabel}</Button>
-          )}
-          {trip && (
-            <div className="trip-detail-brochure-actions">
-              <Button variant="secondary" disabled={brochureBusy} onClick={() => void makeBrochure("preview")}><Eye size={16} /> {brochureBusy ? "Preparing…" : "Preview brochure"}</Button>
-              <Button variant="secondary" disabled={brochureBusy} onClick={() => void makeBrochure("download")}><Download size={16} /> {brochureBusy ? "Preparing…" : "Download brochure"}</Button>
-            </div>
-          )}
-          {(user?.role === "SUPER_ADMIN" || user?.permissions.includes("trip:update") || (trip && user?.permissions.includes("trip:cancel"))) && (
-            <div className="trip-detail-record-actions">
-              {(user?.role === "SUPER_ADMIN" || user?.permissions.includes("trip:update")) && (
-                <EditRecordLink href={`/dashboard/trips/${id}/edit`} />
-              )}
-              {trip && (user?.role === "SUPER_ADMIN" || user?.permissions.includes("trip:cancel")) && (
-                <DeleteRecordButton resource="trips" id={id} returnHref="/dashboard/trips" />
-              )}
-            </div>
-          )}
+          {trip && (user?.role === "SUPER_ADMIN" || user?.permissions.includes("trip:create")) && <Button variant="secondary" onClick={() => setDuplicateOpen(true)}><Copy size={16} /> Duplicate {tripLabel}</Button>}
+          {trip && <div className="trip-detail-brochure-actions"><Button variant="secondary" disabled={brochureBusy} onClick={() => void makeBrochure("preview")}><Eye size={16} /> {brochureBusy ? "Preparing…" : "Preview brochure"}</Button><Button variant="secondary" disabled={brochureBusy} onClick={() => void makeBrochure("download")}><Download size={16} /> {brochureBusy ? "Preparing…" : "Download brochure"}</Button></div>}
+          <div className="trip-detail-record-actions">
+            {(user?.role === "SUPER_ADMIN" || user?.permissions.includes("trip:update")) && <EditRecordLink href={`/dashboard/trips/${id}/edit`} />}
+            {trip && (user?.role === "SUPER_ADMIN" || user?.permissions.includes("trip:cancel")) && (trip.status !== "CANCELLED" || series.some((row) => row.status === "SCHEDULED")) && <Button variant="secondary" onClick={() => { setError(""); setCancelOpen(true); }}><Ban size={16} /> Cancel {trip.type === "TOUR" ? "tour" : "trip"}</Button>}
+            {trip && (user?.role === "SUPER_ADMIN" || user?.permissions.includes("trip:cancel")) && <DeleteRecordButton resource="trips" id={id} returnHref="/dashboard/trips" />}
+          </div>
         </div>
-      }
-    >
+      </div>
       {error && (
         <div className="state-message state-error" role="alert">
           {error}
@@ -229,26 +242,6 @@ export default function TripDetailPage() {
       )}
       {trip && (
         <div className="trip-profile">
-          {(user?.role === "SUPER_ADMIN" ||
-            user?.permissions.includes("trip:cancel")) &&
-            trip.status !== "CANCELLED" && (
-              <Card className="record-section">
-                <SectionHeader
-                  eyebrow={trip.type === "TOUR" ? "TOUR PACKAGE" : "NORMAL TRIP"}
-                  title={`${trip.type === "TOUR" ? "Tour package" : "Normal trip"} status`}
-                  description={`Cancel this ${tripLabel} if it will no longer operate.`}
-                  action={
-                    <Button
-                      variant="secondary"
-                      disabled={cancelling}
-                      onClick={() => void cancel()}
-                    >
-                      Cancel {tripLabel}
-                    </Button>
-                  }
-                />
-              </Card>
-            )}
           <Card className="trip-profile-hero">
             <div className="trip-profile-hero-top">
               <span className="eyebrow">
@@ -326,7 +319,7 @@ export default function TripDetailPage() {
             </div>
           </Card>
           <div className="trip-profile-grid trip-profile-resources">
-            <button className="trip-profile-panel trip-resource-card" type="button" onClick={() => setResourcePreview("bus")} aria-label="View bus summary">
+            <button className="trip-profile-panel trip-resource-card" type="button" onClick={() => setResourcePreview("bus")} aria-label="View bus details">
                 <span className="trip-resource-icon">
                   <BusFront size={22} />
                 </span>
@@ -343,7 +336,7 @@ export default function TripDetailPage() {
                 </div>
                 <ArrowRight className="trip-resource-arrow" size={18} />
             </button>
-            <button className="trip-profile-panel trip-resource-card" type="button" onClick={() => setResourcePreview("driver")} aria-label="View driver summary">
+            <button className="trip-profile-panel trip-resource-card" type="button" onClick={() => setResourcePreview("driver")} aria-label="View driver details">
                 <span className="trip-resource-icon">
                   <UserRound size={22} />
                 </span>
@@ -360,7 +353,7 @@ export default function TripDetailPage() {
                 </div>
                 <ArrowRight className="trip-resource-arrow" size={18} />
             </button>
-            <button className="trip-profile-panel trip-resource-card" type="button" onClick={() => setResourcePreview("branch")} aria-label="View branch summary">
+            <button className="trip-profile-panel trip-resource-card" type="button" onClick={() => setResourcePreview("branch")} aria-label="View branch details">
                 <span className="trip-resource-icon">
                   <RouteIcon size={22} />
                 </span>
@@ -433,22 +426,38 @@ export default function TripDetailPage() {
               )}
             </Card>
           </div>
-          {resourcePreview && (
-            <div className="trip-resource-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setResourcePreview(null); }}>
-              <section className="trip-resource-modal" role="dialog" aria-modal="true" aria-labelledby="trip-resource-modal-title">
-                <button className="trip-resource-modal-close" type="button" onClick={() => setResourcePreview(null)} aria-label="Close details"><X size={19} /></button>
-                <span className="eyebrow">Assigned resource</span>
-                <h2 id="trip-resource-modal-title">{resourcePreview === "bus" ? "Bus" : resourcePreview === "driver" ? "Driver" : "Branch"}</h2>
-                {resourcePreview === "bus" && (trip.bus ? <div className="trip-resource-modal-info"><strong>{trip.bus.busNumber}</strong><span>{trip.bus.registrationNumber} · {trip.bus.busType.replaceAll("_", " ")}</span><span>{trip.bus.totalSeats} seats · {trip.bus.status.replaceAll("_", " ")}</span></div> : <p>No bus has been assigned to this {tripLabel}.</p>)}
-                {resourcePreview === "driver" && (trip.driver ? <div className="trip-resource-modal-info"><strong>{trip.driver.firstName} {trip.driver.lastName}</strong><span>{trip.driver.phone}</span>{trip.driver.email && <span>{trip.driver.email}</span>}<span>License {trip.driver.licenseNumber} · {trip.driver.status.replaceAll("_", " ")}</span></div> : <p>No driver has been assigned to this {tripLabel}.</p>)}
-                {resourcePreview === "branch" && <div className="trip-resource-modal-info"><strong>{trip.branch.name}</strong><span>Branch code: {trip.branch.code}</span></div>}
-                {(resourcePreview === "bus" && trip.bus || resourcePreview === "driver" && trip.driver || resourcePreview === "branch") && <Link className="trip-resource-modal-link" href={resourcePreview === "bus" ? `/dashboard/buses/${trip.bus!.id}` : resourcePreview === "driver" ? `/dashboard/drivers/${trip.driver!.id}` : `/dashboard/branches/${trip.branch.id}`} onClick={() => setResourcePreview(null)}>View details <ArrowRight size={16} /></Link>}
-              </section>
-            </div>
-          )}
+          {resourcePreview && <TripResourceDetailsModal kind={resourcePreview} trip={trip} locale={locale} onClose={() => setResourcePreview(null)} />}
         </div>
       )}
       {brochureError && <div className="state-message state-error" role="alert">{brochureError}</div>}
+      {cancelOpen && trip && <div className="trip-cancel-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !cancelling) setCancelOpen(false); }}>
+        <section className="trip-cancel-dialog" role="dialog" aria-modal="true" aria-labelledby="trip-cancel-title">
+          <header className="trip-cancel-header">
+            <div>
+              <span className="eyebrow">Cancellation</span>
+              <h2 id="trip-cancel-title">Manage {trip.type === "TOUR" ? "tour" : "trip"} cancellations</h2>
+              <p>Cancel one scheduled departure, or stop future repetitions from a date you choose.</p>
+            </div>
+            <button className="trip-cancel-close" type="button" onClick={() => setCancelOpen(false)} disabled={cancelling} aria-label="Close cancellation"><X size={20} /></button>
+          </header>
+          <div className="trip-cancel-content">
+            <div className="trip-cancel-occurrences">
+              <div className="trip-cancel-section-heading"><div><h3>{series.length > 1 ? "All repetitions" : "Scheduled departure"}</h3><p>Choose a departure to cancel only that {trip.type === "TOUR" ? "tour" : "trip"}.</p></div><span>{series.length > 1 ? series.length : 1} total</span></div>
+              <ul>{(series.length ? series : [{ id: trip.id, tripCode: trip.tripCode, travelDate: trip.travelDate, status: trip.status }]).map((row) => <li key={row.id}>
+                <span className="trip-cancel-row-date"><CalendarDays size={17} aria-hidden="true" />{new Date(row.travelDate).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</span>
+                <span className="trip-cancel-row-code">{row.tripCode}{row.id === trip.id && <small>Current trip</small>}</span>
+                {row.status === "SCHEDULED" ? <button className="trip-cancel-row-button" type="button" disabled={cancelling} onClick={() => void cancelOccurrence(row.id)} aria-label={`Cancel ${row.tripCode}`}>{cancellingOccurrenceId === row.id ? "Cancelling…" : "Cancel"}</button> : <Badge>{row.status.replaceAll("_", " ")}</Badge>}
+              </li>)}</ul>
+            </div>
+            {series.length > 1 && <div className="trip-cancel-series-panel">
+              <div className="trip-cancel-section-heading"><div><h3>Cancel future repetitions</h3><p>Scheduled departures on or after the selected date will be cancelled.</p></div></div>
+              <div className="trip-cancel-series-controls"><label className="trip-cancel-date">Stop from date<input type="date" value={stopDate} onChange={(event) => setStopDate(event.target.value)} /></label><Button variant="destructive" disabled={cancelling || !stopDate || !series.some((row) => row.status === "SCHEDULED" && row.travelDate.slice(0, 10) >= stopDate)} onClick={() => void cancelRepetitions()}>{cancelling && !cancellingOccurrenceId ? "Cancelling…" : "Cancel repetitions"}</Button></div>
+            </div>}
+            {error && <div className="state-message state-error" role="alert">{error}</div>}
+          </div>
+          <footer className="trip-cancel-actions"><Button variant="secondary" disabled={cancelling} onClick={() => setCancelOpen(false)}>Done</Button></footer>
+        </section>
+      </div>}
       {brochureUrl && <div className="trip-brochure-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setBrochureUrl(null); }}>
         <section className="trip-brochure-dialog" role="dialog" aria-modal="true" aria-labelledby="trip-brochure-title">
           <header><div><span>SHARE-READY PDF</span><h2 id="trip-brochure-title">{trip?.route.name ?? `${tripLabel} brochure`}</h2><p>Preview the brochure before sharing or downloading it.</p></div><button type="button" onClick={() => setBrochureUrl(null)} aria-label="Close brochure preview"><X size={20} /></button></header>

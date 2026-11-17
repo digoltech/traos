@@ -9,6 +9,8 @@
   justify-content: flex-end;
   gap: 10px;
 }
+.journey-section-actions .journey-view-all { background: var(--brand); border-color: var(--brand); color: #fff; }
+.journey-section-actions .journey-view-all:hover { background: var(--brand-hover, #a91e1e); border-color: var(--brand-hover, #a91e1e); color: #fff; }
 .journey-type-switch {
   display: inline-flex;
   align-items: center;
@@ -504,6 +506,33 @@
   text-decoration: none;
 }
 .trip-resource-modal-link:hover { text-decoration: underline; }
+.trip-detail-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.trip-detail-toolbar > strong { font-size: 1.15rem; overflow-wrap: anywhere; }
+.trip-detail-toolbar .trip-detail-actions { justify-content: flex-end; }
+.trip-resource-details-modal {
+  width: min(100%, 720px);
+  max-height: min(90vh, 900px);
+  overflow-y: auto;
+}
+.trip-resource-detail-sections { display: grid; gap: 1.25rem; }
+.trip-resource-detail-sections section { padding-top: 1rem; border-top: 1px solid var(--line); }
+.trip-resource-detail-sections h3 { margin: 0 0 .85rem; font-size: .95rem; }
+.trip-resource-detail-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem 1.25rem; margin: 0; }
+.trip-resource-detail-fields div { min-width: 0; }
+.trip-resource-detail-fields dt { color: var(--muted); font-size: .76rem; }
+.trip-resource-detail-fields dd { margin: .2rem 0 0; font-weight: 600; overflow-wrap: anywhere; white-space: pre-wrap; }
+.trip-resource-seat-list { display: flex; flex-wrap: wrap; gap: .5rem; }
+.trip-resource-seat-list span { padding: .45rem .65rem; border: 1px solid var(--line); border-radius: .5rem; font-size: .82rem; }
+.trip-resource-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: .6rem; }
+.trip-resource-photo-grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: .5rem; }
+.trip-resource-loading { color: var(--muted); }
+@media (max-width: 520px) { .trip-resource-detail-fields { grid-template-columns: 1fr; } }
 .trip-brochure-backdrop {
   position: fixed;
   inset: 0;

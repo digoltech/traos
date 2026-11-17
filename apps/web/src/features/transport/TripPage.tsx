@@ -519,7 +519,7 @@ export function TripPage({
                 {buses
                   .filter(
                     (bus) =>
-                      (!form.branchId || bus.branch.id === form.branchId) &&
+                      (!form.branchId || bus.branch.id === form.branchId || bus.branchIds?.includes(form.branchId)) &&
                       (user?.role !== "SUPER_ADMIN" ||
                         (bus as Bus & { agencyId?: string }).agencyId ===
                           form.agencyId),
@@ -543,7 +543,7 @@ export function TripPage({
                 {drivers
                   .filter(
                     (driver) =>
-                      (!form.branchId || driver.branch.id === form.branchId) &&
+                      (!form.branchId || driver.branch.id === form.branchId || driver.branchIds?.includes(form.branchId)) &&
                       (user?.role !== "SUPER_ADMIN" ||
                         (driver as Driver & { agencyId?: string }).agencyId ===
                           form.agencyId),
@@ -737,7 +737,7 @@ export function TripPage({
           data={trips}
           rowKey={(trip) => trip.id}
           rowClassName={(trip) =>
-            isPastTrip(trip) ? "trip-row-past" : undefined
+            trip.status === "CANCELLED" ? "trip-row-cancelled" : isPastTrip(trip) ? "trip-row-past" : undefined
           }
           loading={loading}
           searchValue={search}
@@ -815,7 +815,7 @@ export function TripPage({
               render: (trip) => (
                 <div className="trip-table-journey">
                   {trip.deletedAt ? <strong>{trip.tripCode}</strong> : <Link prefetch={false} className="text-link" href={`/dashboard/trips/${trip.id}`}><strong>{trip.tripCode}</strong></Link>}
-                  {isPastTrip(trip) && <span className="trip-past-label">{trip.status === "CANCELLED" ? `Cancelled ${trip.type === "TOUR" ? "tour package" : "normal trip"}` : `Past ${trip.type === "TOUR" ? "tour package" : "normal trip"}`}</span>}
+                  {isPastTrip(trip) && trip.status !== "CANCELLED" && <span className="trip-past-label">Past {trip.type === "TOUR" ? "tour package" : "normal trip"}</span>}
                   <span>{trip.route.source} → {trip.route.destination || "Multiple locations"}</span>
                   <small>{trip.route.name}</small>
                 </div>
@@ -834,7 +834,7 @@ export function TripPage({
               render: (trip) =>
                 <div className="trip-date-status"><span>{new Date(trip.travelDate).toLocaleDateString(formattingLocale, {
                   day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
-                })}</span><Badge>{trip.status.replaceAll("_", " ")}</Badge></div>,
+                })}</span><Badge className={trip.status === "CANCELLED" ? "trip-status-cancelled" : "trip-status-active"}>{trip.status.replaceAll("_", " ")}</Badge>{isPastTrip(trip) && trip.status !== "CANCELLED" && <Badge className="trip-status-past">Past trip</Badge>}</div>,
             },
             {
               id: "time",

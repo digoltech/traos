@@ -2,6 +2,7 @@
 
 import { ChevronDown } from "lucide-react";
 import { RequiredMark } from "./RequiredMark";
+import "../styles/branch-multi-select.css";
 
 type BranchOption = { id: string; name: string };
 
@@ -13,6 +14,7 @@ export function BranchMultiSelect({
   label = "Branches",
   required = false,
   describedBy,
+  disabled = false,
 }: {
   branches: BranchOption[];
   selectedIds: string[];
@@ -21,6 +23,7 @@ export function BranchMultiSelect({
   label?: string;
   required?: boolean;
   describedBy?: string;
+  disabled?: boolean;
 }) {
   const allSelected = branches.length > 0 && branches.every((branch) => selectedIds.includes(branch.id));
   const selectedSummary = selectedIds.length
@@ -38,7 +41,7 @@ export function BranchMultiSelect({
       <span className="field-caption">
         {label}<RequiredMark required={required} />
       </span>
-      <details className="trip-branches-dropdown">
+      <details className="trip-branches-dropdown" onClick={disabled ? (event) => event.preventDefault() : undefined}>
         <summary aria-label={`${label}: ${selectedSummary}`}>
           <span>{selectedSummary}</span>
           <ChevronDown size={16} aria-hidden="true" />
@@ -47,6 +50,7 @@ export function BranchMultiSelect({
           <label className="trip-branch-select-all">
             <input
               type="checkbox"
+              disabled={disabled}
               checked={allSelected}
               onChange={(event) => onChange(event.target.checked ? branches.map((branch) => branch.id) : [])}
             />
@@ -56,6 +60,7 @@ export function BranchMultiSelect({
             <label key={branch.id}>
               <input
                 type="checkbox"
+                disabled={disabled}
                 name="branchIds"
                 value={branch.id}
                 checked={selectedIds.includes(branch.id)}

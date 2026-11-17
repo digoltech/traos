@@ -11,6 +11,7 @@ import type { BookingRecord } from "../auth/services/api-client";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { useFormattingLocale } from "../../i18n/format-client";
 import { Button } from "../../ui/Button";
+import { useConfirmation } from "../../ui/ConfirmationModal";
 import {
   downloadTicketHtml,
   downloadTicketPdf,
@@ -19,11 +20,13 @@ import {
 import "../../styles/ticket.css";
 export function TicketExportMenu({ booking, autoOpenOnConfirm = false }: { booking: BookingRecord; autoOpenOnConfirm?: boolean }) {
   const t = useTranslations();
+  const confirm = useConfirmation();
   const locale = useFormattingLocale();
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [open, setOpen] = useState(autoOpenOnConfirm);
-  const [celebrating, setCelebrating] = useState(autoOpenOnConfirm);
+  const cancelled = booking.status === "CANCELLED" || booking.trip.status === "CANCELLED";
+  const [open, setOpen] = useState(autoOpenOnConfirm && !cancelled);
+  const [celebrating, setCelebrating] = useState(autoOpenOnConfirm && !cancelled);
   const [format, setFormat] = useState<TicketFormat>("standard");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -66,7 +69,13 @@ export function TicketExportMenu({ booking, autoOpenOnConfirm = false }: { booki
     <>
       <Button
         variant="secondary"
-        onClick={() => {
+        onClick={async () => {
+          if (cancelled && !(await confirm({
+            title: "Cancelled ticket",
+            description: `This journey is cancelled. Ticket ${booking.pnr} is not valid for travel. Continue only if you want a copy for your records.`,
+            confirmLabel: "Continue to print / download",
+            destructive: false,
+          }))) return;
           setError("");
           setCelebrating(false);
           setOpen(true);

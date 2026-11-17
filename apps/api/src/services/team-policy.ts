@@ -21,6 +21,7 @@ export function assertManagedMember(
     id: string;
     agencyId: string | null;
     branchId: string | null;
+    branchIds?: string[];
     role: { code: string };
   },
   write = true,
@@ -40,8 +41,7 @@ export function assertManagedMember(
     );
   if (
     context.role === "BRANCH_ADMIN" &&
-    (!context.branchId ||
-      member.branchId !== context.branchId ||
+    (!(context.branchIds?.length ? context.branchIds : context.branchId ? [context.branchId] : []).some((id) => member.branchId === id || member.branchIds?.includes(id)) ||
       member.role.code !== "AGENT")
   )
     teamError("Branch admins can manage only employees in their own branch");

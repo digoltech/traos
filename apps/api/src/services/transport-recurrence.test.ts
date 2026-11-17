@@ -49,6 +49,12 @@ describe("transport list branch scope", () => {
     expect(scopedListBranch(owner, "branch-2")).toBe("branch-2");
   });
 
+  test("lets a member filter by any assigned branch", () => {
+    const multiBranchUser = { ...branchUser, branchIds: ["branch-1", "branch-2"] };
+    expect(scopedListBranch(multiBranchUser, "branch-2")).toBe("branch-2");
+    expect(() => scopedListBranch(multiBranchUser, "branch-3")).toThrow("access to this branch");
+  });
+
   for (const [name, list] of [
     ["buses", listBuses],
     ["drivers", listDrivers],

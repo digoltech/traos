@@ -29,6 +29,7 @@ export type TicketSource = {
     phone?: string | null;
   }[];
   trip: {
+    status?: string;
     type?: "TRANSPORT" | "TOUR";
     itinerary?: {
       place?: string | null;
@@ -150,7 +151,7 @@ export function createTicketDocument(source: TicketSource) {
         ).toISOString();
   return {
     pnr: source.pnr,
-    status: source.status,
+    status: source.status === "CANCELLED" || source.trip.status === "CANCELLED" ? "CANCELLED" : source.status,
     issuedAt: dateString(source.createdAt),
     currency: source.currency,
     agency: {

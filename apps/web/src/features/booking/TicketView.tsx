@@ -36,7 +36,7 @@ export function TicketView({
   }
   return (
     <div className="ticket-view">
-      {confirmed && booking.status === "CONFIRMED" && (
+      {confirmed && booking.status === "CONFIRMED" && booking.trip.status !== "CANCELLED" && (
         <div className="ticket-success" role="status">
           <CheckCircle2 size={28} />
           <div className="ticket-success-copy">

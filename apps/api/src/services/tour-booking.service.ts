@@ -31,7 +31,7 @@ async function tour(context: AuthContext, tripId: string) {
   });
   if (!trip || trip.deletedAt || trip.route.deletedAt || trip.type !== "TOUR") fail(404, "NOT_FOUND", "Tour package not found");
   if (!canAccessTenant(context, trip.agencyId) ||
-      (isBranchScoped(context) && (!context.branchId || (context.branchId !== trip.branchId && !trip.branchIds.includes(context.branchId)))))
+      (isBranchScoped(context) && !(context.branchIds?.length ? context.branchIds : context.branchId ? [context.branchId] : []).some((id) => trip.branchId === id || trip.branchIds.includes(id))))
     fail(403, "FORBIDDEN", "You cannot access this tour package");
   if (
     trip.status !== "SCHEDULED" ||
@@ -79,10 +79,6 @@ export async function availability(context: AuthContext, tripId: string) {
     pricing: {
       taxRate: Number(settings?.gstRate ?? 0),
       gstAfterDiscount: settings?.gstAfterDiscount !== false,
-    },
-    discountCap: {
-      type: trip.agency.maxDiscountType,
-      value: Number(trip.agency.maxDiscountValue),
     },
   };
 }
@@ -175,6 +171,7 @@ export type TourBookingInput = {
     email?: string;
     documentType?: string;
     documentReference?: string;
+    categoryPriceId?: string;
   }[];
 };
 export async function confirm(context: AuthContext, input: TourBookingInput) {
@@ -196,19 +193,20 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
     return existing;
   }
   const trip = await tour(context, input.tripId);
-  const bookingBranchId = isBranchScoped(context) ? context.branchId! : trip.branchId;
+  const bookingBranchId = isBranchScoped(context) && context.branchId && (trip.branchId === context.branchId || trip.branchIds.includes(context.branchId)) ? context.branchId : trip.branchId;
   if (!input.passengers.length)
     fail(400, "INVALID_REQUEST", "Add at least one traveller");
   const categories = (trip.prices ?? []).filter((price) => price.kind === "PRICE" && price.busType && price.seatType);
-  const category = categories.length ? categories.find((price) => price.id === input.categoryPriceId) : null;
-  if (categories.length && !category)
+  const passengerCategories = input.passengers.map((passenger) => categories.find((price) => price.id === (passenger.categoryPriceId ?? input.categoryPriceId)) ?? null);
+  if (categories.length && passengerCategories.some((category) => !category))
     fail(400, "INVALID_TOUR_CATEGORY", "Choose an available tour package category");
-  const unitFare = Number(category?.amount ?? trip.fare);
-  const baseFare = money(unitFare * input.passengers.length);
+  const passengerFares = passengerCategories.map((category) => Number(category?.amount ?? trip.fare));
+  const baseFare = money(passengerFares.reduce((sum, fare) => sum + fare, 0));
   const configuredDiscount = (trip.prices ?? []).filter((price) => price.kind === "DISCOUNT").reduce((sum, price) => {
-    const count = price.audience === "COUPLE" ? Number(input.passengers.length === 2) : price.audience === "CHILD" ? input.passengers.filter((passenger) => passenger.age <= 12).length : 0;
-    const each = price.amountType === "PERCENTAGE" ? unitFare * Number(price.amount) / 100 : Number(price.amount);
-    return sum + count * each;
+    const eligibleFares = price.audience === "COUPLE"
+      ? input.passengers.length === 2 ? [Math.min(...passengerFares)] : []
+      : price.audience === "CHILD" ? passengerFares.filter((_, index) => input.passengers[index].age <= 12) : [];
+    return sum + eligibleFares.reduce((discount, fare) => discount + (price.amountType === "PERCENTAGE" ? fare * Number(price.amount) / 100 : Number(price.amount)), 0);
   }, 0);
   const tourDiscountAmount = money(configuredDiscount);
   if (tourDiscountAmount > baseFare)
@@ -219,12 +217,6 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
     (input.discountType === "PERCENTAGE" && discountValue > 100)
   )
     fail(400, "INVALID_DISCOUNT", "Discount is invalid");
-  if (
-    input.discountType &&
-    (input.discountType !== trip.agency.maxDiscountType ||
-      discountValue > Number(trip.agency.maxDiscountValue))
-  )
-    fail(400, "DISCOUNT_CAP_EXCEEDED", "Discount exceeds agency limit");
   const operatorDiscount =
     input.discountType === "PERCENTAGE"
       ? money(((baseFare - tourDiscountAmount) * discountValue) / 100)
@@ -316,8 +308,8 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
             tripId: trip.id,
             bookedById: context.userId,
             baseFare,
-            tourCategoryLabel: category?.label ?? null,
-            tourCategoryFare: category ? unitFare : null,
+            tourCategoryLabel: passengerCategories.every((category) => category?.id === passengerCategories[0]?.id) ? passengerCategories[0]?.label ?? null : "Mixed categories",
+            tourCategoryFare: passengerCategories[0] && passengerCategories.every((category) => category?.id === passengerCategories[0]?.id) ? passengerFares[0] : null,
             tourDiscountAmount,
             discountType: input.discountType,
             discountValue,
@@ -329,14 +321,17 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
             commissionRate,
             commissionAmount,
             passengers: {
-              create: input.passengers.map((p) => ({
-                ...p,
+              create: input.passengers.map((p, index) => ({
                 firstName: p.firstName.trim(),
                 lastName: p.lastName.trim(),
+                age: p.age,
+                gender: p.gender,
                 phone: p.phone.replace(/[ ()-]/g, ""),
                 email: p.email || null,
                 documentType: p.documentType || null,
                 documentReference: p.documentReference || null,
+                tourCategoryLabel: passengerCategories[index]?.label ?? null,
+                tourCategoryFare: passengerCategories[index] ? passengerFares[index] : null,
               })),
             },
           },

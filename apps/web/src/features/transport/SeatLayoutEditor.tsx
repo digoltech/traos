@@ -51,11 +51,13 @@ export function createDefaultSeatLayout(totalSeats: number): SeatLayoutData {
 
 export function SeatLayoutEditor({
   totalSeats,
+  busType,
   value,
   onChange,
   showGeometryControls = true,
 }: {
   totalSeats: number;
+  busType: string;
   value: SeatLayoutData;
   onChange: (layout: SeatLayoutData) => void;
   showGeometryControls?: boolean;
@@ -74,6 +76,7 @@ export function SeatLayoutEditor({
   const selectedDetail = selectedSeat
     ? { ...defaultDetail, ...value.seatDetails[selectedSeat] }
     : defaultDetail;
+  const showTypeSelector = busType === "SLEEPER" || (busType === "SEATER_SLEEPER" && selectedDetail.type.startsWith("SLEEPER"));
 
   function setSeatDetail(
     changes: Partial<{ type: SeatType; restriction: Restriction }>,
@@ -191,13 +194,13 @@ export function SeatLayoutEditor({
             >
               <Armchair size={15} /> <Translate text={"Seater"} />
             </button>
-            <button
+            {busType !== "SEATER" && <button
               type="button"
               className={cn(value.columns === 2 ? "active" : "")}
               onClick={() => void selectSleeperLayout()}
             >
               <Bed size={15} /> <Translate text={"Sleeper coach"} />
-            </button>
+            </button>}
           </div>
           <span className={cn("muted")}>
             <Translate
@@ -228,7 +231,7 @@ export function SeatLayoutEditor({
             aria-label="Seat map"
             tabIndex={0}
           >
-            <SeatMap columns={value.columns} mapData={value.mapData} seats={Array.from({ length: seatCount }, (_, index) => { const name = seatName(index, value.columns); return { name, type: value.seatDetails[name]?.type ?? "SINGLE" }; })} renderSeat={({ name }) => {
+            <SeatMap columns={value.columns} mapData={value.mapData} fixedSeatWidth={80} seats={Array.from({ length: seatCount }, (_, index) => { const name = seatName(index, value.columns); return { name, type: value.seatDetails[name]?.type ?? "SINGLE" }; })} renderSeat={({ name }) => {
                 const unavailable = value.disabledSeats.includes(name);
                 const detail = { ...defaultDetail, ...value.seatDetails[name] };
                 const type = detail.type as SeatType;
@@ -292,11 +295,11 @@ export function SeatLayoutEditor({
                   <div>
                     <span className="seat-editor-eyebrow"><Translate text={"EDIT SEAT"} /></span>
                     <h3 id="seat-editor-title">Seat {selectedSeat}</h3>
-                    <p id="seat-editor-description">Choose the seat type and who can book it.</p>
+                    <p id="seat-editor-description">{showTypeSelector ? "Choose the seat or berth type and who can book it." : "Choose who can book this seat."}</p>
                   </div>
                 </div>
                 <div className="seat-editor-fields">
-                <label>
+                {showTypeSelector && <label>
                   <Translate text={"Seat or berth type"} />
                   <select
                     value={selectedDetail.type}
@@ -304,12 +307,9 @@ export function SeatLayoutEditor({
                       setSeatDetail({ type: event.target.value as SeatType })
                     }
                   >
-                    <option value="SINGLE">
+                    {busType === "SLEEPER" && <option value="SINGLE">
                       <Translate text={"Single seat"} />
-                    </option>
-                    <option value="DOUBLE">
-                      <Translate text={"Double seat"} />
-                    </option>
+                    </option>}
                     <option value="SLEEPER_LOWER">
                       <Translate text={"Lower berth"} />
                     </option>
@@ -317,7 +317,7 @@ export function SeatLayoutEditor({
                       <Translate text={"Upper berth"} />
                     </option>
                   </select>
-                </label>
+                </label>}
                 <label>
                   <Translate text={"Passenger eligibility"} />
                   <select

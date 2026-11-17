@@ -206,24 +206,33 @@
 @media(max-width:700px){.bus-seating-config{grid-template-columns:1fr}.seat-editor-backdrop{padding:12px}}
 @media(max-width:380px){.seat-editor-actions{flex-direction:column-reverse}.seat-editor-modal .seat-inspector-disable,.seat-editor-done{width:100%}}
 .data-table tbody tr.trip-row-past > td {
-  background: #fff1f1;
+  background: #fff5e9;
 }
 .data-table tbody tr.trip-row-past:hover > td {
-  background: #ffe5e5;
+  background: #ffedd5;
 }
 .data-table tbody tr.trip-row-past > td:first-child {
-  box-shadow: inset 3px 0 #df7b7b;
+  box-shadow: inset 3px 0 #df922f;
 }
+.data-table tbody tr.trip-row-cancelled > td { background: #fff0f1; }
+.data-table tbody tr.trip-row-cancelled:hover > td { background: #ffe3e5; }
+.data-table tbody tr.trip-row-cancelled > td:first-child { box-shadow: inset 3px 0 #cb2d37; }
+.app-shell .mobile-record-card.trip-row-past { background: #fff5e9; border-color: #ebcd9e; }
+.app-shell .mobile-record-card.trip-row-cancelled { background: #fff0f1; border-color: #e7a4a9; }
+.trip-date-status .badge { display: inline-flex; align-items: center; min-height: 25px; padding: 4px 9px; border: 1px solid; font-size: 10px; font-weight: 800; letter-spacing: .04em; line-height: 1; }
+.trip-date-status .badge.trip-status-active { border-color: #b5ddc6; background: #e7f6ed; color: #146b44; }
+.trip-date-status .badge.trip-status-cancelled { border-color: #eda9af; background: #ffe3e5; color: #a71924; }
+.trip-date-status .badge.trip-status-past { border-color: #edca92; background: #fff0d8; color: #93500a; }
 .trip-past-label {
   display: block;
   width: fit-content;
   margin-top: 5px;
-  color: #a52a2a;
+  color: #93500a;
   font-size: 11px;
   font-weight: 600;
 }
 html[data-theme="dark"] .app-shell .data-table tbody tr.trip-row-past > td {
-  background: #3b2429;
+  background: #463422;
 }
 html[data-theme="dark"]
   .app-shell
@@ -231,8 +240,15 @@ html[data-theme="dark"]
   tbody
   tr.trip-row-past:hover
   > td {
-  background: #492c32;
+  background: #533c25;
 }
+html[data-theme="dark"] .app-shell .data-table tbody tr.trip-row-cancelled > td,
+html[data-theme="dark"] .app-shell .mobile-record-card.trip-row-cancelled { background: #48272c; }
+html[data-theme="dark"] .app-shell .data-table tbody tr.trip-row-cancelled:hover > td { background: #583036; }
+html[data-theme="dark"] .app-shell .mobile-record-card.trip-row-past { background: #463422; }
+html[data-theme="dark"] .app-shell .trip-date-status .badge.trip-status-active { border-color: #347858; background: #203e31; color: #a0e2b9; }
+html[data-theme="dark"] .app-shell .trip-date-status .badge.trip-status-cancelled { border-color: #a35159; background: #542b33; color: #ffc2c7; }
+html[data-theme="dark"] .app-shell .trip-date-status .badge.trip-status-past { border-color: #9e6c36; background: #4d3924; color: #ffd097; }
 html[data-theme="dark"] .app-shell .trip-past-label {
-  color: #ffb4b4;
+  color: #ffd097;
 }

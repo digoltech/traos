@@ -1,0 +1,47 @@
+.record-summary .booking-summary-total { border-color: #efbfc2; background: linear-gradient(120deg, #fff, #fff0f1); }
+.record-summary .booking-summary-passengers { border-color: #cddfe2; background: linear-gradient(120deg, #fff, #f3f9f9); }
+.booking-summary-content { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 9px; row-gap: 3px; }
+.booking-summary-content > svg { grid-row: span 2; color: var(--brand, #c8222b); }
+.booking-summary-passengers .booking-summary-content > svg { color: #257078; }
+.booking-summary-content strong { font-size: 19px; letter-spacing: -.025em; }
+.booking-summary-total .booking-summary-content strong { color: #a71922; }
+.booking-summary-content small { color: var(--muted, #667587); font-size: 11px; font-weight: 500; }
+.booking-detail-dialog { width: min(740px, calc(100vw - 32px)); max-height: min(90dvh, 940px); margin: auto; padding: 0; overflow: auto; border: 1px solid var(--line, #dfe5e7); border-radius: 18px; background: var(--surface, #fff); color: var(--ink, #14232b); box-shadow: 0 28px 90px rgb(10 25 32 / 28%); }
+.booking-detail-dialog::backdrop { background: rgb(10 25 32 / 58%); backdrop-filter: blur(3px); }
+body:has(.booking-detail-dialog[open]) { overflow: hidden; }
+.booking-detail-content { display: grid; gap: 18px; padding: 26px; }
+.booking-detail-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--line, #e1e7e9); }
+.booking-detail-eyebrow { color: var(--brand, #c8222b); font-size: 10px; font-weight: 800; letter-spacing: .1em; }
+.booking-detail-header h2 { margin: 6px 0 4px; font-size: 25px; letter-spacing: -.03em; }
+.booking-detail-header p { margin: 0; color: var(--muted, #697b83); font-size: 13px; }
+.booking-detail-close { display: grid; flex: none; width: 36px; height: 36px; place-items: center; border: 1px solid var(--line, #e1e7e9); border-radius: 9px; background: var(--surface, #fff); color: var(--ink, #14232b); cursor: pointer; }
+.booking-detail-close:hover { border-color: var(--brand, #c8222b); color: var(--brand, #c8222b); }
+.booking-detail-section { padding: 18px; border: 1px solid var(--line, #e1e7e9); border-radius: 13px; background: var(--surface, #fff); }
+.booking-detail-section h3 { margin: 0 0 14px; font-size: 15px; }
+.booking-detail-section-heading { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.booking-detail-section-heading span { color: var(--muted, #697b83); font-size: 12px; }
+.booking-detail-fare-list { display: grid; }
+.booking-detail-fare-list > div { display: flex; justify-content: space-between; gap: 18px; padding: 11px 0; border-top: 1px solid var(--line, #e1e7e9); font-size: 13px; }
+.booking-detail-fare-list > div > div { display: grid; gap: 3px; }
+.booking-detail-fare-list small { color: var(--muted, #697b83); font-size: 11px; }
+.booking-detail-fare-list > div > strong { flex: none; font-variant-numeric: tabular-nums; text-align: right; }
+.booking-detail-help { margin: 10px 0 0; color: var(--muted, #697b83); font-size: 11px; line-height: 1.5; }
+.booking-detail-totals { display: grid; }
+.booking-detail-totals > div { display: flex; justify-content: space-between; align-items: baseline; gap: 18px; padding: 11px 0; border-top: 1px solid var(--line, #e1e7e9); font-size: 13px; }
+.booking-detail-totals span small { display: block; margin-top: 3px; color: var(--muted, #697b83); font-size: 11px; }
+.booking-detail-totals strong { flex: none; font-variant-numeric: tabular-nums; text-align: right; }
+.booking-detail-totals .booking-detail-grand-total { align-items: center; margin: 8px -18px -18px; padding: 18px; border: 1px solid #efbfc2; border-radius: 0 0 12px 12px; background: #fff0f1; color: #b91c24; font-size: 16px; font-weight: 750; }
+.booking-detail-grand-total strong { font-size: 24px; letter-spacing: -.03em; }
+.booking-detail-settlement { background: var(--surface-subtle, #f8f9fa); }
+.booking-detail-passenger-list { display: grid; gap: 12px; }
+.booking-detail-passenger { padding: 18px; border: 1px solid var(--line, #e1e7e9); border-radius: 13px; background: var(--surface, #fff); }
+.booking-detail-passenger header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.booking-detail-passenger header > span { display: grid; flex: none; width: 36px; height: 36px; place-items: center; border-radius: 10px; background: #fff0f1; color: var(--brand, #c8222b); font-weight: 800; }
+.booking-detail-passenger h3 { margin: 0; font-size: 16px; }
+.booking-detail-passenger header p { margin: 3px 0 0; color: var(--muted, #697b83); font-size: 12px; }
+.booking-detail-passenger dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.booking-detail-passenger dl > div { min-width: 0; padding: 10px 12px; border-radius: 8px; background: var(--surface-subtle, #f6f8f8); }
+.booking-detail-passenger dt { color: var(--muted, #697b83); font-size: 11px; }
+.booking-detail-passenger dd { margin: 4px 0 0; overflow-wrap: anywhere; font-size: 13px; font-weight: 650; }
+.booking-detail-footer { display: flex; justify-content: flex-end; padding-top: 4px; }
+@media (max-width: 540px) { .booking-detail-dialog { width: 100vw; max-height: 100dvh; border: 0; border-radius: 0; } .booking-detail-content { min-height: 100dvh; padding: 20px 16px; } .booking-detail-header h2 { font-size: 21px; } .booking-detail-passenger dl { grid-template-columns: 1fr; } .booking-detail-grand-total strong { font-size: 20px; } .booking-detail-footer { align-self: end; } }

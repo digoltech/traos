@@ -11,6 +11,7 @@ export type AuthUser = {
   agencyId: string | null;
   agencyName?: string | null;
   branchId: string | null;
+  branchIds?: string[];
   permissions: string[];
   onboardingCompleted: boolean;
   walkthroughVersion?: number;

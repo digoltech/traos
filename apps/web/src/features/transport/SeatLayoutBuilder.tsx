@@ -143,6 +143,7 @@ export function SeatLayoutBuilder() {
         ) : (
           <SeatLayoutEditor
             totalSeats={activeBus?.totalSeats ?? 40}
+            busType={activeBus?.busType ?? "SEATER"}
             value={layout}
             onChange={(value) => {
               setLayout(value);

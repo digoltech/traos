@@ -986,6 +986,7 @@ export type Bus = {
   purgeAt?: string | null;
   id: string;
   branchId?: string;
+  branchIds?: string[];
   busNumber: string;
   registrationNumber?: string | null;
   operatorName?: string | null;
@@ -1003,6 +1004,7 @@ export type Bus = {
   photos?: string[];
   status: string;
   branch: Branch;
+  seatLayout?: { seatDetails: Record<string, { type?: string; restriction?: string }> } | null;
 };
 export type Operator = {
   deletedAt?: string | null;
@@ -1022,6 +1024,7 @@ export type Driver = {
   deletedAt?: string | null;
   purgeAt?: string | null;
   id: string;
+  branchIds?: string[];
   firstName: string;
   lastName: string;
   phone: string;
@@ -1049,13 +1052,17 @@ export type Stop = {
   purgeAt?: string | null;
   id: string;
   name: string;
+  category?: "STOP" | "HOTEL" | "REST_STOP";
   city?: string | null;
+  address?: string | null;
   sequence: number;
+  estimatedMinutesFromOrigin?: number | null;
   estimatedMinutesToDestination?: number | null;
   status: string;
-  points: { pointType: string; status: string }[];
+  points: { pointType: string; status: string; timeOffset?: number | null }[];
 };
 export type Trip = {
+  seriesId?: string | null;
   deletedAt?: string | null;
   purgeAt?: string | null;
   id: string;
@@ -1161,7 +1168,6 @@ export function getTourAvailability(tripId: string) {
     trip: Trip;
     availablePlaces: number | null;
     pricing: { taxRate: number; gstAfterDiscount: boolean };
-    discountCap: { type: "FIXED" | "PERCENTAGE"; value: number };
   }>(`/api/bookings/tours/${tripId}/availability`);
 }
 export function createTourHold(
@@ -1185,7 +1191,7 @@ export function confirmTourBooking(data: {
   idempotencyKey: string;
   applyGst: boolean;
   categoryPriceId?: string;
-  passengers: BookingPassengerInput[];
+  passengers: (BookingPassengerInput & { categoryPriceId?: string })[];
   discountType?: "FIXED" | "PERCENTAGE";
   discountValue?: number;
   initialPayment?: {
@@ -1456,15 +1462,23 @@ export type BookingRecord = {
     brandColor?: string | null;
   };
   taxAmount?: number | string;
+  taxRate?: number | string;
+  discountType?: "FIXED" | "PERCENTAGE" | null;
+  discountValue?: number | string;
   cancellationFee?: number | string;
   payments?: { amount: number | string }[];
   refunds?: { amount: number | string }[];
   baseFare: number | string;
   discountAmount: number | string;
+  tourDiscountAmount?: number | string;
+  tourCategoryLabel?: string | null;
+  tourCategoryFare?: number | string | null;
   totalAmount: number | string;
   passengers: (BookingPassengerInput & {
     id?: string;
     customerId?: string | null;
+    tourCategoryLabel?: string | null;
+    tourCategoryFare?: number | string | null;
   })[];
   trip: Trip & { route: Route };
   boardingStop: {
@@ -1874,6 +1888,13 @@ export function updateTrip(id: string, data: Record<string, unknown>) {
 export function cancelTrip(id: string) {
   return request<Trip>(`/api/trips/${id}`, { method: "DELETE" });
 }
+export type TripOccurrence = { id: string; tripCode: string; travelDate: string; status: string };
+export function getTripSeries(id: string) {
+  return request<TripOccurrence[]>(`/api/trips/${id}/series`);
+}
+export function cancelTripSeries(id: string, fromDate: string) {
+  return request<{ cancelled: number }>(`/api/trips/${id}/series/cancel`, { method: "POST", body: JSON.stringify({ fromDate }) });
+}
 
 export type UserPersonalDetails = {
   dateOfBirth: string | null;
@@ -1895,6 +1916,7 @@ export type TeamMemberProfile = {
   status: string;
   agencyId: string;
   branchId: string | null;
+  branchIds: string[];
   createdAt: string;
   updatedAt: string;
   emailVerifiedAt: string | null;

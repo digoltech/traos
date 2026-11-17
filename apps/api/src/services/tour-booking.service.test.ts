@@ -20,6 +20,8 @@ type Booking = {
   status: string;
   idempotencyKey: string;
   passengers: unknown[];
+  baseFare: number;
+  tourCategoryLabel: string | null;
   taxRate: number;
   taxAmount: number;
   totalAmount: number;
@@ -117,6 +119,8 @@ const client = {
         branchId: string;
         idempotencyKey: string;
         passengers: { create: unknown[] };
+        baseFare: number;
+        tourCategoryLabel: string | null;
         taxRate: number;
         taxAmount: number;
         totalAmount: number;
@@ -131,6 +135,8 @@ const client = {
         status: "CONFIRMED",
         idempotencyKey: data.idempotencyKey,
         passengers: data.passengers.create,
+        baseFare: data.baseFare,
+        tourCategoryLabel: data.tourCategoryLabel,
         taxRate: data.taxRate,
         taxAmount: data.taxAmount,
         totalAmount: data.totalAmount,
@@ -186,6 +192,7 @@ const agent = {
 beforeEach(() => {
   trip.capacity = 2;
   trip.prices = [];
+  trip.agency.maxDiscountValue = 20;
   gstRate = 0;
   state.holds = [];
   state.bookings = [];
@@ -193,6 +200,14 @@ beforeEach(() => {
 });
 
 describe("whole-tour booking", () => {
+  test("booking agents can discount a fare without an agency discount allowance", async () => {
+    trip.agency.maxDiscountValue = 0;
+    const held = await service.hold(agent, { tripId: trip.id, quantity: 1 });
+    const passengers = [{ firstName: "Riya", lastName: "Shah", age: 30, gender: "Female", phone: "9876543210" }];
+    await expect(service.confirm(agent, { tripId: trip.id, holdToken: held.holdToken, idempotencyKey: "too-large-discount", discountType: "FIXED", discountValue: 101, passengers })).rejects.toMatchObject({ code: "INVALID_DISCOUNT" });
+    const booking = await service.confirm(agent, { tripId: trip.id, holdToken: held.holdToken, idempotencyKey: "direct-discount", discountType: "FIXED", discountValue: 35, passengers });
+    expect(Number(booking.totalAmount)).toBe(65);
+  });
   test("two branches book the same tour reference and share capacity", async () => {
     const secondBranch = { ...agent, userId: "agent-2", branchId: "branch-2" };
     const firstHold = await service.hold(agent, { tripId: trip.id, quantity: 1 });
@@ -230,8 +245,25 @@ describe("whole-tour booking", () => {
     const lower = await service.confirm(agent, { tripId: trip.id, holdToken: lowerHold.holdToken, idempotencyKey: "lower-berth", categoryPriceId: "lower", passengers: [passenger] });
     const upperHold = await service.hold(agent, { tripId: trip.id, quantity: 1 });
     const upper = await service.confirm(agent, { tripId: trip.id, holdToken: upperHold.holdToken, idempotencyKey: "upper-berth", categoryPriceId: "upper", passengers: [passenger] });
-    expect(lower.totalAmount).toBe(150);
-    expect(upper.totalAmount).toBe(120);
+    expect(Number(lower.totalAmount)).toBe(150);
+    expect(Number(upper.totalAmount)).toBe(120);
+  });
+  test("mixed tour categories charge each traveller's selected fare", async () => {
+    trip.prices = [
+      { id: "seater", kind: "PRICE", busType: "AC", seatType: "SEATER", amount: 100, amountType: "FIXED", audience: null, label: "AC · Seater" },
+      { id: "sleeper", kind: "PRICE", busType: "AC", seatType: "SLEEPER", amount: 200, amountType: "FIXED", audience: null, label: "AC · Sleeper" },
+    ];
+    const held = await service.hold(agent, { tripId: trip.id, quantity: 2 });
+    const passengers = [
+      { firstName: "Riya", lastName: "Shah", age: 30, gender: "Female", phone: "9876543210", categoryPriceId: "seater" },
+      { firstName: "Aman", lastName: "Shah", age: 31, gender: "Male", phone: "9876543210", categoryPriceId: "sleeper" },
+    ];
+    await expect(service.confirm(agent, { tripId: trip.id, holdToken: held.holdToken, idempotencyKey: "mixed-forged", passengers: [{ ...passengers[0], categoryPriceId: "forged" }, passengers[1]] })).rejects.toMatchObject({ code: "INVALID_TOUR_CATEGORY" });
+    const booking = await service.confirm(agent, { tripId: trip.id, holdToken: held.holdToken, idempotencyKey: "mixed-fares", passengers });
+    expect(Number(booking.baseFare)).toBe(300);
+    expect(Number(booking.totalAmount)).toBe(300);
+    expect(booking.tourCategoryLabel).toBe("Mixed categories");
+    expect(booking.passengers).toMatchObject([{ tourCategoryLabel: "AC · Seater", tourCategoryFare: 100 }, { tourCategoryLabel: "AC · Sleeper", tourCategoryFare: 200 }]);
   });
   test("GST is recorded only when selected for a tour booking", async () => {
     gstRate = 5;

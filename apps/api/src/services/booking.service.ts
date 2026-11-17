@@ -33,9 +33,8 @@ function assertAccess(
 function assertTripAccess(context: AuthContext, trip: { agencyId: string; branchId: string; branchIds: string[] }) {
   if (!canAccessTenant(context, trip.agencyId))
     fail(403, "FORBIDDEN", "You do not have access to this trip");
-  if (isBranchScoped(context) && !context.branchId)
-    fail(403, "FORBIDDEN", "You do not have access to this trip");
-  if (isBranchScoped(context) && context.branchId !== trip.branchId && !trip.branchIds.includes(context.branchId!))
+  const assigned = context.branchIds?.length ? context.branchIds : context.branchId ? [context.branchId] : [];
+  if (isBranchScoped(context) && !assigned.some((id) => trip.branchId === id || trip.branchIds.includes(id)))
     fail(403, "FORBIDDEN", "You do not have access to this trip");
 }
 function seatName(index: number, columns: number) {
@@ -211,7 +210,7 @@ export async function searchTrips(
       : {
           agencyId: context.agencyId ?? "__missing__",
           ...(isBranchScoped(context)
-            ? { AND: [{ OR: [{ branchId: context.branchId ?? "__missing__" }, { branchIds: { has: context.branchId ?? "__missing__" } }] }] }
+            ? { AND: [{ OR: [{ branchId: { in: context.branchIds?.length ? context.branchIds : [context.branchId ?? "__missing__"] } }, { branchIds: { hasSome: context.branchIds?.length ? context.branchIds : [context.branchId ?? "__missing__"] } }] }] }
             : {}),
         }),
     route: { status: "ACTIVE", deletedAt: null },
@@ -683,7 +682,7 @@ export async function confirmBooking(
   const trip = await loadTrip(context, input.tripId);
   if (trip.type === "TOUR" || !trip.bus)
     fail(400, "INVALID_REQUEST", "Use tour package booking for this journey");
-  const bookingBranchId = isBranchScoped(context) ? context.branchId! : trip.branchId;
+  const bookingBranchId = isBranchScoped(context) && context.branchId && (trip.branchId === context.branchId || trip.branchIds.includes(context.branchId)) ? context.branchId : trip.branchId;
   if (
     !input.passengers.length ||
     new Set(input.passengers.map((p) => p.seatName)).size !==
@@ -1142,7 +1141,8 @@ export async function getBookingByPnr(context: AuthContext, pnr: string) {
       trip: {
         include: {
           route: true,
-          bus: true,
+          prices: { orderBy: { sequence: "asc" } },
+          bus: { include: { seatLayout: true } },
           branch: true,
           itinerary: { orderBy: { sequence: "asc" } },
         },

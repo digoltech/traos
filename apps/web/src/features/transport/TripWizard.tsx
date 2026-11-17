@@ -154,16 +154,17 @@ const blankPrice = (kind: "PRICE" | "DISCOUNT" = "PRICE"): PriceDraft => ({ kind
 export function TripWizard({ tripId, initialType, onSaved, onCancel }: { tripId?: string; initialType?: "TRANSPORT" | "TOUR"; onSaved?: (trip: Trip) => void; onCancel?: () => void }) {
   const router = useRouter();
   const { user } = useAuth();
+  const showTransportTypeStep = !tripId && !onSaved;
   const [step, setStep] = useState(() => {
     if (typeof window !== "undefined" && !tripId) {
       const typeParam = new URLSearchParams(window.location.search).get("type");
       const selectedType = initialType ?? (typeParam === "tour" || typeParam === "tour-packages" || typeParam === "packages" ? "TOUR" : "TRANSPORT");
       const stepParam = new URLSearchParams(window.location.search).get("step");
       const num = Number(stepParam);
-      if (!Number.isNaN(num) && num >= 0 && num <= (selectedType === "TRANSPORT" ? 6 : 5)) return selectedType === "TRANSPORT" ? Math.max(1, num) : num;
-      return selectedType === "TRANSPORT" ? 1 : 0;
+      if (!Number.isNaN(num) && num >= 0 && num <= (selectedType === "TRANSPORT" ? 6 : 5)) return selectedType === "TRANSPORT" && !showTransportTypeStep ? Math.max(1, num) : num;
+      return selectedType === "TRANSPORT" && !showTransportTypeStep ? 1 : 0;
     }
-    return initialType === "TRANSPORT" && !tripId ? 1 : 0;
+    return initialType === "TRANSPORT" && !showTransportTypeStep ? 1 : 0;
   });
   const panelRef = useStepFocus(step);
   const [draft, setDraft] = useState<Draft>(() => {
@@ -223,14 +224,14 @@ export function TripWizard({ tripId, initialType, onSaved, onCancel }: { tripId?
       const stepParam = Number(params.get("step"));
       const isTour = typeParam === "tour" || typeParam === "tour-packages" || typeParam === "packages";
       if (!Number.isNaN(stepParam) && stepParam >= 0 && stepParam <= (isTour ? 5 : 6)) {
-        setStep(typeParam === "tour" || typeParam === "tour-packages" || typeParam === "packages" ? stepParam : Math.max(1, stepParam));
+        setStep(isTour || showTransportTypeStep ? stepParam : Math.max(1, stepParam));
       } else {
-        setStep(typeParam === "tour" || typeParam === "tour-packages" || typeParam === "packages" ? 0 : 1);
+        setStep(isTour || showTransportTypeStep ? 0 : 1);
       }
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [tripId]);
+  }, [tripId, showTransportTypeStep]);
 
   const [stops, setStops] = useState<StopDraft[]>([]);
   const [transportStops, setTransportStops] = useState<TransportStopDraft[]>([]);
@@ -275,8 +276,8 @@ export function TripWizard({ tripId, initialType, onSaved, onCancel }: { tripId?
   const agencyId = user?.agencyId ?? draft.agencyId;
   const owner = user?.role === "AGENCY_ADMIN" || user?.role === "SUPER_ADMIN";
   const finalStep = draft.type === "TOUR" ? 5 : tripId ? 5 : 6;
-  const stepLabels = draft.type === "TOUR" ? tourSteps : steps.slice(1).filter((label) => !(tripId && label === "Repeat schedule")).map((label, index) => index === 2 ? "Route stops" : label);
-  const displayedStep = draft.type === "TOUR" ? step + 1 : step;
+  const stepLabels = draft.type === "TOUR" ? tourSteps : (showTransportTypeStep ? steps : steps.slice(1).filter((label) => !(tripId && label === "Repeat schedule"))).map((label) => label === "Itinerary" ? "Route stops" : label);
+  const displayedStep = draft.type === "TOUR" || showTransportTypeStep ? step + 1 : step;
   const transportStyle = draft.type === "TRANSPORT" ? "selected" : "";
   const tourStyle = draft.type === "TOUR" ? "selected" : "";
   const repeatingTransport =
@@ -389,7 +390,7 @@ export function TripWizard({ tripId, initialType, onSaved, onCancel }: { tripId?
           setTourRepeatMode(data.tourRepeatMode ?? "NONE");
           setWeekly(data.weekly ?? { weekdays: [], endDate: "", dayTimings: [] });
           setTourDates(data.tourDates ?? []);
-          setStep(data.draft.type === "TRANSPORT" ? Math.max(1, data.step ?? 0) : data.step ?? 0);
+          setStep(data.draft.type === "TRANSPORT" && !showTransportTypeStep ? Math.max(1, data.step ?? 0) : data.step ?? 0);
           setDraftId(saved.id);
         }
         if (trip) {
@@ -451,7 +452,7 @@ export function TripWizard({ tripId, initialType, onSaved, onCancel }: { tripId?
     return () => {
       alive = false;
     };
-  }, [tripId, user?.agencyId]);
+  }, [tripId, user?.agencyId, showTransportTypeStep]);
   const visibleRoutes = routes.filter(
     (r) =>
       r.type === draft.type &&
@@ -813,6 +814,7 @@ export function TripWizard({ tripId, initialType, onSaved, onCancel }: { tripId?
             : [],
       };
       if (repeatingTour) {
+        const seriesId = crypto.randomUUID();
         const startDate = new Date(`${draft.travelDate}T00:00:00.000Z`);
         const shiftIso = (value: string | null | undefined, offset: number) => {
           if (!value) return value;
@@ -827,6 +829,7 @@ export function TripWizard({ tripId, initialType, onSaved, onCancel }: { tripId?
           try {
             createdTrips.push(await createTrip({
               ...payload,
+              seriesId,
               tripCode: occurrence.tripCode,
               travelDate: new Date(`${occurrence.date}T00:00:00.000Z`).toISOString(),
               returnDate: draft.returnDate ? shiftIso(new Date(`${draft.returnDate}T00:00:00.000Z`).toISOString(), dateDelta)?.slice(0, 10) : null,
@@ -950,7 +953,7 @@ export function TripWizard({ tripId, initialType, onSaved, onCancel }: { tripId?
         label="Trip setup steps"
         busy={saving}
         onStepChange={(index) => {
-          const targetStep = draft.type === "TRANSPORT" ? index + 1 : index;
+          const targetStep = draft.type === "TRANSPORT" && !showTransportTypeStep ? index + 1 : index;
           setStep(targetStep);
           updateUrl(draft.type, targetStep);
           setError("");
@@ -1018,7 +1021,7 @@ export function TripWizard({ tripId, initialType, onSaved, onCancel }: { tripId?
             else void save();
           }}
         >
-          {step === 0 && draft.type === "TOUR" && (
+          {step === 0 && (draft.type === "TOUR" || showTransportTypeStep) && (
             <>
               <h2>What kind of trip is this?</h2>
               <p className="trip-section-description">
@@ -1030,11 +1033,11 @@ export function TripWizard({ tripId, initialType, onSaved, onCancel }: { tripId?
                 <button
                   type="button"
                   className={transportStyle}
-                  aria-pressed={false}
+                  aria-pressed={draft.type === "TRANSPORT"}
                   disabled={Boolean(tripId && bookingCount)}
                   onClick={() => {
                     set("type", "TRANSPORT");
-                    if (step === 0) {
+                    if (step === 0 && !showTransportTypeStep) {
                       setStep(1);
                       updateUrl("TRANSPORT", 1);
                     }
@@ -1338,7 +1341,7 @@ export function TripWizard({ tripId, initialType, onSaved, onCancel }: { tripId?
                     {buses
                       .filter(
                         (b) =>
-                          !draft.branchId || (b.branch?.id ?? b.branchId) === draft.branchId,
+                          !draft.branchId || (b.branch?.id ?? b.branchId) === draft.branchId || b.branchIds?.includes(draft.branchId),
                       )
                       .map((b) => (
                         <option key={b.id} value={b.id}>
@@ -1368,7 +1371,7 @@ export function TripWizard({ tripId, initialType, onSaved, onCancel }: { tripId?
                     {drivers
                       .filter(
                         (d) =>
-                          !draft.branchId || d.branch.id === draft.branchId,
+                          !draft.branchId || d.branch.id === draft.branchId || d.branchIds?.includes(draft.branchId),
                       )
                       .map((d) => (
                         <option key={d.id} value={d.id}>
@@ -1654,14 +1657,14 @@ export function TripWizard({ tripId, initialType, onSaved, onCancel }: { tripId?
           )}
           <div className="trip-wizard-actions">
             {tripId ? <Link className="button button-secondary" href={`/dashboard/trips/${tripId}`}>Cancel</Link> : <Button type="button" variant="secondary" onClick={() => setCancelOpen(true)}>Cancel</Button>}
-            {step > (draft.type === "TRANSPORT" ? 1 : 0) && (
+            {step > (draft.type === "TRANSPORT" && !showTransportTypeStep ? 1 : 0) && (
               <Button
                 type="button"
                 variant="secondary"
                 disabled={saving}
                 onClick={() => {
                   setError("");
-                  const prevStep = Math.max(draft.type === "TRANSPORT" ? 1 : 0, step - 1);
+                  const prevStep = Math.max(draft.type === "TRANSPORT" && !showTransportTypeStep ? 1 : 0, step - 1);
                   setStep(prevStep);
                   updateUrl(draft.type, prevStep);
                 }}

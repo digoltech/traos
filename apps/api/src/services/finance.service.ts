@@ -48,19 +48,7 @@ export async function getBookingFinanceByPnr(
   return booking;
 }
 type CancellationCharge = { mode: "NONE" | "FIXED"; amount?: number };
-function assertChargePermission(
-  context: AuthContext,
-  charge: CancellationCharge,
-) {
-  if (
-    charge.mode !== "NONE" &&
-    !["BRANCH_ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN"].includes(context.role)
-  )
-    fail(
-      403,
-      "FORBIDDEN",
-      "Only a branch or agency administrator can apply a cancellation charge",
-    );
+function assertValidCharge(charge: CancellationCharge) {
   if (
     charge.mode === "FIXED" &&
     (!Number.isFinite(charge.amount) || (charge.amount ?? 0) < 0)
@@ -72,7 +60,7 @@ export async function getCancellationQuote(
   bookingId: string,
   charge: CancellationCharge = { mode: "NONE" },
 ) {
-  assertChargePermission(context, charge);
+  assertValidCharge(charge);
   const booking = await loadBooking(context, bookingId);
   if (booking.status !== "CONFIRMED")
     fail(409, "BOOKING_CLOSED", "Booking is already cancelled");
@@ -321,7 +309,7 @@ export async function cancelBooking(
   review?: { requestId: string; note?: string },
   refundSettlement?: { method: FinanceMethod; reference?: string },
 ) {
-  assertChargePermission(context, charge);
+  assertValidCharge(charge);
   const booking = await loadBooking(context, bookingId);
   if (booking.status !== "CONFIRMED")
     fail(409, "BOOKING_CLOSED", "Booking is already cancelled");

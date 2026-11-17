@@ -10,7 +10,7 @@ export function canAccessTenant(
   if (
     isBranchScoped(context) &&
     branchId !== undefined &&
-    branchId !== context.branchId
+    branchId !== context.branchId && !context.branchIds?.includes(branchId)
   )
     return false;
   return true;

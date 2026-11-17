@@ -82,9 +82,12 @@ export function RouteCreateWizard({
         source: source.trim(),
         destination: destination.trim(),
         description: description.trim(),
-        stops: stops.map(({ name: stopName, city, estimatedMinutesToDestination }) => ({
+        stops: stops.map(({ name: stopName, city, category, pointType, timeOffset, estimatedMinutesFromOrigin, estimatedMinutesToDestination }) => ({
           name: stopName,
           city,
+          category,
+          ...(pointType && pointType !== "NONE" ? { pointType, timeOffset } : {}),
+          estimatedMinutesFromOrigin,
           estimatedMinutesToDestination,
         })),
       });

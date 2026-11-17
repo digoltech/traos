@@ -422,6 +422,7 @@ export async function createAgentController(
         email: z.string().email(),
         phone: z.string().optional(),
         branchId: z.string().optional(),
+        branchIds: z.array(z.string().min(1)).max(100).optional(),
         password: z.string().min(8).optional(),
         roleId: z.string().min(1).optional(),
         status: z.enum(["ACTIVE", "INACTIVE"]).optional(),
@@ -465,6 +466,7 @@ export async function updateAgentController(
         email: z.email().optional(),
         phone: z.string().optional(),
         branchId: z.string().nullable().optional(),
+        branchIds: z.array(z.string().min(1)).max(100).optional(),
         status: z.enum(["ACTIVE", "INACTIVE"]).optional(),
         roleId: z.string().min(1).optional(),
       })

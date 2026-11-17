@@ -10,6 +10,7 @@ import "../../styles/route-stops.css";
 export type OrderedStop = {
   id: string;
   name: string;
+  category?: "STOP" | "HOTEL" | "REST_STOP";
   city?: string | null;
   estimatedMinutesToDestination?: number | null;
   status?: string;
@@ -73,6 +74,7 @@ export function RouteStopsTable<T extends OrderedStop>({
                 <dt>{t("City")}</dt>
                 <dd>{stop.city || "—"}</dd>
               </div>
+              <div><dt>Type</dt><dd>{stop.category === "HOTEL" ? "Hotel" : stop.category === "REST_STOP" ? "Rest stop" : "Stop"}</dd></div>
               <div>
                 <dt>{t("Approx. to destination")}</dt>
                 <dd>
@@ -130,6 +132,7 @@ export function RouteStopsTable<T extends OrderedStop>({
           <tr>
             <th scope="col">Order</th>
             <th scope="col">Stop</th>
+            <th scope="col">Type</th>
             <th scope="col">City</th>
             <th scope="col">Approx. to destination</th>
             <th scope="col">Actions</th>
@@ -182,6 +185,7 @@ export function RouteStopsTable<T extends OrderedStop>({
                   <strong>{stop.name}</strong>
                 )}
               </td>
+              <td>{stop.category === "HOTEL" ? "Hotel" : stop.category === "REST_STOP" ? "Rest stop" : "Stop"}</td>
               <td>{stop.city || "—"}</td>
               <td>
                 {stop.estimatedMinutesToDestination == null

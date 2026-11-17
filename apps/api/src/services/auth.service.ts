@@ -70,6 +70,7 @@ export function toAuthContext(user: UserWithAccess): AuthContext {
     agencyId: user.agencyId,
     agencyName: user.agency?.name ?? null,
     branchId: user.branchId,
+    branchIds: user.branchIds?.length ? user.branchIds : user.branchId ? [user.branchId] : [],
     permissions: [
       ...(standardRolePermissions[user.role.code] ??
         user.role.permissions.map(({ permission }) => permission.code)),
@@ -97,6 +98,7 @@ export function toSafeUser(context: AuthContext): SafeUser {
     agencyId: context.agencyId,
     agencyName: context.agencyName ?? null,
     branchId: context.branchId,
+    branchIds: context.branchIds ?? (context.branchId ? [context.branchId] : []),
     permissions: context.permissions,
     onboardingCompleted: context.onboardingCompleted !== false,
     walkthroughVersion: context.walkthroughVersion ?? 0,

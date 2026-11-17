@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import {
   CalendarDays,
@@ -11,20 +11,26 @@ import {
   AlertCircle,
   CreditCard,
   Banknote,
-  QrCode,
   Building2,
   ArrowRight,
   ArrowLeft,
-  Receipt,
   Upload,
   Plus,
   Minus,
+  Snowflake,
+  Sun,
+  BedDouble,
+  Armchair,
+  ArrowUp,
+  ArrowDown,
   ShieldCheck,
   Ticket,
   Compass,
   Sparkles,
   Check,
   X,
+  ReceiptText,
+  Percent,
 } from "lucide-react";
 import { StepProgress } from "../../ui/StepProgress";
 import { FormError } from "../../ui/FormError";
@@ -49,6 +55,8 @@ import { TicketExportMenu } from "./TicketExportMenu";
 import { cn } from "../../lib/utils";
 import "../../styles/trip-wizard.css";
 import "../../styles/tour-booking.css";
+import "../../styles/tour-category-selection.css";
+import "../../styles/tour-payment-breakdown.css";
 
 type Availability = Awaited<ReturnType<typeof getTourAvailability>>;
 
@@ -115,9 +123,11 @@ const emptyPassenger = (): BookingPassengerInput => ({
 
 function TravellerReviewTable({
   passengers,
+  categoryLabels,
   primaryOnly = false,
 }: {
   passengers: BookingPassengerInput[];
+  categoryLabels?: string[];
   primaryOnly?: boolean;
 }) {
   return (
@@ -127,6 +137,7 @@ function TravellerReviewTable({
           <tr>
             <th>#</th>
             <th>Name</th>
+            <th>Category</th>
             <th>Contact</th>
             <th>Age / Gender</th>
             <th>Document</th>
@@ -140,6 +151,7 @@ function TravellerReviewTable({
                 <strong>{p.firstName || `Traveller ${i + 1}`} {p.lastName || ""}</strong>
                 {i === 0 && <span className="tour-review-lead-badge">Lead</span>}
               </td>
+              <td>{categoryLabels?.[i] ?? "Standard fare"}</td>
               <td>
                 {p.phone || passengers[0]?.phone || "—"}
                 {p.email && <span className="tour-review-email">{p.email}</span>}
@@ -171,8 +183,7 @@ export function TourBookingFlow({
 }) {
   const { user } = useAuth();
   const [availability, setAvailability] = useState<Availability | null>(null);
-  const [quantity, setQuantity] = useState(1);
-  const [selectedCategoryId, setSelectedCategoryId] = useState("");
+  const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({});
   const [applyGst, setApplyGst] = useState(false);
   const [applyDiscount, setApplyDiscount] = useState(false);
   const [discountValue, setDiscountValue] = useState("");
@@ -209,6 +220,21 @@ export function TourBookingFlow({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const goToStep = useCallback((next: 0 | 1 | 2) => {
+    setStep(next);
+    const url = new URL(window.location.href);
+    url.searchParams.set("step", String(next + 1));
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  }, []);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("type", "tour-packages");
+    url.searchParams.set("tourId", selected.id);
+    url.searchParams.set("step", "1");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [selected.id]);
+
   useEffect(() => {
     if (!showAllTravellers) return;
     const dialog = travellerDialog.current;
@@ -235,7 +261,12 @@ export function TourBookingFlow({
     let active = true;
     void getTourAvailability(selected.id)
       .then((data) => {
-        if (active) setAvailability(data);
+        if (active) {
+          setAvailability(data);
+          const prices = data.trip.prices?.filter(price => price.kind === "PRICE" && price.busType && price.seatType) ?? [];
+          const first = prices.find(price => price.isDefault) ?? prices[0];
+          setCategoryCounts((current) => Object.keys(current).length ? current : { [first?.id ?? "standard"]: 1 });
+        }
       })
       .catch((cause) => {
         if (active)
@@ -258,7 +289,7 @@ export function TourBookingFlow({
       setSecondsLeft(remaining);
       if (!remaining) {
         setHold(null);
-        setStep(0);
+        goToStep(0);
         setError("Your place hold expired. Reserve places again to continue.");
         void getTourAvailability(selected.id)
           .then(setAvailability)
@@ -270,7 +301,7 @@ export function TourBookingFlow({
     tick();
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
-  }, [hold, selected.id]);
+  }, [hold, selected.id, goToStep]);
 
   function submitStep(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -296,9 +327,9 @@ export function TourBookingFlow({
   }
 
   function continueToPayment() {
-    if (!hold || Date.parse(hold.expiresAt) <= Date.now()) {
+    if (!hold || new Date(hold.expiresAt) <= new Date()) {
       setError("Your place hold expired. Reserve places again to continue.");
-      setStep(0);
+      goToStep(0);
       return;
     }
     const primaryPhone = passengers[0]?.phone?.replace(/[ ()-]/g, "") ?? "";
@@ -319,7 +350,7 @@ export function TourBookingFlow({
       return;
     }
     setError("");
-    setStep(2);
+    goToStep(2);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -334,24 +365,26 @@ export function TourBookingFlow({
 
   // Financial & Tax Calculations
   const categories = availability?.trip.prices?.filter(price => price.kind === "PRICE" && price.busType && price.seatType) ?? [];
-  const selectedCategory = categories.find(price => price.id === selectedCategoryId) ?? categories.find(price => price.isDefault) ?? categories[0];
-  const unitFare = Number(selectedCategory?.amount ?? availability?.trip.fare ?? selected.fare ?? 0);
-  const base = unitFare * quantity;
+  const pricingRows = (categories.length ? categories : [{ id: "standard", label: "Standard fare", amount: Number(availability?.trip.fare ?? selected.fare ?? 0), busType: null, seatType: null, berthType: null }]).map((category) => ({ ...category, id: category.id ?? "standard" }));
+  const quantity = pricingRows.reduce((sum, category) => sum + (categoryCounts[category.id] ?? 0), 0);
+  const assignedCategories = pricingRows.flatMap((category) => Array.from({ length: categoryCounts[category.id] ?? 0 }, () => category));
+  const passengerFares = assignedCategories.map((category) => Number(category.amount));
+  const base = passengerFares.reduce((sum, fare) => sum + fare, 0);
   const configuredDiscount = Math.round((availability?.trip.prices?.filter(price => price.kind === "DISCOUNT").reduce((sum, price) => {
-    const count = price.audience === "COUPLE" ? Number(quantity === 2) : price.audience === "CHILD" ? passengers.filter(passenger => passenger.age <= 12).length : 0;
-    return sum + count * (price.amountType === "PERCENTAGE" ? unitFare * Number(price.amount) / 100 : Number(price.amount));
+    const eligibleFares = price.audience === "COUPLE"
+      ? quantity === 2 ? [Math.min(...passengerFares)] : []
+      : price.audience === "CHILD" ? passengerFares.filter((_, index) => passengers[index]?.age <= 12) : [];
+    return sum + eligibleFares.reduce((discount, fare) => discount + (price.amountType === "PERCENTAGE" ? fare * Number(price.amount) / 100 : Number(price.amount)), 0);
   }, 0) ?? 0) * 100) / 100;
-  const discountType = availability?.discountCap.type ?? "PERCENTAGE";
-  const discountCap = Number(availability?.discountCap.value ?? 0);
+  const discountType = "FIXED" as const;
+  const discountCap = Math.max(0, base - configuredDiscount);
   const discountNumber = Number(discountValue);
-  const discountValid = !applyDiscount || (
-    discountValue.trim() !== "" && Number.isFinite(discountNumber) &&
-    discountNumber > 0 && discountNumber <= discountCap &&
-    (discountType !== "PERCENTAGE" || discountNumber <= 100) &&
-    (discountType !== "FIXED" || discountNumber <= base - configuredDiscount)
+  const discountValid = !applyDiscount || discountValue.trim() === "" || (
+    Number.isFinite(discountNumber) &&
+    discountNumber > 0 && discountNumber <= discountCap
   );
-  const discount = applyDiscount && discountValid
-    ? Math.round((discountType === "PERCENTAGE" ? (base - configuredDiscount) * discountNumber / 100 : discountNumber) * 100) / 100
+  const discount = applyDiscount && discountValue.trim() !== "" && discountValid
+    ? Math.round(discountNumber * 100) / 100
     : 0;
   const totalDiscount = configuredDiscount + discount;
   const configuredTaxRate = Number(availability?.pricing.taxRate ?? 0);
@@ -370,6 +403,15 @@ export function TourBookingFlow({
     : selected.availableSeats;
   const totalCapacity =
     availability?.trip.capacity ?? selected.capacity ?? null;
+
+  function changeCategoryCount(id: string, delta: number) {
+    setCategoryCounts((current) => {
+      const next = Math.max(0, (current[id] ?? 0) + delta);
+      const currentTotal = Object.values(current).reduce((sum, count) => sum + count, 0);
+      if (delta > 0 && availablePlaces != null && currentTotal >= availablePlaces) return current;
+      return { ...current, [id]: next };
+    });
+  }
 
   const canPay =
     user?.role === "SUPER_ADMIN" ||
@@ -396,7 +438,7 @@ export function TourBookingFlow({
       setDeferPrimaryDetails(false);
       setShowPrimaryPrompt(false);
       setVisibleCoTravellerCount(0);
-      setStep(1);
+      goToStep(1);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (cause) {
       setError(
@@ -409,6 +451,10 @@ export function TourBookingFlow({
 
   async function cancel() {
     if (hold) await releaseTourHold(hold.holdToken).catch(() => undefined);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("step");
+    url.searchParams.delete("tourId");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
     onBack();
   }
 
@@ -420,7 +466,7 @@ export function TourBookingFlow({
       return;
     }
     if (!discountValid) {
-      setError(`Enter a discount greater than zero and no more than ${discountType === "PERCENTAGE" ? `${discountCap}%` : `₹${discountCap.toFixed(2)}`}.`);
+      setError(`Enter a discount greater than zero and no more than ₹${discountCap.toFixed(2)}.`);
       return;
     }
     if (
@@ -436,7 +482,7 @@ export function TourBookingFlow({
     }
     if (new Date(hold.expiresAt) <= new Date()) {
       setError("Your place hold expired. Start again.");
-      setStep(0);
+      goToStep(0);
       setHold(null);
       void getTourAvailability(selected.id)
         .then(setAvailability)
@@ -453,8 +499,7 @@ export function TourBookingFlow({
         holdToken: hold.holdToken,
         idempotencyKey,
         applyGst,
-        ...(selectedCategory?.id ? { categoryPriceId: selectedCategory.id } : {}),
-        ...(applyDiscount ? { discountType, discountValue: discountNumber } : {}),
+        ...(applyDiscount && discountValue.trim() !== "" ? { discountType, discountValue: discountNumber } : {}),
         passengers: passengers.map((p, index) => {
           const lead = passengers[0];
           return {
@@ -477,6 +522,7 @@ export function TourBookingFlow({
             email: p.email?.trim() || undefined,
             documentType: p.documentType || undefined,
             documentReference: p.documentReference?.trim() || undefined,
+            categoryPriceId: categories.length ? assignedCategories[index]?.id : undefined,
           };
         }),
         initialPayment:
@@ -905,85 +951,33 @@ export function TourBookingFlow({
             )}
           </div>
 
-          {/* Traveller count and preliminary fare */}
-          <div className="tour-selection-grid" style={{ marginTop: "24px" }}>
-            {categories.length > 0 && <label className="tour-category-choice">Tour package category<select value={selectedCategory?.id ?? ""} onChange={event => setSelectedCategoryId(event.target.value)}>{categories.map(category => <option value={category.id} key={category.id}>{category.label} · ₹{Number(category.amount).toLocaleString("en-IN")} per person</option>)}</select></label>}
-            <div className="tour-quantity-card">
-              <div className="tour-quantity-header">
-                <h3>Select Number of Travellers</h3>
-                <p>Choose how many seats to reserve for this journey.</p>
-              </div>
-
-              <div className="tour-stepper-control">
-                <button
-                  type="button"
-                  className="tour-stepper-btn"
-                  disabled={quantity <= 1 || busy}
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  aria-label="Decrease number of travellers"
-                >
-                  <Minus size={18} />
-                </button>
-                <span className="tour-stepper-value">{quantity}</span>
-                <button
-                  type="button"
-                  className="tour-stepper-btn"
-                  disabled={
-                    Boolean(
-                      availablePlaces != null && quantity >= availablePlaces,
-                    ) || busy
-                  }
-                  onClick={() =>
-                    setQuantity((q) =>
-                      availablePlaces != null
-                        ? Math.min(availablePlaces, q + 1)
-                        : q + 1,
-                    )
-                  }
-                  aria-label="Increase number of travellers"
-                >
-                  <Plus size={18} />
-                </button>
-              </div>
-
-              {/* Quick Preset Buttons */}
-              <div className="tour-quick-chips">
-                {[1, 2, 4, 6].map((num) => {
-                  const isDisabled =
-                    availablePlaces != null && num > availablePlaces;
-                  return (
-                    <button
-                      key={num}
-                      type="button"
-                      disabled={isDisabled}
-                      className={cn(
-                        "tour-chip-btn",
-                        quantity === num && "active",
-                      )}
-                      onClick={() => setQuantity(num)}
-                    >
-                      {num} {num === 1 ? "Traveller" : "Travellers"}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {availablePlaces != null && (
-                <p style={{ fontSize: "12px", color: "var(--muted)", margin: 0 }}>
-                  Maximum booking for this departure: {availablePlaces} seat(s).
-                </p>
-              )}
+          <section className="tour-category-selection" aria-labelledby="tour-category-selection-title">
+            <div className="tour-category-selection-heading"><div><h3 id="tour-category-selection-title">Choose travellers by category</h3><p>Add travellers to the fare categories available for this tour.</p></div><span>{quantity} {quantity === 1 ? "traveller" : "travellers"}</span></div>
+            <div className="tour-category-rows">
+              {pricingRows.map((category) => {
+                const count = categoryCounts[category.id] ?? 0;
+                const fare = Number(category.amount);
+                return <div className="tour-category-row" key={category.id}>
+                  <div className="tour-category-name">
+                    <strong>{category.label}</strong>
+                    {(category.busType || category.seatType || category.berthType) && <div className="tour-category-attributes" aria-label={`Features: ${category.label}`}>
+                      {category.busType === "AC" && <span className="tour-category-attribute tour-category-attribute-ac"><Snowflake size={14} aria-hidden="true" /> AC</span>}
+                      {category.busType === "NON_AC" && <span className="tour-category-attribute tour-category-attribute-nonac"><Sun size={14} aria-hidden="true" /> Non AC</span>}
+                      {category.seatType === "SLEEPER" && <span className="tour-category-attribute tour-category-attribute-sleeper"><BedDouble size={14} aria-hidden="true" /> Sleeper</span>}
+                      {category.seatType === "SEATER" && <span className="tour-category-attribute tour-category-attribute-seater"><Armchair size={14} aria-hidden="true" /> Seater</span>}
+                      {category.berthType === "UPPER" && <span className="tour-category-attribute tour-category-attribute-upper"><ArrowUp size={14} aria-hidden="true" /> Upper</span>}
+                      {category.berthType === "LOWER" && <span className="tour-category-attribute tour-category-attribute-lower"><ArrowDown size={14} aria-hidden="true" /> Lower</span>}
+                    </div>}
+                    <span className="tour-category-unit-fare">₹{fare.toLocaleString("en-IN")} per traveller</span>
+                  </div>
+                  <div className="tour-category-counter" aria-label={`${category.label} travellers`}><button type="button" disabled={count === 0 || busy} onClick={() => changeCategoryCount(category.id, -1)} aria-label={`Remove one ${category.label} traveller`}><Minus size={16} /></button><output aria-live="polite">{count}</output><button type="button" disabled={busy || (availablePlaces != null && quantity >= availablePlaces)} onClick={() => changeCategoryCount(category.id, 1)} aria-label={`Add one ${category.label} traveller`}><Plus size={16} /></button></div>
+                  <div className="tour-category-line-fare"><small>Fare</small><strong>₹{(fare * count).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></div>
+                </div>;
+              })}
             </div>
-
-            <div className="tour-estimate-card">
-              <div>
-                <h3>Approximate fare</h3>
-                <p>Based on the selected number of travellers</p>
-              </div>
-              <strong className="tour-estimate-amount">Approx. ₹{base.toFixed(2)}</strong>
-              <p>Final fare, GST and discounts are shown in Review & Payment.</p>
-            </div>
-          </div>
+            <div className="tour-category-total"><div><span>Fare subtotal</span><small>{quantity} {quantity === 1 ? "traveller" : "travellers"} · GST and discounts are finalized in Review & Payment</small></div><strong>₹{base.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></div>
+            {availablePlaces != null && <p className="tour-category-capacity">Maximum booking for this departure: {availablePlaces} {availablePlaces === 1 ? "seat" : "seats"}.</p>}
+          </section>
 
           {/* Action Buttons */}
           <div className="trip-wizard-actions" style={{ marginTop: "24px" }}>
@@ -998,6 +992,7 @@ export function TourBookingFlow({
               disabled={
                 !availability ||
                 busy ||
+                quantity < 1 ||
                 (availablePlaces != null && availablePlaces < 1)
               }
               type="submit"
@@ -1053,6 +1048,7 @@ export function TourBookingFlow({
                         <Users size={18} style={{ color: "var(--muted)" }} />
                       )}
                       <span>Traveller {index + 1}</span>
+                      <span className="tour-traveller-category-badge">{assignedCategories[index]?.label ?? "Standard fare"}</span>
                       {isPrimary ? (
                         <span className="tour-primary-badge">
                           ★ Primary Contact (Compulsory Phone)
@@ -1105,7 +1101,7 @@ export function TourBookingFlow({
                 disabled={busy}
                 onClick={() => {
                   setError("");
-                  setStep(0);
+                  goToStep(0);
                   if (hold) void releaseTourHold(hold.holdToken);
                   setHold(null);
                   void getTourAvailability(selected.id)
@@ -1161,7 +1157,7 @@ export function TourBookingFlow({
                   {selected.route.source} → {selected.route.destination} · Travel date: {selected.departureTime ? formatDateTime(selected.departureTime) : formatTourDate(selected.travelDate)}
                 </p>
 
-                <TravellerReviewTable passengers={passengers} primaryOnly />
+                <TravellerReviewTable passengers={passengers} categoryLabels={assignedCategories.map((category) => category.label)} primaryOnly />
                 {deferPrimaryDetails && (
                   <p className="tour-primary-pending-note">
                     Primary contact details will be requested before tickets are issued.
@@ -1178,13 +1174,23 @@ export function TourBookingFlow({
                 )}
               </div>
 
-              {/* Comprehensive Payment & GST Breakdown */}
+              {/* Payment breakdown */}
               <div className="tour-price-card">
                 <div className="tour-price-header">
-                  <h3>Payment Breakdown</h3>
-                  <p>Choose the billing adjustments for this booking.</p>
+                  <div className="tour-price-heading">
+                    <span className="tour-price-heading-icon"><ReceiptText size={20} aria-hidden="true" /></span>
+                    <div>
+                      <h3>Payment breakdown</h3>
+                      <p>Review the fare and choose any billing adjustments.</p>
+                    </div>
+                  </div>
+                  <span className="tour-price-traveller-count">{quantity} {quantity === 1 ? "traveller" : "travellers"}</span>
                 </div>
 
+                <div className="tour-price-section-heading">
+                  <span>Billing options</span>
+                  <small>Optional</small>
+                </div>
                 <div className="tour-fare-options">
                   <label className={cn("tour-billing-option", applyGst && "selected", configuredTaxRate <= 0 && "unavailable")}>
                     <input
@@ -1193,6 +1199,7 @@ export function TourBookingFlow({
                       disabled={configuredTaxRate <= 0}
                       onChange={(event) => setApplyGst(event.target.checked)}
                     />
+                    <span className="tour-billing-option-icon"><ReceiptText size={18} aria-hidden="true" /></span>
                     <span className="tour-billing-option-copy">
                       <strong>Apply GST</strong>
                       <small>{configuredTaxRate > 0 ? `${configuredTaxRate}% GST on this booking` : "GST rate is not configured"}</small>
@@ -1208,58 +1215,64 @@ export function TourBookingFlow({
                         if (!event.target.checked) setDiscountValue("");
                       }}
                     />
+                    <span className="tour-billing-option-icon"><Percent size={18} aria-hidden="true" /></span>
                     <span className="tour-billing-option-copy">
                       <strong>Apply discount</strong>
                       <small>
                         {discountCap > 0
-                          ? `Agency limit: ${discountType === "PERCENTAGE" ? `${discountCap}%` : `₹${discountCap.toFixed(2)}`}`
-                          : "No discount allowed by agency settings"}
+                          ? `Enter an amount up to ₹${discountCap.toFixed(2)}`
+                          : "No fare remains to discount"}
                       </small>
                     </span>
                   </label>
-                  {applyDiscount && (
+                  {discountCap > 0 && applyDiscount && (
                     <div className="tour-discount-panel">
                       <label className="tour-discount-field">
-                        <span>Discount {discountType === "PERCENTAGE" ? "percentage" : "amount"}</span>
+                        <span>Discount amount</span>
                         <span className="tour-discount-input">
-                          <span>{discountType === "PERCENTAGE" ? "%" : "₹"}</span>
+                          <span>₹</span>
                           <input
                             type="number"
                             min="0.01"
-                            max={Math.min(discountCap, discountType === "FIXED" ? base : 100)}
+                            max={discountCap}
                             step="0.01"
                             value={discountValue}
-                            onChange={(event) => setDiscountValue(event.target.value)}
+                            onChange={(event) => { setDiscountValue(event.target.value); setApplyDiscount(event.target.value !== ""); }}
                             placeholder="0.00"
                             aria-invalid={!discountValid}
                           />
                         </span>
                       </label>
-                      <span className="tour-discount-preview">
+                      <span className="tour-discount-preview" aria-live="polite">
                         {discountValue.trim() === ""
-                          ? "Enter a discount to update the total"
+                          ? "The payable total updates as you enter an amount."
                           : discountValid
                             ? `You save ₹${discount.toFixed(2)}`
-                            : "Enter a discount within the agency limit"}
+                            : "Enter an amount within the remaining fare"}
                       </span>
                     </div>
                   )}
-                  {applyDiscount && discountValue.trim() !== "" && !discountValid && <span className="tour-discount-error" role="alert">Enter a discount above zero, within the agency limit.</span>}
+                  {applyDiscount && discountValue.trim() !== "" && !discountValid && <span className="tour-discount-error" role="alert">Enter a discount above zero and within the remaining fare.</span>}
                 </div>
 
+                <div className="tour-price-section-heading tour-price-receipt-heading">
+                  <span>Fare details</span>
+                  <small>Amounts in INR</small>
+                </div>
                 <div className="tour-price-table">
-                  <div className="tour-price-row">
-                    <span>Base fare (₹{unitFare.toFixed(2)} × {quantity})</span>
+                  {pricingRows.filter((category) => (categoryCounts[category.id] ?? 0) > 0).map((category) => <div className="tour-price-row" key={category.id}><span>{category.label} · ₹{Number(category.amount).toFixed(2)} × {categoryCounts[category.id]}</span><strong>₹{(Number(category.amount) * categoryCounts[category.id]).toFixed(2)}</strong></div>)}
+                  <div className="tour-price-row tour-price-subtotal">
+                    <span>Base fare ({quantity} {quantity === 1 ? "traveller" : "travellers"})</span>
                     <strong>₹{base.toFixed(2)}</strong>
                   </div>
-                  {configuredDiscount > 0 && <div className="tour-price-row bold"><span>Tour package discounts</span><strong>−₹{configuredDiscount.toFixed(2)}</strong></div>}
+                  {configuredDiscount > 0 && <div className="tour-price-row tour-price-saving"><span>Tour package discounts</span><strong>−₹{configuredDiscount.toFixed(2)}</strong></div>}
                   {discount > 0 && (
-                    <div className="tour-price-row bold">
-                      <span>Operator discount{discountType === "PERCENTAGE" ? ` (${discountNumber}%)` : ""}</span>
+                    <div className="tour-price-row tour-price-saving">
+                      <span>Fare discount</span>
                       <strong>−₹{discount.toFixed(2)}</strong>
                     </div>
                   )}
-                  {applyGst && <div className="tour-price-row">
+                  {applyGst && <div className="tour-price-row tour-price-tax-total">
                     <span>
                       GST total ({taxRate}%)
                     </span>
@@ -1268,11 +1281,11 @@ export function TourBookingFlow({
                   {applyGst && taxRate > 0 && (
                     <>
                       <div className="tour-price-row tax-row">
-                        <span>CGST ({(taxRate / 2).toFixed(1)}%)</span>
+                        <span>Includes CGST ({(taxRate / 2).toFixed(1)}%)</span>
                         <span>₹{cgst.toFixed(2)}</span>
                       </div>
                       <div className="tour-price-row tax-row">
-                        <span>SGST ({(taxRate / 2).toFixed(1)}%)</span>
+                        <span>Includes SGST ({(taxRate / 2).toFixed(1)}%)</span>
                         <span>₹{sgst.toFixed(2)}</span>
                       </div>
                     </>
@@ -1281,9 +1294,9 @@ export function TourBookingFlow({
 
                 <div className="tour-total-highlight">
                   <div>
-                    <span className="total-label">Grand Total Payable</span>
+                    <span className="total-label">Total payable</span>
                     <span className="total-note">
-                      {applyGst ? "GST included" : "GST not applied"}{discount > 0 ? " · Discount applied" : ""}
+                      For {quantity} {quantity === 1 ? "traveller" : "travellers"} · {applyGst ? "GST included" : "GST not applied"}{discount > 0 ? " · Discount applied" : ""}
                     </span>
                   </div>
                   <strong className="total-amount">₹{total.toFixed(2)}</strong>
@@ -1364,17 +1377,16 @@ export function TourBookingFlow({
                   {paymentMode !== "LATER" && (
                     <div style={{ marginTop: "16px", paddingTop: "16px", borderTop: "1px solid var(--line)" }}>
                       {/* Payment Method Selector */}
-                      <label style={{ display: "block", marginBottom: "8px" }}>
+                      <div style={{ display: "block", marginBottom: "8px" }}>
                         <span className="field-caption">Payment Method</span>
                         <div className="tour-method-chips">
                           {[
-                            { id: "CASH", label: "Cash", icon: Banknote },
-                            { id: "UPI", label: "UPI / QR", icon: QrCode },
-                            { id: "CARD", label: "Card", icon: CreditCard },
-                            { id: "BANK_TRANSFER", label: "Bank Transfer", icon: Building2 },
-                            { id: "OTHER", label: "Other", icon: Receipt },
+                            { id: "CASH", label: "Cash", iconSrc: null },
+                            { id: "UPI", label: "UPI / QR", iconSrc: "/icons/payment/upi.svg" },
+                            { id: "CARD", label: "Card", iconSrc: "/icons/payment/card.svg" },
+                            { id: "BANK_TRANSFER", label: "Bank Transfer", iconSrc: "/icons/payment/bank.svg" },
+                            { id: "OTHER", label: "Other", iconSrc: "/icons/payment/other.svg" },
                           ].map((m) => {
-                            const IconComponent = m.icon;
                             return (
                               <button
                                 key={m.id}
@@ -1383,19 +1395,20 @@ export function TourBookingFlow({
                                   "tour-method-chip",
                                   paymentMethod === m.id && "selected",
                                 )}
+                                aria-pressed={paymentMethod === m.id}
                                 onClick={() =>
                                   setPaymentMethod(
                                     m.id as typeof paymentMethod,
                                   )
                                 }
                               >
-                                <IconComponent size={15} />
+                                <span className={cn("tour-method-icon", `tour-method-icon-${m.id.toLowerCase()}`)} aria-hidden="true">{m.iconSrc ? <img src={m.iconSrc} alt="" width={24} height={24} /> : <Banknote size={18} />}</span>
                                 {m.label}
                               </button>
                             );
                           })}
                         </div>
-                      </label>
+                      </div>
 
                       {/* If Partial Payment */}
                       {paymentMode === "PARTIAL" && (
@@ -1451,7 +1464,7 @@ export function TourBookingFlow({
                 disabled={busy}
                 onClick={() => {
                   setError("");
-                  setStep(1);
+                  goToStep(1);
                 }}
               >
                 <ArrowLeft size={16} /> Back to travellers
@@ -1494,7 +1507,7 @@ export function TourBookingFlow({
                   <X size={20} aria-hidden="true" />
                 </button>
               </div>
-              <TravellerReviewTable passengers={passengers} />
+              <TravellerReviewTable passengers={passengers} categoryLabels={assignedCategories.map((category) => category.label)} />
             </dialog>
           )}
           {showPrimaryPrompt && (

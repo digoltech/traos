@@ -165,6 +165,7 @@ const tourBookingPayload = bookingPayload
     categoryPriceId: id.optional(),
     passengers: passengerInputSchema
       .omit({ seatName: true })
+      .extend({ categoryPriceId: id.optional() })
       .array()
       .min(1),
   });

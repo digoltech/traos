@@ -7,8 +7,9 @@ import {
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, Save, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Banknote, Check, ReceiptText, Save, UsersRound, X } from "lucide-react";
 import type { FinanceMethod } from "@traos/shared";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
@@ -35,6 +36,15 @@ import {
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { useFormattingLocale } from "../../i18n/format-client";
 import "../../styles/booking-cancellation.css";
+import "../../styles/booking-record-details.css";
+
+const refundMethods: { id: FinanceMethod; label: string; icon?: string }[] = [
+  { id: "BANK_TRANSFER", label: "Bank transfer", icon: "/icons/payment/bank.svg" },
+  { id: "UPI", label: "UPI", icon: "/icons/payment/upi.svg" },
+  { id: "CARD", label: "Card", icon: "/icons/payment/card.svg" },
+  { id: "CASH", label: "Cash" },
+  { id: "OTHER", label: "Other", icon: "/icons/payment/other.svg" },
+];
 
 export function BookingRecordPage({
   pnr,
@@ -60,8 +70,14 @@ export function BookingRecordPage({
   const [reference, setReference] = useState("");
   const [cancelStep, setCancelStep] = useState<0 | 1 | 2>(0);
   const [cancelQuote, setCancelQuote] = useState<CancellationQuote | null>(null);
+  const [cancelFee, setCancelFee] = useState("");
+  const [policyFeePercent, setPolicyFeePercent] = useState(0);
+  const [cancelError, setCancelError] = useState("");
   const [cancelLoading, setCancelLoading] = useState(false);
+  const [detailModal, setDetailModal] = useState<"price" | "passengers" | null>(null);
+  const [openedAt] = useState(() => Date.now());
   const cancelDialog = useRef<HTMLDialogElement>(null);
+  const detailDialog = useRef<HTMLDialogElement>(null);
   const can = (permission: string) =>
     user?.role === "SUPER_ADMIN" ||
     Boolean(user?.permissions.includes(permission));
@@ -84,8 +100,39 @@ export function BookingRecordPage({
   const departureAt = booking
     ? booking.trip.departureTime ?? new Date(new Date(booking.trip.travelDate).getTime() + 24 * 60 * 60 * 1000).toISOString()
     : undefined;
-  const departurePassed = departureAt ? new Date(departureAt).getTime() <= Date.now() : true;
+  const departurePassed = departureAt ? new Date(departureAt).getTime() <= openedAt : true;
+  const ticketCancelled = booking?.status === "CANCELLED" || booking?.trip.status === "CANCELLED";
   const currencyAmount = (value: number) => `${booking?.currency ?? "INR"} ${value.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const feeValue = Number(cancelFee);
+  const feeError = !cancelFee.trim() || !Number.isFinite(feeValue) || feeValue < 0 || Math.abs(feeValue * 100 - Math.round(feeValue * 100)) > 0.000001 || (cancelQuote !== null && feeValue > cancelQuote.totalAmount)
+    ? "Enter a fee from 0 up to the total booking amount, with at most two decimal places."
+    : "";
+  const previewRefund = cancelQuote && !feeError ? Math.round(Math.max(0, cancelQuote.paidAmount - feeValue) * 100) / 100 : null;
+  const bookingMoney = (value: number) => `${booking?.currency === "INR" ? "₹" : `${booking?.currency ?? "INR"} `}${value.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const baseFare = Number(booking?.baseFare ?? 0);
+  const totalDiscount = Number(booking?.discountAmount ?? 0);
+  const tourDiscount = Math.min(totalDiscount, Number(booking?.tourDiscountAmount ?? 0));
+  const paidAmount = (booking?.payments ?? []).reduce((sum, payment) => sum + Number(payment.amount), 0);
+  const refundedAmount = (booking?.refunds ?? []).reduce((sum, refund) => sum + Number(refund.amount), 0);
+  const fareRows = booking?.passengers.map((passenger) => {
+    if (booking.trip.type === "TOUR") return {
+      name: `${passenger.firstName} ${passenger.lastName}`.trim(),
+      category: passenger.tourCategoryLabel ?? booking.tourCategoryLabel ?? "Tour package",
+      fare: passenger.tourCategoryFare == null ? null : Number(passenger.tourCategoryFare),
+    };
+    const type = booking.trip.bus?.seatLayout?.seatDetails?.[passenger.seatName ?? ""]?.type;
+    const berthType = type?.includes("UPPER") ? "UPPER" : type?.includes("LOWER") ? "LOWER" : null;
+    const seatType = type?.includes("SLEEPER") ? "SLEEPER" : "SEATER";
+    const prices = (booking.trip.prices ?? []).filter((price) => price.kind === "PRICE" && price.busType && price.seatType);
+    const matches = prices.filter((price) => price.busType === booking.trip.bus?.climate && price.seatType === seatType);
+    const category = matches.find((price) => price.berthType === berthType) ?? matches.find((price) => !price.berthType) ?? prices.find((price) => price.isDefault);
+    return {
+      name: `${passenger.firstName} ${passenger.lastName}`.trim(),
+      category: `${passenger.seatName ?? "Seat"} · ${!type ? "Type unavailable" : type === "SLEEPER_UPPER" ? "Upper berth" : type === "SLEEPER_LOWER" ? "Lower berth" : type === "DOUBLE" ? "Double seat" : "Seater"}${booking.trip.bus?.climate ? ` · ${booking.trip.bus.climate === "NON_AC" ? "Non AC" : "AC"}` : ""}`,
+      fare: type && category ? Number(category.amount) : null,
+    };
+  }) ?? [];
+  const fareRowsMatchBooking = fareRows.length > 0 && fareRows.every((row) => row.fare !== null) && Math.abs(fareRows.reduce((sum, row) => sum + (row.fare ?? 0), 0) - baseFare) < 0.01;
   useEffect(() => {
     let active = true;
     void getBookingByPnr(pnr)
@@ -111,14 +158,23 @@ export function BookingRecordPage({
     if (cancelStep && !dialog.open) dialog.showModal();
     if (!cancelStep && dialog.open) dialog.close();
   }, [cancelStep]);
+  useEffect(() => {
+    const dialog = detailDialog.current;
+    if (!dialog) return;
+    if (detailModal && !dialog.open) dialog.showModal();
+    if (!detailModal && dialog.open) dialog.close();
+  }, [detailModal]);
   async function openCancellation() {
     if (!booking || departurePassed || !can("finance:cancel")) return;
     setCancelLoading(true);
     setMethod("BANK_TRANSFER");
     setError("");
+    setCancelError("");
     try {
       const quote = await getCancellationQuote(booking.id);
       setCancelQuote(quote);
+      setCancelFee(quote.feeAmount.toFixed(2));
+      setPolicyFeePercent(quote.feePercent);
       setCancelStep(1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to calculate cancellation details");
@@ -126,12 +182,26 @@ export function BookingRecordPage({
       setCancelLoading(false);
     }
   }
-  async function finishCancellation() {
-    if (!booking || !cancelQuote || saving) return;
-    setSaving(true);
-    setError("");
+  async function continueCancellation() {
+    if (!booking || feeError || cancelLoading) return;
+    setCancelLoading(true);
+    setCancelError("");
     try {
-      await cancelBookingFinance(booking.id, undefined, { mode: "NONE" }, {
+      const quote = await getCancellationQuote(booking.id, { mode: "FIXED", amount: feeValue });
+      setCancelQuote(quote);
+      setCancelStep(2);
+    } catch (cause) {
+      setCancelError(cause instanceof Error ? cause.message : "Unable to calculate the updated refund");
+    } finally {
+      setCancelLoading(false);
+    }
+  }
+  async function finishCancellation() {
+    if (!booking || !cancelQuote || feeError || saving) return;
+    setSaving(true);
+    setCancelError("");
+    try {
+      await cancelBookingFinance(booking.id, undefined, { mode: "FIXED", amount: feeValue }, {
         method,
         reference: reference.trim() || undefined,
       });
@@ -139,10 +209,11 @@ export function BookingRecordPage({
       setBooking(updated);
       setCancelStep(0);
       setCancelQuote(null);
+      setCancelFee("");
       setReference("");
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to cancel booking");
+      setCancelError(cause instanceof Error ? cause.message : "Unable to cancel booking");
     } finally {
       setSaving(false);
     }
@@ -195,7 +266,7 @@ export function BookingRecordPage({
   return (
     <RecordPage
       title={mode === "edit" ? `Manage booking ${pnr}` : pnr}
-      description="Passenger ticket, journey details and booking status."
+      description={ticketCancelled ? "Cancelled · This ticket is not valid for travel." : "Passenger ticket, journey details and booking status."}
       backHref={mode === "edit" ? href : "/dashboard/bookings"}
       backLabel={mode === "edit" ? "Back to details" : "Back to list"}
       eyebrow="Booking details"
@@ -204,9 +275,11 @@ export function BookingRecordPage({
           ? [
               {
                 label: "Total",
-                value: `${booking.currency} ${Number(booking.totalAmount).toLocaleString(locale)}`,
+                value: <span className="booking-summary-content"><ReceiptText size={19} aria-hidden="true" /><strong>{bookingMoney(Number(booking.totalAmount))}</strong><small>View fare details</small></span>,
+                onClick: () => setDetailModal("price"),
+                className: "booking-summary-total",
               },
-              { label: "Passengers", value: booking.passengers.length },
+              { label: "Passengers", value: <span className="booking-summary-content"><UsersRound size={19} aria-hidden="true" /><strong>{booking.passengers.length}</strong><small>View passenger details</small></span>, onClick: () => setDetailModal("passengers"), className: "booking-summary-passengers" },
               {
                 label: "Travel date",
                 value: new Date(booking.trip.travelDate).toLocaleDateString(
@@ -225,7 +298,7 @@ export function BookingRecordPage({
       actions={
         booking && (
           <>
-            <Badge>{booking.status}</Badge>
+            <Badge className={ticketCancelled ? "booking-status-cancelled" : ""}>{ticketCancelled ? "CANCELLED" : booking.status}</Badge>
             {mode === "detail" && booking.status === "CONFIRMED" && can("finance:cancel") && (
               <Button type="button" variant="destructive" loading={cancelLoading} disabled={departurePassed} title={departurePassed ? t("Departure has passed; this booking can no longer be cancelled.") : undefined} onClick={() => void openCancellation()}>
                 {t("Cancel booking")}
@@ -249,6 +322,7 @@ export function BookingRecordPage({
               <button type="button" className="booking-cancellation-close" aria-label="Close" disabled={saving} onClick={() => setCancelStep(0)}><X size={19} /></button>
             </header>
             <div className="booking-cancellation-progress" aria-label={`Step ${cancelStep} of 2`}><span className={cancelStep >= 1 ? "active" : ""} /><span className={cancelStep >= 2 ? "active" : ""} /></div>
+            {cancelError && <p className="booking-cancellation-error" role="alert">{cancelError}</p>}
             {cancelStep === 1 ? (
               <>
                 <div className="booking-cancellation-alert"><AlertTriangle size={18} /><span>Canceling releases the seats and permanently changes this booking to cancelled.</span></div>
@@ -256,13 +330,13 @@ export function BookingRecordPage({
                   <div><span>Total booking amount</span><strong>{currencyAmount(cancelQuote.totalAmount)}</strong></div>
                   <div><span>Amount paid</span><strong>{currencyAmount(cancelQuote.paidAmount)}</strong></div>
                   <div><span>Unpaid balance (not collected)</span><strong>{currencyAmount(cancelQuote.pendingPayment)}</strong></div>
-                  <div><span>Cancellation fee ({cancelQuote.feePercent}%)</span><strong>{currencyAmount(cancelQuote.feeAmount)}</strong></div>
-                  <div className="refund-total"><span>Eligible refund</span><strong>{currencyAmount(cancelQuote.eligibleRefund)}</strong></div>
+                  <div className="booking-cancellation-fee-row"><label htmlFor="booking-cancellation-fee">Cancellation fee (default {policyFeePercent}%)</label><div className="booking-cancellation-fee-control"><span>{booking.currency}</span><input id="booking-cancellation-fee" type="number" inputMode="decimal" min="0" max={cancelQuote.totalAmount} step="0.01" value={cancelFee} onChange={(event) => { setCancelFee(event.target.value); setCancelError(""); }} aria-invalid={Boolean(feeError)} aria-describedby="booking-cancellation-fee-help" /></div></div>
+                  <div className="refund-total"><span>Eligible refund</span><strong>{previewRefund === null ? "—" : currencyAmount(previewRefund)}</strong></div>
                 </div>
-                <p className="booking-cancellation-note">The fee is calculated from your agency’s cancellation policy and the time remaining before departure.</p>
+                <p id="booking-cancellation-fee-help" className={feeError ? "booking-cancellation-fee-error" : "booking-cancellation-note"}>{feeError || "The agency policy sets the starting fee. Enter 0 for no fee or change the amount before continuing."}</p>
                 <footer className="booking-cancellation-actions">
                   <Button type="button" variant="secondary" onClick={() => setCancelStep(0)}>{t("Keep booking")}</Button>
-                  <Button type="button" onClick={() => setCancelStep(2)}>{t("Continue to refund")} <ArrowRight size={16} /></Button>
+                  <Button type="button" loading={cancelLoading} disabled={Boolean(feeError)} onClick={() => void continueCancellation()}>{t("Continue to refund")} <ArrowRight size={16} /></Button>
                 </footer>
               </>
             ) : (
@@ -270,8 +344,8 @@ export function BookingRecordPage({
                 <div className="booking-cancellation-refund-amount"><span>Refund to record</span><strong>{currencyAmount(cancelQuote.eligibleRefund)}</strong><small>This exact amount will be added to the booking’s refund and finance records.</small></div>
                 {cancelQuote.eligibleRefund > 0 ? (
                   <div className="booking-cancellation-fields">
-                    <label>{t("Transfer method")}<select value={method} onChange={(event) => setMethod(event.target.value as FinanceMethod)}>{["BANK_TRANSFER", "UPI", "CARD", "CASH", "OTHER"].map((item) => <option key={item} value={item}>{item.replaceAll("_", " ")}</option>)}</select></label>
-                    <label>{t("Transfer / transaction reference")}<input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={200} placeholder={t("Enter reference if available")} /></label>
+                    <fieldset className="booking-cancellation-methods"><legend>{t("Transfer method")}</legend><div className="booking-cancellation-method-grid">{refundMethods.map((option) => <button key={option.id} type="button" className={`booking-cancellation-method${method === option.id ? " is-selected" : ""}`} aria-pressed={method === option.id} onClick={() => setMethod(option.id)}><span className={`booking-cancellation-method-icon booking-cancellation-method-icon-${option.id.toLowerCase()}`} aria-hidden="true">{option.icon ? <Image src={option.icon} alt="" width={30} height={30} /> : <Banknote size={26} strokeWidth={1.8} />}</span><span>{option.label}</span></button>)}</div></fieldset>
+                    <label><span>{t("Transfer / transaction reference")} <small className="booking-cancellation-optional">(Optional)</small></span><input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={200} placeholder={t("Enter reference if available")} /></label>
                   </div>
                 ) : <div className="booking-cancellation-alert"><Check size={18} /><span>No refund is due. The booking will still be cancelled and its financial records adjusted.</span></div>}
                 <p className="booking-cancellation-note">This records the refund method and reference for your records. It does not initiate an electronic transfer; complete the transfer through your bank, UPI, card provider, or cash process.</p>
@@ -283,6 +357,20 @@ export function BookingRecordPage({
             )}
           </div>
         )}
+      </dialog>
+      <dialog ref={detailDialog} className="booking-detail-dialog" aria-labelledby="booking-detail-title" onCancel={(event) => { event.preventDefault(); setDetailModal(null); }} onClick={(event) => { if (event.target === event.currentTarget) setDetailModal(null); }}>
+        {detailModal && booking && <div className="booking-detail-content">
+          <header className="booking-detail-header">
+            <div><span className="booking-detail-eyebrow">{detailModal === "price" ? "BOOKING FARE" : "TRAVELLERS"} · {booking.pnr}</span><h2 id="booking-detail-title">{detailModal === "price" ? "Pricing breakdown" : "Passenger details"}</h2><p>{booking.trip.route.source} → {booking.trip.route.destination} · {new Date(booking.trip.travelDate).toLocaleDateString(locale, { timeZone: "UTC" })}</p></div>
+            <button type="button" className="booking-detail-close" aria-label="Close details" onClick={() => setDetailModal(null)}><X size={19} /></button>
+          </header>
+          {detailModal === "price" ? <>
+            <section className="booking-detail-section"><div className="booking-detail-section-heading"><h3>Fare by traveller</h3><span>{booking.passengers.length} {booking.passengers.length === 1 ? "passenger" : "passengers"}</span></div><div className="booking-detail-fare-list">{fareRows.map((row, index) => <div key={booking.passengers[index]?.id ?? index}><div><strong>{row.name}</strong><small>{row.category}</small></div><strong>{fareRowsMatchBooking && row.fare !== null ? bookingMoney(row.fare) : "Included in base fare"}</strong></div>)}</div>{booking.trip.type === "TRANSPORT" && <p className="booking-detail-help">Seat types reflect the current bus layout. Individual fares appear only when they match the saved base fare.</p>}</section>
+            <section className="booking-detail-section"><h3>Fare calculation</h3><div className="booking-detail-totals"><div><span>Base fare</span><strong>{bookingMoney(baseFare)}</strong></div>{tourDiscount > 0 && <div><span>Tour package discounts</span><strong>−{bookingMoney(tourDiscount)}</strong></div>}{totalDiscount - tourDiscount > 0 && <div><span>{booking.trip.type === "TOUR" ? "Booking discount" : "Trip and booking discounts"}{booking.discountType && Number(booking.discountValue) > 0 ? <small>Selected {booking.discountType === "PERCENTAGE" ? `${booking.discountValue}%` : bookingMoney(Number(booking.discountValue))} discount</small> : null}</span><strong>−{bookingMoney(totalDiscount - tourDiscount)}</strong></div>}{totalDiscount === 0 && <div><span>Discounts</span><strong>{bookingMoney(0)}</strong></div>}<div><span>GST {Number(booking.taxRate) > 0 ? `(${Number(booking.taxRate)}%)` : "(not applied)"}</span><strong>{bookingMoney(Number(booking.taxAmount ?? 0))}</strong></div><div className="booking-detail-grand-total"><span>Total booking amount</span><strong>{bookingMoney(Number(booking.totalAmount))}</strong></div></div></section>
+            <section className="booking-detail-section booking-detail-settlement"><h3>Payment status</h3><div className="booking-detail-totals"><div><span>Amount paid</span><strong>{bookingMoney(paidAmount)}</strong></div>{booking.status === "CANCELLED" ? <><div><span>Cancellation fee</span><strong>{bookingMoney(Number(booking.cancellationFee ?? 0))}</strong></div><div><span>Refunds recorded</span><strong>{bookingMoney(refundedAmount)}</strong></div></> : <div><span>Balance to collect</span><strong>{bookingMoney(Math.max(0, Number(booking.totalAmount) - paidAmount))}</strong></div>}</div></section>
+          </> : <div className="booking-detail-passenger-list">{booking.passengers.map((passenger, index) => <section className="booking-detail-passenger" key={passenger.id ?? index}><header><span>{index + 1}</span><div><h3>{passenger.firstName} {passenger.lastName}</h3><p>{passenger.tourCategoryLabel ?? (passenger.seatName ? `Seat ${passenger.seatName}` : "Tour traveller")}</p></div></header><dl><div><dt>Age</dt><dd>{passenger.age}</dd></div><div><dt>Gender</dt><dd>{passenger.gender || "—"}</dd></div><div><dt>Phone</dt><dd>{passenger.phone || "—"}</dd></div><div><dt>Email</dt><dd>{passenger.email || "—"}</dd></div>{passenger.seatName && <div><dt>Seat</dt><dd>{passenger.seatName}</dd></div>}{passenger.tourCategoryLabel && <div><dt>Fare category</dt><dd>{passenger.tourCategoryLabel}</dd></div>}{passenger.tourCategoryFare != null && <div><dt>Category fare</dt><dd>{bookingMoney(Number(passenger.tourCategoryFare))}</dd></div>}{passenger.documentType && <div><dt>Document type</dt><dd>{passenger.documentType}</dd></div>}{passenger.documentReference && <div><dt>Document reference</dt><dd>{passenger.documentReference}</dd></div>}</dl></section>)}{(booking.boardingStop || booking.dropOffStop) && <section className="booking-detail-section"><h3>Journey stops</h3><div className="booking-detail-totals">{booking.boardingStop && <div><span>Boarding</span><strong>{booking.boardingStop.name}</strong></div>}{booking.dropOffStop && <div><span>Drop-off</span><strong>{booking.dropOffStop.name}</strong></div>}</div></section>}</div>}
+          <footer className="booking-detail-footer"><Button type="button" variant="secondary" onClick={() => setDetailModal(null)}>Close</Button></footer>
+        </div>}
       </dialog>
       {error && (
         <div className="state-message state-error" role="alert">

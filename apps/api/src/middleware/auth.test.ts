@@ -44,6 +44,13 @@ describe("tenant access policy", () => {
     expect(canAccessTenant(agent, "agency-b", "branch-b1")).toBe(false);
   });
 
+  test("a branch-scoped member can access each assigned branch, but no other branch", () => {
+    const member = { ...context("AGENT", "agency-a", "branch-a1"), branchIds: ["branch-a1", "branch-a2"] };
+    expect(canAccessTenant(member, "agency-a", "branch-a2")).toBe(true);
+    expect(canAccessTenant(member, "agency-a", "branch-a3")).toBe(false);
+    expect(canAccessTenant(member, "agency-b", "branch-a2")).toBe(false);
+  });
+
   test("client tenant manipulation cannot expand access", () => {
     expect(
       canAccessTenant(

@@ -71,6 +71,15 @@ describe("simplified team hierarchy", () => {
     ])
       expect(() => assertManagedMember(branchAdmin, target)).toThrow();
   });
+  test("a branch admin can manage an agent assigned to their branch as a secondary branch", () => {
+    expect(() => assertManagedMember(branchAdmin, { ...member, branchId: "branch-b", branchIds: ["branch-b", "branch-a"] })).not.toThrow();
+    expect(() => assertManagedMember(branchAdmin, { ...member, branchId: "branch-b", branchIds: ["branch-b"] })).toThrow();
+  });
+  test("a branch admin assigned to two branches can manage agents in either branch", () => {
+    const manager = { ...branchAdmin, branchIds: ["branch-a", "branch-b"] };
+    expect(() => assertManagedMember(manager, { ...member, branchId: "branch-b" })).not.toThrow();
+    expect(() => assertManagedMember(manager, { ...member, branchId: "branch-c" })).toThrow();
+  });
   test("employees cannot manage staff, and nobody can change their own access", () => {
     expect(() => assertTeamManager(employee)).toThrow();
     expect(() =>

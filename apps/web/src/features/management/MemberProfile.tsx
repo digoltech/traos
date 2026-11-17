@@ -3,6 +3,7 @@ import { LocationInput } from "../../ui/LocationInput";
 import { RequiredMark } from "../../ui/RequiredMark";
 import { RestoreRecordButton } from "../../ui/RestoreRecordButton";
 import { ValidatedForm } from "../../ui/ValidatedForm";
+import { BranchMultiSelect } from "../../ui/BranchMultiSelect";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -99,6 +100,7 @@ export function MemberProfile({
     phone: "",
     status: "ACTIVE",
     branchId: "",
+    branchIds: [] as string[],
     roleId: "",
   });
   const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
@@ -137,6 +139,7 @@ export function MemberProfile({
           phone: profile.phone ?? "",
           status: profile.status,
           branchId: profile.branchId ?? "",
+          branchIds: profile.branchIds?.length ? profile.branchIds : profile.branchId ? [profile.branchId] : [],
           roleId: profile.role.id,
         });
         setDocuments(files);
@@ -204,6 +207,8 @@ export function MemberProfile({
       if (core.status !== member?.status) changes.status = core.status;
       if ((core.branchId || null) !== member?.branchId)
         changes.branchId = core.branchId || null;
+      if (JSON.stringify(core.branchIds) !== JSON.stringify(member?.branchIds?.length ? member.branchIds : member?.branchId ? [member.branchId] : []))
+        changes.branchIds = core.branchIds;
       if (core.roleId !== member?.role.id) changes.roleId = core.roleId;
       if (Object.keys(changes).length) await updateAgent(id, changes);
       const saved = await saveUserPersonalDetails(id, details);
@@ -449,25 +454,15 @@ export function MemberProfile({
                       <option value="INACTIVE">{t("Inactive")}</option>
                     </select>
                   </label>
-                  <label>
-                    {t("Branch")}
-                    <select
-                      value={core.branchId}
-                      onChange={(event) =>
-                        setCore((value) => ({
-                          ...value,
-                          branchId: event.target.value,
-                        }))
-                      }
-                    >
-                      <option value="">{t("Agency wide")}</option>
-                      {branches.map((branch) => (
-                        <option value={branch.id} key={branch.id}>
-                          {branch.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <BranchMultiSelect
+                    branches={branches}
+                    selectedIds={core.branchIds}
+                    onChange={(ids) => setCore((value) => ({ ...value, branchIds: ids, branchId: ids.includes(value.branchId) ? value.branchId : ids[0] ?? "" }))}
+                    currentBranchId={user?.branchId ?? undefined}
+                    label={t("Branches")}
+                    required={member.role.scope === "BRANCH"}
+                    disabled={user?.role === "BRANCH_ADMIN" && core.branchIds.some((branchId) => !(user.branchIds?.length ? user.branchIds : user.branchId ? [user.branchId] : []).includes(branchId))}
+                  />
                   <label>
                     {t("Role")}
                     <select

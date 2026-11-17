@@ -3,6 +3,7 @@ import { LocationInput } from "../../ui/LocationInput";
 import { RequiredMark } from "../../ui/RequiredMark";
 import { DeleteRecordButton } from "../../ui/DeleteRecordButton";
 import { ValidatedForm } from "../../ui/ValidatedForm";
+import { BranchMultiSelect } from "../../ui/BranchMultiSelect";
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -222,6 +223,9 @@ export function EntityRecordPage({
     type: "TRANSPORT",
     branchId: initialBranchId ?? user?.branchId ?? "",
   });
+  const [selectedBranchIds, setSelectedBranchIds] = useState<string[]>([initialBranchId ?? user?.branchId ?? ""].filter(Boolean));
+  const manageableBranchIds = user?.branchIds?.length ? user.branchIds : user?.branchId ? [user.branchId] : [];
+  const canEditBranchAssignment = user?.role !== "BRANCH_ADMIN" || mode === "new" || selectedBranchIds.every((branchId) => manageableBranchIds.includes(branchId));
   const [agencyId, setAgencyId] = useState(
     initialAgencyId ?? user?.agencyId ?? "",
   );
@@ -259,6 +263,7 @@ export function EntityRecordPage({
       }) as api.Branch;
       setBranches((current) => [...current, created]);
       update("branchId", created.id);
+      setSelectedBranchIds((current) => [...new Set([...current, created.id])]);
       setNewBranchName("");
       setNewBranchCode("");
       setAddBranchOpen(false);
@@ -287,6 +292,7 @@ export function EntityRecordPage({
           draft[field.key] = String(value[field.key] ?? "");
         draft.status = value.status;
         draft.branchId = String(value.branchId ?? value.branch?.id ?? "");
+        setSelectedBranchIds(Array.isArray(value.branchIds) && value.branchIds.length ? value.branchIds.map(String) : draft.branchId ? [draft.branchId] : []);
         draft.roleId = String(value.roleId ?? "");
         if (draft.licenseExpiryDate)
           draft.licenseExpiryDate = draft.licenseExpiryDate.slice(0, 10);
@@ -391,6 +397,11 @@ export function EntityRecordPage({
       setError("Select a route before adding a stop.");
       return;
     }
+    const assignedBranchIds = selectedBranchIds.length ? selectedBranchIds : user?.role === "BRANCH_ADMIN" && mode === "new" && user.branchId ? [user.branchId] : [];
+    if ((resource === "drivers" || (resource === "agents" && (mode === "new" || record?.role?.isSystem || record?.role?.scope === "BRANCH"))) && !assignedBranchIds.length) {
+      setError("Select at least one branch.");
+      return;
+    }
     const input: Record<string, unknown> = {};
     for (const field of editableFields) {
       if (
@@ -403,16 +414,21 @@ export function EntityRecordPage({
     if (resource === "routes" && mode === "new") input.code = generatedRouteCode;
     input.status = form.status;
     if (resource === "drivers") {
-      input.branchId = form.branchId;
+      if (canEditBranchAssignment) {
+        input.branchId = assignedBranchIds.includes(form.branchId) ? form.branchId : assignedBranchIds[0] ?? "";
+        input.branchIds = assignedBranchIds;
+      }
       input.licenseExpiryDate = form.licenseExpiryDate
         ? `${form.licenseExpiryDate}T00:00:00.000Z`
         : undefined;
     }
     if (resource === "agents") {
-      input.branchId =
-        user?.role === "BRANCH_ADMIN"
-          ? user.branchId
-          : form.branchId || (mode === "edit" ? undefined : "");
+      if (canEditBranchAssignment) {
+        const primary = assignedBranchIds.includes(form.branchId) ? form.branchId : assignedBranchIds[0] || "";
+        const previousIds = Array.isArray(record?.branchIds) && record.branchIds.length ? record.branchIds.map(String) : record?.branchId ? [String(record.branchId)] : [];
+        if (mode === "new" || primary !== String(record?.branchId ?? "")) input.branchId = primary || (mode === "edit" ? null : "");
+        if (mode === "new" || JSON.stringify(assignedBranchIds) !== JSON.stringify(previousIds)) input.branchIds = assignedBranchIds;
+      }
       input.roleId = form.roleId || undefined;
       if (mode === "new") input.password = form.password || undefined;
     }
@@ -664,6 +680,7 @@ export function EntityRecordPage({
                           ).toLocaleDateString(locale, { timeZone: "UTC" })
                         : String(record[field.key] ?? "—"),
                   })),
+                  ...(resource === "stops" ? [{ label: "Stop type", value: record.category === "HOTEL" ? "Hotel" : record.category === "REST_STOP" ? "Rest stop" : "Stop" }] : []),
 
                   ...(resource === "agents" && record.role
                     ? [
@@ -807,6 +824,7 @@ export function EntityRecordPage({
                         setAgencyId(event.target.value);
                         setOptionsLoading(true);
                         update("branchId", "");
+                        setSelectedBranchIds([]);
                         update("roleId", "");
                       }}
                     >
@@ -893,55 +911,19 @@ export function EntityRecordPage({
               ))}
               {(resource === "agents" || resource === "drivers") && (
                 <div className="record-branch-field">
-                  <span className="record-branch-label">
-                    {t("Branch")}
-                    <RequiredMark
-                      required={
-                        resource === "drivers" ||
-                        mode === "new" ||
-                        !record?.role ||
-                        record.role.isSystem ||
-                        record.role.scope === "BRANCH"
-                      }
-                    />
-                  </span>
-                  <div className="record-branch-select-row">
-                  <select
-                    required={
-                      resource === "drivers" ||
-                      mode === "new" ||
-                      !record?.role ||
-                      record.role.isSystem ||
-                      record.role.scope === "BRANCH"
-                    }
-                    value={form.branchId ?? ""}
-                    disabled={optionsLoading || user?.role === "BRANCH_ADMIN"}
-                    onChange={(event) => {
-                      if (event.target.value === "__add_branch__") {
-                        setAddBranchOpen(true);
-                        setBranchCreateError("");
-                      } else {
-                        update("branchId", event.target.value);
-                        setAddBranchOpen(false);
-                      }
+                  <BranchMultiSelect
+                    branches={branches.filter((branch) => branch.status !== "INACTIVE" || selectedBranchIds.includes(branch.id)).map((branch) => ({ id: branch.id, name: branch.status === "INACTIVE" ? `${branch.name} (Inactive)` : branch.name }))}
+                    selectedIds={selectedBranchIds.length ? selectedBranchIds : user?.role === "BRANCH_ADMIN" && mode === "new" && user.branchId ? [user.branchId] : []}
+                    onChange={(ids) => {
+                      setSelectedBranchIds(ids);
+                      update("branchId", ids.includes(form.branchId) ? form.branchId : ids[0] ?? "");
                     }}
-                  >
-                    <option value="">{t("Select branch")}</option>
-                    {branches
-                      .filter((branch) => branch.status !== "INACTIVE")
-                      .map((branch) => (
-                        <option key={branch.id} value={branch.id}>
-                          {branch.name}{resource === "agents" && branch.id === user?.branchId ? " (Current)" : ""}
-                        </option>
-                      ))}
-                    {resource === "agents" && isAgencyOwner(user?.role) && agencyId && (
-                      <option value="__add_branch__">＋ Add new branch</option>
-                    )}
-                  </select>
-                  {resource === "agents" && form.branchId === user?.branchId && (
-                    <span className="record-current-badge">Current</span>
-                  )}
-                  </div>
+                    currentBranchId={user?.branchId ?? undefined}
+                    disabled={optionsLoading || !canEditBranchAssignment}
+                    label="Branches"
+                    required={resource === "drivers" || mode === "new" || !record?.role || record.role.isSystem || record.role.scope === "BRANCH"}
+                  />
+                  {resource === "agents" && isAgencyOwner(user?.role) && agencyId && <button className="record-add-branch-button" type="button" onClick={() => { setAddBranchOpen(true); setBranchCreateError(""); }}>+ Add new branch</button>}
                   {addBranchOpen && resource === "agents" && (
                     <div className="record-inline-branch-form">
                       <label>

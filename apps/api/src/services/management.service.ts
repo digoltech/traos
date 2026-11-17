@@ -49,7 +49,7 @@ export function canManageBranch(
   if (!agencyId || context.agencyId !== agencyId) return false;
   if (!isBranchScoped(context)) return true;
   if (!branchId) return false;
-  return context.branchId === branchId;
+  return context.branchId === branchId || Boolean(context.branchIds?.includes(branchId));
 }
 
 function ensureAgencyAccess(context: AuthContext, agencyId: string | null) {
@@ -70,8 +70,9 @@ function ensureBranchAccess(
   context: AuthContext,
   agencyId: string | null,
   branchId: string | null,
+  branchIds: string[] = [],
 ) {
-  if (!canManageBranch(context, agencyId, branchId)) {
+  if (!canManageBranch(context, agencyId, branchId) && !branchIds.some((id) => canManageBranch(context, agencyId, id))) {
     const error = new Error(
       "You do not have access to this branch",
     ) as Error & {
@@ -493,7 +494,7 @@ export async function listBranches(
     ...visibilityWhere(query.visibility),
     agencyId,
     ...(isBranchScoped(context)
-      ? { id: context.branchId ?? "__missing__" }
+      ? { id: { in: context.branchIds?.length ? context.branchIds : [context.branchId ?? "__missing__"] } }
       : {}),
     ...(status && status !== "ALL" ? { status } : {}),
     ...searchClause,
@@ -779,13 +780,12 @@ export async function listAgents(
   const status = normalizeStatus(
     (query.status ?? query.branchStatus) as string | undefined,
   );
-  const branchId = isBranchScoped(context)
-    ? (context.branchId ?? "__missing__")
-    : query.branchId;
+  const allowedBranchIds = context.branchIds?.length ? context.branchIds : context.branchId ? [context.branchId] : [];
+  const branchId = query.branchId;
   if (
     isBranchScoped(context) &&
     query.branchId &&
-    query.branchId !== context.branchId
+    !allowedBranchIds.includes(query.branchId)
   ) {
     const error = new Error(
       "You can only view agents in your assigned branch",
@@ -809,7 +809,11 @@ export async function listAgents(
             ],
           },
     ...(status && status !== "ALL" ? { status } : {}),
-    ...(branchId ? { branchId } : {}),
+    ...(branchId
+      ? { AND: [{ OR: [{ branchId }, { branchIds: { has: branchId } }] }] }
+      : isBranchScoped(context)
+        ? { AND: [{ OR: [{ branchId: { in: allowedBranchIds } }, { branchIds: { hasSome: allowedBranchIds } }] }] }
+        : {}),
     ...(search
       ? {
           OR: [
@@ -849,6 +853,7 @@ export async function listAgents(
       purgeAt: agent.purgeAt,
       agencyId: agent.agencyId,
       branchId: agent.branchId,
+      branchIds: agent.branchIds,
       branchName: agent.branch?.name ?? null,
       agencyName: agent.agency?.name ?? null,
       createdAt: agent.createdAt,
@@ -891,7 +896,7 @@ export async function getAgent(context: AuthContext, agentId: string) {
     error.code = "INVALID_REQUEST";
     throw error;
   }
-  ensureBranchAccess(context, agent.agencyId, agent.branchId);
+  ensureBranchAccess(context, agent.agencyId, agent.branchId, agent.branchIds);
   assertManagedMember(context, agent, false);
   return {
     ...agent,
@@ -912,6 +917,7 @@ export async function createAgent(
     email: string;
     phone?: string | null;
     branchId?: string | null;
+    branchIds?: string[];
     password?: string;
     status?: RecordStatus;
     roleId?: string;
@@ -930,7 +936,8 @@ export async function createAgent(
   }
 
   if (isBranchScoped(context)) {
-    if (!context.branchId) {
+    const allowedBranchIds = context.branchIds?.length ? context.branchIds : context.branchId ? [context.branchId] : [];
+    if (!allowedBranchIds.length) {
       const error = new Error(
         "Your account is not assigned to a branch",
       ) as Error & { statusCode?: number; code?: string };
@@ -938,29 +945,22 @@ export async function createAgent(
       error.code = "FORBIDDEN";
       throw error;
     }
-    if (data.branchId && data.branchId !== context.branchId) {
+    if (data.branchId && !allowedBranchIds.includes(data.branchId)) {
       const error = new Error(
-        "You can only assign agents to your branch",
+        "You can only assign agents to your branches",
       ) as Error & { statusCode?: number; code?: string };
       error.statusCode = 403;
       error.code = "FORBIDDEN";
       throw error;
     }
-    data.branchId = context.branchId;
+    if (data.branchIds?.some((branchId) => !allowedBranchIds.includes(branchId)))
+      teamError("You can only assign agents to your branches", 403);
+    data.branchId = data.branchId ?? context.branchId;
+    data.branchIds = data.branchIds ?? (data.branchId ? [data.branchId] : []);
   }
-  if (data.branchId) {
-    const branch = await prisma.branch.findUnique({
-      where: { id: data.branchId },
-    });
-    if (!branch || branch.agencyId !== agencyId) {
-      const error = new Error(
-        "Branch does not belong to this agency",
-      ) as Error & { statusCode?: number; code?: string };
-      error.statusCode = 400;
-      error.code = "INVALID_REQUEST";
-      throw error;
-    }
-  }
+  const branchIds = [...new Set(data.branchIds ?? (data.branchId ? [data.branchId] : []))];
+  if (data.branchId && !branchIds.includes(data.branchId)) teamError("Include the primary branch in the selected branches", 400);
+  await Promise.all(branchIds.map((branchId) => assertActiveBranch(agencyId, branchId)));
 
   const role = data.roleId
     ? await prisma.role.findFirst({
@@ -996,6 +996,7 @@ export async function createAgent(
       data: {
         agencyId,
         branchId: data.branchId ?? null,
+        branchIds,
         roleId: role.id,
         firstName: data.firstName.trim(),
         lastName: data.lastName.trim(),
@@ -1079,6 +1080,7 @@ export async function updateAgent(
     email: string;
     phone: string | null;
     branchId: string | null;
+    branchIds: string[];
     status: RecordStatus;
     roleId: string;
   }>,
@@ -1105,7 +1107,7 @@ export async function updateAgent(
     error.code = "INVALID_REQUEST";
     throw error;
   }
-  ensureBranchAccess(context, agent.agencyId, agent.branchId);
+  ensureBranchAccess(context, agent.agencyId, agent.branchId, agent.branchIds);
   assertManagedMember(context, agent);
 
   if (data.email && data.email.trim().toLowerCase() !== agent.email) {
@@ -1123,17 +1125,14 @@ export async function updateAgent(
     }
   }
 
-  if (
-    isBranchScoped(context) &&
-    data.branchId !== undefined &&
-    data.branchId !== context.branchId
-  ) {
-    const error = new Error(
-      "You can only assign agents to your branch",
-    ) as Error & { statusCode?: number; code?: string };
-    error.statusCode = 403;
-    error.code = "FORBIDDEN";
-    throw error;
+  if (isBranchScoped(context)) {
+    const allowedBranchIds = context.branchIds?.length ? context.branchIds : context.branchId ? [context.branchId] : [];
+    if (data.branchId !== undefined && data.branchId !== null && !allowedBranchIds.includes(data.branchId))
+      teamError("You can only assign agents to your branches", 403);
+    if (data.branchIds?.some((branchId) => !allowedBranchIds.includes(branchId)))
+      teamError("You can only assign agents to your branches", 403);
+    if ((data.branchId !== undefined || data.branchIds !== undefined) && agent.branchIds.some((branchId) => !allowedBranchIds.includes(branchId)))
+      teamError("An agency owner must change this member's branch assignment", 403);
   }
 
   let roleId: string | undefined;
@@ -1164,6 +1163,11 @@ export async function updateAgent(
     ? await prisma.role.findUniqueOrThrow({ where: { id: roleId } })
     : agent.role;
   if (nextRole.deletedAt) teamError("Restore the role before assigning it", 409);
+  const nextBranchId = data.branchId !== undefined ? data.branchId : agent.branchId;
+  const branchIds = [...new Set(data.branchIds ?? (data.branchId !== undefined ? nextBranchId ? [nextBranchId] : [] : agent.branchIds))];
+  if (nextBranchId && !branchIds.includes(nextBranchId)) teamError("Include the primary branch in the selected branches", 400);
+  if (data.branchId !== undefined || data.branchIds !== undefined)
+    await Promise.all(branchIds.map((branchId) => assertActiveBranch(agent.agencyId!, branchId)));
   if (
     nextRole.isSystem ||
     nextRole.scope === "BRANCH" ||
@@ -1203,6 +1207,7 @@ export async function updateAgent(
         ...(data.branchId !== undefined
           ? { branchId: data.branchId ?? null }
           : {}),
+        ...(data.branchIds !== undefined || data.branchId !== undefined ? { branchIds } : {}),
         ...(data.status !== undefined ? { status: data.status } : {}),
         ...(roleId ? { roleId } : {}),
       },
@@ -1211,6 +1216,7 @@ export async function updateAgent(
     if (
       roleId ||
       data.branchId !== undefined ||
+      data.branchIds !== undefined ||
       data.status !== undefined ||
       (data.email !== undefined &&
         data.email.trim().toLowerCase() !== agent.email)
@@ -1274,7 +1280,7 @@ export async function deactivateAgent(context: AuthContext, agentId: string) {
     error.code = "INVALID_REQUEST";
     throw error;
   }
-  ensureBranchAccess(context, agent.agencyId, agent.branchId);
+  ensureBranchAccess(context, agent.agencyId, agent.branchId, agent.branchIds);
   assertManagedMember(context, agent);
   const updated = await prisma.$transaction(async (tx) => {
     const liveMember = await tx.user.findUniqueOrThrow({

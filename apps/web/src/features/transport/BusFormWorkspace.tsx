@@ -28,7 +28,7 @@ import {
   LayoutGrid,
   LoaderCircle,
   Trash2,
-  Armchair, BedDouble, Eye, Wifi, Plug, Lightbulb, GlassWater, Tv, MapPin, Layers,
+  Armchair, BedDouble, Wifi, Plug, Lightbulb, GlassWater, Tv, MapPin, Layers,
   Expand, X,
 } from "lucide-react";
 import {
@@ -40,6 +40,7 @@ import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { RecordPage } from "../../ui/RecordPage";
 import { RecordSkeleton } from "../../ui/Skeleton";
+import { BranchMultiSelect } from "../../ui/BranchMultiSelect";
 import { cn } from "../../lib/utils";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
@@ -97,6 +98,7 @@ type BusForm = {
   climate: "AC" | "NON_AC";
   totalSeats: string;
   branchId: string;
+  branchIds: string[];
   status: string;
   make: string;
   model: string;
@@ -113,6 +115,7 @@ const emptyForm: BusForm = {
   climate: "AC",
   totalSeats: "40",
   branchId: "",
+  branchIds: [],
   status: "ACTIVE",
   make: "",
   model: "",
@@ -153,6 +156,7 @@ export function BusFormWorkspace({
     ...emptyForm,
     operatorId: initialOperatorId ?? "",
     branchId: initialBranchId ?? user?.branchId ?? "",
+    branchIds: [initialBranchId ?? user?.branchId ?? ""].filter(Boolean),
   });
   const [createdBusId, setCreatedBusId] = useState("");
   const [branches, setBranches] = useState<Branch[]>([]);
@@ -169,6 +173,7 @@ export function BusFormWorkspace({
   const [itemSide, setItemSide] = useState<"LEFT" | "AISLE" | "RIGHT">("LEFT");
   const [step, setStepState] = useState(Math.max(0, Math.min(5, initialStep)));
   const [showSeatPreview, setShowSeatPreview] = useState(false);
+  const [error, setError] = useState("");
   const previewCloseRef = useRef<HTMLButtonElement>(null);
   const previewDialogRef = useRef<HTMLElement>(null);
   const [draftReady, setDraftReady] = useState(false);
@@ -226,7 +231,9 @@ export function BusFormWorkspace({
     try {
       const draft = JSON.parse(sessionStorage.getItem(draftKey) || "null");
       if (draft) {
-        setForm(draft.form);
+        // Restore a persisted browser draft when the wizard mounts.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setForm({ ...draft.form, branchIds: Array.isArray(draft.form?.branchIds) ? draft.form.branchIds : draft.form?.branchId ? [draft.form.branchId] : [] });
         setLayout(draft.layout);
         setSelectedAgencyId(draft.selectedAgencyId || "");
         setAllowSeaterBerths(Boolean(draft.allowSeaterBerths));
@@ -256,13 +263,14 @@ export function BusFormWorkspace({
     try {
       sessionStorage.setItem(draftKey, JSON.stringify({ form, layout, selectedAgencyId, allowSeaterBerths, createdBusId }));
     } catch {
+      // Report browser storage failures to the person filling this draft.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setError("Unable to save your draft in this browser. Your changes may be lost if you refresh.");
     }
   }, [standaloneNew, draftReady, draftKey, form, layout, selectedAgencyId, allowSeaterBerths, createdBusId]);
   const panelRef = useStepFocus(step);
   const [loading, setLoading] = useState(editing);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [draggingPhotos, setDraggingPhotos] = useState(false);
 
@@ -326,6 +334,7 @@ export function BusFormWorkspace({
           climate: bus.climate ?? "AC",
           totalSeats: String(bus.totalSeats),
           branchId: bus.branch.id,
+          branchIds: bus.branchIds?.length ? bus.branchIds : [bus.branch.id],
           status: bus.status,
           make: bus.make ?? "",
           model: bus.model ?? "",
@@ -366,6 +375,7 @@ export function BusFormWorkspace({
       (branch) => branch.id === user?.branchId && branch.status !== "INACTIVE",
     ) ?? availableBranches.find((branch) => branch.status !== "INACTIVE");
   const effectiveBranchId = form.branchId || defaultBranch?.id || "";
+  const effectiveBranchIds = form.branchIds.length ? form.branchIds : effectiveBranchId ? [effectiveBranchId] : [];
   const mixedTotal = Number(form.totalSeats) || 0;
   const mixedSeaterCount = Array.from({ length: mixedTotal }, (_, index) => {
     const name = `${String.fromCharCode(65 + Math.floor(index / layout.columns))}${index % layout.columns + 1}`;
@@ -373,6 +383,11 @@ export function BusFormWorkspace({
     return type ? type === "SINGLE" || type === "DOUBLE" : index < Math.ceil(mixedTotal / 2);
   }).filter(Boolean).length;
   const mixedSleeperCount = mixedTotal - mixedSeaterCount;
+  const hasUpperDeck = form.busType !== "SEATER" && Array.from({ length: mixedTotal }, (_, index) => {
+    const name = `${String.fromCharCode(65 + Math.floor(index / layout.columns))}${index % layout.columns + 1}`;
+    return layout.seatDetails[name]?.type === "SLEEPER_UPPER";
+  }).some(Boolean);
+  const selectedItemDeck = hasUpperDeck ? itemDeck : "LOWER";
   const setField = <K extends keyof BusForm>(key: K, value: BusForm[K]) => {
     setError("");
     setForm((current) => ({ ...current, [key]: value }));
@@ -548,6 +563,7 @@ export function BusFormWorkspace({
       climate: form.climate,
       totalSeats: Number(form.totalSeats),
       branchId: effectiveBranchId,
+      branchIds: effectiveBranchIds,
       status: form.status,
       ...(user?.role === "SUPER_ADMIN" ? { agencyId: selectedAgencyId } : {}),
       make: form.make.trim() || null,
@@ -686,6 +702,7 @@ export function BusFormWorkspace({
                       onChange={(event) => {
                         setSelectedAgencyId(event.target.value);
                         setField("branchId", "");
+                        setField("branchIds", []);
                         setField("operatorId", "");
                       }}
                     >
@@ -715,33 +732,18 @@ export function BusFormWorkspace({
                       autoComplete="off"
                     />
                   </label>
-                  <label className={labelClass}>
-                    <span className="field-caption">
-                      <Translate text={"Branch"} /> <span className="record-optional">(Optional)</span>
-                    </span>
-                    <select
-                      className={inputClass}
-                      value={form.branchId}
-                      onChange={(event) =>
-                        setField("branchId", event.target.value)
-                      }
-                    >
-                      <option value="">
-                        {defaultBranch
-                          ? `Optional · Default (${defaultBranch.name})`
-                          : "Optional · Default agency branch"}
-                      </option>
-                      {availableBranches.map((branch) => (
-                        <option key={branch.id} value={branch.id}>
-                          {branch.name}
-                        </option>
-                      ))}
-                    </select>
+                  <div className={labelClass}>
+                    <BranchMultiSelect
+                      branches={availableBranches.filter((branch) => branch.status !== "INACTIVE" || form.branchIds.includes(branch.id)).map((branch) => ({ id: branch.id, name: branch.status === "INACTIVE" ? `${branch.name} (Inactive)` : branch.name }))}
+                      selectedIds={form.branchIds}
+                      onChange={(ids) => setForm((current) => ({ ...current, branchIds: ids, branchId: ids.includes(current.branchId) ? current.branchId : ids[0] ?? "" }))}
+                      currentBranchId={user?.branchId ?? undefined}
+                      label="Branches (optional)"
+                    />
                     <small className="record-help">
-                      Branch assignment is optional. Leave blank to automatically use{" "}
-                      {defaultBranch?.name ? `"${defaultBranch.name}"` : "the default branch"}.
+                      Select every branch that can use this bus. Leave empty to use {defaultBranch?.name ? `"${defaultBranch.name}"` : "the default branch"}.
                     </small>
-                  </label>
+                  </div>
                   {editing && (
                     <label className={labelClass}>
                       <Translate text={"Status"} />
@@ -832,7 +834,7 @@ export function BusFormWorkspace({
               <section className="bus-form-style-257" aria-label="Seat and coach configuration">
                 <div className="bus-coach-grid"><div className="bus-coach-controls">
                 <div className="bus-coach-row">
-                <fieldset className="bus-climate-field"><legend>Bus type (seat layout)</legend><div className="bus-climate-options">{([[2,2],[2,3],[3,2],[2,1]] as const).map(([left,right]) => <button key={`${left}-${right}`} type="button" aria-pressed={layout.columns === left + right && (layout.mapData?.leftSeats ?? Math.floor(layout.columns / 2)) === left} className={layout.columns === left + right && (layout.mapData?.leftSeats ?? Math.floor(layout.columns / 2)) === left ? "active" : ""} onClick={() => void changeConfiguration(left + right, left, form.busType, layout.mapData?.berths ?? [])}>{left} × {right}</button>)}</div></fieldset>
+                <fieldset className="bus-climate-field"><legend>Bus type (seat layout)</legend><div className="bus-climate-options">{([[2,2],[2,3],[3,2],[1,2]] as const).map(([left,right]) => <button key={`${left}-${right}`} type="button" aria-pressed={layout.columns === left + right && (layout.mapData?.leftSeats ?? Math.floor(layout.columns / 2)) === left} className={layout.columns === left + right && (layout.mapData?.leftSeats ?? Math.floor(layout.columns / 2)) === left ? "active" : ""} onClick={() => void changeConfiguration(left + right, left, form.busType, layout.mapData?.berths ?? [])}>{left} × {right}</button>)}</div></fieldset>
                   <fieldset className="bus-climate-field">
                     <legend>Bus comfort</legend>
                     <div className="bus-climate-options">
@@ -1004,11 +1006,11 @@ export function BusFormWorkspace({
 
             {step === 3 && <section className="bus-items-step" aria-label="Optional bus layout items">
               <div className="bus-items-grid"><div className="bus-items-controls"><div className="bus-seating-config bus-items-form-card"><label className={labelClass}>Item<select className={inputClass} value={itemType} onChange={(event) => setItemType(event.target.value)}>{["Bus entrance", "Emergency exit", "Roof exit", "Storage", "Custom"].map((item) => <option key={item}>{item}</option>)}</select></label>{itemType === "Custom" && <label className={labelClass}>Item name<input className={inputClass} value={customItem} maxLength={60} onChange={(event) => setCustomItem(event.target.value)} /></label>}
-              <label className={labelClass}>Deck<select className={inputClass} value={itemDeck} onChange={(event) => setItemDeck(event.target.value as "LOWER" | "UPPER")}><option value="LOWER">Lower deck</option><option value="UPPER">Upper deck</option></select></label><label className={labelClass}>Row<input className={inputClass} type="number" min="1" max={Math.max(1, layout.rows)} value={itemRow} onChange={(event) => setItemRow(Math.max(1, Math.min(layout.rows, Number(event.target.value) || 1)))} /></label><label className={labelClass}>Position<select className={inputClass} value={itemSide} onChange={(event) => setItemSide(event.target.value as "LEFT" | "AISLE" | "RIGHT")}><option value="LEFT">Left</option><option value="AISLE">Aisle</option><option value="RIGHT">Right</option></select></label></div>
-              <Button type="button" className="bus-items-add-button" disabled={itemType === "Custom" && !customItem.trim()} onClick={() => setLayout((current) => ({ ...current, mapData: { ...current.mapData, items: [...(current.mapData?.items ?? []), { id: crypto.randomUUID(), type: itemType === "Custom" ? customItem.trim() : itemType, deck: itemDeck, row: itemRow, side: itemSide }] } }))}>Add to map</Button>
+              <label className={labelClass}>Deck<select className={inputClass} value={selectedItemDeck} onChange={(event) => setItemDeck(event.target.value as "LOWER" | "UPPER")}><option value="LOWER">Lower deck</option>{hasUpperDeck && <option value="UPPER">Upper deck</option>}</select></label><label className={labelClass}>Row<input className={inputClass} type="number" min="1" max={Math.max(1, layout.rows)} value={itemRow} onChange={(event) => setItemRow(Math.max(1, Math.min(layout.rows, Number(event.target.value) || 1)))} /></label><label className={labelClass}>Position<select className={inputClass} value={itemSide} onChange={(event) => setItemSide(event.target.value as "LEFT" | "AISLE" | "RIGHT")}><option value="LEFT">Left</option><option value="AISLE">Aisle</option><option value="RIGHT">Right</option></select></label></div>
+              <Button type="button" className="bus-items-add-button" disabled={itemType === "Custom" && !customItem.trim()} onClick={() => setLayout((current) => ({ ...current, mapData: { ...current.mapData, items: [...(current.mapData?.items ?? []), { id: crypto.randomUUID(), type: itemType === "Custom" ? customItem.trim() : itemType, deck: selectedItemDeck, row: itemRow, side: itemSide }] } }))}>Add to map</Button>
               <div className="bus-items-list-heading"><strong>Added items</strong><span>{layout.mapData?.items?.length ?? 0}</span></div>
-              <ul className="bus-layout-item-list">{(layout.mapData?.items ?? []).map((item) => <li key={item.id}><strong>{item.type}</strong><select aria-label={`Deck for ${item.type}`} value={item.deck} onChange={(event) => setLayout((current) => ({ ...current, mapData: { ...current.mapData, items: current.mapData?.items?.map((entry) => entry.id === item.id ? { ...entry, deck: event.target.value as "LOWER" | "UPPER" } : entry) } }))}><option value="LOWER">Lower deck</option><option value="UPPER">Upper deck</option></select><input aria-label={`Row for ${item.type}`} type="number" min="1" max={layout.rows} value={item.row} onChange={(event) => { const row = Math.max(1, Math.min(layout.rows, Number(event.target.value) || 1)); setLayout((current) => ({ ...current, mapData: { ...current.mapData, items: current.mapData?.items?.map((entry) => entry.id === item.id ? { ...entry, row } : entry) } })); }} /><select aria-label={`Position for ${item.type}`} value={item.side} onChange={(event) => setLayout((current) => ({ ...current, mapData: { ...current.mapData, items: current.mapData?.items?.map((entry) => entry.id === item.id ? { ...entry, side: event.target.value as "LEFT" | "AISLE" | "RIGHT" } : entry) } }))}><option value="LEFT">Left</option><option value="AISLE">Aisle</option><option value="RIGHT">Right</option></select><Button type="button" variant="secondary" onClick={() => setLayout((current) => ({ ...current, mapData: { ...current.mapData, items: current.mapData?.items?.filter((entry) => entry.id !== item.id) } }))}>Remove</Button></li>)}</ul>
-              </div><aside className="bus-wizard-preview bus-items-preview"><div className="bus-preview-heading"><strong>Live layout preview</strong><span>{layout.mapData?.items?.length ?? 0} items</span></div><div className="bus-preview-map">{<SeatMap columns={layout.columns} mapData={layout.mapData} onPlace={(deck, row) => { const type = itemType === "Custom" ? customItem.trim() : itemType; if (!type) { setError("Enter a name for the custom item."); return; } setError(""); setLayout((current) => ({ ...current, mapData: { ...current.mapData, items: [...(current.mapData?.items ?? []), { id: crypto.randomUUID(), type, deck, row, side: itemSide }] } })); }} seats={Array.from({ length: Number(form.totalSeats) || 0 }, (_, index) => { const name = `${String.fromCharCode(65 + Math.floor(index / layout.columns))}${index % layout.columns + 1}`; return { name, type: layout.seatDetails[name]?.type ?? "SINGLE" }; })} renderSeat={(seat) => <div className={`bus-preview-seat seat-${seat.type.toLowerCase().replaceAll("_", "-")}`}><SeatGlyph type={seat.type} /><span>{seat.name}</span></div>} />}</div></aside></div>
+              <ul className="bus-layout-item-list">{(layout.mapData?.items ?? []).map((item) => <li key={item.id}><strong>{item.type}</strong><select aria-label={`Deck for ${item.type}`} value={item.deck} onChange={(event) => setLayout((current) => ({ ...current, mapData: { ...current.mapData, items: current.mapData?.items?.map((entry) => entry.id === item.id ? { ...entry, deck: event.target.value as "LOWER" | "UPPER" } : entry) } }))}><option value="LOWER">Lower deck</option>{(hasUpperDeck || item.deck === "UPPER") && <option value="UPPER">Upper deck</option>}</select><input aria-label={`Row for ${item.type}`} type="number" min="1" max={layout.rows} value={item.row} onChange={(event) => { const row = Math.max(1, Math.min(layout.rows, Number(event.target.value) || 1)); setLayout((current) => ({ ...current, mapData: { ...current.mapData, items: current.mapData?.items?.map((entry) => entry.id === item.id ? { ...entry, row } : entry) } })); }} /><select aria-label={`Position for ${item.type}`} value={item.side} onChange={(event) => setLayout((current) => ({ ...current, mapData: { ...current.mapData, items: current.mapData?.items?.map((entry) => entry.id === item.id ? { ...entry, side: event.target.value as "LEFT" | "AISLE" | "RIGHT" } : entry) } }))}><option value="LEFT">Left</option><option value="AISLE">Aisle</option><option value="RIGHT">Right</option></select><Button type="button" variant="secondary" onClick={() => setLayout((current) => ({ ...current, mapData: { ...current.mapData, items: current.mapData?.items?.filter((entry) => entry.id !== item.id) } }))}>Remove</Button></li>)}</ul>
+              </div><aside className="bus-wizard-preview bus-items-preview"><div className="bus-preview-heading"><strong>Live layout preview</strong><span>{layout.mapData?.items?.length ?? 0} items</span></div><div className="bus-preview-map">{<SeatMap columns={layout.columns} mapData={layout.mapData} fixedSeatWidth={72} onPlace={(deck, row) => { const type = itemType === "Custom" ? customItem.trim() : itemType; if (!type) { setError("Enter a name for the custom item."); return; } setError(""); setLayout((current) => ({ ...current, mapData: { ...current.mapData, items: [...(current.mapData?.items ?? []), { id: crypto.randomUUID(), type, deck, row, side: itemSide }] } })); }} seats={Array.from({ length: Number(form.totalSeats) || 0 }, (_, index) => { const name = `${String.fromCharCode(65 + Math.floor(index / layout.columns))}${index % layout.columns + 1}`; return { name, type: layout.seatDetails[name]?.type ?? "SINGLE" }; })} renderSeat={(seat) => <div className={`bus-preview-seat seat-${seat.type.toLowerCase().replaceAll("_", "-")}`}><SeatGlyph type={seat.type} /><span>{seat.name}</span></div>} />}</div></aside></div>
             </section>}
 
             {step === 2 && (
@@ -1018,6 +1020,7 @@ export function BusFormWorkspace({
               >
                 <SeatLayoutEditor
                   totalSeats={Number(form.totalSeats) || 40}
+                  busType={form.busType}
                   value={layout}
                   onChange={setLayout}
                   showGeometryControls={false}
@@ -1061,12 +1064,10 @@ export function BusFormWorkspace({
                       </div>
                       <div>
                         <dt className="bus-form-style-286-12">
-                          <Translate text={"Branch"} />
+                          <Translate text={"Branches"} />
                         </dt>
                         <dd className="bus-form-style-286-13">
-                          {availableBranches.find(
-                            (branch) => branch.id === effectiveBranchId,
-                          )?.name ?? "—"}
+                          {availableBranches.filter((branch) => effectiveBranchIds.includes(branch.id)).map((branch) => branch.name).join(", ") || "—"}
                         </dd>
                       </div>
                       <div>
