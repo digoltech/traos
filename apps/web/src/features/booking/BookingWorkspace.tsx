@@ -483,6 +483,15 @@ export function BookingWorkspace({
   async function submit() {
     if (!availability || !hold || saving) return;
     if (
+      paymentMode === "PARTIAL" &&
+      (!Number.isFinite(Number(paymentAmount)) ||
+        Number(paymentAmount) <= 0 ||
+        Number(paymentAmount) > totalFare)
+    ) {
+      setError("Advance payment must be greater than zero and cannot exceed the ticket total.");
+      return;
+    }
+    if (
       !Number.isFinite(discountValue) || discountValue < 0 ||
       requestedDiscount < -0.001 || requestedDiscount > manualDiscountBase ||
       normalizedDiscountValue > (cap?.value ?? 0) + 0.000001
@@ -1500,10 +1509,16 @@ export function BookingWorkspace({
                           max={totalFare}
                           step="0.01"
                           value={paymentAmount}
+                          aria-invalid={Number(paymentAmount) > totalFare}
                           onChange={(event) =>
                             setPaymentAmount(event.target.value)
                           }
                         />
+                        {Number(paymentAmount) > totalFare && (
+                          <small role="alert" className="booking-field-error">
+                            Advance payment cannot exceed the ticket total of ₹{formatDecimal(totalFare)}.
+                          </small>
+                        )}
                       </label>
                     )}
                     <label>

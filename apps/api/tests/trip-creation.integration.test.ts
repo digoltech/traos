@@ -27,7 +27,7 @@ mock.module("../src/config/prisma.js", () => ({
         status: "ACTIVE",
       }),
     },
-    route: { findUnique: async () => ({ id: "route-1", agencyId: "agency-1", name: "Delhi to Jaipur", stops: [] }) },
+    route: { findUnique: async () => ({ id: "route-1", agencyId: "agency-1", name: "Delhi to Jaipur", stops: [] }), create: createRoute },
     stop: { aggregate: async () => ({ _max: { sequence: 2 } }), create: createStop },
     $transaction: async (work: (client: typeof tx) => Promise<unknown>) =>
       work(tx),
@@ -36,7 +36,7 @@ mock.module("../src/config/prisma.js", () => ({
 mock.module("../src/services/stage4.service.js", () => ({
   audit: async () => {},
 }));
-const { createTripController, createStopController } =
+const { createTripController, createStopController, createRouteController } =
   await import("../src/controllers/transport.controller.js");
 
 async function submit(
@@ -120,6 +120,20 @@ beforeEach(() => {
   createRoute.mockClear();
   createTrip.mockClear();
   createStop.mockClear();
+});
+
+test("a normal route starts with source boarding and destination drop-off stops", async () => {
+  let status = 200;
+  const response = { status(value: number) { status = value; return this; }, json() { return this; } } as Response;
+  await createRouteController({
+    auth: { userId: "owner-1", role: "AGENCY_ADMIN", agencyId: "agency-1", roleScope: "AGENCY" },
+    body: { type: "TRANSPORT", name: "Delhi to Jaipur", code: "DEL-JAI", source: "Delhi", destination: "Jaipur" },
+  } as unknown as Request, response);
+  expect(status).toBe(201);
+  const endpoints = (createRoute.mock.calls[0][0].data.stops as { create: { name: string; sequence: number; points: { create: { pointType: string }[] } }[] }).create;
+  expect(endpoints.map((stop) => [stop.name, stop.sequence, stop.points.create[0].pointType])).toEqual([
+    ["Delhi", 1, "BOARDING"], ["Jaipur", 2, "DROP_OFF"],
+  ]);
 });
 
 describe("trip creation destination", () => {

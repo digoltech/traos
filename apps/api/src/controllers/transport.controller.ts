@@ -297,6 +297,9 @@ export const listRoutesController = wrap(async (r) => {
 export const getRouteController = wrap(async (r) =>
   service.getRoute(r.auth!, id.parse(param(r.params.id))),
 );
+export const ensureRouteEndpointStopsController = wrap(async (r) =>
+  service.ensureRouteEndpointStops(r.auth!, id.parse(param(r.params.id))),
+);
 export const createRouteController = created(async (r) =>
   service.createRoute(r.auth!, routePayload.parse(r.body)),
 );

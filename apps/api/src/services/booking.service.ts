@@ -1165,6 +1165,7 @@ export async function listBookings(
     pnr?: string;
     search?: string;
     tripCode?: string;
+    tripId?: string;
     date?: string;
     status?: "CONFIRMED" | "CANCELLED" | "PAST" | "DELAYED";
     type?: "TRANSPORT" | "TOUR";
@@ -1204,6 +1205,7 @@ export async function listBookings(
   };
 
   const where: Prisma.BookingWhereInput = {
+    ...(query.tripId ? { tripId: query.tripId } : {}),
     ...(query.status === "CONFIRMED" || query.status === "DELAYED"
       ? { status: "CONFIRMED" }
       : query.status === "CANCELLED"

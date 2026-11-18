@@ -176,10 +176,21 @@ export async function listCustomers(
   const conditions = [Prisma.sql`TRUE`];
   if (query.id) conditions.push(Prisma.sql`c.id = ${query.id}`);
   if (query.search?.trim()) {
-    const pattern = `%${query.search.trim().replace(/[\\%_]/g, "\\$&")}%`;
-    conditions.push(
-      Prisma.sql`(c."firstName" ILIKE ${pattern} OR c."lastName" ILIKE ${pattern} OR c.phone ILIKE ${pattern} OR c.email ILIKE ${pattern})`,
-    );
+    // Header search sends the whole input (for example "Rahil Vohra"), while
+    // names are stored in separate columns. Match the combined name and let
+    // every query token match any searchable field so partial/reordered input
+    // works too. Keep the predicates parameterized and bounded by list limit.
+    const tokens = [...new Set(query.search.trim().split(/\s+/).filter(Boolean))].slice(0, 8);
+    const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
+    const tokenConditions = tokens.map((token) => {
+      const pattern = `%${escapeLike(token)}%`;
+      const digits = token.replace(/\D/g, "");
+      const phoneMatch = digits.length >= 7
+        ? Prisma.sql`regexp_replace(c.phone, '[^0-9]', '', 'g') LIKE ${`%${digits}%`}`
+        : Prisma.sql`c.phone ILIKE ${pattern}`;
+      return Prisma.sql`(c."firstName" ILIKE ${pattern} OR c."lastName" ILIKE ${pattern} OR (c."firstName" || ' ' || c."lastName") ILIKE ${`%${escapeLike(query.search!.trim())}%`} OR ${phoneMatch} OR c.email ILIKE ${pattern})`;
+    });
+    conditions.push(Prisma.join(tokenConditions, " AND "));
   }
   const where = Prisma.join(conditions, " AND ");
   const sorting: Record<string, Prisma.Sql> = {
@@ -193,8 +204,16 @@ export async function listCustomers(
   const order = sorting[query.sortBy ?? "name"] ?? sorting.name;
   const direction =
     query.sortDirection === "desc" ? Prisma.sql`DESC` : Prisma.sql`ASC`;
+  const searchOrder = query.search?.trim()
+    ? Prisma.sql`CASE
+        WHEN lower(c."firstName" || ' ' || c."lastName") = lower(${query.search.trim()})
+          OR lower(COALESCE(c.email, '')) = lower(${query.search.trim()}) THEN 0
+        WHEN lower(c."firstName" || ' ' || c."lastName") LIKE lower(${`${query.search.trim()}%`}) THEN 1
+        ELSE 2
+      END`
+    : order;
   const rows = await db.$queryRaw<(CustomerRow & { __total: bigint })[]>(
-    Prisma.sql`${cte} SELECT c.*, COUNT(*) OVER() AS "__total" FROM combined c WHERE ${where} ORDER BY ${order} ${direction} NULLS LAST, c.id ASC LIMIT ${limit} OFFSET ${(page - 1) * limit}`,
+    Prisma.sql`${cte} SELECT c.*, COUNT(*) OVER() AS "__total" FROM combined c WHERE ${where} ORDER BY ${searchOrder} ASC, ${order} ${direction} NULLS LAST, c.id ASC LIMIT ${limit} OFFSET ${(page - 1) * limit}`,
   );
   // An out-of-range page has no row to carry the window count.
   const total = rows.length

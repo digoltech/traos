@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowRight,
+  BarChart3,
   BusFront,
   CalendarDays,
   Clock3,
   Copy,
   Download,
   Eye,
+  Info,
   MapPin,
   Route as RouteIcon,
   Ticket,
@@ -40,6 +42,9 @@ import {
 import { createTripBrochurePdf } from "../../../../../src/features/transport/TripBrochure";
 import { DuplicateTripDialog } from "../../../../../src/features/transport/DuplicateTripDialog";
 import { TripResourceDetailsModal } from "../../../../../src/features/transport/TripResourceDetailsModal";
+import { TripBookingsTab } from "../../../../../src/features/transport/TripBookingsTab";
+import { TripStatsTab } from "../../../../../src/features/transport/TripStatsTab";
+import { TripCancellationsTab } from "../../../../../src/features/transport/TripCancellationsTab";
 import "../../../../../src/styles/experience.css";
 import "../../../../../src/styles/trip-cancellation.css";
 
@@ -57,7 +62,26 @@ type TripDetail = Trip & {
 
 export default function TripDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get("tab");
   const { user } = useAuth();
+  const canReadFinance = user?.role === "SUPER_ADMIN" || user?.permissions.includes("finance:read");
+  const activeTab: "info" | "bookings" | "stats" | "cancellations" =
+    tabParam === "bookings" || tabParam === "stats" || (tabParam === "cancellations" && canReadFinance)
+      ? tabParam
+      : "info";
+
+  function setTab(nextTab: "info" | "bookings" | "stats" | "cancellations") {
+    const params = new URLSearchParams(searchParams.toString());
+    if (nextTab === "info") {
+      params.delete("tab");
+    } else {
+      params.set("tab", nextTab);
+    }
+    const query = params.toString();
+    router.replace(query ? `?${query}` : window.location.pathname, { scroll: false });
+  }
   const locale = useFormattingLocale();
   const [trip, setTrip] = useState<TripDetail | null>(null);
   const [error, setError] = useState("");
@@ -188,36 +212,6 @@ export default function TripDetailPage() {
       backHref="/dashboard/trips"
       hideHero
       eyebrow={trip ? trip.type === "TOUR" ? "Tour package details" : "Normal trip details" : "Journey details"}
-      summary={
-        trip
-          ? [
-              { label: "Status", value: trip.status.replaceAll("_", " ") },
-              {
-                label: "Type",
-                value: trip.type === "TOUR" ? "Tour package" : "Normal trip",
-              },
-              ...(trip.type === "TOUR"
-                ? [
-                    {
-                      label: "Capacity",
-                      value: String(
-                        trip.capacity ?? "No fixed traveller limit",
-                      ),
-                    },
-                  ]
-                : []),
-              ...(trip.type === "TOUR" && trip.durationDays ? [{label:"Duration",value:`${trip.durationDays} days`}] : []),
-              {
-                label: "Bus",
-                value:
-                  trip.bus?.busNumber ??
-                  (trip.type === "TOUR" ? "Tour package" : "—"),
-                onClick: () => setResourcePreview("bus"),
-              },
-              { label: "Branch", value: trip.branch.name, onClick: () => setResourcePreview("branch") },
-            ]
-          : undefined
-      }
     >
       <div className="trip-detail-toolbar">
         <strong>{trip?.tripCode ?? "Journey details"}</strong>
@@ -235,12 +229,60 @@ export default function TripDetailPage() {
           </div>
         </div>
       </div>
+      <div
+        className="workspace-tabs"
+        role="tablist"
+        aria-label="Trip sections"
+        style={{ marginTop: "1rem", marginBottom: "1.5rem" }}
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "info"}
+          onClick={() => setTab("info")}
+        >
+          <Info size={16} />
+          <Translate text="Trip info" />
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "bookings"}
+          onClick={() => setTab("bookings")}
+        >
+          <Ticket size={16} />
+          <Translate text="Bookings" />
+          {trip?._count?.bookings !== undefined && (
+            <span style={{ fontSize: "0.82em", opacity: 0.85 }}>({trip._count.bookings})</span>
+          )}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "stats"}
+          onClick={() => setTab("stats")}
+        >
+          <BarChart3 size={16} />
+          <Translate text="Stats" />
+        </button>
+        {canReadFinance && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "cancellations"}
+            onClick={() => setTab("cancellations")}
+          >
+            <Ban size={16} />
+            <Translate text="Cancellations" />
+          </button>
+        )}
+      </div>
       {error && (
         <div className="state-message state-error" role="alert">
           {error}
         </div>
       )}
-      {trip && (
+      {trip && activeTab === "info" && (
         <div className="trip-profile">
           <Card className="trip-profile-hero">
             <div className="trip-profile-hero-top">
@@ -429,6 +471,9 @@ export default function TripDetailPage() {
           {resourcePreview && <TripResourceDetailsModal kind={resourcePreview} trip={trip} locale={locale} onClose={() => setResourcePreview(null)} />}
         </div>
       )}
+      {trip && activeTab === "bookings" && <TripBookingsTab trip={trip} />}
+      {trip && activeTab === "stats" && <TripStatsTab trip={trip} />}
+      {trip && activeTab === "cancellations" && canReadFinance && <TripCancellationsTab trip={trip} />}
       {brochureError && <div className="state-message state-error" role="alert">{brochureError}</div>}
       {cancelOpen && trip && <div className="trip-cancel-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !cancelling) setCancelOpen(false); }}>
         <section className="trip-cancel-dialog" role="dialog" aria-modal="true" aria-labelledby="trip-cancel-title">

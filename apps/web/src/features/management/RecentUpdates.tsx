@@ -309,15 +309,9 @@ export function RecentUpdates() {
     <Card className="recent-updates-section">
       <div className="recent-updates-header">
         <div className="recent-updates-title-group">
-          <span className="recent-updates-eyebrow">
-            <Translate text="Activity" />
-          </span>
           <h3 className="recent-updates-title">
             <Translate text="Recent updates" />
           </h3>
-          <p className="recent-updates-description">
-            <Translate text="Latest activity across bookings, cancellations, trips, and tours." />
-          </p>
         </div>
 
         <div className="recent-updates-actions">

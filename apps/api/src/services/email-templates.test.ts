@@ -123,6 +123,33 @@ describe("professional ticket emails and print layouts", () => {
     expect(email.html).toContain("INR 400.00");
     expect(email.html).not.toContain("Balance to collect");
   });
+  test("booking email variants include screen styles for tour tickets and cancellations", () => {
+    const tourSource: TicketSource = {
+      ...source,
+      pnr: "TOUR123",
+      trip: {
+        type: "TOUR",
+        tripCode: "TOUR100",
+        travelDate: "2026-11-20",
+        returnDate: "2026-11-21",
+        route: { source: "Vadodara", destination: "Jammu" },
+      },
+    };
+    const confirmed = buildBookingEmail(createTicketDocument(tourSource)).html;
+    expect(confirmed).toContain(".tour-ticket-brand{");
+    expect(confirmed).toContain(".tour-ticket-traveler{");
+    expect(confirmed).not.toContain("@media print");
+    expect(confirmed.indexOf(".tour-ticket-brand{")).toBeLessThan(
+      confirmed.indexOf("<body"),
+    );
+
+    const cancelled = buildBookingEmail(
+      createTicketDocument({ ...tourSource, status: "CANCELLED" }),
+    ).html;
+    expect(cancelled).toContain(".tour-ticket-confirmed.is-cancelled");
+    expect(cancelled).toContain(".tour-ticket-notice.is-cancelled");
+    expect(cancelled).toContain("Your booking has been cancelled");
+  });
   test("print sizes and distinct compact and ink-friendly thermal layouts", () => {
     const ticket = createTicketDocument(source);
     expect(renderTicketPrintDocument(ticket, "standard")).toContain(

@@ -16,6 +16,7 @@ import {
   getBusController,
   getDriverController,
   getRouteController,
+  ensureRouteEndpointStopsController,
   getStopController,
   getTripController,
   getTripSeriesController,
@@ -139,6 +140,11 @@ transportRouter.get(
   "/routes/:id",
   requirePermission("route:read"),
   getRouteController,
+);
+transportRouter.post(
+  "/routes/:id/ensure-endpoints",
+  requirePermission("route:read"),
+  ensureRouteEndpointStopsController,
 );
 transportRouter.post(
   "/routes",

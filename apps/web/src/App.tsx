@@ -1,7 +1,6 @@
 "use client";
 import { LocalizedValue } from "./i18n/LocalizedValue";
 import { localizeText } from "./i18n/errors";
-import { getFormattingLocale } from "./i18n/format-client";
 import { Translate } from "./i18n/Translate";
 
 import { cn } from "./lib/utils";
@@ -44,15 +43,7 @@ import { useAuth } from "./features/auth/components/AuthProvider";
 import { WalkthroughController } from "./features/walkthrough/WalkthroughController";
 import {
   getAgencySettings,
-  getAgencies,
-  getAgents,
-  getBookings,
-  getBranches,
-  getBuses,
-  getCustomers,
-  getDrivers,
-  getRoutes,
-  getTrips,
+  searchWorkspace,
 } from "./features/auth/services/api-client";
 import type { AgencyBranding } from "@traos/shared";
 import type { AuthUser } from "./features/auth/types";
@@ -71,9 +62,7 @@ type HeaderSearchItem = {
   href: string;
 };
 
-const SEARCH_DEBOUNCE_MS = 300;
-const SEARCH_PER_KIND = 4;
-const SEARCH_MAX_RESULTS = 14;
+const SEARCH_DEBOUNCE_MS = 200;
 
 type NavItem = {
   label: string;
@@ -145,159 +134,25 @@ function HeaderSearch({ user }: { user: AuthUser | null }) {
       }, 0);
       return () => window.clearTimeout(resetTimer);
     }
+    const controller = new AbortController();
     let active = true;
     const timer = window.setTimeout(async () => {
       setLoading(true);
-      const tasks: Promise<HeaderSearchItem[]>[] = [];
-      if (can("trip:read"))
-        tasks.push(
-          getTrips({ search: normalized, limit: "5" }).then((page) =>
-            page.data.map((trip) => ({
-              id: trip.id,
-              title: trip.tripCode,
-              detail: `${trip.route.source} → ${trip.route.destination} · ${new Date(trip.travelDate).toLocaleDateString(getFormattingLocale())}`,
-              kind: trip.type === "TOUR" ? "Tour package" : "Normal trip",
-              href: `/dashboard/trips/${trip.id}`,
-            })),
-          ),
-        );
-      if (can("bus:read"))
-        tasks.push(
-          getBuses({ search: normalized, limit: "5" }).then((page) =>
-            page.data.map((bus) => ({
-              id: bus.id,
-              title: bus.busNumber,
-              detail: `${bus.registrationNumber} · ${bus.operatorName || "No operator"}`,
-              kind: "Bus",
-              href: `/dashboard/buses/${bus.id}`,
-            })),
-          ),
-        );
-      if (can("route:read"))
-        tasks.push(
-          getRoutes({ search: normalized, limit: "5" }).then((page) =>
-            page.data.map((route) => ({
-              id: route.id,
-              title: route.name,
-              detail: `${route.source} → ${route.destination}`,
-              kind: "Route",
-              href: `/dashboard/routes/${route.id}`,
-            })),
-          ),
-        );
-      if (can("driver:read"))
-        tasks.push(
-          getDrivers({ search: normalized, limit: "5" }).then((page) =>
-            page.data.map((driver) => ({
-              id: driver.id,
-              title: `${driver.firstName} ${driver.lastName}`,
-              detail: `${driver.phone || "No phone"} · ${driver.licenseNumber}`,
-              kind: "Driver",
-              href: `/dashboard/drivers/${driver.id}`,
-            })),
-          ),
-        );
-      if (can("booking:read"))
-        tasks.push(
-          getCustomers({ search: normalized, limit: 5 }).then((page) =>
-            page.data.map((customer) => ({
-              id: customer.id,
-              title: `${customer.firstName} ${customer.lastName}`,
-              detail:
-                customer.email ||
-                customer.phone ||
-                `${customer.bookings} booking${customer.bookings === 1 ? "" : "s"}`,
-              kind: "Passenger",
-              href: `/dashboard/customers/${customer.id}`,
-            })),
-          ),
-        );
-      if (can("agency:read"))
-        tasks.push(
-          getAgencies(normalized).then((rows) =>
-            (rows as { id: string; name: string }[])
-              .slice(0, 5)
-              .map((agency) => ({
-                id: agency.id,
-                title: agency.name,
-                detail: "Agency",
-                kind: "Agency",
-                href: `/dashboard/agencies/${agency.id}`,
-              })),
-          ),
-        );
-      if (user?.agencyId && can("branch:read"))
-        tasks.push(
-          getBranches(user.agencyId, normalized).then((rows) =>
-            (rows as { id: string; name: string; code: string }[])
-              .slice(0, 5)
-              .map((branch) => ({
-                id: branch.id,
-                title: branch.name,
-                detail: `Branch · ${branch.code}`,
-                kind: "Branch",
-                href: `/dashboard/branches/${branch.id}`,
-              })),
-          ),
-        );
-      if (user?.agencyId && can("agent:read"))
-        tasks.push(
-          getAgents(user.agencyId, normalized).then((rows) =>
-            (
-              rows as {
-                id: string;
-                firstName: string;
-                lastName: string;
-                email: string;
-              }[]
-            )
-              .slice(0, 5)
-              .map((agent) => ({
-                id: agent.id,
-                title: `${agent.firstName} ${agent.lastName}`,
-                detail: agent.email,
-                kind: "Agent",
-                href: `/dashboard/agents/${agent.id}`,
-              })),
-          ),
-        );
-      if (can("booking:read")) {
-        tasks.push(
-          getBookings({ search: normalized, limit: "5" }).then((page) =>
-            page.data.map((booking) => ({
-              id: booking.id,
-              title: booking.pnr,
-              detail: `${booking.trip.route.source} → ${booking.trip.route.destination} · ${moneySearch(booking.totalAmount)}`,
-              kind: "Booking",
-              href: `/dashboard/bookings/${encodeURIComponent(booking.pnr)}`,
-            })),
-          ),
-        );
-        tasks.push(
-          getBookings({ tripCode: normalized, limit: "5" }).then((page) =>
-            page.data.map((booking) => ({
-              id: booking.id,
-              title: booking.pnr,
-              detail: `${booking.trip.tripCode} · ${booking.trip.route.name}`,
-              kind: "Booking",
-              href: `/dashboard/bookings/${encodeURIComponent(booking.pnr)}`,
-            })),
-          ),
-        );
-      }
-      const values = await Promise.all(
-        tasks.map((task) => task.catch(() => [] as HeaderSearchItem[])),
-      );
-      if (active) {
-        setResults(dedupeSearchResults(values.flat()));
-        setLoading(false);
+      try {
+        const values = await searchWorkspace(normalized, controller.signal);
+        if (active) setResults(values);
+      } catch {
+        if (active && !controller.signal.aborted) setResults([]);
+      } finally {
+        if (active) setLoading(false);
       }
     }, SEARCH_DEBOUNCE_MS);
     return () => {
       active = false;
+      controller.abort();
       window.clearTimeout(timer);
     };
-  }, [normalized, user, can]);
+  }, [normalized, user?.id]);
 
   const items = useMemo(
     () => (normalized.length >= 2 ? results : quickLinks),
@@ -359,12 +214,14 @@ function HeaderSearch({ user }: { user: AuthUser | null }) {
         aria-label="Search records"
         type="search"
         role="combobox"
+        maxLength={100}
         aria-expanded={showPanel}
         aria-controls="header-search-results"
         autoComplete="off"
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
+          setResults([]);
           setActiveIndex(-1);
           setOpen(true);
         }}
@@ -449,27 +306,6 @@ function HeaderSearch({ user }: { user: AuthUser | null }) {
       )}
     </div>
   );
-}
-
-function dedupeSearchResults(items: HeaderSearchItem[]) {
-  const seen = new Set<string>();
-  const perKind = new globalThis.Map<string, number>();
-  const output: HeaderSearchItem[] = [];
-  for (const item of items) {
-    const key = `${item.kind}:${item.id}`;
-    if (seen.has(key)) continue;
-    const count = perKind.get(item.kind) ?? 0;
-    if (count >= SEARCH_PER_KIND) continue;
-    seen.add(key);
-    perKind.set(item.kind, count + 1);
-    output.push(item);
-    if (output.length >= SEARCH_MAX_RESULTS) break;
-  }
-  return output;
-}
-
-function moneySearch(value: number | string) {
-  return `₹${Number(value).toLocaleString(getFormattingLocale(), { maximumFractionDigits: 2 })}`;
 }
 
 export function Shell({ children }: { children: ReactNode }) {

@@ -396,6 +396,8 @@ export function TourBookingFlow({
   const total = Math.round((base - totalDiscount + tax) * 100) / 100;
 
   const partialNumber = Number(paymentAmount) || 0;
+  const partialPaymentExceedsTotal =
+    paymentMode === "PARTIAL" && partialNumber > total;
   const remainingBalance = Math.max(0, total - partialNumber);
 
   const availablePlaces = availability
@@ -1422,12 +1424,17 @@ export function TourBookingFlow({
                               type="number"
                               min="1"
                               max={total}
-                              step="1"
+                              step="0.01"
                               placeholder={`e.g. ${Math.round(total / 2)}`}
                               value={paymentAmount}
                               onChange={(e) => setPaymentAmount(e.target.value)}
                             />
                           </label>
+                          {partialPaymentExceedsTotal && (
+                            <p role="alert" className="booking-field-error">
+                              Advance payment cannot exceed the ticket total of ₹{total.toFixed(2)}.
+                            </p>
+                          )}
 
                           <div className="tour-balance-banner">
                             <span>
@@ -1473,7 +1480,7 @@ export function TourBookingFlow({
                 type="submit"
                 loading={busy}
                 loadingLabel="Confirming booking…"
-                disabled={!discountValid}
+                disabled={!discountValid || partialPaymentExceedsTotal}
               >
                 <Ticket size={16} />
                 {busy ? "Confirming…" : "Confirm Booking & Issue Tickets"}

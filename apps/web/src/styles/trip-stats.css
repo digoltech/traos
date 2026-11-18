@@ -1,0 +1,315 @@
+.trip-stats-container {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.trip-stats-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.trip-stats-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1.25rem 1.4rem;
+  border-radius: 12px;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--line, #e2e8f0);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.trip-stats-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+}
+
+.trip-stats-kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 34px;
+}
+
+.trip-stats-kpi-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted, #64748b);
+}
+
+.trip-stats-kpi-icon {
+  display: inline-flex;
+  flex: 0 0 34px;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  line-height: 0;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: var(--ink, #1e293b);
+}
+
+.trip-stats-kpi-icon svg {
+  display: block;
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+
+.trip-stats-kpi-icon.brand {
+  background: #fceceb;
+  color: #a32329;
+}
+
+.trip-stats-kpi-icon.success {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+.trip-stats-kpi-icon.warning {
+  background: #fffbeb;
+  color: #d97706;
+}
+
+.trip-stats-kpi-icon.danger {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.trip-stats-kpi-value {
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: var(--ink, #0f172a);
+  font-family: var(--font-display), sans-serif;
+  line-height: 1.2;
+}
+
+.trip-stats-kpi-subtext {
+  font-size: 0.82rem;
+  color: var(--muted, #64748b);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.trip-stats-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 1.25rem;
+}
+
+.trip-stats-panel {
+  padding: 1.5rem;
+  border-radius: 12px;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--line, #e2e8f0);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.trip-stats-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.trip-stats-panel-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ink, #0f172a);
+  margin: 0;
+}
+
+.trip-stats-panel-desc {
+  font-size: 0.82rem;
+  color: var(--muted, #64748b);
+  margin: 0;
+}
+
+/* Occupancy progress bar */
+.trip-occupancy-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+}
+
+.trip-occupancy-progress {
+  width: 100%;
+  height: 22px;
+  border-radius: 11px;
+  background: #f1f5f9;
+  overflow: hidden;
+  display: flex;
+}
+
+.trip-occupancy-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #a32329, #c62828);
+  border-radius: 11px 0 0 11px;
+  transition: width 0.4s ease;
+}
+
+.trip-occupancy-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.2rem;
+  font-size: 0.85rem;
+  margin-top: 0.25rem;
+}
+
+.trip-occupancy-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--ink, #1e293b);
+  font-weight: 600;
+}
+
+.trip-occupancy-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.trip-occupancy-dot.booked {
+  background: #c62828;
+}
+
+.trip-occupancy-dot.available {
+  background: #cbd5e1;
+}
+
+/* Stops distribution bars */
+.trip-stops-distribution {
+  display: grid;
+  gap: 0.8rem;
+  margin-top: 0.5rem;
+}
+
+.trip-stop-bar-row {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.trip-stop-bar-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.trip-stop-bar-label strong {
+  font-weight: 600;
+  color: var(--ink, #1e293b);
+}
+
+.trip-stop-bar-label span {
+  color: var(--muted, #64748b);
+  font-size: 0.8rem;
+}
+
+.trip-stop-bar-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 5px;
+  background: #f1f5f9;
+  overflow: hidden;
+}
+
+.trip-stop-bar-fill {
+  height: 100%;
+  border-radius: 5px;
+  background: #0284c7;
+  transition: width 0.3s ease;
+}
+
+/* SVG Line / Area chart */
+.trip-trend-chart-wrap {
+  width: 100%;
+  height: 220px;
+  margin-top: 0.5rem;
+  position: relative;
+}
+
+.trip-trend-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.trip-trend-gridline {
+  stroke: #f1f5f9;
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.trip-trend-axis-text {
+  font-size: 11px;
+  fill: #94a3b8;
+  font-family: inherit;
+}
+
+.trip-trend-area {
+  fill: url(#trendGradient);
+  opacity: 0.45;
+}
+
+.trip-trend-line {
+  fill: none;
+  stroke: #c62828;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.trip-trend-point {
+  fill: #ffffff;
+  stroke: #c62828;
+  stroke-width: 2.5;
+  cursor: pointer;
+  transition: r 0.15s ease;
+}
+
+.trip-trend-point:hover {
+  r: 5.5;
+}
+
+/* Financial ledger list */
+.trip-finance-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.trip-finance-table tr {
+  border-bottom: 1px solid var(--line, #f1f5f9);
+}
+
+.trip-finance-table tr:last-child {
+  border-bottom: 0;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.trip-finance-table td {
+  padding: 0.75rem 0;
+}
+
+.trip-finance-table td:last-child {
+  text-align: right;
+}
+
+@media (max-width: 640px) {
+  .trip-stats-charts-grid {
+    grid-template-columns: 1fr;
+  }
+}

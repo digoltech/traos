@@ -132,7 +132,10 @@ export async function buildDeletionPlan(
           : resource === "stops"
             ? await db.stop.findFirst({
                 where: { id, route: tenant, deletedAt: null },
-                include: { route: { select: { agencyId: true } } },
+                include: {
+                  points: true,
+                  route: { select: { agencyId: true, source: true, destination: true, type: true } },
+                },
               })
             : await db.trip.findFirst({ where: { id, ...tenant, ...branch, deletedAt: null } });
   if (!root) fail(404, "NOT_FOUND", "Record not found in your workspace");
@@ -215,7 +218,46 @@ export async function buildDeletionPlan(
       : Promise.resolve(0),
     db.tourHold.count({ where: { tripId: { in: tripIds } } }),
   ]);
+  let isMainEndpoint = false;
+  let endpointType = "";
+  if (resource === "stops") {
+    const stopRecord = root as typeof root & {
+      name: string;
+      city: string | null;
+      routeId: string;
+      route: { source: string; destination: string; type: string };
+      points?: { pointType: string; status: string }[];
+    };
+    const activeRouteStops = await db.stop.findMany({
+      where: { routeId: stopRecord.routeId, deletedAt: null, status: "ACTIVE" },
+      include: { points: true },
+      orderBy: { sequence: "asc" },
+    });
+    const same = (a?: string | null, b?: string | null) =>
+      Boolean(a && b && a.trim().toLowerCase() === b.trim().toLowerCase());
+    const hasPoint = (s: (typeof activeRouteStops)[number], pt: "BOARDING" | "DROP_OFF") =>
+      s.points.some((p) => p.status === "ACTIVE" && (p.pointType === pt || p.pointType === "BOTH"));
+
+    const isFirstActive = activeRouteStops.length > 0 && activeRouteStops[0].id === id;
+    const isSourceMatch = same(stopRecord.name, stopRecord.route.source) || same(stopRecord.city, stopRecord.route.source);
+    const isMainBoarding = isFirstActive || (isSourceMatch && hasPoint(stopRecord as any, "BOARDING"));
+
+    const isLastActive = activeRouteStops.length > 0 && activeRouteStops[activeRouteStops.length - 1].id === id;
+    const isDestMatch = same(stopRecord.name, stopRecord.route.destination) || same(stopRecord.city, stopRecord.route.destination);
+    const isMainDropOff = (isLastActive && activeRouteStops.length > 1) || (isDestMatch && hasPoint(stopRecord as any, "DROP_OFF"));
+
+    if (isMainBoarding) {
+      isMainEndpoint = true;
+      endpointType = "main boarding point";
+    } else if (isMainDropOff) {
+      isMainEndpoint = true;
+      endpointType = "main drop-off point";
+    }
+  }
   const warnings: string[] = [];
+  if (isMainEndpoint) {
+    warnings.push(`This stop is the ${endpointType} of the route and cannot be deleted.`);
+  }
   if (bookings || bookedSeats)
     warnings.push(
       `${bookings} linked booking(s) and ${bookedSeats} booked seat(s) must be retained with their passenger and financial history.`,
@@ -237,7 +279,7 @@ export async function buildDeletionPlan(
     warnings.push(
       "Deleting linked trips also requires trip cancellation permission.",
     );
-  const mode: DeletionPreview["mode"] = heldSeats || tourHolds || trips.some((trip) => trip.status === "IN_PROGRESS") ||
+  const mode: DeletionPreview["mode"] = isMainEndpoint || heldSeats || tourHolds || trips.some((trip) => trip.status === "IN_PROGRESS") ||
     (confirmedBookings && trips.some((trip) => trip.status === "SCHEDULED")) ||
     (resource !== "trips" && trips.length && context.role !== "SUPER_ADMIN" && !context.permissions.includes("trip:cancel"))
     ? "blocked" : "delete";
@@ -288,9 +330,11 @@ export async function buildDeletionPlan(
     kind: kinds[resource],
     mode,
     message:
-      mode === "delete"
-        ? "This moves the record and related items to Deleted. They can be restored for six calendar months."
-        : "Deletion is unavailable while reservations or an in-progress journey remain. No records will be removed.",
+      isMainEndpoint
+        ? `The ${endpointType} of the route cannot be deleted.`
+        : mode === "delete"
+          ? "This moves the record and related items to Deleted. They can be restored for six calendar months."
+          : "Deletion is unavailable while reservations or an in-progress journey remain. No records will be removed.",
     associations,
     warnings,
     version: "",

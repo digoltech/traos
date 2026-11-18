@@ -777,6 +777,7 @@ export async function listAgents(
   const page = Number(query.page ?? 1);
   const limit = Number(query.limit ?? 20);
   const search = (query.search ?? "").trim();
+  const searchTokens = [...new Set(search.split(/\s+/).filter(Boolean))].slice(0, 8);
   const status = normalizeStatus(
     (query.status ?? query.branchStatus) as string | undefined,
   );
@@ -814,14 +815,16 @@ export async function listAgents(
       : isBranchScoped(context)
         ? { AND: [{ OR: [{ branchId: { in: allowedBranchIds } }, { branchIds: { hasSome: allowedBranchIds } }] }] }
         : {}),
-    ...(search
+    ...(searchTokens.length
       ? {
-          OR: [
-            { firstName: { contains: search, mode: "insensitive" } },
-            { lastName: { contains: search, mode: "insensitive" } },
-            { email: { contains: search, mode: "insensitive" } },
-            { phone: { contains: search, mode: "insensitive" } },
-          ],
+          AND: searchTokens.map((token) => ({
+            OR: [
+              { firstName: { contains: token, mode: "insensitive" as const } },
+              { lastName: { contains: token, mode: "insensitive" as const } },
+              { email: { contains: token, mode: "insensitive" as const } },
+              { phone: { contains: token, mode: "insensitive" as const } },
+            ],
+          })),
         }
       : {}),
   };

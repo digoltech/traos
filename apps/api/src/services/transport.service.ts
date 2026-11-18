@@ -640,6 +640,50 @@ export async function getRoute(context: AuthContext, id: string) {
     fail(403, "FORBIDDEN", "You do not have access to this route");
   return data;
 }
+export async function ensureRouteEndpointStops(context: AuthContext, routeId: string) {
+  if (context.role !== "SUPER_ADMIN" && !["trip:create", "trip:update", "route:update"].some((permission) => context.permissions.includes(permission)))
+    fail(403, "FORBIDDEN", "You do not have permission to prepare route stops");
+  const current = await getRoute(context, routeId);
+  if (current.type !== "TRANSPORT") return current;
+  if (!current.source.trim() || !current.destination.trim())
+    fail(400, "INVALID_ROUTE", "Choose a source and destination before preparing route stops");
+  const changed = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Route" WHERE "id" = ${routeId} FOR UPDATE`;
+    const route = await tx.route.findUniqueOrThrow({ where: { id: routeId } });
+    const stops = await tx.stop.findMany({ where: { routeId }, include: { points: true }, orderBy: { sequence: "asc" } });
+    const active = stops.filter((stop) => !stop.deletedAt && stop.status === "ACTIVE");
+    const same = (left: string, right: string) => left.trim().toLocaleLowerCase() === right.trim().toLocaleLowerCase();
+    const hasPoint = (stop: typeof active[number], pointType: "BOARDING" | "DROP_OFF") =>
+      stop.points.some((point) => point.status === "ACTIVE" && (point.pointType === pointType || point.pointType === "BOTH"));
+    let source = active.find((stop) => same(stop.name, route.source) && hasPoint(stop, "BOARDING"));
+    let destination = active.find((stop) => same(stop.name, route.destination) && hasPoint(stop, "DROP_OFF") && stop.id !== source?.id);
+    if (source && destination) return false;
+    let nextSequence = Math.max(0, ...stops.map((stop) => stop.sequence));
+    if (!source) {
+      source = active.find((stop) => stop.category === "STOP" && same(stop.name, route.source) && stop.id !== destination?.id);
+      if (source) {
+        await tx.boardingPoint.upsert({ where: { stopId_pointType: { stopId: source.id, pointType: "BOARDING" } }, create: { stopId: source.id, pointType: "BOARDING", status: "ACTIVE" }, update: { status: "ACTIVE" } });
+      } else {
+        source = await tx.stop.create({ data: { routeId, name: route.source, city: route.source, category: "STOP", sequence: ++nextSequence, points: { create: [{ pointType: "BOARDING" }] } }, include: { points: true } });
+      }
+    }
+    if (!destination) {
+      destination = active.find((stop) => stop.category === "STOP" && same(stop.name, route.destination) && stop.id !== source?.id);
+      if (destination) {
+        await tx.boardingPoint.upsert({ where: { stopId_pointType: { stopId: destination.id, pointType: "DROP_OFF" } }, create: { stopId: destination.id, pointType: "DROP_OFF", status: "ACTIVE" }, update: { status: "ACTIVE" } });
+      } else {
+        destination = await tx.stop.create({ data: { routeId, name: route.destination, city: route.destination, category: "STOP", sequence: ++nextSequence, points: { create: [{ pointType: "DROP_OFF" }] } }, include: { points: true } });
+      }
+    }
+    const ids = [source.id, ...stops.map((stop) => stop.id).filter((id) => id !== source.id && id !== destination.id), destination.id];
+    const temporaryStart = nextSequence + ids.length + 1;
+    for (const [index, id] of ids.entries()) await tx.stop.update({ where: { id }, data: { sequence: temporaryStart + index } });
+    for (const [index, id] of ids.entries()) await tx.stop.update({ where: { id }, data: { sequence: index + 1 } });
+    return true;
+  });
+  if (changed) await audit(context, current.agencyId, "ROUTE_ENDPOINTS_INITIALIZED", "Route", routeId, { source: current.source, destination: current.destination });
+  return getRoute(context, routeId);
+}
 export async function createRoute(
   context: AuthContext,
   input: {
@@ -659,6 +703,10 @@ export async function createRoute(
       "FORBIDDEN",
       "Only agency owners can manage shared routes and stops",
     );
+  if (input.type !== "TOUR" && !input.destination.trim())
+    fail(400, "INVALID_ROUTE", "Choose a destination for a normal trip route");
+  if (input.type !== "TOUR" && (input.stops?.length ?? 0) > 98)
+    fail(400, "INVALID_ROUTE", "A normal trip route can have up to 100 stops including its endpoints");
   const agencyId = scopedAgency(context, input.agencyId);
   try {
     const created = await prisma.route.create({
@@ -667,15 +715,19 @@ export async function createRoute(
         agencyId,
         code: input.code.trim().toUpperCase(),
         description: input.description?.trim() || null,
-        stops: input.stops?.length ? { create: input.stops.map((stop, index) => ({
-          name: stop.name.trim(),
-          category: stop.category ?? "STOP",
-          city: stop.city?.trim() || null,
-          sequence: index + 1,
-          estimatedMinutesFromOrigin: stop.estimatedMinutesFromOrigin ?? null,
-          estimatedMinutesToDestination: stop.estimatedMinutesToDestination ?? null,
-          ...(stop.pointType ? { points: { create: [{ pointType: stop.pointType, timeOffset: stop.timeOffset ?? null }] } } : {}),
-        })) } : undefined,
+        stops: input.type === "TOUR" && !input.stops?.length ? undefined : { create: [
+          ...(input.type === "TOUR" ? [] : [{ name: input.source.trim(), category: "STOP", city: input.source.trim(), sequence: 1, points: { create: [{ pointType: "BOARDING" as const }] } }]),
+          ...(input.stops ?? []).map((stop, index) => ({
+            name: stop.name.trim(),
+            category: stop.category ?? "STOP",
+            city: stop.city?.trim() || null,
+            sequence: index + (input.type === "TOUR" ? 1 : 2),
+            estimatedMinutesFromOrigin: stop.estimatedMinutesFromOrigin ?? null,
+            estimatedMinutesToDestination: stop.estimatedMinutesToDestination ?? null,
+            ...(stop.pointType ? { points: { create: [{ pointType: stop.pointType, timeOffset: stop.timeOffset ?? null }] } } : {}),
+          })),
+          ...(input.type === "TOUR" ? [] : [{ name: input.destination.trim(), category: "STOP", city: input.destination.trim(), sequence: (input.stops?.length ?? 0) + 2, points: { create: [{ pointType: "DROP_OFF" as const }] } }]),
+        ] },
       },
     });
     await audit(context, agencyId, "ROUTE_CREATED", "Route", created.id, {
@@ -1318,7 +1370,7 @@ export async function createTrip(
     fail(400, "INVALID_REQUEST", "Itinerary stops are for tour packages");
   if (input.type === "TOUR") {
     const categories = input.prices?.filter((price) => price.kind === "PRICE") ?? [];
-    if (!categories.length || categories.some((price) => !price.busType || !["SLEEPER", "SEATER"].includes(price.seatType ?? "") || (price.seatType === "SEATER" && price.berthType) || (price.seatType === "SLEEPER" && price.berthType && !["UPPER", "LOWER"].includes(price.berthType)) || price.amount <= 0 || price.amountType !== "FIXED") || categories.filter((price) => price.isDefault).length !== 1)
+    if (!categories.length || categories.some((price) => !price.busType || !["SLEEPER", "SEATER"].includes(price.seatType ?? "") || (price.berthType && !["UPPER", "LOWER"].includes(price.berthType)) || price.amount <= 0 || price.amountType !== "FIXED") || categories.filter((price) => price.isDefault).length !== 1)
       fail(400, "INVALID_TOUR_PRICING", "Add positive category fares and choose one default category");
     if (new Set(categories.map((price) => `${price.busType}:${price.seatType}:${price.berthType ?? ""}`)).size !== categories.length)
       fail(400, "INVALID_TOUR_PRICING", "Each bus, seat and berth combination needs one fare");
@@ -1330,7 +1382,7 @@ export async function createTrip(
   } else if (input.prices?.length) {
     const categories = input.prices.filter((price) => price.kind === "PRICE");
     const discounts = input.prices.filter((price) => price.kind === "DISCOUNT");
-    if (!categories.length || categories.filter((price) => price.isDefault).length !== 1 || categories.some((price) => !["AC", "NON_AC"].includes(price.busType ?? "") || !["SEATER", "SLEEPER"].includes(price.seatType ?? "") || (price.seatType === "SEATER" && price.berthType) || (price.seatType === "SLEEPER" && price.berthType && !["UPPER", "LOWER"].includes(price.berthType)) || price.amount < 0 || price.amountType !== "FIXED"))
+    if (!categories.length || categories.filter((price) => price.isDefault).length !== 1 || categories.some((price) => !["AC", "NON_AC"].includes(price.busType ?? "") || !["SEATER", "SLEEPER"].includes(price.seatType ?? "") || (price.berthType && !["UPPER", "LOWER"].includes(price.berthType)) || price.amount < 0 || price.amountType !== "FIXED"))
       fail(400, "INVALID_TRIP_PRICING", "Add valid fixed fare categories and choose one default fare");
     if (new Set(categories.map((price) => `${price.busType}:${price.seatType}:${price.berthType ?? ""}`)).size !== categories.length)
       fail(400, "INVALID_TRIP_PRICING", "Each bus, seat and berth combination can have one fare");
@@ -1705,12 +1757,12 @@ export async function updateTrip(
   if (input.prices && (input.type ?? current.type) === "TOUR") {
     const categories = input.prices.filter((price) => price.kind === "PRICE");
     const discounts = input.prices.filter((price) => price.kind === "DISCOUNT");
-    if (!categories.length || categories.filter((price) => price.isDefault).length !== 1 || categories.some((price) => !price.busType || !["SLEEPER", "SEATER"].includes(price.seatType ?? "") || (price.seatType === "SEATER" && price.berthType) || (price.seatType === "SLEEPER" && price.berthType && !["UPPER", "LOWER"].includes(price.berthType)) || price.amount <= 0 || price.amountType === "PERCENTAGE") || new Set(categories.map((price) => `${price.busType}:${price.seatType}:${price.berthType ?? ""}`)).size !== categories.length || discounts.some((price) => !["COUPLE", "CHILD"].includes(price.audience ?? "") || price.amount <= 0 || (price.amountType === "PERCENTAGE" && price.amount > 100)) || new Set(discounts.map((price) => price.audience)).size !== discounts.length)
+    if (!categories.length || categories.filter((price) => price.isDefault).length !== 1 || categories.some((price) => !price.busType || !["SLEEPER", "SEATER"].includes(price.seatType ?? "") || (price.berthType && !["UPPER", "LOWER"].includes(price.berthType)) || price.amount <= 0 || price.amountType === "PERCENTAGE") || new Set(categories.map((price) => `${price.busType}:${price.seatType}:${price.berthType ?? ""}`)).size !== categories.length || discounts.some((price) => !["COUPLE", "CHILD"].includes(price.audience ?? "") || price.amount <= 0 || (price.amountType === "PERCENTAGE" && price.amount > 100)) || new Set(discounts.map((price) => price.audience)).size !== discounts.length)
       fail(400, "INVALID_TOUR_PRICING", "Choose valid category fares, one default, and valid discounts");
   } else if (input.prices?.length && (input.type ?? current.type) === "TRANSPORT") {
     const categories = input.prices.filter((price) => price.kind === "PRICE");
     const discounts = input.prices.filter((price) => price.kind === "DISCOUNT");
-    if (!categories.length || categories.filter((price) => price.isDefault).length !== 1 || categories.some((price) => !["AC", "NON_AC"].includes(price.busType ?? "") || !["SLEEPER", "SEATER"].includes(price.seatType ?? "") || (price.seatType === "SEATER" && price.berthType) || (price.seatType === "SLEEPER" && price.berthType && !["UPPER", "LOWER"].includes(price.berthType)) || price.amount < 0 || price.amountType !== "FIXED") || new Set(categories.map((price) => `${price.busType}:${price.seatType}:${price.berthType ?? ""}`)).size !== categories.length || discounts.some((price) => !["COUPLE", "CHILD"].includes(price.audience ?? "") || price.amount <= 0 || (price.amountType === "PERCENTAGE" && price.amount > 100)) || new Set(discounts.map((price) => price.audience)).size !== discounts.length)
+    if (!categories.length || categories.filter((price) => price.isDefault).length !== 1 || categories.some((price) => !["AC", "NON_AC"].includes(price.busType ?? "") || !["SLEEPER", "SEATER"].includes(price.seatType ?? "") || (price.berthType && !["UPPER", "LOWER"].includes(price.berthType)) || price.amount < 0 || price.amountType !== "FIXED") || new Set(categories.map((price) => `${price.busType}:${price.seatType}:${price.berthType ?? ""}`)).size !== categories.length || discounts.some((price) => !["COUPLE", "CHILD"].includes(price.audience ?? "") || price.amount <= 0 || (price.amountType === "PERCENTAGE" && price.amount > 100)) || new Set(discounts.map((price) => price.audience)).size !== discounts.length)
       fail(400, "INVALID_TRIP_PRICING", "Choose valid fare categories, one default fare, and valid discounts");
   }
   const merged = {

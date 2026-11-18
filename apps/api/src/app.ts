@@ -26,6 +26,7 @@ import { privacyRouter } from "./routes/privacy.routes.js";
 import { platformReportsRouter } from "./routes/platform-reports.routes.js";
 
 import { adminAuthRouter } from "./routes/admin-auth.routes.js";
+import { globalSearchRouter } from "./routes/global-search.routes.js";
 import { requestPerformance } from "./config/performance.js";
 
 export const app = express();
@@ -94,6 +95,7 @@ app.use("/api", billingRouter);
 app.use("/api/notifications/push", pushRouter);
 app.use("/api", privacyRouter);
 app.use("/api/auth", authRouter);
+app.use("/api", globalSearchRouter);
 app.use("/api/newsletter", newsletterRouter);
 app.use("/api/contact", contactRouter);
 app.use("/api/tenants", tenantRouter);

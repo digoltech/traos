@@ -128,8 +128,9 @@ export function RouteCreateWizard({
           </ValidatedForm>
         ) : <>
           <RecordSection title="Stops">
-            <div className="route-create-stops-heading"><p>Add stops in travel order. Drag rows or use the arrows to change their order. Stops are optional.</p><Button type="button" onClick={() => setAddingStop(true)} disabled={stops.length >= 100}><Plus size={16} /> Add stop</Button></div>
-            {stops.length ? <RouteStopsTable rows={stops} onReorder={setStops} onRemove={(stopId) => setStops((rows) => rows.filter((stop) => stop.id !== stopId))} /> : <div className="route-stops-empty">No stops added yet. Add a stop now or create the route and add stops later.</div>}
+            <div className="route-create-stops-heading"><p>Add stops in travel order. Drag rows or use the arrows to change their order. {routeType === "TRANSPORT" ? "The source and destination are included automatically; additional stops are optional." : "Stops are optional."}</p><Button type="button" onClick={() => setAddingStop(true)} disabled={stops.length >= (routeType === "TRANSPORT" ? 98 : 100)}><Plus size={16} /> Add stop</Button></div>
+            {routeType === "TRANSPORT" && <div className="route-default-endpoints"><div><strong>Boarding · Source</strong><span>{source}</span></div><div><strong>Drop-off · Destination</strong><span>{destination}</span></div></div>}
+            {stops.length ? <RouteStopsTable rows={stops} onReorder={setStops} onRemove={(stopId) => setStops((rows) => rows.filter((stop) => stop.id !== stopId))} /> : <div className="route-stops-empty">{routeType === "TRANSPORT" ? "No additional stops. The source and destination are ready." : "No stops added yet. Add a stop now or create the route and add stops later."}</div>}
           </RecordSection>
           <div className="record-form-footer">
             <Button type="button" variant="secondary" onClick={() => setStep(0)} disabled={saving}><ArrowLeft size={16} /> Back</Button>

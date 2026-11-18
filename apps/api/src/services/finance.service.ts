@@ -829,6 +829,7 @@ export async function getCancellationActivity(
       bookingTotal: item.booking.totalAmount,
       feeAmount: item.feeAmount,
       eligibleRefund: item.eligibleRefund,
+      reason: item.reason,
       amount: item.feeAmount,
       method: null,
       reference: null,

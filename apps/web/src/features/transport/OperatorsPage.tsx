@@ -11,7 +11,6 @@ import Link from "next/link";
 import { Bus, Plus } from "lucide-react";
 import { Card } from "../../ui/Card";
 import { PageHeader } from "../../ui/PageHeader";
-import { SectionHeader } from "../../ui/SectionHeader";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
   getOperators,
@@ -62,14 +61,6 @@ export function OperatorsPage() {
         title="Operators"
         description="Manage the companies or owners responsible for your buses."
       />
-      <Card className={cn("operators-toolbar")}>
-        <SectionHeader
-          eyebrow={<Translate text="FLEET PARTNERS" />}
-          title={<Translate text="Operator directory" />}
-          description={<Translate text="Add an operator here, then assign them to one or more buses." />}
-          action={<div className="operator-directory-actions">{canCreate && <Link className="button button-primary" href="/dashboard/operators/add"><Plus size={16} /> <Translate text="Add operator" /></Link>}<Link className={cn("button button-secondary")} href="/dashboard/operators/buses"><Bus size={15} /> <Translate text="Manage buses" /></Link></div>}
-        />
-      </Card>
       {error && <div className={cn("state-message state-error")} role="alert">{error}</div>}
       <DataTable
         mobileCards
@@ -83,6 +74,18 @@ export function OperatorsPage() {
         onSearchChange={setSearch}
         searchPlaceholder="Search operators"
         searchText={(operator) => operator.name}
+        toolbarActions={
+          <>
+            {canCreate && (
+              <Link className="button button-primary" href="/dashboard/operators/add">
+                <Plus size={16} /> <Translate text="Add operator" />
+              </Link>
+            )}
+            <Link className="button button-secondary" href="/dashboard/operators/buses">
+              <Bus size={15} /> <Translate text="Manage buses" />
+            </Link>
+          </>
+        }
         filters={[{ id: "visibility", label: "Records", value: visibility, onChange: setVisibility,
           options: [{ value: "active", label: "Active records" }, { value: "deleted", label: "Deleted records" }, { value: "all", label: "All records" }] }]}
         columns={[

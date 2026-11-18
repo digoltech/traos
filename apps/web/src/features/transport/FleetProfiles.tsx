@@ -3,13 +3,14 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
+  Activity,
   ArrowUpRight,
-  Building2,
   BusFront,
-  GitBranch,
-  Phone,
+  CalendarClock,
   Plus,
+  Power,
   Users,
+  X,
 } from "lucide-react";
 import {
   getBusById,
@@ -19,6 +20,7 @@ import {
   getDrivers,
   getTrips,
   deactivateBusById,
+  deactivateDriverById,
   type Bus,
   type Operator,
   type Driver,
@@ -39,14 +41,22 @@ import { RecordSkeleton, SkeletonCards } from "../../ui/Skeleton";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import "../../styles/fleet-profiles.css";
 import { DeleteRecordButton } from "../../ui/DeleteRecordButton";
+import { DataTable } from "../../ui/DataTable";
+import { ViewRecordLink } from "../../ui/RecordPage";
+import { fetchAllPages } from "../../ui/fetch-all-pages";
 
 export function OperatorProfile({ name }: { name: string }) {
   const t = useTranslations();
+  const locale = useFormattingLocale();
   const { user } = useAuth();
   const [operator, setOperator] = useState<Operator | null>(null);
   const [buses, setBuses] = useState<Bus[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
-  const [activeTab, setActiveTab] = useState<"buses" | "drivers" | "info">("buses");
+  const [activeTab, setActiveTab] = useState<"buses" | "drivers" | "stats" | "updates">("buses");
+  const [linkedTrips, setLinkedTrips] = useState<Trip[]>([]);
+  const [quickView, setQuickView] = useState<{ kind: "bus" | "driver"; id: string } | null>(null);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const confirm = useConfirmation();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -70,14 +80,18 @@ export function OperatorProfile({ name }: { name: string }) {
 
         if (active) setBuses(matchedBuses);
 
-        // Fetch drivers
-        const driverResult = await getDrivers({ limit: "100" }).catch(() => ({ data: [] }));
-        const busBranchIds = new Set(matchedBuses.map((b) => b.branch.id));
-        const matchedDrivers = driverResult.data.filter(
-          (d) => busBranchIds.has(d.branch.id),
-        );
+        const tripResults = await Promise.all(matchedBuses.map((bus) => fetchAllPages((page) => getTrips({ busId: bus.id, limit: "100", page: String(page) }))));
+        const trips = tripResults.flat();
+        const tripById = new Map(trips.map((trip) => [trip.id, trip]));
+        const uniqueTrips = Array.from(tripById.values());
+        const driverIds = new Set(uniqueTrips.flatMap((trip) => trip.driver ? [trip.driver.id] : []));
+        const allDrivers = await fetchAllPages((page) => getDrivers({ limit: "100", page: String(page) })).catch(() => [] as Driver[]);
+        const matchedDrivers = allDrivers.filter((driver) => driverIds.has(driver.id));
 
-        if (active) setDrivers(matchedDrivers);
+        if (active) {
+          setDrivers(matchedDrivers);
+          setLinkedTrips(uniqueTrips);
+        }
       } catch (cause) {
         if (active)
           setError(
@@ -93,11 +107,61 @@ export function OperatorProfile({ name }: { name: string }) {
     };
   }, [name]);
 
+  useEffect(() => {
+    if (!quickView) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setQuickView(null);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [quickView]);
+
   const operatorName = operator?.name ?? "Operator";
 
   const activeBuses = buses.filter((bus) => bus.status === "ACTIVE");
   const totalSeats = buses.reduce((sum, bus) => sum + bus.totalSeats, 0);
   const distinctBranches = Array.from(new Set(buses.map((bus) => bus.branch.name)));
+
+  async function deactivateFleetRecord(kind: "bus" | "driver", id: string) {
+    const bus = buses.find((row) => row.id === id);
+    const driver = drivers.find((row) => row.id === id);
+    const recordName = kind === "bus" ? bus?.busNumber : `${driver?.firstName ?? ""} ${driver?.lastName ?? ""}`.trim();
+    if (!recordName || savingId) return;
+    const associations = kind === "bus"
+      ? linkedTrips.filter((trip) => trip.bus?.id === id)
+      : linkedTrips.filter((trip) => trip.driver?.id === id);
+    const bookingCount = associations.reduce((sum, trip) => sum + (trip._count?.bookings ?? 0), 0);
+    const linkedDescription = associations.length
+      ? associations.map((trip) => `${trip.tripCode} (${trip._count?.bookings ?? 0} bookings)`).join(", ")
+      : "no trips or bookings";
+    const confirmed = await confirm({
+      title: `Deactivate ${kind}?`,
+      description: `${recordName} is linked to ${associations.length} trip(s) and ${bookingCount} booking(s). Linked trips: ${linkedDescription}. Deactivation does not delete these records. Continue?`,
+      confirmLabel: "Deactivate",
+      destructive: true,
+    });
+    if (!confirmed) return;
+    setSavingId(id);
+    setError("");
+    try {
+      if (kind === "bus") {
+        await deactivateBusById(id);
+        setBuses((rows) => rows.map((row) => row.id === id ? { ...row, status: "INACTIVE" } : row));
+      } else {
+        await deactivateDriverById(id);
+        setDrivers((rows) => rows.map((row) => row.id === id ? { ...row, status: "INACTIVE" } : row));
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : `Unable to deactivate ${kind}`);
+    } finally {
+      setSavingId(null);
+    }
+  }
+
+  const updatedRecords = [
+    ...buses.map((record) => ({ id: record.id, kind: "Bus", name: record.busNumber, updatedAt: record.updatedAt, href: `/dashboard/buses/${record.id}` })),
+    ...drivers.map((record) => ({ id: record.id, kind: "Driver", name: `${record.firstName} ${record.lastName}`, updatedAt: record.updatedAt, href: `/dashboard/drivers/${record.id}` })),
+  ].filter((record) => record.updatedAt).sort((a, b) => Date.parse(b.updatedAt!) - Date.parse(a.updatedAt!));
 
   return (
     <RecordPage
@@ -112,7 +176,9 @@ export function OperatorProfile({ name }: { name: string }) {
               <Plus size={16} /> Add bus
             </Link>
           )}
-          <Link href={`/dashboard/operators/buses?operatorId=${name}`} className="button button-secondary">Manage buses</Link>
+          {(user?.role === "SUPER_ADMIN" || user?.role === "AGENCY_ADMIN") && (
+            <EditRecordLink href={`/dashboard/operators/${encodeURIComponent(name)}/edit`} label="Edit operator" />
+          )}
           {!loading &&
             (user?.role === "SUPER_ADMIN" || user?.role === "AGENCY_ADMIN") && (
               <DeleteRecordButton
@@ -145,270 +211,90 @@ export function OperatorProfile({ name }: { name: string }) {
         <SkeletonCards count={3} />
       ) : (
         <>
-          {/* Operator Info Card */}
-          <div
-            style={{
-              padding: "24px",
-              background: "var(--card, #fff)",
-              border: "1px solid var(--line, #e2e8f0)",
-              borderRadius: "16px",
-              marginBottom: "24px",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "16px", marginBottom: "16px" }}>
-              <div
-                style={{
-                  width: "56px",
-                  height: "56px",
-                  borderRadius: "14px",
-                  background: "var(--brand-soft, #fef2f2)",
-                  color: "var(--brand, #c62828)",
-                  display: "grid",
-                  placeItems: "center",
-                }}
-              >
-                <Building2 size={28} />
-              </div>
-              <div>
-                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                  <h2 style={{ margin: 0, fontSize: "22px", fontWeight: 700 }}>{operatorName}</h2>
-                </div>
-                <p style={{ margin: "4px 0 0", color: "var(--muted)", fontSize: "14px" }}>
-                  Commercial passenger fleet provider · {buses.length} vehicle(s) registered
-                </p>
-              </div>
-            </div>
-
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-                gap: "14px",
-                paddingTop: "16px",
-                borderTop: "1px solid var(--line, #e2e8f0)",
-              }}
-            >
-              {operator?.contactPhone && <div><span className="operator-detail-label">Contact phone</span><div>{operator.contactPhone}</div></div>}
-              {operator?.email && <div><span className="operator-detail-label">Email</span><div>{operator.email}</div></div>}
-              {operator?.address && <div><span className="operator-detail-label">Address</span><div>{operator.address}</div></div>}
-              {operator?.gstin && <div><span className="operator-detail-label">GSTIN</span><div>{operator.gstin}</div></div>}
-              <div>
-                <span style={{ fontSize: "11px", color: "var(--muted)", textTransform: "uppercase", fontWeight: 700 }}>Fleet status</span>
-                <div style={{ fontWeight: 600, fontSize: "14px", marginTop: "2px" }}>
-                  {activeBuses.length} of {buses.length} operational
-                </div>
-              </div>
-              <div>
-                <span style={{ fontSize: "11px", color: "var(--muted)", textTransform: "uppercase", fontWeight: 700 }}>Seater vs Sleeper</span>
-                <div style={{ fontWeight: 600, fontSize: "14px", marginTop: "2px" }}>
-                  {buses.filter((b) => b.busType === "SEATER").length} Seater · {buses.filter((b) => b.busType.includes("SLEEPER")).length} Sleeper
-                </div>
-              </div>
-              <div>
-                <span style={{ fontSize: "11px", color: "var(--muted)", textTransform: "uppercase", fontWeight: 700 }}>Service branches</span>
-                <div style={{ fontWeight: 600, fontSize: "14px", marginTop: "2px" }}>
-                  {distinctBranches.length ? distinctBranches.join(", ") : "All branches"}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Section Tabs */}
-          <div
-            className="workspace-tabs"
-            role="tablist"
-            style={{ marginBottom: "20px" }}
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "buses"}
-              onClick={() => setActiveTab("buses")}
-            >
-              <BusFront size={16} /> Approved buses ({buses.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "drivers"}
-              onClick={() => setActiveTab("drivers")}
-            >
-              <Users size={16} /> Drivers ({drivers.length})
-            </button>
+          <div className="workspace-tabs" role="tablist" aria-label="Operator sections" style={{ marginBottom: "20px" }}>
+            <button type="button" role="tab" aria-selected={activeTab === "buses"} onClick={() => setActiveTab("buses")}><BusFront size={16} /> Approved buses ({buses.length})</button>
+            <button type="button" role="tab" aria-selected={activeTab === "drivers"} onClick={() => setActiveTab("drivers")}><Users size={16} /> Drivers ({drivers.length})</button>
+            <button type="button" role="tab" aria-selected={activeTab === "stats"} onClick={() => setActiveTab("stats")}><Activity size={16} /> Stats</button>
+            <button type="button" role="tab" aria-selected={activeTab === "updates"} onClick={() => setActiveTab("updates")}><CalendarClock size={16} /> Recent updates</button>
           </div>
 
           {activeTab === "buses" && (
-            <RecordSection
-              title="Approved buses"
-              description="Vehicles operated by this provider. Click a vehicle to inspect or manage its seat layout."
-            >
-              {buses.length ? (
-                <div className="fleet-profile-grid">
-                  {buses.map((bus) => (
-                    <div
-                      key={bus.id}
-                      style={{
-                        padding: "20px",
-                        background: "var(--card, #fff)",
-                        border: "1px solid var(--line, #e2e8f0)",
-                        borderRadius: "14px",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "12px",
-                      }}
-                    >
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                        <div>
-                          <span style={{ fontSize: "10px", color: "var(--muted)", textTransform: "uppercase", fontWeight: 700, letterSpacing: "1px" }}>
-                            {bus.registrationNumber}
-                          </span>
-                          <h3 style={{ margin: "4px 0", fontSize: "18px" }}>
-                            <Link href={`/dashboard/buses/${bus.id}`} style={{ textDecoration: "none", color: "inherit" }}>
-                              {bus.busNumber}
-                            </Link>
-                          </h3>
-                        </div>
-                        <Badge className={bus.status === "ACTIVE" ? "badge-success" : "badge-neutral"}>
-                          {t(bus.status)}
-                        </Badge>
-                      </div>
-
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", fontSize: "13px", color: "var(--muted)" }}>
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
-                          <BusFront size={14} /> {bus.busType.replaceAll("_", " ")}
-                        </span>
-                        <span>·</span>
-                        <span>{bus.totalSeats} seats</span>
-                        <span>·</span>
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
-                          <GitBranch size={14} /> {bus.branch.name}
-                        </span>
-                      </div>
-
-                      {Array.isArray(bus.amenities) && bus.amenities.length > 0 && (
-                        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginTop: "4px" }}>
-                          {bus.amenities.slice(0, 4).map((amenity, i) => (
-                            <span
-                              key={i}
-                              style={{
-                                fontSize: "11px",
-                                background: "var(--surface-subtle, #f1f5f9)",
-                                padding: "2px 8px",
-                                borderRadius: "6px",
-                                color: "var(--ink)",
-                              }}
-                            >
-                              {amenity}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-
-                      <div style={{ display: "flex", gap: "10px", marginTop: "auto", paddingTop: "10px" }}>
-                        <Link
-                          href={`/dashboard/buses/${bus.id}`}
-                          className="button button-secondary"
-                          style={{ flex: 1, justifyContent: "center" }}
-                        >
-                          View bus <ArrowUpRight size={14} />
-                        </Link>
-                        <Link
-                          href={`/dashboard/buses/${bus.id}/edit?step=layout`}
-                          className="button button-secondary"
-                          style={{ flex: 1, justifyContent: "center" }}
-                        >
-                          Layout
-                        </Link>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div style={{ textAlign: "center", padding: "40px", border: "1px dashed var(--line)", borderRadius: "14px" }}>
-                  <BusFront size={32} style={{ margin: "0 auto 10px", color: "var(--muted)" }} />
-                  <p>{t("No buses registered under this operator.")}</p>
-                  <Link href={`/dashboard/buses/new?operatorId=${name}`} className="button button-secondary" style={{ marginTop: "10px" }}>
-                    <Plus size={15} /> Add first bus
-                  </Link>
-                </div>
-              )}
-            </RecordSection>
+            <div className="operator-fleet-table">
+              <DataTable
+                mobileCards title="Operator buses" data={buses} rowKey={(row) => row.id} loading={loading}
+                emptyMessage="No buses registered under this operator."
+                searchPlaceholder="Search bus number, registration or branch"
+                searchText={(row) => `${row.busNumber} ${row.registrationNumber ?? ""} ${row.branch.name} ${row.busType}`}
+                columns={[
+                  { id: "bus", header: "Bus ID / Number", render: (bus) => <button type="button" className="text-link" onClick={() => setQuickView({ kind: "bus", id: bus.id })}>{bus.busNumber}</button> },
+                  { id: "registration", header: "Registration", render: (bus) => bus.registrationNumber || "—" },
+                  { id: "type", header: "Type", render: (bus) => bus.busType.replaceAll("_", " ") },
+                  { id: "seats", header: "Seats", render: (bus) => bus.totalSeats },
+                  { id: "branch", header: "Branch", render: (bus) => bus.branch.name },
+                  { id: "status", header: "Status", render: (bus) => <Badge className={bus.status === "ACTIVE" ? "badge-success" : "badge-neutral"}>{t(bus.status)}</Badge> },
+                  { id: "actions", header: "Actions", sortable: false, render: (bus) => <div className="table-actions"><ViewRecordLink href={`/dashboard/buses/${bus.id}`} />{bus.status === "ACTIVE" && (user?.role === "SUPER_ADMIN" || user?.permissions.includes("bus:update")) && <button type="button" className="button button-secondary record-edit-link" disabled={savingId === bus.id} onClick={() => void deactivateFleetRecord("bus", bus.id)}><Power size={15} /> Deactivate</button>}</div> },
+                ]}
+              />
+            </div>
           )}
 
           {activeTab === "drivers" && (
-            <RecordSection
-              title="Fleet drivers"
-              description="Drivers associated with this operator's routes and branches."
-            >
-              {drivers.length ? (
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "16px" }}>
-                  {drivers.map((driver) => (
-                    <div
-                      key={driver.id}
-                      style={{
-                        padding: "18px",
-                        background: "var(--card, #fff)",
-                        border: "1px solid var(--line, #e2e8f0)",
-                        borderRadius: "14px",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "10px",
-                      }}
-                    >
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                          <div
-                            style={{
-                              width: "38px",
-                              height: "38px",
-                              borderRadius: "10px",
-                              background: "#e0f2fe",
-                              color: "#0369a1",
-                              display: "grid",
-                              placeItems: "center",
-                              fontWeight: 700,
-                              fontSize: "14px",
-                            }}
-                          >
-                            {driver.firstName[0]}
-                            {driver.lastName[0]}
-                          </div>
-                          <div>
-                            <strong style={{ fontSize: "15px", display: "block" }}>
-                              {driver.firstName} {driver.lastName}
-                            </strong>
-                            <small style={{ color: "var(--muted)", fontSize: "12px" }}>
-                              Licence: {driver.licenseNumber || "Verified"}
-                            </small>
-                          </div>
-                        </div>
-                        <Badge className={driver.status === "ACTIVE" ? "badge-success" : "badge-neutral"}>
-                          {t(driver.status)}
-                        </Badge>
-                      </div>
+            <div className="operator-fleet-table">
+              <DataTable
+                mobileCards title="Operator drivers" data={drivers} rowKey={(row) => row.id} loading={loading}
+                emptyMessage="No drivers are assigned to this operator's trips."
+                searchPlaceholder="Search driver, licence, phone or branch"
+                searchText={(row) => `${row.firstName} ${row.lastName} ${row.licenseNumber} ${row.phone} ${row.branch.name}`}
+                columns={[
+                  { id: "driver", header: "Driver", render: (driver) => <button type="button" className="text-link" onClick={() => setQuickView({ kind: "driver", id: driver.id })}>{driver.firstName} {driver.lastName}</button> },
+                  { id: "license", header: "Licence", render: (driver) => driver.licenseNumber || "—" },
+                  { id: "phone", header: "Phone", render: (driver) => driver.phone },
+                  { id: "branch", header: "Branch", render: (driver) => driver.branch.name },
+                  { id: "trips", header: "Linked trips", render: (driver) => linkedTrips.filter((trip) => trip.driver?.id === driver.id).length },
+                  { id: "status", header: "Status", render: (driver) => <Badge className={driver.status === "ACTIVE" ? "badge-success" : "badge-neutral"}>{t(driver.status)}</Badge> },
+                  { id: "actions", header: "Actions", sortable: false, render: (driver) => <div className="table-actions"><ViewRecordLink href={`/dashboard/drivers/${driver.id}`} />{driver.status === "ACTIVE" && (user?.role === "SUPER_ADMIN" || user?.permissions.includes("driver:update")) && <button type="button" className="button button-secondary record-edit-link" disabled={savingId === driver.id} onClick={() => void deactivateFleetRecord("driver", driver.id)}><Power size={15} /> Deactivate</button>}</div> },
+                ]}
+              />
+            </div>
+          )}
 
-                      <div style={{ fontSize: "13px", color: "var(--muted)", display: "flex", flexDirection: "column", gap: "4px" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                          <Phone size={13} />
-                          <a href={`tel:${driver.phone}`} style={{ color: "var(--ink)", textDecoration: "none" }}>
-                            {driver.phone}
-                          </a>
-                        </div>
-                        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                          <GitBranch size={13} /> {driver.branch.name}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div style={{ textAlign: "center", padding: "40px", border: "1px dashed var(--line)", borderRadius: "14px" }}>
-                  <Users size={32} style={{ margin: "0 auto 10px", color: "var(--muted)" }} />
-                  <p>{t("No drivers assigned to this operator's branches.")}</p>
-                </div>
-              )}
+          {activeTab === "stats" && (
+            <RecordSection title="Operator statistics" description="Fleet, capacity and assignment overview for this operator.">
+              <div className="operator-stats-grid">
+                {[
+                  { label: "Total buses", value: buses.length, color: "#2563eb" },
+                  { label: "Active buses", value: activeBuses.length, color: "#059669" },
+                  { label: "Drivers", value: drivers.length, color: "#7c3aed" },
+                  { label: "Fleet capacity", value: `${totalSeats} seats`, color: "#d97706" },
+                  { label: "Trips operated", value: linkedTrips.length, color: "#c62828" },
+                  { label: "Upcoming trips", value: linkedTrips.filter((trip) => trip.status === "SCHEDULED").length, color: "#0891b2" },
+                ].map((metric) => { const numericValue = Number(String(metric.value).replace(/[^\d.]/g, "")) || 0; return <div className="operator-stat-card" key={metric.label}><span>{metric.label}</span><strong>{metric.value}</strong><div className="operator-stat-track"><span style={{ width: `${Math.min(100, Math.max(4, numericValue / Math.max(1, buses.length, linkedTrips.length, drivers.length) * 100))}%`, background: metric.color }} /></div></div>; })}
+              </div>
+              <div className="operator-stats-panels">
+                <div className="operator-stat-panel"><h3>Bus status</h3>{["ACTIVE", "INACTIVE"].map((status) => { const count = buses.filter((bus) => bus.status === status).length; return <div className="operator-stat-row" key={status}><span>{t(status)}</span><div className="operator-stat-track"><span style={{ width: `${buses.length ? count / buses.length * 100 : 0}%` }} /></div><strong>{count}</strong></div>; })}</div>
+                <div className="operator-stat-panel"><h3>Fleet composition</h3>{Array.from(new Set(buses.map((bus) => bus.busType))).map((type) => { const count = buses.filter((bus) => bus.busType === type).length; return <div className="operator-stat-row" key={type}><span>{type.replaceAll("_", " ")}</span><div className="operator-stat-track"><span style={{ width: `${buses.length ? count / buses.length * 100 : 0}%` }} /></div><strong>{count}</strong></div>; })}{!buses.length && <p>No fleet data yet.</p>}</div>
+              </div>
             </RecordSection>
           )}
+
+          {activeTab === "updates" && (
+            <RecordSection title="Recent updates" description="Most recently updated buses and drivers associated with this operator.">
+              <DataTable mobileCards title="Recent operator updates" data={updatedRecords} rowKey={(row) => `${row.kind}-${row.id}`} loading={loading} emptyMessage="No update timestamps are available for this operator's fleet yet." searchText={(row) => `${row.kind} ${row.name}`} searchPlaceholder="Search updated records" columns={[
+                { id: "record", header: "Record", render: (row) => <span>{row.kind}: <strong>{row.name}</strong></span> },
+                { id: "updated", header: "Last updated", sortValue: (row) => row.updatedAt ?? "", render: (row) => new Date(row.updatedAt!).toLocaleString(locale) },
+                { id: "actions", header: "Actions", sortable: false, render: (row) => <ViewRecordLink href={row.href} /> },
+              ]} />
+            </RecordSection>
+          )}
+
+          {quickView && (() => {
+            const bus = quickView.kind === "bus" ? buses.find((row) => row.id === quickView.id) : undefined;
+            const driver = quickView.kind === "driver" ? drivers.find((row) => row.id === quickView.id) : undefined;
+            if (!bus && !driver) return null;
+            const title = bus?.busNumber ?? `${driver?.firstName} ${driver?.lastName}`;
+            const viewHref = bus ? `/dashboard/buses/${bus.id}` : `/dashboard/drivers/${driver!.id}`;
+            return <div className="operator-quickview-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setQuickView(null); }}><section className="operator-quickview" role="dialog" aria-modal="true" aria-labelledby="operator-quickview-title"><button type="button" className="operator-quickview-close" aria-label="Close" onClick={() => setQuickView(null)}><X size={18} /></button><h2 id="operator-quickview-title">{title}</h2><div className="operator-quickview-fields">{bus ? <><span>Registration</span><strong>{bus.registrationNumber || "—"}</strong><span>Type</span><strong>{bus.busType.replaceAll("_", " ")}</strong><span>Capacity</span><strong>{bus.totalSeats} seats</strong><span>Branch</span><strong>{bus.branch.name}</strong><span>Status</span><strong>{t(bus.status)}</strong></> : <><span>Licence</span><strong>{driver!.licenseNumber || "—"}</strong><span>Phone</span><strong>{driver!.phone}</strong><span>Branch</span><strong>{driver!.branch.name}</strong><span>Linked trips</span><strong>{linkedTrips.filter((trip) => trip.driver?.id === driver!.id).length}</strong><span>Status</span><strong>{t(driver!.status)}</strong></>}</div><div className="operator-quickview-actions"><button type="button" className="button button-secondary" onClick={() => setQuickView(null)}>Close</button><Link className="button button-primary" href={viewHref} prefetch={false}>View all <ArrowUpRight size={15} /></Link></div></section></div>;
+          })()}
         </>
       )}
     </RecordPage>

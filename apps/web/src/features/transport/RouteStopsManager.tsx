@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, ArrowUpRight, GripVertical, Pencil, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpRight, Eye, GripVertical, Pencil, Plus } from "lucide-react";
 import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { DataTable } from "../../ui/DataTable";
 import { RestoreRecordButton } from "../../ui/RestoreRecordButton";
-import { configurePoint, createStop, getRouteStops, reorderRouteStops, restoreTransportRecord, updateStop, type Stop } from "../auth/services/api-client";
+import { configurePoint, createStop, getRoute, getRouteStops, reorderRouteStops, restoreTransportRecord, updateStop, type Route, type Stop } from "../auth/services/api-client";
 import { StopEditorDialog } from "./StopEditorDialog";
+import { StopDetailsModal } from "./StopDetailsModal";
 import "../../styles/route-stops.css";
 
 function stopUse(stop: Stop) {
@@ -38,14 +39,55 @@ export function RouteStopsManager({
   onChange?: (stops: Stop[]) => void;
 }) {
   const [stops, setStops] = useState(initialStops);
+  const [route, setRoute] = useState<Route | null>(null);
   const [visibility, setVisibility] = useState("active");
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Stop | null>(null);
+  const [viewing, setViewing] = useState<{ stop: Stop; order: number } | null>(null);
   const [draggingId, setDraggingId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const onChangeRef = useRef(onChange);
   useEffect(() => { onChangeRef.current = onChange; }, [onChange]);
+
+  useEffect(() => {
+    let active = true;
+    void getRoute(routeId).then((data) => {
+      if (active) setRoute(data);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [routeId]);
+
+  function isMainEndpoint(stop: Stop): { isEndpoint: boolean; reason?: string } {
+    if (visibility !== "active") return { isEndpoint: false };
+    const activeStops = stops.filter((s) => !s.deletedAt && s.status === "ACTIVE");
+    if (!activeStops.length) return { isEndpoint: false };
+
+    const same = (a?: string | null, b?: string | null) =>
+      Boolean(a && b && a.trim().toLowerCase() === b.trim().toLowerCase());
+    const hasPoint = (s: Stop, pt: "BOARDING" | "DROP_OFF") =>
+      s.points.some((p) => p.status === "ACTIVE" && (p.pointType === pt || p.pointType === "BOTH"));
+
+    const isFirst = activeStops[0]?.id === stop.id;
+    const isSource = route?.source
+      ? (same(stop.name, route.source) || same(stop.city, route.source)) && hasPoint(stop, "BOARDING")
+      : false;
+
+    if (isFirst || isSource) {
+      return { isEndpoint: true, reason: "The main boarding point cannot be deleted." };
+    }
+
+    const isLast = activeStops.length > 1 && activeStops[activeStops.length - 1]?.id === stop.id;
+    const isDest = route?.destination
+      ? (same(stop.name, route.destination) || same(stop.city, route.destination)) && hasPoint(stop, "DROP_OFF")
+      : false;
+
+    if (isLast || isDest) {
+      return { isEndpoint: true, reason: "The main drop-off point cannot be deleted." };
+    }
+
+    return { isEndpoint: false };
+  }
 
   function apply(rows: Stop[]) {
     setStops(rows);
@@ -106,6 +148,8 @@ export function RouteStopsManager({
       hideSorting
       initialPageSize={100}
       deletionResource={canDelete && visibility === "active" ? "stops" : undefined}
+      canSelectRow={(stop) => !isMainEndpoint(stop).isEndpoint}
+      cannotSelectTooltip={(stop) => isMainEndpoint(stop).reason ?? "This stop cannot be deleted."}
       onBulkDeleteComplete={() => void refresh()}
       filters={[{ id: "visibility", label: "Records", value: visibility, onChange: setVisibility,
         options: [{ value: "active", label: "Active records" }, { value: "deleted", label: "Deleted records" }, { value: "all", label: "All records" }] }]}
@@ -145,7 +189,7 @@ export function RouteStopsManager({
         >
           {selectionCell}
           <td><span className="route-stop-order"><GripVertical size={16} aria-hidden="true" /> {index + 1}</span></td>
-          <td>{stop.deletedAt ? <strong>{stop.name}</strong> : <Link className="text-link" href={`/dashboard/stops/${stop.id}`}>{stop.name}</Link>}</td>
+          <td>{stop.deletedAt ? <strong>{stop.name}</strong> : <button type="button" className="text-link" style={{ background: "none", border: 0, padding: 0, font: "inherit", fontWeight: 600, cursor: "pointer", textAlign: "left" }} onClick={() => setViewing({ stop, order: index + 1 })}>{stop.name}</button>}</td>
           <td>{stop.category === "HOTEL" ? "Hotel" : stop.category === "REST_STOP" ? "Rest stop" : "Stop"}</td>
           <td>{stop.city || "—"}</td>
           <td>{stopUse(stop)}</td>
@@ -159,7 +203,7 @@ export function RouteStopsManager({
               </span>
               <button type="button" className="route-stop-edit-button" onClick={() => setEditing(stop)}><Pencil size={14} /> Edit</button>
             </>}
-            {!stop.deletedAt && <Link className="route-stop-view-link" href={`/dashboard/stops/${stop.id}`}>View all <ArrowUpRight size={14} aria-hidden="true" /></Link>}
+            {!stop.deletedAt && <button type="button" className="route-stop-view-link" onClick={() => setViewing({ stop, order: index + 1 })}><Eye size={14} aria-hidden="true" /> View</button>}
           </div></td>
         </tr>;
       }}
@@ -196,5 +240,21 @@ export function RouteStopsManager({
       }
       apply(await getRouteStops(routeId, visibility));
     }} />}
+    {viewing && (
+      <StopDetailsModal
+        stop={viewing.stop}
+        order={viewing.order}
+        onClose={() => setViewing(null)}
+        onEdit={
+          canUpdate && !viewing.stop.deletedAt
+            ? () => {
+                const stopToEdit = viewing.stop;
+                setViewing(null);
+                setEditing(stopToEdit);
+              }
+            : undefined
+        }
+      />
+    )}
   </>;
 }

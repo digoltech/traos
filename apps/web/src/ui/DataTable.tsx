@@ -83,6 +83,8 @@ type DataTableProps<T> = {
   deletionResource?: DeletionResource;
   onBulkDeleteComplete?: () => void;
   selectionActions?: (rows: T[], clearSelection: () => void) => ReactNode;
+  canSelectRow?: (row: T) => boolean;
+  cannotSelectTooltip?: string | ((row: T) => string);
   /** Fetch every permitted row for server-backed tables; called with active filters or no filters. */
   exportRows?: (scope: "all" | "filtered") => Promise<T[]>;
   /** Filters controlled outside this table, such as a date range or ticket search. */
@@ -127,6 +129,8 @@ export function DataTable<T>({
   deletionResource,
   onBulkDeleteComplete,
   selectionActions,
+  canSelectRow,
+  cannotSelectTooltip,
   exportRows,
   externalFiltersActive = false,
 }: DataTableProps<T>) {
@@ -336,15 +340,31 @@ export function DataTable<T>({
       ),
     ...(externalFiltersActive ? [t("Page filters are active")] : []),
   ].join(" · ");
+  const isRowSelectable = (row: T) => (canSelectRow ? canSelectRow(row) : true);
+  const getRowTooltip = (row: T) =>
+    !isRowSelectable(row)
+      ? typeof cannotSelectTooltip === "function"
+        ? cannotSelectTooltip(row)
+        : cannotSelectTooltip
+      : undefined;
+
   const selectedIds =
     selection.scope === scope && selection.page === page ? selection.ids : [];
-  const selectedRows = data.filter((row) =>
-    selectedIds.includes(String(rowKey(row))),
+  const selectedRows = data.filter(
+    (row) => selectedIds.includes(String(rowKey(row))) && isRowSelectable(row),
   );
-  const visibleIds = visible.map((row) => String(rowKey(row)));
+  const selectableVisibleRows = visible.filter(isRowSelectable);
+  const selectableVisibleIds = selectableVisibleRows.map((row) =>
+    String(rowKey(row)),
+  );
   const allVisibleSelected =
-    visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
+    selectableVisibleIds.length > 0 &&
+    selectableVisibleIds.every((id) => selectedIds.includes(id));
   function toggleSelected(id: string, checked: boolean) {
+    if (canSelectRow) {
+      const targetRow = data.find((r) => String(rowKey(r)) === id);
+      if (targetRow && !canSelectRow(targetRow)) return;
+    }
     setSelection((current) => {
       const ids =
         current.scope === scope && current.page === page ? current.ids : [];
@@ -367,8 +387,8 @@ export function DataTable<T>({
         scope,
         page,
         ids: checked
-          ? [...new Set([...ids, ...visibleIds])]
-          : ids.filter((id) => !visibleIds.includes(id)),
+          ? [...new Set([...ids, ...selectableVisibleIds])]
+          : ids.filter((id) => !selectableVisibleIds.includes(id)),
       };
     });
   }
@@ -587,7 +607,7 @@ export function DataTable<T>({
     <div className="data-table" aria-busy={loading}>
       <div className="data-table-top">
         <div className="data-table-toolbar">
-          {!hideSearch && (
+          {!hideSearch ? (
             <label className="data-table-search">
               <Search size={19} aria-hidden="true" />
               <input
@@ -607,6 +627,8 @@ export function DataTable<T>({
                 </button>
               )}
             </label>
+          ) : (
+            !phone && (visibleFilters.length > 0 || showSortingControls) ? filterControls : null
           )}
           <div className="data-table-toolbar-end">
             {toolbarActions && (
@@ -674,9 +696,9 @@ export function DataTable<T>({
                 </div>
               )}
             </>
-          ) : (
+          ) : !hideSearch ? (
             filterControls
-          ))}
+          ) : null)}
         {hasTableFilters && (
           <div className="data-table-applied" aria-label={t("Applied filters")}>
             {search && (
@@ -732,16 +754,19 @@ export function DataTable<T>({
                 <input
                   type="checkbox"
                   checked={allVisibleSelected}
+                  disabled={selectableVisibleIds.length === 0}
                   onChange={(event) => toggleVisible(event.target.checked)}
                 />
                 {t("Select all rows on this page")}
               </label>
               {visible.map((row) => {
+                const isSelectable = isRowSelectable(row);
+                const tooltip = getRowTooltip(row);
                 const selected = selectedIds.includes(String(rowKey(row)));
                 const controls = {
                   selected,
                   onSelectionChange: (value: boolean) =>
-                    toggleSelected(String(rowKey(row)), value),
+                    isSelectable && toggleSelected(String(rowKey(row)), value),
                 };
                 if (renderMobileCard)
                   return (
@@ -759,11 +784,13 @@ export function DataTable<T>({
                     className={`mobile-record-card ${rowClassName?.(row) ?? ""}`}
                   >
                     <header>
-                      <label className="mobile-record-select">
+                      <label className="mobile-record-select" title={tooltip}>
                         <input
                           type="checkbox"
                           aria-label={`${t("Select row")} ${rowKey(row)}`}
                           checked={selected}
+                          disabled={!isSelectable}
+                          title={tooltip}
                           onChange={(event) =>
                             controls.onSelectionChange(event.target.checked)
                           }
@@ -835,6 +862,7 @@ export function DataTable<T>({
                     type="checkbox"
                     aria-label="Select all rows on this page"
                     checked={allVisibleSelected}
+                    disabled={selectableVisibleIds.length === 0}
                     onChange={(event) => toggleVisible(event.target.checked)}
                   />
                 </th>
@@ -872,15 +900,19 @@ export function DataTable<T>({
               {loading ? (
                 <SkeletonTableRows columns={displayColumns.length + 1} />
               ) : visible.length ? (
-                visible.map((row) =>
-                  renderRow ? (
+                visible.map((row) => {
+                  const isSelectable = isRowSelectable(row);
+                  const tooltip = getRowTooltip(row);
+                  return renderRow ? (
                     renderRow(
                       row,
-                      <td className="data-table-select-cell">
+                      <td className="data-table-select-cell" title={tooltip}>
                         <input
                           type="checkbox"
                           aria-label={`Select row ${rowKey(row)}`}
                           checked={selectedIds.includes(String(rowKey(row)))}
+                          disabled={!isSelectable}
+                          title={tooltip}
                           onChange={(event) =>
                             toggleSelected(
                               String(rowKey(row)),
@@ -892,11 +924,13 @@ export function DataTable<T>({
                     )
                   ) : (
                     <tr key={rowKey(row)} className={rowClassName?.(row)}>
-                      <td className="data-table-select-cell">
+                      <td className="data-table-select-cell" title={tooltip}>
                         <input
                           type="checkbox"
                           aria-label={`Select row ${rowKey(row)}`}
                           checked={selectedIds.includes(String(rowKey(row)))}
+                          disabled={!isSelectable}
+                          title={tooltip}
                           onChange={(event) =>
                             toggleSelected(
                               String(rowKey(row)),
@@ -918,8 +952,8 @@ export function DataTable<T>({
                         </td>
                       ))}
                     </tr>
-                  ),
-                )
+                  );
+                })
               ) : (
                 <tr>
                   <td colSpan={displayColumns.length + 1}>

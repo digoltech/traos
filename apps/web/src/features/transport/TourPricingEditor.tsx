@@ -45,8 +45,8 @@ export function TourPricingEditor({ prices, setPrices, selectedBusTypes, setSele
   const [editingDiscount, setEditingDiscount] = useState<number | null>(null);
   const busType = selectedBusTypes[0];
   const seatType = selectedSeatTypes[0];
-  const chosenBerth = seatType === "SLEEPER" ? berthType : null;
-  const ready = Boolean(busType && seatType && (seatType === "SEATER" || chosenBerth));
+  const chosenBerth = berthType;
+  const ready = Boolean(busType && seatType);
   const category = ready ? tourCategoryLabel(busType!, seatType!, chosenBerth) : "Complete the choices above";
   const categories = prices.filter((price) => price.kind === "PRICE");
   const discounts = prices.filter((price) => price.kind === "DISCOUNT");
@@ -60,7 +60,7 @@ export function TourPricingEditor({ prices, setPrices, selectedBusTypes, setSele
     setPrices((rows) => rows.map((row, position) => position === index ? { ...row, ...patch } : row));
   }
   function addPrice() {
-    if (!ready || !busType || !seatType) { setAddError("Choose a bus type, seat type and berth first."); return; }
+    if (!ready || !busType || !seatType) { setAddError("Choose a bus type and seat type first."); return; }
     if (duplicate) { setAddError("This category already has a price. Edit it in the live price list."); return; }
     if (!amount.trim() || !Number.isFinite(Number(amount)) || Number(amount) < (mode === "transport" ? 0 : 0.01)) { setAddError(mode === "transport" ? "Enter a fare of zero or more." : "Enter a price greater than zero."); return; }
     setPrices((rows) => [...rows, { kind: "PRICE", label: category, amount, amountType: "FIXED", basis: "PERSON", audience: "", details: "", busType, seatType, berthType: chosenBerth, isDefault: !rows.some((row) => row.kind === "PRICE") }]);
@@ -103,9 +103,49 @@ export function TourPricingEditor({ prices, setPrices, selectedBusTypes, setSele
         <div className="tour-pricing-builder-step"><div className="tour-pricing-step-title"><span>2</span><strong>Seat type</strong></div><div className="tour-pricing-choices" role="group" aria-label="Seat type">
           {seatTypes.map((seat) => { const Icon = seat === "SEATER" ? Armchair : BedDouble; return <button key={seat} type="button" aria-pressed={seatType === seat} disabled={!busType} className={seatType === seat ? "selected" : ""} onClick={() => { setSelectedSeatTypes([seat]); setBerthType(null); setAddError(""); }}><Icon size={17} aria-hidden="true" />{seat === "SEATER" ? "Seater" : "Sleeper"}</button>; })}
         </div></div>
-        <div className="tour-pricing-builder-step"><div className="tour-pricing-step-title"><span>3</span><strong>Berth type</strong><small>{seatType === "SEATER" ? "Not needed for seater" : "Sleeper only"}</small></div><div className="tour-pricing-choices" role="group" aria-label="Berth type">
-          {berthTypes.map((berth) => <button key={berth} type="button" aria-pressed={chosenBerth === berth} disabled={seatType !== "SLEEPER"} className={chosenBerth === berth ? "selected" : ""} onClick={() => { setBerthType(berth); setAddError(""); }}><span className="tour-berth-icon" aria-hidden="true">{berth === "LOWER" ? "L" : "U"}</span>{berth === "LOWER" ? "Lower" : "Upper"}</button>)}
-        </div></div>
+        <div className="tour-pricing-builder-step">
+          <div className="tour-pricing-step-title">
+            <span>3</span>
+            <strong>Berth type</strong>
+          </div>
+          <div className="tour-pricing-step-content">
+            <div className="tour-pricing-choices" role="group" aria-label="Berth type">
+              {seatType === "SEATER" && (
+                <button
+                  type="button"
+                  aria-pressed={chosenBerth === null}
+                  disabled={!seatType}
+                  className={chosenBerth === null ? "selected" : ""}
+                  onClick={() => {
+                    setBerthType(null);
+                    setAddError("");
+                  }}
+                >
+                  Normal
+                </button>
+              )}
+              {berthTypes.map((berth) => (
+                <button
+                  key={berth}
+                  type="button"
+                  aria-pressed={chosenBerth === berth}
+                  disabled={!seatType}
+                  className={chosenBerth === berth ? "selected" : ""}
+                  onClick={() => {
+                    setBerthType(chosenBerth === berth ? null : berth);
+                    setAddError("");
+                  }}
+                >
+                  <span className="tour-berth-icon" aria-hidden="true">
+                    {berth === "LOWER" ? "L" : "U"}
+                  </span>
+                  {berth === "LOWER" ? "Lower" : "Upper"}
+                </button>
+              ))}
+            </div>
+            <span className="tour-pricing-optional-badge">Optional</span>
+          </div>
+        </div>
         <div className="tour-pricing-price-entry"><div className="tour-pricing-category-preview"><span>Category</span><strong>{category}</strong></div><label><span>Price per person (₹)</span><input type="number" min={mode === "transport" ? "0" : "0.01"} step="0.01" inputMode="decimal" value={amount} disabled={!ready} onChange={(event) => { setAmount(event.target.value); setAddError(""); }} placeholder="Enter amount" /></label><button type="button" className="tour-pricing-add-button" onClick={addPrice} disabled={!ready || duplicate}><Plus size={16} /> Add price</button></div>
         {duplicate && <p className="tour-pricing-error" role="status">This category is already priced. Choose another combination or edit its price on the right.</p>}
         {addError && <p className="tour-pricing-error" role="alert">{addError}</p>}

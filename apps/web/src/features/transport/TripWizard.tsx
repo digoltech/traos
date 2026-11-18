@@ -37,6 +37,7 @@ import {
   getDrivers,
   getRoutes,
   getRoute,
+  ensureRouteEndpointStops,
   createStop,
   reorderRouteStops,
   getTrip,
@@ -57,7 +58,8 @@ import "../../styles/trip-wizard.css";
 import "../../styles/trip-review.css";
 import { generateRouteCode } from "./route-code";
 import { LocationInput } from "../../ui/LocationInput";
-import { ItineraryPreview } from "./ItineraryPreview";
+import { ItineraryPreview, ItinerarySidebarPreview, ItineraryPreviewModal } from "./ItineraryPreview";
+import { validateTourStops } from "./itinerary-preview";
 import { TripReview } from "./TripReview";
 import { TripCreated, type TripCreationResult } from "./TripCreated";
 import { QuickTripResourceModal } from "./QuickTripResourceModal";
@@ -138,13 +140,13 @@ function localDateTime(value: string | null) {
 function istTime(value: string) {
   return new Date(`${value}:00+05:30`);
 }
-const blankStop = (): StopDraft => ({
+const blankStop = (dayNumber = "", visitDate = ""): StopDraft => ({
   kind: "STOP",
   city: "",
   title: "",
   place: "",
-  dayNumber: "",
-  visitDate: "",
+  dayNumber,
+  visitDate,
   arrivalTime: "",
   departureTime: "",
   overnight: "",
@@ -262,6 +264,7 @@ export function TripWizard({ tripId, initialType, onSaved, onCancel }: { tripId?
     dayTimings: [],
   });
   const [weeklyOpen, setWeeklyOpen] = useState(false);
+  const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const saveInFlight = useRef(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -331,8 +334,115 @@ export function TripWizard({ tripId, initialType, onSaved, onCancel }: { tripId?
       };
     });
   }
-  const updateStop = (index: number, key: keyof StopDraft, value: string) =>
-    setStops(rows => rows.map((row, i) => i === index ? { ...row, [key]: value } : row));
+  const updateStop = (index: number, key: keyof StopDraft, value: string) => {
+    setStops((rows) => {
+      const nextRows = rows.map((row, i) => {
+        if (i !== index) return row;
+        const updated = { ...row, [key]: value };
+
+        // Smart sync between dayNumber and visitDate
+        if (key === "dayNumber" && draft.travelDate) {
+          const num = Number(value);
+          if (Number.isInteger(num) && num >= 1) {
+            const d = new Date(`${draft.travelDate}T00:00:00Z`);
+            if (Number.isFinite(d.getTime())) {
+              d.setUTCDate(d.getUTCDate() + num - 1);
+              const computedDate = d.toISOString().slice(0, 10);
+              const maxDate = draft.returnDate || computedDate;
+              if (computedDate <= maxDate) {
+                updated.visitDate = computedDate;
+                if (updated.arrivalTime) {
+                  updated.arrivalTime = `${computedDate}T${updated.arrivalTime.slice(11)}`;
+                }
+                if (updated.departureTime) {
+                  updated.departureTime = `${computedDate}T${updated.departureTime.slice(11)}`;
+                }
+              }
+            }
+          }
+        } else if (key === "visitDate" && draft.travelDate && value) {
+          const startD = new Date(`${draft.travelDate}T00:00:00Z`).getTime();
+          const currD = new Date(`${value}T00:00:00Z`).getTime();
+          if (Number.isFinite(startD) && Number.isFinite(currD) && currD >= startD) {
+            const dayDiff = Math.round((currD - startD) / 86400000) + 1;
+            const maxDays = draft.durationDays ? Number(draft.durationDays) : Infinity;
+            if (dayDiff <= maxDays) {
+              updated.dayNumber = String(dayDiff);
+            }
+          }
+          if (updated.arrivalTime) {
+            updated.arrivalTime = `${value}T${updated.arrivalTime.slice(11)}`;
+          }
+          if (updated.departureTime) {
+            updated.departureTime = `${value}T${updated.departureTime.slice(11)}`;
+          }
+        } else if (key === "arrivalTime" && value) {
+          const arrDate = value.slice(0, 10);
+          if (arrDate && !updated.visitDate && draft.travelDate) {
+            updated.visitDate = arrDate;
+            const startD = new Date(`${draft.travelDate}T00:00:00Z`).getTime();
+            const currD = new Date(`${arrDate}T00:00:00Z`).getTime();
+            if (Number.isFinite(startD) && Number.isFinite(currD) && currD >= startD) {
+              const dayDiff = Math.round((currD - startD) / 86400000) + 1;
+              updated.dayNumber = String(dayDiff);
+            }
+          }
+        }
+        return updated;
+      });
+
+      const stopErrors = validateTourStops(nextRows, draft);
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        Object.keys(next).forEach((k) => {
+          if (k.startsWith("stop-")) delete next[k];
+        });
+        Object.assign(next, stopErrors);
+        return next;
+      });
+
+      return nextRows;
+    });
+  };
+
+  const removeStop = (index: number) => {
+    setStops((rows) => {
+      const nextRows = rows.filter((_, i) => i !== index);
+      const stopErrors = validateTourStops(nextRows, draft);
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        Object.keys(next).forEach((k) => {
+          if (k.startsWith("stop-")) delete next[k];
+        });
+        Object.assign(next, stopErrors);
+        return next;
+      });
+      return nextRows;
+    });
+  };
+
+  const addStop = () => {
+    setStops((rows) => {
+      const last = rows[rows.length - 1];
+      let nextDay = "1";
+      let nextDate = draft.travelDate || "";
+      if (last) {
+        nextDay = last.dayNumber || "1";
+        nextDate = last.visitDate || draft.travelDate || "";
+      }
+      const nextRows = [...rows, blankStop(nextDay, nextDate)];
+      const stopErrors = validateTourStops(nextRows, draft);
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        Object.keys(next).forEach((k) => {
+          if (k.startsWith("stop-")) delete next[k];
+        });
+        Object.assign(next, stopErrors);
+        return next;
+      });
+      return nextRows;
+    });
+  };
   const fieldError = (key: string) =>
     fieldErrors[key] ? (
       <span id={`trip-error-${key}`} className="trip-field-error">
@@ -465,7 +575,7 @@ export function TripWizard({ tripId, initialType, onSaved, onCancel }: { tripId?
     if (draft.type !== "TRANSPORT" || draft.routeMode !== "existing" || !draft.routeId) return;
     let active = true;
     const routeId = draft.routeId;
-    void getRoute(routeId)
+    void ensureRouteEndpointStops(routeId)
       .then((route) => {
         if (!active) return;
         setRouteStops(route.stops);
@@ -603,11 +713,10 @@ export function TripWizard({ tripId, initialType, onSaved, onCancel }: { tripId?
       else if (tourRepeatMode === "DATES" && (!tourDates.length || tourDates.some((date) => date < draft.travelDate || Date.parse(date) - Date.parse(draft.travelDate) > 365 * 86400000)))
         errors.weekly = "Choose one or more dates on or after the travel date, within one year.";
     }
-    if (index >= 3 && draft.type === "TOUR" && draft.durationDays)
-      stops.forEach((stop, i) => {
-        if (stop.dayNumber && Number(stop.dayNumber) > Number(draft.durationDays))
-          errors[`stop-${i}`] = `Entry ${i + 1} is beyond the tour package duration.`;
-      });
+    if (index >= 3 && draft.type === "TOUR") {
+      const tourStopErrors = validateTourStops(stops, draft);
+      Object.assign(errors, tourStopErrors);
+    }
     if (index >= 3 && draft.type === "TRANSPORT" && routeStopIssue)
       errors.routeStops = routeStopIssue;
     if (index >= 4 && draft.type === "TOUR" && draft.capacity.trim() !== "" &&
@@ -621,10 +730,9 @@ export function TripWizard({ tripId, initialType, onSaved, onCancel }: { tripId?
       const categories = prices.filter(price => price.kind === "PRICE");
       if (!categories.length || categories.filter(price => price.isDefault).length !== 1 || categories.some(price => !price.busType || !price.seatType)) errors.categories = "Add at least one valid fare category and choose a default.";
       if (new Set(categories.map(price => `${price.busType}:${price.seatType}:${price.berthType ?? ""}`)).size !== categories.length) errors.categories = "Each bus, seat and berth combination can be priced once.";
-      if (categories.some(price => price.amountType !== "FIXED" || (price.seatType === "SEATER" && price.berthType))) errors.categories = "Fare categories must use fixed prices and valid seat details.";
+      if (categories.some(price => price.amountType !== "FIXED" || (price.berthType && !["UPPER", "LOWER"].includes(price.berthType)))) errors.categories = "Fare categories must use fixed prices and valid seat details.";
       const discounts = prices.filter(price => price.kind === "DISCOUNT");
       if (new Set(discounts.map(price => price.audience)).size !== discounts.length) errors.categories = "Add each discount only once.";
-      if (categories.some(price => price.seatType === "SEATER" && price.berthType)) errors.categories = "Seater fares do not use a berth type.";
       if (discounts.some(price => !["COUPLE", "CHILD"].includes(price.audience) || Number(price.amount) <= 0 || (price.amountType === "PERCENTAGE" && Number(price.amount) > 100))) errors.categories = "Enter a valid couple or child discount.";
     }
     setFieldErrors(errors);
@@ -1314,14 +1422,62 @@ export function TripWizard({ tripId, initialType, onSaved, onCancel }: { tripId?
                     Generated automatically. This code cannot be edited.
                   </span>
                 </label>}
-                {draft.type === "TOUR" && <label>
-                  <span className="field-caption">Return date <small>Optional</small></span>
-                  <input type="date" min={draft.travelDate} value={draft.returnDate} onChange={(e)=>set("returnDate",e.target.value)} />{fieldError("returnDate")}
-                </label>}
-                {draft.type === "TOUR" && <label>
-                  <span className="field-caption">Total days <small>Calculated from dates</small></span>
-                  <input type="number" min="1" step="1" value={draft.durationDays} placeholder="Select both dates" readOnly aria-label="Total days, calculated from travel and return dates" />{fieldError("durationDays")}
-                </label>}
+                {draft.type === "TOUR" && (
+                  <label>
+                    <span className="field-caption">
+                      Travel date <RequiredMark required />
+                    </span>
+                    <input
+                      required
+                      type="date"
+                      name="travelDate"
+                      min={!tripId ? new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) : undefined}
+                      aria-invalid={Boolean(fieldErrors.travelDate)}
+                      aria-describedby={
+                        fieldErrors.travelDate ? "trip-error-travelDate" : undefined
+                      }
+                      value={draft.travelDate}
+                      onChange={(e) => set("travelDate", e.target.value)}
+                    />
+                    {fieldError("travelDate")}
+                  </label>
+                )}
+                {draft.type === "TOUR" && (
+                  <label>
+                    <span className="field-caption">
+                      Return date <small>Optional</small>
+                    </span>
+                    <input
+                      type="date"
+                      name="returnDate"
+                      min={draft.travelDate}
+                      aria-invalid={Boolean(fieldErrors.returnDate)}
+                      aria-describedby={
+                        fieldErrors.returnDate ? "trip-error-returnDate" : undefined
+                      }
+                      value={draft.returnDate}
+                      onChange={(e) => set("returnDate", e.target.value)}
+                    />
+                    {fieldError("returnDate")}
+                  </label>
+                )}
+                {draft.type === "TOUR" && (
+                  <label>
+                    <span className="field-caption">
+                      Total days <small>Calculated from dates</small>
+                    </span>
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={draft.durationDays}
+                      placeholder="Select both dates"
+                      readOnly
+                      aria-label="Total days, calculated from travel and return dates"
+                    />
+                    {fieldError("durationDays")}
+                  </label>
+                )}
                 {draft.type === "TRANSPORT" && <>
                 <div className="trip-resource-field">
                 <label>
@@ -1424,59 +1580,153 @@ export function TripWizard({ tripId, initialType, onSaved, onCancel }: { tripId?
                       <h2>Daily schedule</h2>
                       <p className="muted">Add tour package stops in sequence. City, place, activity, dates, and times are optional.</p>
                     </div>
-                    <Button type="button" onClick={() => setStops((rows) => [...rows, blankStop()])}>Add daily schedule</Button>
+                    <Button type="button" onClick={addStop}>
+                      <Plus size={16} aria-hidden="true" /> Add daily schedule
+                    </Button>
                   </div>
-                  {stops.map((stop, index) => (
-                    <div className="trip-stop-card" key={index}>
-                      <div tabIndex={-1} data-stop-error={index}>
-                        {fieldError(`stop-${index}`)}
-                      </div>
-                      <div className="trip-stop-heading">
-                        <strong>Schedule item {index + 1}</strong>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setStops((rows) =>
-                              rows.filter((_, i) => i !== index),
-                            )
-                          }
-                        >
-                          Remove
-                        </button>
-                      </div>
-                      <div className="record-form-grid trip-tour-stop-fields">
-                        <label className="trip-tour-stop-half">
-                          <span className="field-caption">Type</span>
-                          <select value={stop.kind} onChange={e=>updateStop(index,"kind",e.target.value)}>
-                            {[["STOP","Travel stop"],["HOTEL","Hotel / stay"],["ACTIVITY","Activity"],["MEAL","Meal"],["OTHER","Other"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}
-                          </select>
-                        </label>
-                        <label className="trip-tour-stop-half">
-                          <span className="field-caption">City</span>
-                          <LocationInput kind="city" value={stop.city ?? ""} maxLength={160} onValueChange={value=>updateStop(index,"city",value)} placeholder="Search city, state, or pincode" />
-                        </label>
-                        <label className="trip-tour-stop-half">
-                          <span className="field-caption">Place</span>
-                          <input value={stop.place} onChange={e=>updateStop(index,"place",e.target.value)} placeholder="Hotel or meeting point" />
-                        </label>
-                        <label className="trip-tour-stop-half">
-                          <span className="field-caption">Activity</span>
-                          <input value={stop.title} onChange={e=>updateStop(index,"title",e.target.value)} placeholder="e.g. Amber Fort visit" />
-                        </label>
-                        <label>
-                          <span className="field-caption">Day number</span>
-                          <input type="number" min="1" max={draft.durationDays || undefined} value={stop.dayNumber} onChange={e=>updateStop(index,"dayNumber",e.target.value)} />
-                        </label>
-                        <label>
-                          <span className="field-caption">Date</span>
-                          <input type="date" value={stop.visitDate} onChange={e=>updateStop(index,"visitDate",e.target.value)} />
-                        </label>
-                        <label>Arrival time<input type="datetime-local" value={stop.arrivalTime} onChange={e=>updateStop(index,"arrivalTime",e.target.value)} /></label>
-                        <label>Departure time<input type="datetime-local" value={stop.departureTime} onChange={e=>updateStop(index,"departureTime",e.target.value)} /></label>
-                      </div>
+
+                  <div className="trip-tour-schedule-layout">
+                    <div className="trip-tour-schedule-form">
+                      {stops.length === 0 ? (
+                        <div className="trip-stops-empty-card">
+                          <div className="trip-stops-empty-icon">
+                            <Compass size={30} aria-hidden="true" />
+                          </div>
+                          <h3>No schedule items yet</h3>
+                          <p>Add stops to your tour package such as travel stops, hotels, meals, or sightseeing activities.</p>
+                          <Button type="button" onClick={addStop}>
+                            <Plus size={16} aria-hidden="true" /> Add first schedule stop
+                          </Button>
+                        </div>
+                      ) : (
+                        <>
+                          {stops.map((stop, index) => (
+                            <div className="trip-stop-card" key={index}>
+                              <div tabIndex={-1} data-stop-error={index}>
+                                {fieldError(`stop-${index}`)}
+                              </div>
+                              <div className="trip-stop-heading">
+                                <div className="trip-stop-heading-title">
+                                  <span className="trip-stop-seq">#{index + 1}</span>
+                                  <strong>Schedule item {index + 1}</strong>
+                                </div>
+                                <button
+                                  type="button"
+                                  className="trip-stop-remove-btn"
+                                  onClick={() => removeStop(index)}
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                              <div className="record-form-grid trip-tour-stop-fields">
+                                <label className="trip-tour-stop-half">
+                                  <span className="field-caption">Type</span>
+                                  <select value={stop.kind} onChange={e=>updateStop(index,"kind",e.target.value)}>
+                                    {[["STOP","Travel stop"],["HOTEL","Hotel / stay"],["ACTIVITY","Activity"],["MEAL","Meal"],["OTHER","Other"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}
+                                  </select>
+                                </label>
+                                <label className="trip-tour-stop-half">
+                                  <span className="field-caption">City</span>
+                                  <LocationInput kind="city" value={stop.city ?? ""} maxLength={160} onValueChange={value=>updateStop(index,"city",value)} placeholder="Search city, state, or pincode" />
+                                </label>
+                                <label className="trip-tour-stop-half">
+                                  <span className="field-caption">Place</span>
+                                  <input value={stop.place} onChange={e=>updateStop(index,"place",e.target.value)} placeholder="Hotel or meeting point" />
+                                </label>
+                                <label className="trip-tour-stop-half">
+                                  <span className="field-caption">Activity</span>
+                                  <input value={stop.title} onChange={e=>updateStop(index,"title",e.target.value)} placeholder="e.g. Amber Fort visit" />
+                                </label>
+                                <label>
+                                  <span className="field-caption">
+                                    Day number
+                                    {draft.durationDays && <small>(1 to {draft.durationDays})</small>}
+                                  </span>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    max={draft.durationDays || undefined}
+                                    value={stop.dayNumber}
+                                    onChange={(e) => updateStop(index, "dayNumber", e.target.value)}
+                                    aria-invalid={Boolean(fieldErrors[`stop-${index}-dayNumber`])}
+                                    aria-describedby={fieldErrors[`stop-${index}-dayNumber`] ? `trip-error-stop-${index}-dayNumber` : undefined}
+                                    placeholder={draft.durationDays ? `1 - ${draft.durationDays}` : "1"}
+                                  />
+                                  {fieldError(`stop-${index}-dayNumber`)}
+                                </label>
+                                <label>
+                                  <span className="field-caption">
+                                    Date
+                                    {draft.travelDate && <small>({draft.travelDate} to {draft.returnDate || draft.travelDate})</small>}
+                                  </span>
+                                  <input
+                                    type="date"
+                                    min={draft.travelDate || undefined}
+                                    max={draft.returnDate || draft.travelDate || undefined}
+                                    value={stop.visitDate}
+                                    onChange={(e) => updateStop(index, "visitDate", e.target.value)}
+                                    aria-invalid={Boolean(fieldErrors[`stop-${index}-visitDate`])}
+                                    aria-describedby={fieldErrors[`stop-${index}-visitDate`] ? `trip-error-stop-${index}-visitDate` : undefined}
+                                  />
+                                  {fieldError(`stop-${index}-visitDate`)}
+                                </label>
+                                <label>
+                                  <span className="field-caption">Arrival time</span>
+                                  <input
+                                    type="datetime-local"
+                                    min={draft.travelDate ? `${draft.travelDate}T00:00` : undefined}
+                                    max={draft.returnDate ? `${draft.returnDate}T23:59` : undefined}
+                                    value={stop.arrivalTime}
+                                    onChange={(e) => updateStop(index, "arrivalTime", e.target.value)}
+                                    aria-invalid={Boolean(fieldErrors[`stop-${index}-arrivalTime`])}
+                                    aria-describedby={fieldErrors[`stop-${index}-arrivalTime`] ? `trip-error-stop-${index}-arrivalTime` : undefined}
+                                  />
+                                  {fieldError(`stop-${index}-arrivalTime`)}
+                                </label>
+                                <label>
+                                  <span className="field-caption">Departure time</span>
+                                  <input
+                                    type="datetime-local"
+                                    min={stop.arrivalTime || (draft.travelDate ? `${draft.travelDate}T00:00` : undefined)}
+                                    max={draft.returnDate ? `${draft.returnDate}T23:59` : undefined}
+                                    value={stop.departureTime}
+                                    onChange={(e) => updateStop(index, "departureTime", e.target.value)}
+                                    aria-invalid={Boolean(fieldErrors[`stop-${index}-departureTime`])}
+                                    aria-describedby={fieldErrors[`stop-${index}-departureTime`] ? `trip-error-stop-${index}-departureTime` : undefined}
+                                  />
+                                  {fieldError(`stop-${index}-departureTime`)}
+                                </label>
+                              </div>
+                            </div>
+                          ))}
+                          <button
+                            type="button"
+                            className="trip-add-stop-bottom-btn"
+                            onClick={addStop}
+                          >
+                            <Plus size={15} aria-hidden="true" /> Add another schedule stop
+                          </button>
+                        </>
+                      )}
                     </div>
-                  ))}
-                  <ItineraryPreview departure={draft.travelDate} arrival={draft.returnDate} stops={stops} />
+                    <aside className="trip-tour-schedule-sidebar">
+                      <ItinerarySidebarPreview
+                        departure={draft.travelDate}
+                        arrival={draft.returnDate}
+                        stops={stops}
+                        onEnlarge={() => setPreviewModalOpen(true)}
+                      />
+                    </aside>
+                  </div>
+                  {previewModalOpen && (
+                    <ItineraryPreviewModal
+                      departure={draft.travelDate}
+                      arrival={draft.returnDate}
+                      stops={stops}
+                      durationDays={draft.durationDays ? Number(draft.durationDays) : undefined}
+                      onClose={() => setPreviewModalOpen(false)}
+                    />
+                  )}
                 </>
               ) : (
                 <div className="trip-route-stops" data-route-stops-error tabIndex={-1}>

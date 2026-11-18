@@ -63,13 +63,6 @@ export function BookingHistory({
   const [today, setToday] = useState(initialTodayInIndia);
   const isPastBooking = (row: BookingRecord) => row.trip.travelDate.slice(0, 10) < today;
   const isCancelledBooking = (row: BookingRecord) => row.status === "CANCELLED" || row.trip.status === "CANCELLED";
-  const isDelayedBooking = (row: BookingRecord) => {
-    if (isCancelledBooking(row) || row.trip.status === "COMPLETED" || row.trip.status === "IN_PROGRESS") return false;
-    if (row.trip.departureTime) {
-      return new Date(row.trip.departureTime).getTime() < Date.now();
-    }
-    return row.trip.travelDate.slice(0, 10) < today;
-  };
   const rowTone = (row: BookingRecord) => isCancelledBooking(row) ? "booking-row-cancelled" : isPastBooking(row) ? "booking-row-past" : undefined;
 
   async function downloadTicket(row: BookingRecord) {
@@ -313,9 +306,9 @@ export function BookingHistory({
           {
             id: "3",
             header: "Status",
-            sortValue: (row: BookingRecord) => `${isCancelledBooking(row) ? "CANCELLED" : isDelayedBooking(row) ? "DELAYED" : isPastBooking(row) ? "PAST" : row.status} ${row.trip.type}`,
-            exportValue: (row: BookingRecord) => `${isCancelledBooking(row) ? "CANCELLED" : row.status}${isDelayedBooking(row) && !isCancelledBooking(row) ? " · Delayed" : ""}${isPastBooking(row) && !isCancelledBooking(row) ? " · Past trip" : ""} · ${row.trip.type === "TOUR" ? "Tour package" : "Normal trip"}`,
-            render: (row: BookingRecord) => `${isCancelledBooking(row) ? "CANCELLED" : row.status}${isDelayedBooking(row) && !isCancelledBooking(row) ? " · Delayed" : ""}${isPastBooking(row) && !isCancelledBooking(row) ? " · Past trip" : ""} · ${row.trip.type === "TOUR" ? "Tour package" : "Normal trip"}`,
+            sortValue: (row: BookingRecord) => `${isCancelledBooking(row) ? "CANCELLED" : isPastBooking(row) ? "PAST" : row.status} ${row.trip.type}`,
+            exportValue: (row: BookingRecord) => `${isCancelledBooking(row) ? "CANCELLED" : row.status}${isPastBooking(row) && !isCancelledBooking(row) ? " · Past trip" : ""} · ${row.trip.type === "TOUR" ? "Tour package" : "Normal trip"}`,
+            render: (row: BookingRecord) => `${isCancelledBooking(row) ? "CANCELLED" : row.status}${isPastBooking(row) && !isCancelledBooking(row) ? " · Past trip" : ""} · ${row.trip.type === "TOUR" ? "Tour package" : "Normal trip"}`,
           },
           { id: "4", header: "Actions", sortable: false },
         ]}
@@ -347,7 +340,6 @@ export function BookingHistory({
             <td>
               <div className="booking-history-status">
                 <Badge className={isCancelledBooking(row) ? "booking-status-cancelled" : "booking-status-confirmed"}>{isCancelledBooking(row) ? "CANCELLED" : row.status}</Badge>
-                {isDelayedBooking(row) && !isCancelledBooking(row) && <Badge className="booking-status-delayed"><Translate text="DELAYED" /></Badge>}
                 {isPastBooking(row) && !isCancelledBooking(row) && <Badge className="booking-status-past">PAST TRIP</Badge>}
                 <span><Translate text={row.trip.type === "TOUR" ? "Tour package" : "Normal trip"} /></span>
               </div>

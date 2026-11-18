@@ -8,9 +8,10 @@ import { BranchMultiSelect } from "../../ui/BranchMultiSelect";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Ban, Save, Trash2 } from "lucide-react";
+import { ArrowUpRight, Ban, CheckCircle, Save, Trash2 } from "lucide-react";
 import { useAuth } from "../auth/components/AuthProvider";
 import * as api from "../auth/services/api-client";
+import { DeactivateRecordModal } from "./DeactivateRecordModal";
 import {
   useConfirmation,
   confirmStatusChange,
@@ -237,6 +238,7 @@ export function EntityRecordPage({
   const [branchCreateError, setBranchCreateError] = useState("");
   const [branchCreating, setBranchCreating] = useState(false);
   const [roles, setRoles] = useState<api.WorkspaceRole[]>([]);
+  const [deactivateModalOpen, setDeactivateModalOpen] = useState(false);
   const [loading, setLoading] = useState(Boolean(id));
   const [optionsLoading, setOptionsLoading] = useState(mode !== "detail");
   const [error, setError] = useState("");
@@ -495,16 +497,8 @@ export function EntityRecordPage({
       setSaving(false);
     }
   }
-  async function deactivate() {
-    if (!id || !record || !can("delete") || saving) return;
-    if (
-      !(await confirm({
-        title: "Deactivate record?",
-        description: `${nameOf(record, config.singular)} will become inactive. It will remain available for reference.`,
-        confirmLabel: "Deactivate",
-      }))
-    )
-      return;
+  async function performDeactivation() {
+    if (!id || !record) return;
     setSaving(true);
     setError("");
     try {
@@ -518,7 +512,29 @@ export function EntityRecordPage({
       setRecord(await fetchRecord(resource, id));
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : "Unable to update record",
+        cause instanceof Error ? cause.message : "Unable to deactivate record",
+      );
+      throw cause;
+    } finally {
+      setSaving(false);
+    }
+  }
+  async function activateRecord() {
+    if (!id || !record || saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      if (resource === "agencies") await api.updateAgency(id, { status: "ACTIVE" });
+      if (resource === "branches") await api.updateBranch(id, { status: "ACTIVE" });
+      if (resource === "agents") await api.updateAgent(id, { status: "ACTIVE" });
+      if (resource === "drivers") await api.updateDriver(id, { status: "ACTIVE" });
+      if (resource === "routes") await api.updateRoute(id, { status: "ACTIVE" });
+      if (resource === "buses") await api.updateBus(id, { status: "ACTIVE" });
+      if (resource === "stops") await api.updateStop(id, { status: "ACTIVE" });
+      setRecord(await fetchRecord(resource, id));
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to activate record",
       );
     } finally {
       setSaving(false);
@@ -542,6 +558,21 @@ export function EntityRecordPage({
         : config.singular
       : `${mode === "new" ? "Add" : "Edit"} ${config.singular.toLowerCase()}`;
   const stops = (record?.stops ?? []) as api.Stop[];
+  const editingRoute = resource === "routes" && mode === "edit" && Boolean(id);
+  const formFooter = (
+    <div className="record-form-footer">
+      {onCancel ? <Button type="button" variant="secondary" onClick={onCancel}>{t("Cancel")}</Button> : <Link
+        href={mode === "edit" ? detailHref : parentHref}
+        className="button button-secondary"
+      >
+        {t("Cancel")}
+      </Link>}
+      <Button type="submit" form={editingRoute ? "route-edit-form" : undefined} loading={saving} disabled={optionsLoading}>
+        <Save size={15} />
+        {t(mode === "new" ? "Create record" : "Save changes")}
+      </Button>
+    </div>
+  );
   const counts = record?._count as
     { users?: number; branches?: number } | undefined;
   const branchAdmins = (record?.users ?? []) as {
@@ -611,7 +642,8 @@ export function EntityRecordPage({
                     { label: "Branch", value: record.branch?.name ?? "—" },
                   ];
   return (
-    <RecordPage
+    <>
+      <RecordPage
       title={title}
       summary={summary}
       description={
@@ -635,6 +667,27 @@ export function EntityRecordPage({
           <>
             <Badge>{record.status}</Badge>
             {can("update") && <EditRecordLink href={`${detailHref}/edit`} />}
+            {(can("update") || can("delete")) &&
+              id &&
+              (record.status === "INACTIVE" ? (
+                <Button
+                  variant="secondary"
+                  disabled={saving}
+                  onClick={() => void activateRecord()}
+                >
+                  <CheckCircle size={15} />
+                  {t("Activate")}
+                </Button>
+              ) : (
+                <Button
+                  variant="secondary"
+                  disabled={saving}
+                  onClick={() => setDeactivateModalOpen(true)}
+                >
+                  <Ban size={15} />
+                  {t("Deactivate")}
+                </Button>
+              ))}
             {can("delete") &&
               id &&
               (resource === "buses" ||
@@ -777,21 +830,6 @@ export function EntityRecordPage({
                 ]}
               />
             </RecordSection>
-            {can("delete") && (
-              <RecordSection
-                title="Record status"
-                description="Inactive records remain available for reference."
-              >
-                <Button
-                  variant="secondary"
-                  disabled={saving || record.status === "INACTIVE"}
-                  onClick={() => void deactivate()}
-                >
-                  <Ban size={15} />
-                  {t("Deactivate")}
-                </Button>
-              </RecordSection>
-            )}
           </>
         )
       ) : !can(mode === "new" ? "create" : "update") ? (
@@ -799,7 +837,9 @@ export function EntityRecordPage({
           {t("You do not have permission to change this record.")}
         </div>
       ) : (
+        <>
         <ValidatedForm
+          id={editingRoute ? "route-edit-form" : undefined}
           className="record-form"
           onSubmit={(event) => void save(event)}
         >
@@ -990,21 +1030,38 @@ export function EntityRecordPage({
               )}
             </div>
           </RecordSection>
-          <div className="record-form-footer">
-            {onCancel ? <Button type="button" variant="secondary" onClick={onCancel}>{t("Cancel")}</Button> : <Link
-              href={mode === "edit" ? detailHref : parentHref}
-              className="button button-secondary"
-            >
-              {t("Cancel")}
-            </Link>}
-            <Button type="submit" loading={saving} disabled={optionsLoading}>
-              <Save size={15} />
-              {t(mode === "new" ? "Create record" : "Save changes")}
-            </Button>
-          </div>
+          {!editingRoute && formFooter}
         </ValidatedForm>
+        {editingRoute && (
+          <RecordSection
+            title="Stops"
+            description="Add, edit, or arrange stops on this route. Stop changes save immediately."
+          >
+            <RouteStopsManager
+              routeId={id!}
+              initialStops={stops}
+              canAdd={user?.role === "SUPER_ADMIN" || Boolean(user?.permissions.includes("stop:create"))}
+              canUpdate={user?.role === "SUPER_ADMIN" || Boolean(user?.permissions.includes("stop:update"))}
+              canDelete={user?.role === "SUPER_ADMIN" || Boolean(user?.permissions.includes("stop:delete"))}
+              onChange={(rows) => setRecord((current) => current ? { ...current, stops: rows } : current)}
+            />
+          </RecordSection>
+        )}
+        {editingRoute && formFooter}
+        </>
       )}
     </RecordPage>
+    {deactivateModalOpen && record && id && (
+      <DeactivateRecordModal
+        open={deactivateModalOpen}
+        resource={resource}
+        id={id}
+        recordName={nameOf(record, config.singular)}
+        onClose={() => setDeactivateModalOpen(false)}
+        onConfirm={performDeactivation}
+      />
+    )}
+  </>
   );
 }
 

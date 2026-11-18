@@ -190,6 +190,7 @@ export const list = (r: Request, s: Response) =>
           pnr: z.string().optional(),
           search: z.string().trim().max(200).optional(),
           tripCode: z.string().optional(),
+          tripId: z.string().min(1).optional(),
           date: z.string().optional(),
           status: z.enum(["CONFIRMED", "CANCELLED", "PAST", "DELAYED"]).optional(),
           type: z.enum(["TRANSPORT", "TOUR"]).optional(),

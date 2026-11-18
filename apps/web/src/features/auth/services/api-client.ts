@@ -982,6 +982,7 @@ export type Branch = {
   status?: string;
 };
 export type Bus = {
+  updatedAt?: string;
   deletedAt?: string | null;
   purgeAt?: string | null;
   id: string;
@@ -1007,6 +1008,8 @@ export type Bus = {
   seatLayout?: { seatDetails: Record<string, { type?: string; restriction?: string }> } | null;
 };
 export type Operator = {
+  createdAt?: string;
+  updatedAt?: string;
   deletedAt?: string | null;
   purgeAt?: string | null;
   id: string;
@@ -1021,6 +1024,7 @@ export type Operator = {
   totalSeats?: number;
 };
 export type Driver = {
+  updatedAt?: string;
   deletedAt?: string | null;
   purgeAt?: string | null;
   id: string;
@@ -1320,6 +1324,7 @@ export function getCancellationActivity(filters: FinanceFilters = {}) {
       bookingTotal: number | string;
       feeAmount: number | string | null;
       eligibleRefund: number | string | null;
+      reason?: string | null;
       amount: number | string;
       method: string | null;
       reference: string | null;
@@ -1520,6 +1525,19 @@ export type CustomerRecord = {
     route: string;
   } | null;
 };
+export type GlobalSearchResult = {
+  id: string;
+  kind: string;
+  title: string;
+  detail: string;
+  href: string;
+};
+export function searchWorkspace(query: string, signal?: AbortSignal) {
+  return request<GlobalSearchResult[]>(
+    `/api/search?q=${encodeURIComponent(query)}`,
+    { signal },
+  );
+}
 export function getCustomers(
   params: {
     search?: string;
@@ -1617,7 +1635,7 @@ export function createOperator(data: {
     body: JSON.stringify(data),
   });
 }
-export function updateOperator(id: string, data: { name: string }) {
+export function updateOperator(id: string, data: { name?: string; contactPhone?: string; email?: string; address?: string; gstin?: string }) {
   return request<Operator>(`/api/operators/${id}`, {
     method: "PATCH",
     body: JSON.stringify(data),
@@ -1745,6 +1763,9 @@ export function getRoutes(params: Record<string, string | undefined> = {}) {
 }
 export function getRoute(id: string) {
   return request<Route & { stops: Stop[] }>(`/api/routes/${id}`);
+}
+export function ensureRouteEndpointStops(id: string) {
+  return request<Route & { stops: Stop[] }>(`/api/routes/${encodeURIComponent(id)}/ensure-endpoints`, { method: "POST" });
 }
 export function getRouteStops(routeId: string, visibility = "active") {
   return request<Stop[]>(`/api/routes/${encodeURIComponent(routeId)}/stops?visibility=${visibility}`);

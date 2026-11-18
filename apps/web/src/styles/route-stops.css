@@ -18,7 +18,7 @@
 .route-stop-move-actions { display: inline-flex; align-items: center; gap: 4px; padding-right: 8px; margin-right: 2px; border-right: 1px solid var(--line); }
 .data-table .route-stop-row-actions .route-stop-edit-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; width: auto; min-width: 76px; height: 32px; padding: 0 10px; border-color: color-mix(in srgb, var(--brand) 27%, var(--line)); background: color-mix(in srgb, var(--brand) 7%, white); color: var(--brand); font-size: 12px; font-weight: 700; line-height: 1; white-space: nowrap; }
 .data-table .route-stop-row-actions .route-stop-edit-button:hover:not(:disabled) { background: color-mix(in srgb, var(--brand) 12%, white); }
-.data-table .route-stop-row-actions .route-stop-view-link { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: none; min-height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface, #fff); color: var(--ink); font-size: 12px; font-weight: 700; line-height: 1; text-decoration: none; white-space: nowrap; }
+.data-table .route-stop-row-actions .route-stop-view-link { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: none; min-height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface, #fff); color: var(--ink); font: inherit; font-size: 12px; font-weight: 700; line-height: 1; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .data-table .route-stop-row-actions .route-stop-view-link:hover { border-color: var(--brand); color: var(--brand); background: color-mix(in srgb, var(--brand) 5%, white); }
 .data-table table td.route-stop-actions-cell { min-width: 310px; }
 .route-stop-backdrop { position: fixed; inset: 0; z-index: 1300; display: grid; place-items: center; padding: 16px; background: rgb(15 23 42 / 50%); }
@@ -48,6 +48,10 @@
 .route-create-wide { grid-column: 1 / -1; }
 .route-create-stops-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
 .route-create-stops-heading p { margin: 0; color: var(--muted); font-size: 13px; }
+.route-default-endpoints { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.route-default-endpoints > div { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-subtle, #f6f8f8); }
+.route-default-endpoints strong { color: var(--brand); font-size: 12px; }
+.route-default-endpoints span { font-weight: 700; overflow-wrap: anywhere; }
 .route-stops-empty { padding: 26px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); text-align: center; font-size: 13px; }
 @media (max-width: 760px) { .route-stop-dialog-edit form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 640px) { .route-create-wide { grid-column: auto; } .route-stops-table { min-width: 650px; } .route-stop-dialog-edit { padding: 22px; } .route-stop-dialog-edit form { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .route-create-wide { grid-column: auto; } .route-stops-table { min-width: 650px; } .route-stop-dialog-edit { padding: 22px; } .route-stop-dialog-edit form, .route-default-endpoints { grid-template-columns: 1fr; } }
