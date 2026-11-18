@@ -30,6 +30,8 @@ import {
   Clock3,
   Lock,
   MapPin,
+  Percent,
+  ReceiptText,
   Search,
   Ticket,
   X,
@@ -157,7 +159,7 @@ export function BookingWorkspace({
   const [dropOffStopId, setDropOffStopId] = useState("");
   const [discountMode, setDiscountMode] = useState<"NONE" | "FIXED" | "PERCENTAGE" | "FINAL_PRICE">("NONE");
   const [discountValue, setDiscountValue] = useState(0);
-  const [applyGst, setApplyGst] = useState(true);
+  const [applyGst, setApplyGst] = useState(false);
   const [booking, setBooking] = useState<BookingRecord | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState("");
   const [loading, setLoading] = useState(false);
@@ -367,7 +369,7 @@ export function BookingWorkspace({
       setAvailability(data);
       setDiscountMode("NONE");
       setDiscountValue(0);
-      setApplyGst(true);
+      setApplyGst(false);
       goToStep(2);
     } catch (cause) {
       setError(
@@ -604,6 +606,13 @@ export function BookingWorkspace({
     }, 0);
   }, 0) * 100) / 100;
   const manualDiscountBase = Math.max(0, baseFare - configuredDiscount);
+  const manualDiscountCap = Math.min(
+    manualDiscountBase,
+    cap?.type === "PERCENTAGE"
+      ? (manualDiscountBase * Math.max(0, cap.value)) / 100
+      : Math.max(0, cap?.value ?? 0),
+  );
+  const gstConfigured = (availability?.pricing?.taxRate ?? 0) > 0;
   const gstRate = applyGst ? (availability?.pricing?.taxRate ?? 0) : 0;
   const gstAfterDiscount = availability?.pricing?.gstAfterDiscount !== false;
   const afterConfiguredDiscountTotal = gstAfterDiscount
@@ -1427,50 +1436,64 @@ export function BookingWorkspace({
               }}
             >
               <section className="booking-pricing-controls" aria-labelledby="booking-pricing-title">
-                <div className="booking-section-heading">
-                  <div><h3 id="booking-pricing-title">Price adjustments</h3><p>Set the discount and GST before issuing the ticket</p></div>
+                <div className="booking-payment-breakdown-header">
+                  <span className="booking-payment-breakdown-icon"><ReceiptText size={19} aria-hidden="true" /></span>
+                  <div className="booking-payment-breakdown-copy">
+                    <h3 id="booking-pricing-title">Payment breakdown</h3>
+                    <p>Review the fare and choose any billing adjustments.</p>
+                  </div>
+                  <span className="booking-traveller-count">{selectedSeats.length} {selectedSeats.length === 1 ? "traveller" : "travellers"}</span>
                 </div>
-                <div className="booking-control-grid">
-                  <label>
-                    Discount type
-                    <select value={discountMode} onChange={(event) => { const nextMode = event.target.value as typeof discountMode; setDiscountMode(nextMode); setDiscountValue(nextMode === "FINAL_PRICE" ? undiscountedTotal : 0); }}>
-                      <option value="NONE">No discount</option>
-                      <option value="PERCENTAGE" disabled={!cap?.value}>Percentage off</option>
-                      <option value="FIXED" disabled={!cap?.value}>Amount off</option>
-                      <option value="FINAL_PRICE" disabled={!cap?.value}>Set final price</option>
-                    </select>
-                  </label>
-                  {discountMode !== "NONE" && (
-                    <label>
-                      {discountMode === "PERCENTAGE" ? "Discount (%)" : discountMode === "FIXED" ? "Discount (₹)" : "Final price (₹)"}
-                      <input type="number" min="0" step="0.01" value={discountValue || ""} placeholder="0.00" onChange={(event) => setDiscountValue(Number(event.target.value))} />
+
+                <div className="booking-pricing-content">
+                  <div className="booking-billing-section-heading"><strong>Billing options</strong><small>Optional</small></div>
+                  <div className="booking-billing-options">
+                    <label className={cn("booking-billing-option", applyGst && "selected", !gstConfigured && "unavailable")}>
+                      <input type="checkbox" checked={applyGst} disabled={!gstConfigured} onChange={(event) => setApplyGst(event.target.checked)} />
+                      <span className="booking-billing-option-icon"><ReceiptText size={18} aria-hidden="true" /></span>
+                      <span className="booking-billing-option-copy"><strong>Apply GST</strong><small>{gstConfigured ? `${formatDecimal(availability.pricing.taxRate)}% GST on this booking` : "GST rate is 0%. Configure a rate in Finance policy."}</small></span>
                     </label>
+                    <label className={cn("booking-billing-option", discountMode !== "NONE" && "selected", manualDiscountCap <= 0 && "unavailable")}>
+                      <input
+                        type="checkbox"
+                        checked={discountMode !== "NONE"}
+                        disabled={manualDiscountCap <= 0}
+                        onChange={(event) => {
+                          setDiscountMode(event.target.checked ? "FIXED" : "NONE");
+                          setDiscountValue(0);
+                        }}
+                      />
+                      <span className="booking-billing-option-icon"><Percent size={18} aria-hidden="true" /></span>
+                      <span className="booking-billing-option-copy"><strong>Apply discount</strong><small>{manualDiscountCap > 0 ? `Enter an amount up to ₹${formatDecimal(manualDiscountCap)}` : "Agency discount limit is ₹0. Ask an agency administrator to set a limit."}</small></span>
+                    </label>
+                    {discountMode !== "NONE" && manualDiscountCap > 0 && (
+                      <div className="booking-discount-panel">
+                        <label htmlFor="booking-discount-value">Discount amount</label>
+                        <div className="booking-discount-input"><span aria-hidden="true">₹</span><input id="booking-discount-value" type="number" min="0" max={manualDiscountCap} step="0.01" value={discountValue || ""} placeholder="0.00" onChange={(event) => setDiscountValue(Number(event.target.value))} /></div>
+                        <small>{discount > 0 ? `You save ₹${formatDecimal(discount)}` : `Maximum discount ₹${formatDecimal(manualDiscountCap)}`}</small>
+                      </div>
+                    )}
+                  </div>
+                  {(!gstConfigured || manualDiscountCap <= 0) && (
+                    <p className="booking-pricing-hint">
+                      {!gstConfigured && <>GST is not configured. <Link href="/dashboard/finance?tab=policy">Open Finance policy</Link>. </>}
+                      {manualDiscountCap <= 0 && "Discounts are unavailable because the agency discount limit is zero; an agency administrator must set the limit."}
+                    </p>
                   )}
-                  <label>
-                    GST
-                    <select value={applyGst ? "APPLY" : "NONE"} onChange={(event) => setApplyGst(event.target.value === "APPLY")}>
-                      <option value="APPLY">Apply agency GST ({formatDecimal(availability.pricing.taxRate)}%)</option>
-                      <option value="NONE">No GST for this booking</option>
-                    </select>
-                  </label>
+                  {discountMode !== "NONE" && (requestedDiscount < 0 || requestedDiscount > baseFare || normalizedDiscountValue > (cap?.value ?? 0) + 0.000001) && (
+                    <p className="booking-field-error" role="alert">{requestedDiscount < 0 ? "Final price cannot exceed the original total." : requestedDiscount > baseFare ? "Discount cannot exceed the fare." : "This price exceeds the agency discount limit. Adjust the discount amount."}</p>
+                  )}
+
+                  <div className="booking-billing-section-heading booking-fare-heading"><strong>Fare details</strong><small>Amounts in INR</small></div>
+                  <div className="booking-invoice-rows">
+                    <div><span>Base fare ({selectedSeats.length} {selectedSeats.length === 1 ? "traveller" : "travellers"})</span><strong>₹{formatDecimal(baseFare)}</strong></div>
+                    {configuredDiscount > 0 && <div><span>Configured couple / child discounts</span><strong>−₹{formatDecimal(configuredDiscount)}</strong></div>}
+                    {discount > 0 && <div><span>Additional discount</span><strong>−₹{formatDecimal(discount)}</strong></div>}
+                    {applyGst && <div><span>GST ({formatDecimal(gstRate)}%)</span><strong>₹{formatDecimal(tax)}</strong></div>}
+                  </div>
+                  <div className="booking-pricing-total"><span><strong>Total payable</strong><small>For {selectedSeats.length} {selectedSeats.length === 1 ? "traveller" : "travellers"} · GST {applyGst ? "applied" : "not applied"}{discount > 0 ? " · Discount applied" : ""}</small></span><strong>₹{formatDecimal(totalFare)}</strong></div>
+                  <p className="booking-invoice-note">{availability.trip.route.source} → {availability.trip.route.destination} · {journeyDate} · {availability.trip.bus.busNumber} · Seats {selectedSeats.join(", ")}</p>
                 </div>
-                <p className="record-help">{cap?.value ? `Agency discount limit: ${cap.type === "PERCENTAGE" ? `${formatDecimal(cap.value)}%` : `₹${formatDecimal(cap.value)}`}.` : "Discounts are unavailable because the agency limit is zero."} GST is calculated {gstAfterDiscount ? "after" : "before"} discount.</p>
-                {discountMode !== "NONE" && (requestedDiscount < 0 || requestedDiscount > baseFare || normalizedDiscountValue > (cap?.value ?? 0) + 0.000001) && (
-                  <p className="booking-field-error" role="alert">{requestedDiscount < 0 ? "Final price cannot exceed the original total." : requestedDiscount > baseFare ? "Discount cannot exceed the fare." : "This price exceeds the agency discount limit. Adjust the discount or final price."}</p>
-                )}
-              </section>
-              <section className="booking-review" aria-labelledby="booking-invoice-title">
-                <div className="booking-section-heading">
-                  <div><span className="booking-kicker">Fare summary</span><h3 id="booking-invoice-title">{availability.trip.route.source} → {availability.trip.route.destination}</h3><p>{journeyDate} · {availability.trip.bus.busNumber} · {selectedSeats.length} {selectedSeats.length === 1 ? "seat" : "seats"}</p></div>
-                </div>
-                <div className="booking-invoice-rows">
-                  <div><span>Fare by seat category</span><strong>₹{formatDecimal(baseFare)}</strong></div>
-                  {configuredDiscount > 0 && <div><span>Configured couple / child discounts</span><strong>−₹{formatDecimal(configuredDiscount)}</strong></div>}
-                  <div><span>Additional discount</span><strong>−₹{formatDecimal(discount)}</strong></div>
-                  <div><span>GST {applyGst ? `(${formatDecimal(gstRate)}%)` : "(not applied)"}</span><strong>₹{formatDecimal(tax)}</strong></div>
-                  <div className="booking-invoice-total"><span>Final price</span><strong>₹{formatDecimal(totalFare)}</strong></div>
-                </div>
-                <p className="booking-invoice-note">Seats {selectedSeats.join(", ")} · Amount in INR</p>
               </section>
               <div className="booking-payment-entry">
                 <div className="booking-section-heading"><div><h3>Payment</h3><p>Record money received now, or collect it later</p></div></div>

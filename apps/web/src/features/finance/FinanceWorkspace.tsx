@@ -52,6 +52,7 @@ import { useAuth } from "../auth/components/AuthProvider";
 import {
   cancelBookingFinance,
   financeExportUrl,
+  getBookingDiscountCap,
   getAgencies,
   getFinancePeople,
   getBookingFinanceByPnr,
@@ -64,6 +65,7 @@ import {
   recordBookingPayment,
   recordBookingRefund,
   saveFinanceSettings,
+  saveBookingDiscountCap,
 } from "../auth/services/api-client";
 import { CancellationRequests } from "./CancellationRequests";
 import {
@@ -176,6 +178,10 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
     message: string;
   } | null>(null);
   const [settingsRetry, setSettingsRetry] = useState(0);
+  const [discountCapType, setDiscountCapType] = useState<"FIXED" | "PERCENTAGE">("FIXED");
+  const [discountCapValue, setDiscountCapValue] = useState("0");
+  const [discountCapReady, setDiscountCapReady] = useState(false);
+  const [discountCapLoadError, setDiscountCapLoadError] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [agencyId, setAgencyId] = useState("");
@@ -421,6 +427,29 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
     loadedSettingsAgency,
     settingsRetry,
   ]);
+
+  useEffect(() => {
+    if (tab !== "policy" || user?.role !== "AGENCY_ADMIN") return;
+    let active = true;
+    setDiscountCapReady(false);
+    setDiscountCapLoadError("");
+    void getBookingDiscountCap()
+      .then((value) => {
+        if (!active) return;
+        setDiscountCapType(value.type);
+        setDiscountCapValue(String(value.value));
+        setDiscountCapReady(true);
+      })
+      .catch((cause) => {
+        if (!active) return;
+        setDiscountCapLoadError(
+          cause instanceof Error ? cause.message : "Unable to load discount limit",
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, [tab, user?.role, user?.agencyId]);
 
   const dailySales = useMemo(
     () =>
@@ -709,6 +738,32 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
           })),
         }),
       "Finance policy saved",
+    );
+  }
+
+  async function saveDiscountLimit() {
+    const value = Number(discountCapValue);
+    if (
+      !Number.isFinite(value) ||
+      value < 0 ||
+      (discountCapType === "PERCENTAGE" ? value > 100 : value > 100000)
+    ) {
+      setError(
+        discountCapType === "PERCENTAGE"
+          ? "Discount limit must be between 0% and 100%."
+          : "Discount limit must be between ₹0 and ₹100,000.",
+      );
+      return;
+    }
+    await act(
+      () => saveBookingDiscountCap({ type: discountCapType, value }),
+      "Discount limit saved",
+      {
+        title: "Save booking discount limit?",
+        description: `New bookings will allow discounts up to ${discountCapType === "PERCENTAGE" ? `${formatDecimal(value)}%` : money(value)}. Existing bookings are not changed.`,
+        confirmLabel: "Save limit",
+        destructive: false,
+      },
     );
   }
 
@@ -2333,6 +2388,34 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                 />
               </label>
             </div>
+            {user?.role === "AGENCY_ADMIN" && (
+              <section className="finance-discount-policy" aria-labelledby="finance-discount-policy-title">
+                <div>
+                  <h3 id="finance-discount-policy-title">Booking discount limit</h3>
+                  <p>Set the maximum optional discount staff can apply when confirming a booking. A limit of zero disables discounts.</p>
+                </div>
+                {discountCapLoadError ? (
+                  <p role="alert" className="finance-discount-policy-error">{discountCapLoadError}</p>
+                ) : (
+                  <div className="finance-discount-policy-controls">
+                    <label>
+                      Limit type
+                      <select value={discountCapType} disabled={!discountCapReady} onChange={(event) => setDiscountCapType(event.target.value as "FIXED" | "PERCENTAGE")}>
+                        <option value="FIXED">Amount in rupees</option>
+                        <option value="PERCENTAGE">Percentage</option>
+                      </select>
+                    </label>
+                    <label>
+                      Maximum discount {discountCapType === "PERCENTAGE" ? "(%)" : "(₹)"}
+                      <input type="number" min="0" max={discountCapType === "PERCENTAGE" ? 100 : 100000} step="0.01" value={discountCapValue} disabled={!discountCapReady} onChange={(event) => setDiscountCapValue(event.target.value)} />
+                    </label>
+                    <Button variant="secondary" onClick={() => void saveDiscountLimit()} disabled={busy || !discountCapReady}>
+                      <Save size={15} /> Save discount limit
+                    </Button>
+                  </div>
+                )}
+              </section>
+            )}
           </Card>
         )}
         {tab === "ledger" && (

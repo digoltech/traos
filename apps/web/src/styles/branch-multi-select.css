@@ -7,11 +7,11 @@
 .trip-branches-dropdown[open] > summary svg { transform: rotate(180deg); }
 .trip-branches-dropdown:has(input:disabled) > summary { cursor: not-allowed; opacity: .65; }
 .trip-branch-options { position: absolute; z-index: 20; inset: 100% 0 auto; display: grid; gap: 0; max-height: 220px; overflow-y: auto; border: 1px solid var(--line, #dce4e5); border-top: 0; border-radius: 0 0 10px 10px; background: var(--surface, #fff); box-shadow: 0 8px 20px rgb(15 23 42 / 14%); }
-.trip-branch-options label { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 8px 12px; cursor: pointer; }
+.trip-branch-options label { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 42px; padding: 8px 12px; cursor: pointer; }
 .trip-branch-options label + label { border-top: 1px solid var(--line, #dce4e5); }
+.trip-branch-options label > span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .trip-branch-options input { width: 18px; height: 18px; min-height: 18px; flex: none; accent-color: var(--brand, #c62828); }
 .trip-branch-options .trip-branch-select-all { font-weight: 600; background: var(--surface-subtle, #f7f9f9); }
-.trip-branches-field > small { color: var(--muted, #647884); font-size: 12px; }
 .trip-branch-options label:focus-within { outline: 2px solid var(--brand, #c62828); outline-offset: -2px; }
 .record-add-branch-button { justify-self: start; padding: 3px 0; border: 0; background: transparent; color: var(--brand, #c62828); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .record-add-branch-button:hover { text-decoration: underline; }

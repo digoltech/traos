@@ -8,6 +8,10 @@
 .bus-form-workspace h2 + p, .bus-form-workspace h2 + p + p { color: var(--muted, #667587); margin: 5px 0 0; font-size: 13px; }
 .bus-form-workspace .bus-form-style-241, .bus-form-workspace .bus-form-style-257, .bus-form-workspace .bus-form-style-280, .bus-form-workspace .bus-form-style-283 { display: grid; gap: 18px; }
 .bus-form-workspace .bus-form-style-244 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
+.bus-form-workspace .bus-form-style-244 > .bus-form-branch-field { width: 100%; min-width: 0; }
+.bus-form-workspace .bus-form-branch-field .trip-branches-field,
+.bus-form-workspace .bus-form-branch-field .trip-branches-dropdown { width: 100%; min-width: 0; }
+.bus-form-workspace .bus-form-branch-field .trip-branch-options { min-width: 100%; box-sizing: border-box; }
 .bus-vehicle-card, .bus-amenities-card, .bus-photos-card, .bus-wizard-preview, .bus-review-details > .bus-form-style-285 > div { border: 1px solid var(--line, #e3e8ec); border-radius: 10px; background: var(--surface, #fff); padding: 16px; min-width: 0; }
 .bus-card-heading { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
 .bus-card-heading > span { display:grid; place-items:center; width:34px; height:34px; border-radius:8px; color:#c91d27; background:#fff0f0; }

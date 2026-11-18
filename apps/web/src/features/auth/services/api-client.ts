@@ -1250,6 +1250,16 @@ export function confirmBooking(data: {
 export function getBookingByPnr(pnr: string) {
   return request<BookingRecord>(`/api/bookings/pnr/${encodeURIComponent(pnr)}`);
 }
+export type BookingDiscountCap = { type: "FIXED" | "PERCENTAGE"; value: number };
+export function getBookingDiscountCap() {
+  return request<BookingDiscountCap>("/api/bookings/discount-cap");
+}
+export function saveBookingDiscountCap(data: BookingDiscountCap) {
+  return request<BookingDiscountCap>("/api/bookings/discount-cap", {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}
 export function getBookings(params: Record<string, string | undefined> = {}) {
   return request<PageResult<BookingRecord>>(
     `/api/bookings?${transportQuery({ limit: "20", ...params })}`,

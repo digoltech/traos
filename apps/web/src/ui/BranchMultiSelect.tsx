@@ -27,7 +27,7 @@ export function BranchMultiSelect({
 }) {
   const allSelected = branches.length > 0 && branches.every((branch) => selectedIds.includes(branch.id));
   const selectedSummary = selectedIds.length
-    ? `${selectedIds.length} selected`
+    ? `${selectedIds.length} ${selectedIds.length === 1 ? "branch" : "branches"} selected`
     : "Choose branches";
 
   function toggleBranch(id: string, checked: boolean) {
@@ -71,7 +71,6 @@ export function BranchMultiSelect({
           ))}
         </div>
       </details>
-      <small>{selectedIds.length ? `${selectedIds.length} ${selectedIds.length === 1 ? "branch" : "branches"} selected.` : "Choose one or more branches."}</small>
     </div>
   );
 }

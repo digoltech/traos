@@ -732,7 +732,7 @@ export function BusFormWorkspace({
                       autoComplete="off"
                     />
                   </label>
-                  <div className={labelClass}>
+                  <div className="bus-form-branch-field">
                     <BranchMultiSelect
                       branches={availableBranches.filter((branch) => branch.status !== "INACTIVE" || form.branchIds.includes(branch.id)).map((branch) => ({ id: branch.id, name: branch.status === "INACTIVE" ? `${branch.name} (Inactive)` : branch.name }))}
                       selectedIds={form.branchIds}
@@ -740,9 +740,6 @@ export function BusFormWorkspace({
                       currentBranchId={user?.branchId ?? undefined}
                       label="Branches (optional)"
                     />
-                    <small className="record-help">
-                      Select every branch that can use this bus. Leave empty to use {defaultBranch?.name ? `"${defaultBranch.name}"` : "the default branch"}.
-                    </small>
                   </div>
                   {editing && (
                     <label className={labelClass}>

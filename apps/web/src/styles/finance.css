@@ -29,6 +29,28 @@
   outline: 2px solid #dc2626;
   outline-offset: 2px;
 }
+.finance-discount-policy {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+.finance-discount-policy h3 { margin: 0; color: var(--ink); font-size: 16px; }
+.finance-discount-policy p { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.finance-discount-policy-controls {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(180px, 1fr) auto;
+  align-items: end;
+  gap: 14px;
+}
+.finance-discount-policy-controls label { display: grid; gap: 7px; color: var(--ink); font-size: 13px; }
+.finance-discount-policy-controls input,
+.finance-discount-policy-controls select { min-width: 0; width: 100%; }
+.finance-discount-policy-error { color: #a82129 !important; }
+@media (max-width: 680px) {
+  .finance-discount-policy-controls { grid-template-columns: 1fr; }
+}
 .finance-scope-note {
   display: flex;
   align-items: center;
