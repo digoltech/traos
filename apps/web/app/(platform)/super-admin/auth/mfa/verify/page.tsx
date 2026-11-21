@@ -1,4 +1,4 @@
-import { AdminAuthFlow } from "../../../../../../src/features/platform/AdminAuthFlow";
+import { redirect } from "next/navigation";
 export default function Page() {
-  return <AdminAuthFlow step="verify" />;
+  redirect("/super-admin/auth/login");
 }

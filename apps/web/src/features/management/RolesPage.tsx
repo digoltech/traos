@@ -230,6 +230,7 @@ export function RolesPage() {
                 {
                   id: "branch",
                   label: "Branch",
+                  allLabel: "All branches",
                   options: Array.from(
                     new Set(
                       members.map(
@@ -239,6 +240,25 @@ export function RolesPage() {
                   ).map((value) => ({ value, label: value })),
                   matches: (member, value) =>
                     (member.branchName ?? "Agency wide") === value,
+                },
+                {
+                  id: "employee",
+                  label: "Employee",
+                  allLabel: "All employees",
+                  options: Array.from(
+                    new Set(
+                      members
+                        .map(
+                          (member) =>
+                            `${member.firstName} ${member.lastName}`.trim(),
+                        )
+                        .filter(Boolean),
+                    ),
+                  )
+                    .sort()
+                    .map((value) => ({ value, label: value })),
+                  matches: (member, value) =>
+                    `${member.firstName} ${member.lastName}`.trim() === value,
                 },
               ]}
               columns={[

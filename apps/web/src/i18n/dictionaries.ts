@@ -1,7 +1,18 @@
-import jsxTranslations from "./jsx-translations.json";
+let generatedTranslations: Record<string, { hi: string; gu: string }> | null =
+  null;
 
-const generatedTranslations: Record<string, { hi: string; gu: string }> =
-  jsxTranslations;
+export async function loadGeneratedTranslations(): Promise<void> {
+  if (generatedTranslations) return;
+  try {
+    const mod = await import("./jsx-translations.json");
+    generatedTranslations = (mod.default ?? mod) as Record<
+      string,
+      { hi: string; gu: string }
+    >;
+  } catch {
+    generatedTranslations = {};
+  }
+}
 
 export const locales = ["en", "hi", "gu"] as const;
 export type Locale = (typeof locales)[number];
@@ -1376,7 +1387,7 @@ export function translate(locale: Locale, key: string): string {
     translations[key.toUpperCase().replaceAll(" ", "_") as TranslationKey]?.[
       locale
     ];
-  const generated = generatedTranslations[key]?.[locale];
+  const generated = generatedTranslations?.[key]?.[locale];
   return curated ?? normalizedEnum ?? generated ?? key;
 }
 

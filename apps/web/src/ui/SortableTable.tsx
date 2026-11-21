@@ -194,7 +194,7 @@ export function SortableTable({
         </label>
         {sort && (
           <label className="mobile-record-sort">
-            {t("Order")}
+            {t("Order by")}
             <select
               value={sort.direction}
               onChange={(event) =>

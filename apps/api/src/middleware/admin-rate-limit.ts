@@ -2,7 +2,6 @@ import type { RequestHandler } from "express";
 import { prisma } from "../config/prisma.js";
 import { digest } from "../services/admin-crypto.js";
 import { sendError } from "../utils/api-response.js";
-import { readCookie, ADMIN_CHALLENGE_COOKIE } from "../utils/cookies.js";
 export async function adminAudit(
   action: string,
   userId?: string,
@@ -35,7 +34,7 @@ export async function consumeAdminLimit(
   };
 }
 export function adminLimit(
-  kind: "all" | "login" | "mfa" | "reset" | "reset-code",
+  kind: "all" | "login" | "reauth" | "reset" | "reset-code",
   consume = consumeAdminLimit,
 ): RequestHandler {
   return async (request, response, next) => {
@@ -47,7 +46,7 @@ export function adminLimit(
           : "unknown";
       const limits: [string, string, number, number][] =
         kind === "all"
-          ? [["all-ip", ip, 60, 900000]]
+          ? [["all-ip", ip, 120, 900000]]
           : kind === "login"
             ? [
                 ["login-ip", ip, 10, 900000],
@@ -58,29 +57,17 @@ export function adminLimit(
                   ["reset-ip", ip, 5, 3600000],
                   ["reset-account", account, 3, 3600000],
                 ]
-              : kind === "reset-code"
+              : kind === "reauth"
                 ? [
-                    ["reset-code-ip", ip, 10, 900000],
-                    ["reset-code-account", account, 5, 900000],
+                    ["reauth-ip", ip, 20, 900000],
+                    ["reauth-account", request.auth?.userId ?? ip, 10, 900000],
                   ]
-                : [];
-      if (kind === "mfa") {
-        const token = readCookie(request, ADMIN_CHALLENGE_COOKIE);
-        const challenge = token
-          ? await prisma.adminChallenge.findUnique({
-              where: { tokenHash: digest(token) },
-            })
-          : null;
-        limits.push(
-          ["mfa-challenge", token ?? ip, 5, 900000],
-          [
-            "mfa-account",
-            request.auth?.userId ?? challenge?.userId ?? ip,
-            10,
-            900000,
-          ],
-        );
-      }
+                : kind === "reset-code"
+                  ? [
+                      ["reset-code-ip", ip, 10, 900000],
+                      ["reset-code-account", account, 5, 900000],
+                    ]
+                  : [];
       let retryAfter = 0;
       for (const [scope, id, max, windowMs] of limits) {
         const result = await consume(scope, id, max, windowMs);
@@ -102,7 +89,14 @@ export function adminLimit(
         );
       }
       return next();
-    } catch {
+    } catch (error) {
+      console.error("[admin limit] storage failed", {
+        name: error instanceof Error ? error.name : "UnknownError",
+        code:
+          typeof (error as { code?: unknown })?.code === "string"
+            ? (error as { code: string }).code
+            : undefined,
+      });
       return sendError(
         response,
         503,

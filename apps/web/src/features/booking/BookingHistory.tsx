@@ -1,5 +1,6 @@
 "use client";
 import { DataTable } from "../../ui/DataTable";
+import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { useTablePageSize } from "../../ui/useTablePageSize";
 import { LocalizedValue } from "../../i18n/LocalizedValue";
@@ -8,15 +9,17 @@ import { formatDecimal, getFormattingLocale } from "../../i18n/format-client";
 import { Translate } from "../../i18n/Translate";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { useFormattingLocale } from "../../i18n/format-client";
+import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
 import { createTicketDocument } from "@traos/shared/ticket";
 import { downloadTicketPdf } from "./ticket-export";
 
 import "../../styles/booking.css";
+import "../../styles/record-ownership.css";
 
 import { cn } from "../../lib/utils";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Download, LoaderCircle, Plus, X } from "lucide-react";
+import { Download, LoaderCircle, Plus, Share2, X } from "lucide-react";
 import { useAuth } from "../auth/components/AuthProvider";
 import { EditRecordLink } from "../../ui/RecordPage";
 import { SectionHeader } from "../../ui/SectionHeader";
@@ -24,6 +27,7 @@ import { Badge } from "../../ui/Badge";
 import { BookingRecord, getBookingByPnr, getBookings } from "../auth/services/api-client";
 import { cancelBookingFinance } from "../auth/services/api-client";
 import { useConfirmation } from "../../ui/ConfirmationModal";
+import { BookingShareModal } from "./BookingShareModal";
 
 function todayInIndia() {
   return new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
@@ -43,6 +47,7 @@ export function BookingHistory({
   initialType?: string;
 }) {
   const { user } = useAuth();
+  const { branches, employees } = useAgencyBranchesAndEmployees();
   const t = useTranslations();
   const locale = useFormattingLocale();
   const confirm = useConfirmation();
@@ -52,6 +57,8 @@ export function BookingHistory({
   const [date, setDate] = useState("");
   const [status, setStatus] = useState(initialStatus);
   const [tripType, setTripType] = useState(initialType);
+  const [branchFilter, setBranchFilter] = useState("");
+  const [employeeFilter, setEmployeeFilter] = useState("");
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
   const [total, setTotal] = useState(0);
@@ -60,6 +67,7 @@ export function BookingHistory({
   const [error, setError] = useState("");
   const [bulkCancelling, setBulkCancelling] = useState(false);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [shareBooking, setShareBooking] = useState<BookingRecord | null>(null);
   const [today, setToday] = useState(initialTodayInIndia);
   const isPastBooking = (row: BookingRecord) => row.trip.travelDate.slice(0, 10) < today;
   const isCancelledBooking = (row: BookingRecord) => row.status === "CANCELLED" || row.trip.status === "CANCELLED";
@@ -97,6 +105,8 @@ export function BookingHistory({
         date,
         ...(status ? { status } : {}),
         ...(tripType ? { type: tripType } : {}),
+        ...(branchFilter ? { branchId: branchFilter } : {}),
+        ...(employeeFilter ? { employee: employeeFilter } : {}),
       });
       setRows(result.data);
       setPages(result.meta.totalPages);
@@ -110,7 +120,7 @@ export function BookingHistory({
     } finally {
       setLoading(false);
     }
-  }, [compact, date, page, pnr, preferredPageSize, status, tripCode, tripType]);
+  }, [branchFilter, compact, date, employeeFilter, page, pnr, preferredPageSize, status, tripCode, tripType]);
 
   async function cancelSelected(selectedRows: BookingRecord[], clearSelection: () => void) {
     const confirmedRows = selectedRows.filter((row) => row.status === "CONFIRMED");
@@ -175,6 +185,8 @@ export function BookingHistory({
       )}
       <DataTable
         mobileCards
+        compactCards
+        className="ownership-table booking-ownership-table"
         exportRows={(scope) => fetchAllPages((nextPage) => getBookings({
           page: String(nextPage), limit: "100",
           search: scope === "filtered" ? pnr : "",
@@ -182,6 +194,8 @@ export function BookingHistory({
           date: scope === "filtered" ? date : "",
           ...(scope === "filtered" && status ? { status: status as "CONFIRMED" | "CANCELLED" | "PAST" | "DELAYED" } : {}),
           ...(scope === "filtered" && tripType ? { type: tripType as "TRANSPORT" | "TOUR" } : {}),
+          ...(scope === "filtered" && branchFilter ? { branchId: branchFilter } : {}),
+          ...(scope === "filtered" && employeeFilter ? { employee: employeeFilter } : {}),
         }))}
         title={compact ? "Recent bookings" : "Booking history"}
         data={rows}
@@ -210,11 +224,32 @@ export function BookingHistory({
           setPage(1);
         }}
         searchPlaceholder="Search PNR, passenger name, email or phone number"
-        hideSortControls
         filters={
           compact
             ? []
             : [
+                {
+                  id: "branch",
+                  label: "Branch",
+                  allLabel: "All branches",
+                  value: branchFilter,
+                  onChange: (val: string) => {
+                    setBranchFilter(val);
+                    setPage(1);
+                  },
+                  options: branches.map((b) => ({ value: b.id, label: b.name })),
+                },
+                {
+                  id: "employee",
+                  label: "Employee name",
+                  allLabel: "All employees",
+                  value: employeeFilter,
+                  onChange: (val: string) => {
+                    setEmployeeFilter(val);
+                    setPage(1);
+                  },
+                  options: employees.map((e) => ({ value: e.name, label: e.name })),
+                },
                 {
                   id: "status",
                   label: "Status",
@@ -310,6 +345,7 @@ export function BookingHistory({
             exportValue: (row: BookingRecord) => `${isCancelledBooking(row) ? "CANCELLED" : row.status}${isPastBooking(row) && !isCancelledBooking(row) ? " · Past trip" : ""} · ${row.trip.type === "TOUR" ? "Tour package" : "Normal trip"}`,
             render: (row: BookingRecord) => `${isCancelledBooking(row) ? "CANCELLED" : row.status}${isPastBooking(row) && !isCancelledBooking(row) ? " · Past trip" : ""} · ${row.trip.type === "TOUR" ? "Tour package" : "Normal trip"}`,
           },
+          { id: "ownership", header: "Branch · added by", exportValue: (row: BookingRecord) => `${(row.branchNames ?? [row.branchId]).join(", ")} · ${row.addedBy ?? "Unknown"}` },
           { id: "4", header: "Actions", sortable: false },
         ]}
         renderRow={(row, selectionCell) => (
@@ -344,11 +380,21 @@ export function BookingHistory({
                 <span><Translate text={row.trip.type === "TOUR" ? "Tour package" : "Normal trip"} /></span>
               </div>
             </td>
+            <td><RecordOwnershipCell branchNames={row.branchNames ?? [row.branchId]} addedBy={row.addedBy} /></td>
             <td className="data-table-actions-cell">
               <div className="table-actions">
                 <EditRecordLink
                   href={`/dashboard/bookings/${encodeURIComponent(row.pnr)}/edit`}
                 />
+                <button
+                  type="button"
+                  className="button button-secondary record-edit-link"
+                  onClick={() => setShareBooking(row)}
+                  title={t("Share ticket on WhatsApp or copy details")}
+                >
+                  <Share2 size={15} aria-hidden="true" />
+                  {t("Share")}
+                </button>
                 <button type="button" className="button button-secondary record-edit-link" disabled={downloadingId !== null} onClick={() => void downloadTicket(row)}>
                   {downloadingId === row.id ? <LoaderCircle size={15} className="spin" aria-hidden="true" /> : <Download size={15} aria-hidden="true" />}
                   {downloadingId === row.id ? t("Downloading…") : t("Download")}
@@ -358,6 +404,12 @@ export function BookingHistory({
           </tr>
         )}
       />
+      {shareBooking && (
+        <BookingShareModal
+          booking={shareBooking}
+          onClose={() => setShareBooking(null)}
+        />
+      )}
     </section>
   );
 }

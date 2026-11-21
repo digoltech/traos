@@ -169,10 +169,12 @@ export function RecordPage({
 export function RecordSection({
   title,
   description,
+  action,
   children,
 }: {
   title: string;
   description?: string;
+  action?: ReactNode;
   children: ReactNode;
 }) {
   const t = useTranslations();
@@ -181,6 +183,7 @@ export function RecordSection({
       <SectionHeader
         title={t(title)}
         description={description ? t(description) : undefined}
+        action={action}
       />
       {children}
     </section>

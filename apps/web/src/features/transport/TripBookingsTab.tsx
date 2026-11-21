@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Download, LoaderCircle, Plus, X, Ban, Ticket } from "lucide-react";
+import { Download, LoaderCircle, Plus, X, Ban, Ticket, Share2 } from "lucide-react";
 import { DataTable } from "../../ui/DataTable";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { useTablePageSize } from "../../ui/useTablePageSize";
@@ -22,11 +22,14 @@ import {
 } from "../auth/services/api-client";
 import { createTicketDocument } from "@traos/shared/ticket";
 import { downloadTicketPdf } from "../booking/ticket-export";
+import { BookingShareModal } from "../booking/BookingShareModal";
+import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
 import { cn } from "../../lib/utils";
 import "../../styles/booking.css";
 
 export function TripBookingsTab({ trip }: { trip: Trip }) {
   const { user } = useAuth();
+  const { branches, employees } = useAgencyBranchesAndEmployees();
   const t = useTranslations();
   const locale = useFormattingLocale();
   const confirm = useConfirmation();
@@ -34,6 +37,8 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
 
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<string>("");
+  const [branchFilter, setBranchFilter] = useState("");
+  const [employeeFilter, setEmployeeFilter] = useState("");
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
   const [total, setTotal] = useState(0);
@@ -43,6 +48,7 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [bulkCancelling, setBulkCancelling] = useState(false);
+  const [shareBooking, setShareBooking] = useState<BookingRecord | null>(null);
 
   const isCancelledBooking = (row: BookingRecord) =>
     row.status === "CANCELLED" || trip.status === "CANCELLED";
@@ -60,6 +66,8 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
         limit: String(preferredPageSize),
         search: search.trim() ? search.trim() : undefined,
         ...(status ? { status } : {}),
+        ...(branchFilter ? { branchId: branchFilter } : {}),
+        ...(employeeFilter ? { employee: employeeFilter } : {}),
       });
       setRows(result.data);
       setPages(result.meta.totalPages);
@@ -71,7 +79,7 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
     } finally {
       setLoading(false);
     }
-  }, [trip.id, page, preferredPageSize, search, status]);
+  }, [trip.id, page, preferredPageSize, search, status, branchFilter, employeeFilter]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 200);
@@ -158,8 +166,8 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
 
   const addBookingHref =
     trip.type === "TOUR"
-      ? `/dashboard/bookings/new?type=tour&tourId=${encodeURIComponent(trip.id)}`
-      : `/dashboard/bookings/new?tripId=${encodeURIComponent(trip.id)}`;
+      ? `/dashboard/bookings/new?type=tour&tourId=${encodeURIComponent(trip.id)}&tripId=${encodeURIComponent(trip.id)}`
+      : `/dashboard/bookings/new?type=standard&tripId=${encodeURIComponent(trip.id)}`;
 
   return (
     <div className="trip-bookings-tab" style={{ display: "grid", gap: "1.25rem" }}>
@@ -198,6 +206,8 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
               ...(scope === "filtered" && status
                 ? { status: status as "CONFIRMED" | "CANCELLED" }
                 : {}),
+              ...(scope === "filtered" && branchFilter ? { branchId: branchFilter } : {}),
+              ...(scope === "filtered" && employeeFilter ? { employee: employeeFilter } : {}),
             }),
           )
         }
@@ -212,8 +222,29 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
           setPage(1);
         }}
         searchPlaceholder="Search PNR, passenger name, phone or email"
-        hideSortControls
         filters={[
+          {
+            id: "branch",
+            label: "Branch",
+            allLabel: "All branches",
+            value: branchFilter,
+            onChange: (val: string) => {
+              setBranchFilter(val);
+              setPage(1);
+            },
+            options: branches.map((b) => ({ value: b.id, label: b.name })),
+          },
+          {
+            id: "employee",
+            label: "Employee name",
+            allLabel: "All employees",
+            value: employeeFilter,
+            onChange: (val: string) => {
+              setEmployeeFilter(val);
+              setPage(1);
+            },
+            options: employees.map((e) => ({ value: e.name, label: e.name })),
+          },
           {
             id: "status",
             label: "Status",
@@ -391,6 +422,15 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
                   <button
                     type="button"
                     className="button button-secondary record-edit-link"
+                    onClick={() => setShareBooking(row)}
+                    title={t("Share ticket on WhatsApp or copy details")}
+                  >
+                    <Share2 size={15} aria-hidden="true" />
+                    {t("Share")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-secondary record-edit-link"
                     disabled={downloadingId !== null}
                     onClick={() => void downloadTicket(row)}
                   >
@@ -426,6 +466,12 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
           );
         }}
       />
+      {shareBooking && (
+        <BookingShareModal
+          booking={shareBooking}
+          onClose={() => setShareBooking(null)}
+        />
+      )}
     </div>
   );
 }

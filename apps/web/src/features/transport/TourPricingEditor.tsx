@@ -86,15 +86,15 @@ export function TourPricingEditor({ prices, setPrices, selectedBusTypes, setSele
     setPrices((rows) => rows.map((row, position) => row.kind === "PRICE" ? { ...row, isDefault: position === index } : row));
   }
   function addDiscount() {
-    const audience = (["COUPLE", "CHILD"] as const).find((value) => !discounts.some((price) => price.audience === value));
+    const audience = (["COUPLE", "CHILD", "CUSTOM"] as const).find((value) => !discounts.some((price) => price.audience === value));
     if (!audience) return;
-    setPrices((rows) => [...rows, { kind: "DISCOUNT", label: audience === "COUPLE" ? "Couple discount" : "Children discount", amount: "", amountType: "PERCENTAGE", basis: "PERSON", audience, details: "" }]);
+    setPrices((rows) => [...rows, { kind: "DISCOUNT", label: audience === "COUPLE" ? "Couple discount" : audience === "CHILD" ? "Children discount" : "", amount: "", amountType: "PERCENTAGE", basis: "PERSON", audience, details: "" }]);
     clearPricingErrors();
   }
 
   return <div className="tour-pricing-editor">
     <div className="tour-pricing-main">
-      <header className="tour-pricing-intro"><h3>{mode === "transport" ? "Set normal trip fares" : "Set tour package prices"}</h3><p>{mode === "transport" ? "Set fares by bus and seat type. The default fare applies when a seat has no matching category." : "Build one category at a time. Add a price, then choose the next combination."}</p></header>
+      <header className="tour-pricing-intro"><p>{mode === "transport" ? "Set fares by bus and seat type. The default fare applies when a seat has no matching category." : "Build one category at a time. Add a price, then choose the next combination."}</p></header>
       <section className="tour-pricing-panel" aria-labelledby="tour-category-builder-title">
         <div className="tour-pricing-panel-heading"><span className="tour-pricing-panel-icon"><BusFront size={19} /></span><div><h3 id="tour-category-builder-title">New price</h3><p>Choose each detail in order.</p></div></div>
         <div className="tour-pricing-builder-step"><div className="tour-pricing-step-title"><span>1</span><strong>Bus type</strong></div><div className="tour-pricing-choices" role="group" aria-label="Bus type">
@@ -151,8 +151,48 @@ export function TourPricingEditor({ prices, setPrices, selectedBusTypes, setSele
         {addError && <p className="tour-pricing-error" role="alert">{addError}</p>}
         {errors.categories && <p className="tour-pricing-error" role="alert">{errors.categories}</p>}
       </section>
-      <section className="tour-pricing-panel" aria-labelledby="tour-discounts-title"><div className="tour-pricing-panel-heading tour-pricing-discounts-heading"><span className="tour-pricing-panel-icon"><Percent size={19} /></span><div><h3 id="tour-discounts-title">Discounts (optional)</h3><p>Add a couple or child discount after setting prices.</p></div><button type="button" className="tour-pricing-outline-button" onClick={addDiscount} disabled={discounts.length >= 2}><Plus size={15} /> Add discount</button></div>
-        {discounts.map((price) => { const index = prices.indexOf(price); const editing = editingDiscount === index; return <div className="tour-pricing-discount-row" key={`${price.audience}-${index}`}><div><strong>{editing ? <input aria-label="Discount name" value={price.label} onChange={(event) => updatePrice(index, { label: event.target.value })} /> : price.label}</strong><span>Per person</span></div><select aria-label={`Applies to for ${price.label}`} value={price.audience} onChange={(event) => updatePrice(index, { audience: event.target.value, label: event.target.value === "CHILD" ? "Children discount" : "Couple discount" })}><option value="COUPLE" disabled={discounts.some((other) => other !== price && other.audience === "COUPLE")}>Couples</option><option value="CHILD" disabled={discounts.some((other) => other !== price && other.audience === "CHILD")}>Children</option></select><select aria-label={`Discount type for ${price.label}`} value={price.amountType} onChange={(event) => updatePrice(index, { amountType: event.target.value as "FIXED" | "PERCENTAGE" })}><option value="PERCENTAGE">% off</option><option value="FIXED">₹ off</option></select><input aria-label={`Discount value for ${price.label}`} type="number" min="0.01" max={price.amountType === "PERCENTAGE" ? 100 : undefined} step="0.01" value={price.amount} onChange={(event) => updatePrice(index, { amount: event.target.value })} placeholder="Value" /><div className="tour-pricing-row-actions"><button type="button" aria-label={editing ? `Finish editing ${price.label}` : `Edit ${price.label}`} onClick={() => setEditingDiscount(editing ? null : index)}><Pencil size={16} /></button><button type="button" aria-label={`Remove ${price.label}`} onClick={() => { clearPricingErrors(); setPrices((rows) => rows.filter((_, position) => position !== index)); setEditingDiscount(null); }}><Trash2 size={16} /></button></div>{errors[`price-${index}`] && <small className="tour-pricing-error">{errors[`price-${index}`]}</small>}</div>; })}
+      <section className="tour-pricing-panel" aria-labelledby="tour-discounts-title">
+        <div className="tour-pricing-panel-heading tour-pricing-discounts-heading">
+          <span className="tour-pricing-panel-icon"><Percent size={19} /></span>
+          <div><h3 id="tour-discounts-title">Discounts (optional)</h3></div>
+          <button type="button" className="tour-pricing-outline-button" onClick={addDiscount} disabled={discounts.length >= 3}><Plus size={15} /> Add discount</button>
+        </div>
+        {discounts.map((price) => {
+          const index = prices.indexOf(price);
+          const editing = editingDiscount === index;
+          const custom = price.audience === "CUSTOM";
+          return (
+            <div className="tour-pricing-discount-row" key={index}>
+              <div className="tour-pricing-discount-name">
+                <strong>{custom || editing
+                  ? <input aria-label="Discount name" maxLength={80} value={price.label} onChange={(event) => updatePrice(index, { label: event.target.value })} placeholder="Discount name" />
+                  : price.label}</strong>
+              </div>
+              <select
+                aria-label={`Applies to for ${price.label || "custom discount"}`}
+                value={price.audience}
+                onChange={(event) => updatePrice(index, {
+                  audience: event.target.value,
+                  label: event.target.value === "CHILD" ? "Children discount" : event.target.value === "COUPLE" ? "Couple discount" : "",
+                })}
+              >
+                <option value="COUPLE" disabled={discounts.some((other) => other !== price && other.audience === "COUPLE")}>Couples</option>
+                <option value="CHILD" disabled={discounts.some((other) => other !== price && other.audience === "CHILD")}>Children</option>
+                <option value="CUSTOM" disabled={discounts.some((other) => other !== price && other.audience === "CUSTOM")}>Custom</option>
+              </select>
+              <select aria-label={`Discount type for ${price.label || "custom discount"}`} value={price.amountType} onChange={(event) => updatePrice(index, { amountType: event.target.value as "FIXED" | "PERCENTAGE" })}>
+                <option value="PERCENTAGE">% off</option>
+                <option value="FIXED">₹ off</option>
+              </select>
+              <input aria-label={`Discount value for ${price.label || "custom discount"}`} type="number" min="0.01" max={price.amountType === "PERCENTAGE" ? 100 : undefined} step="0.01" value={price.amount} onChange={(event) => updatePrice(index, { amount: event.target.value })} placeholder="Value" />
+              <div className="tour-pricing-row-actions">
+                {!custom && <button type="button" aria-label={editing ? `Finish editing ${price.label}` : `Edit ${price.label}`} onClick={() => setEditingDiscount(editing ? null : index)}><Pencil size={16} /></button>}
+                <button type="button" aria-label={`Remove ${price.label || "custom discount"}`} onClick={() => { clearPricingErrors(); setPrices((rows) => rows.filter((_, position) => position !== index)); setEditingDiscount(null); }}><Trash2 size={16} /></button>
+              </div>
+              {errors[`price-${index}`] && <small className="tour-pricing-error">{errors[`price-${index}`]}</small>}
+            </div>
+          );
+        })}
       </section>
     </div>
     <aside className="tour-pricing-panel tour-pricing-live" aria-labelledby="tour-price-list-title"><div className="tour-pricing-panel-heading"><span className="tour-pricing-panel-icon"><BedDouble size={19} /></span><div><h3 id="tour-price-list-title">Live prices</h3><p aria-live="polite">{categories.length} {categories.length === 1 ? "category" : "categories"} added</p></div></div>

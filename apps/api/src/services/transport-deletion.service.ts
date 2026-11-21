@@ -82,7 +82,7 @@ export async function buildDeletionPlan(
     const operator = await db.operator.findFirst({ where: { id, ...tenant, deletedAt: null } });
     if (!operator) fail(404, "NOT_FOUND", "Operator not found in your workspace");
     const buses = await db.bus.findMany({
-      where: { ...tenant, ...branch, operatorId: id, deletedAt: null },
+      where: { ...tenant, ...branch, operatorId: id },
       select: {
         id: true,
         agencyId: true,
@@ -92,6 +92,11 @@ export async function buildDeletionPlan(
       },
       orderBy: { id: "asc" },
     });
+    const drivers = await db.driver.findMany({
+      where: { ...tenant, operatorId: id },
+      select: { id: true, agencyId: true, branchId: true, updatedAt: true },
+      orderBy: { id: "asc" },
+    });
     const preview: DeletionPreview = {
       resource,
       id,
@@ -99,19 +104,24 @@ export async function buildDeletionPlan(
       kind: "operator",
       mode: "delete",
       message:
-        "Remove this operator and its assignments. Linked buses and their trip, booking, and financial history will be retained.",
+        "Remove this operator and its assignments. Linked buses, drivers, and their trip history will be retained.",
       associations: [
         {
           label: "Linked buses",
           count: buses.length,
           effect: "Operator assignment removed; buses retained",
         },
+        {
+          label: "Linked drivers",
+          count: drivers.length,
+          effect: "Operator assignment removed; drivers retained",
+        },
       ],
       warnings: [],
       version: "",
     };
     preview.version = createHash("sha256")
-      .update(JSON.stringify({ actor: context.userId, resource, id, operator, buses }))
+      .update(JSON.stringify({ actor: context.userId, resource, id, operator, buses, drivers }))
       .digest("hex");
     return {
       preview,
@@ -119,6 +129,7 @@ export async function buildDeletionPlan(
       trips: [],
       stops: [],
       operatorBuses: buses,
+      operatorDrivers: drivers,
       customers: [],
     };
   }
@@ -238,13 +249,13 @@ export async function buildDeletionPlan(
     const hasPoint = (s: (typeof activeRouteStops)[number], pt: "BOARDING" | "DROP_OFF") =>
       s.points.some((p) => p.status === "ACTIVE" && (p.pointType === pt || p.pointType === "BOTH"));
 
-    const isFirstActive = activeRouteStops.length > 0 && activeRouteStops[0].id === id;
-    const isSourceMatch = same(stopRecord.name, stopRecord.route.source) || same(stopRecord.city, stopRecord.route.source);
-    const isMainBoarding = isFirstActive || (isSourceMatch && hasPoint(stopRecord as any, "BOARDING"));
+    const isFirstActive = activeRouteStops.length > 1 && activeRouteStops[0].id === id;
+    const isSourceMatch = same(stopRecord.name, stopRecord.route?.source) || same(stopRecord.city, stopRecord.route?.source);
+    const isMainBoarding = (isFirstActive || isSourceMatch) && hasPoint(stopRecord as any, "BOARDING");
 
-    const isLastActive = activeRouteStops.length > 0 && activeRouteStops[activeRouteStops.length - 1].id === id;
-    const isDestMatch = same(stopRecord.name, stopRecord.route.destination) || same(stopRecord.city, stopRecord.route.destination);
-    const isMainDropOff = (isLastActive && activeRouteStops.length > 1) || (isDestMatch && hasPoint(stopRecord as any, "DROP_OFF"));
+    const isLastActive = activeRouteStops.length > 1 && activeRouteStops[activeRouteStops.length - 1].id === id;
+    const isDestMatch = same(stopRecord.name, stopRecord.route?.destination) || same(stopRecord.city, stopRecord.route?.destination);
+    const isMainDropOff = (isLastActive || isDestMatch) && hasPoint(stopRecord as any, "DROP_OFF");
 
     if (isMainBoarding) {
       isMainEndpoint = true;
@@ -363,7 +374,7 @@ export async function buildDeletionPlan(
       }),
     )
     .digest("hex");
-  return { preview, root, trips, stops, operatorBuses: [], customers };
+  return { preview, root, trips, stops, operatorBuses: [], operatorDrivers: [], customers };
 }
 
 export async function previewTransportDeletion(
@@ -405,6 +416,10 @@ export async function deleteTransportRecord(
           await db.bus.updateMany({
             where: { id: { in: plan.operatorBuses.map((bus) => bus.id) } },
             data: { operatorId: null, operatorName: null },
+          });
+          await db.driver.updateMany({
+            where: { id: { in: plan.operatorDrivers.map((driver) => driver.id) } },
+            data: { operatorId: null },
           });
           await db.operator.update({ where: { id }, data: deletion });
         } else {

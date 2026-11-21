@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import {
+  Inter,
   Manrope,
   Space_Grotesk,
   Fraunces,
@@ -7,6 +8,11 @@ import {
   Noto_Sans_Devanagari,
   Noto_Sans_Gujarati,
 } from "next/font/google";
+const inter = Inter({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-inter",
+});
 const manrope = Manrope({
   subsets: ["latin"],
   display: "swap",
@@ -72,7 +78,7 @@ export default async function RootLayout({
   return (
     <html
       lang={locale}
-      className={`${manrope.variable} ${displayFont.variable} ${fraunces.variable} ${mono.variable} ${hindi.variable} ${gujarati.variable}`}
+      className={`${inter.variable} ${manrope.variable} ${displayFont.variable} ${fraunces.variable} ${mono.variable} ${hindi.variable} ${gujarati.variable}`}
     >
       <body>
         <LocaleProvider locale={locale}>

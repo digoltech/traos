@@ -137,7 +137,9 @@ describe("professional ticket emails and print layouts", () => {
     };
     const confirmed = buildBookingEmail(createTicketDocument(tourSource)).html;
     expect(confirmed).toContain(".tour-ticket-brand{");
-    expect(confirmed).toContain(".tour-ticket-traveler{");
+    expect(confirmed).toContain('<table class="tour-ticket-travelers');
+    expect(confirmed).toContain('<th scope="col">Traveller</th>');
+    expect(confirmed).toContain('<th scope="row">');
     expect(confirmed).not.toContain("@media print");
     expect(confirmed.indexOf(".tour-ticket-brand{")).toBeLessThan(
       confirmed.indexOf("<body"),

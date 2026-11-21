@@ -6,6 +6,10 @@ import {
   listCustomers,
   createCustomer,
   getCustomer,
+  updateCustomer,
+  deleteCustomer,
+  getCustomerBookings,
+  getCustomerStats,
 } from "../services/customer.service.js";
 import { sendError } from "../utils/api-response.js";
 
@@ -40,6 +44,18 @@ export const addCustomer = (r: Request, s: Response) =>
   run(s, () => createCustomer(r.auth!, r.body), 201);
 export const customer = (r: Request, s: Response) =>
   run(s, () => getCustomer(r.auth!, id.parse(r.params.id)));
+export const editCustomer = (r: Request, s: Response) =>
+  run(s, () => updateCustomer(r.auth!, id.parse(r.params.id), r.body));
+export const removeCustomer = (r: Request, s: Response) =>
+  run(s, () => deleteCustomer(r.auth!, id.parse(r.params.id)));
+export const customerBookings = (r: Request, s: Response) =>
+  run(s, () => getCustomerBookings(r.auth!, id.parse(r.params.id), z.object({
+    page: z.coerce.number().int().positive().default(1), limit: z.coerce.number().int().min(1).max(50).default(20),
+    search: z.string().optional(), status: z.enum(["CONFIRMED", "CANCELLED"]).optional(),
+    type: z.enum(["TRANSPORT", "TOUR"]).optional(), date: z.iso.date().optional(),
+  }).parse(r.query)));
+export const customerStats = (r: Request, s: Response) =>
+  run(s, () => getCustomerStats(r.auth!, id.parse(r.params.id)));
 export const customers = (r: Request, s: Response) =>
   run(s, () =>
     listCustomers(
@@ -60,6 +76,8 @@ export const customers = (r: Request, s: Response) =>
           sortDirection: z.enum(["asc", "desc"]).optional(),
           page: z.coerce.number().int().positive().optional(),
           limit: z.coerce.number().int().positive().optional(),
+          branch: z.string().optional(),
+          employee: z.string().optional(),
         })
         .parse(r.query),
     ),
@@ -198,6 +216,8 @@ export const list = (r: Request, s: Response) =>
             .enum(["createdAt", "pnr", "totalAmount", "status", "travelDate"])
             .optional(),
           sortOrder: z.enum(["asc", "desc"]).optional(),
+          branchId: z.string().optional(),
+          employee: z.string().optional(),
         })
         .parse(r.query),
     ),
@@ -241,9 +261,13 @@ export const updateDiscountCap = (r: Request, s: Response) =>
         .object({
           type: z.enum(["FIXED", "PERCENTAGE"]),
           value: z.number().min(0).max(100000),
+          enabled: z.boolean(),
         })
         .refine((input) => input.type !== "PERCENTAGE" || input.value <= 100, {
           message: "Percentage discount cap cannot exceed 100",
+        })
+        .refine((input) => !input.enabled || input.value > 0, {
+          message: "An enabled discount policy must have a limit above zero",
         })
         .parse(r.body),
     ),

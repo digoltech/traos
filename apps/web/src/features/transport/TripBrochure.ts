@@ -127,7 +127,8 @@ export async function createTripBrochurePdf(data: TripBrochureData): Promise<jsP
     y += 3; sectionTitle("Prices & special offers", "Contact the agency to confirm availability and booking terms");
     data.prices.forEach((price) => {
       const amount = price.amountType === "PERCENTAGE" ? `${price.amount}%` : `INR ${Number(price.amount).toLocaleString("en-IN")}`;
-      const subtitle = `${price.kind === "DISCOUNT" ? "Special offer" : price.basis.replaceAll("_", " ")} · ${price.audience || "All travellers"}`;
+      const basisLabel = price.basis ? String(price.basis).replaceAll("_", " ") : "Per person";
+      const subtitle = `${price.kind === "DISCOUNT" ? "Special offer" : basisLabel} · ${price.audience || "All travellers"}`;
       const details = price.details ? textLines(price.details, 8, contentWidth - 12) : [];
       const cardHeight = 16 + details.length * 3.8;
       ensureRoom(cardHeight + 3);

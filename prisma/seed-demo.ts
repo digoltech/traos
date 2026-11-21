@@ -184,7 +184,6 @@ async function seedBus(
       branchId,
       busNumber: number,
       registrationNumber: registration,
-      operatorName: "DigolTech",
       busType: type,
       totalSeats: 32,
       make: "Tata",

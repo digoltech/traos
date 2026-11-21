@@ -9,7 +9,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowLeft, ArrowRight, Banknote, Check, ReceiptText, Save, UsersRound, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Banknote, Check, CircleHelp, ReceiptText, Save, Share2, UsersRound, X } from "lucide-react";
 import type { FinanceMethod } from "@traos/shared";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
@@ -27,6 +27,7 @@ import { Button } from "../../ui/Button";
 import { RecordSkeleton } from "../../ui/Skeleton";
 import { TicketView } from "./TicketView";
 import { TicketExportMenu } from "./TicketExportMenu";
+import { BookingShareModal } from "./BookingShareModal";
 import {
   EditRecordLink,
   RecordFields,
@@ -45,6 +46,59 @@ const refundMethods: { id: FinanceMethod; label: string; icon?: string }[] = [
   { id: "CASH", label: "Cash" },
   { id: "OTHER", label: "Other", icon: "/icons/payment/other.svg" },
 ];
+
+function BookingCancellationDetails({ booking, locale, formatMoney }: { booking: BookingRecord; locale: string; formatMoney: (value: number) => string }) {
+  const formatDate = (value?: string | null) => value ? new Date(value).toLocaleString(locale) : "Not recorded";
+  const formatMethod = (value?: string | null) => value?.replaceAll("_", " ") ?? "Not recorded";
+  const payments = booking.payments ?? [];
+  const refunds = booking.refunds ?? [];
+  const paid = payments.reduce((sum, item) => sum + Number(item.amount), 0);
+  const refunded = refunds.reduce((sum, item) => sum + Number(item.amount), 0);
+  const cancellation = booking.cancellation;
+  const request = booking.cancellationRequest;
+  return <>
+    <section className="booking-detail-section booking-cancel-overview">
+      <h3>Cancellation</h3>
+      <div className="booking-cancel-facts">
+        <div><span>Cancelled at</span><strong>{formatDate(cancellation?.cancelledAt)}</strong></div>
+        <div><span>Cancelled by</span><strong>{booking.cancelledByName || "Not recorded"}</strong></div>
+        <div><span>Reason</span><strong>{cancellation?.reason || request?.reason || "No reason provided"}</strong></div>
+        <div><span>Booking branch</span><strong>{booking.branchName || booking.branchId}</strong></div>
+        <div><span>Booked by</span><strong>{booking.bookedByName || booking.addedBy || "Not recorded"}</strong></div>
+        <div><span>Booked at</span><strong>{formatDate(booking.createdAt)}</strong></div>
+      </div>
+    </section>
+    {request && <section className="booking-detail-section">
+      <h3>Request and review</h3>
+      <div className="booking-cancel-facts">
+        <div><span>Request status</span><strong>{request.status}</strong></div>
+        <div><span>Requested by</span><strong>{booking.requestedByName || "Not recorded"}</strong></div>
+        <div><span>Requested at</span><strong>{formatDate(request.createdAt)}</strong></div>
+        <div><span>Request reason</span><strong>{request.reason || "No reason provided"}</strong></div>
+        {request.reviewedAt && <><div><span>Reviewed by</span><strong>{booking.reviewedByName || "Not recorded"}</strong></div><div><span>Reviewed at</span><strong>{formatDate(request.reviewedAt)}</strong></div></>}
+        {request.reviewNote && <div className="booking-cancel-fact-wide"><span>Review note</span><strong>{request.reviewNote}</strong></div>}
+      </div>
+    </section>}
+    <section className="booking-detail-section booking-detail-settlement">
+      <h3>Payment and refund summary</h3>
+      <div className="booking-detail-totals">
+        <div><span>Booking total</span><strong>{formatMoney(Number(booking.totalAmount))}</strong></div>
+        <div><span>Payments recorded</span><strong>{formatMoney(paid)}</strong></div>
+        <div><span>Cancellation fee</span><strong>{formatMoney(Number(cancellation?.feeAmount ?? booking.cancellationFee ?? 0))}</strong></div>
+        <div><span>Refund eligible</span><strong>{cancellation ? formatMoney(Number(cancellation.eligibleRefund)) : "Not recorded"}</strong></div>
+        <div><span>Refunds recorded</span><strong>{formatMoney(refunded)}</strong></div>
+        {cancellation && <div><span>Eligible refund remaining</span><strong>{formatMoney(Math.max(0, Number(cancellation.eligibleRefund) - refunded))}</strong></div>}
+      </div>
+    </section>
+    <section className="booking-detail-section"><h3>Payment records</h3><div className="booking-cancel-transactions">{payments.length ? payments.map((payment, index) => <div key={payment.id ?? index}><div><strong>{formatMoney(Number(payment.amount))}</strong><span>{formatMethod(payment.method)} · {formatDate(payment.receivedAt)}</span></div><small>Recorded by {payment.recordedByName || "Not recorded"}{payment.reference ? ` · Ref ${payment.reference}` : ""}</small></div>) : <p>No payments recorded.</p>}</div></section>
+    <section className="booking-detail-section"><h3>Refund records</h3><div className="booking-cancel-transactions">{refunds.length ? refunds.map((refund, index) => <div key={refund.id ?? index}><div><strong>{formatMoney(Number(refund.amount))}</strong><span>{formatMethod(refund.method)} · {formatDate(refund.refundedAt)}</span></div><small>Recorded by {refund.recordedByName || "Not recorded"}{refund.reference ? ` · Ref ${refund.reference}` : ""}</small></div>) : <p>No refunds recorded.</p>}</div></section>
+    <section className="booking-detail-section"><h3>Booking and journey</h3><div className="booking-cancel-facts">
+      <div><span>Booking number</span><strong>{booking.pnr}</strong></div><div><span>Trip number</span><strong>{booking.trip.tripCode}</strong></div>
+      <div><span>Route</span><strong>{booking.trip.route.source} → {booking.trip.route.destination}</strong></div><div><span>Travel date</span><strong>{new Date(booking.trip.travelDate).toLocaleDateString(locale, { timeZone: "UTC" })}</strong></div>
+      <div><span>Customer / lead passenger</span><strong>{booking.passengers[0] ? `${booking.passengers[0].firstName} ${booking.passengers[0].lastName}` : "Not recorded"}</strong></div><div><span>Customer phone</span><strong>{booking.passengers[0]?.phone || "Not recorded"}</strong></div>
+    </div></section>
+  </>;
+}
 
 export function BookingRecordPage({
   pnr,
@@ -74,7 +128,8 @@ export function BookingRecordPage({
   const [policyFeePercent, setPolicyFeePercent] = useState(0);
   const [cancelError, setCancelError] = useState("");
   const [cancelLoading, setCancelLoading] = useState(false);
-  const [detailModal, setDetailModal] = useState<"price" | "passengers" | null>(null);
+  const [detailModal, setDetailModal] = useState<"price" | "passengers" | "cancellation" | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
   const [openedAt] = useState(() => Date.now());
   const cancelDialog = useRef<HTMLDialogElement>(null);
   const detailDialog = useRef<HTMLDialogElement>(null);
@@ -298,18 +353,46 @@ export function BookingRecordPage({
       actions={
         booking && (
           <>
-            <Badge className={ticketCancelled ? "booking-status-cancelled" : ""}>{ticketCancelled ? "CANCELLED" : booking.status}</Badge>
+            {ticketCancelled ? (
+              <button
+                type="button"
+                className="badge booking-status-cancelled"
+                onClick={() => setDetailModal("cancellation")}
+                title={t("View cancellation details")}
+                aria-label={t("Cancelled booking. Click to view cancellation details.")}
+              >
+                <span>CANCELLED</span>
+                <CircleHelp size={14} aria-hidden="true" />
+              </button>
+            ) : (
+              <Badge>{booking.status}</Badge>
+            )}
             {mode === "detail" && booking.status === "CONFIRMED" && can("finance:cancel") && (
               <Button type="button" variant="destructive" loading={cancelLoading} disabled={departurePassed} title={departurePassed ? t("Departure has passed; this booking can no longer be cancelled.") : undefined} onClick={() => void openCancellation()}>
                 {t("Cancel booking")}
               </Button>
             )}
             {mode === "edit" && <EditRecordLink href={`${href}/edit`} />}
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setShareOpen(true)}
+              title="Share ticket via WhatsApp or copy details"
+            >
+              <Share2 size={16} />
+              {t("Share")}
+            </Button>
             <TicketExportMenu booking={booking} autoOpenOnConfirm={confirmed && mode === "detail"} />
           </>
         )
       }
     >
+      {shareOpen && booking && (
+        <BookingShareModal
+          booking={booking}
+          onClose={() => setShareOpen(false)}
+        />
+      )}
       <dialog ref={cancelDialog} className="booking-cancellation-dialog" aria-labelledby="booking-cancel-title" onCancel={(event) => { event.preventDefault(); if (!saving) setCancelStep(0); }}>
         {cancelQuote && booking && (
           <div className="booking-cancellation-content">
@@ -361,10 +444,10 @@ export function BookingRecordPage({
       <dialog ref={detailDialog} className="booking-detail-dialog" aria-labelledby="booking-detail-title" onCancel={(event) => { event.preventDefault(); setDetailModal(null); }} onClick={(event) => { if (event.target === event.currentTarget) setDetailModal(null); }}>
         {detailModal && booking && <div className="booking-detail-content">
           <header className="booking-detail-header">
-            <div><span className="booking-detail-eyebrow">{detailModal === "price" ? "BOOKING FARE" : "TRAVELLERS"} · {booking.pnr}</span><h2 id="booking-detail-title">{detailModal === "price" ? "Pricing breakdown" : "Passenger details"}</h2><p>{booking.trip.route.source} → {booking.trip.route.destination} · {new Date(booking.trip.travelDate).toLocaleDateString(locale, { timeZone: "UTC" })}</p></div>
+            <div><span className="booking-detail-eyebrow">{detailModal === "price" ? "BOOKING FARE" : detailModal === "passengers" ? "TRAVELLERS" : "CANCELLATION RECORD"} · {booking.pnr}</span><h2 id="booking-detail-title">{detailModal === "price" ? "Pricing breakdown" : detailModal === "passengers" ? "Passenger details" : "Cancellation details"}</h2><p>{booking.trip.route.source} → {booking.trip.route.destination} · {new Date(booking.trip.travelDate).toLocaleDateString(locale, { timeZone: "UTC" })}</p></div>
             <button type="button" className="booking-detail-close" aria-label="Close details" onClick={() => setDetailModal(null)}><X size={19} /></button>
           </header>
-          {detailModal === "price" ? <>
+          {detailModal === "cancellation" ? <BookingCancellationDetails booking={booking} locale={locale} formatMoney={bookingMoney} /> : detailModal === "price" ? <>
             <section className="booking-detail-section"><div className="booking-detail-section-heading"><h3>Fare by traveller</h3><span>{booking.passengers.length} {booking.passengers.length === 1 ? "passenger" : "passengers"}</span></div><div className="booking-detail-fare-list">{fareRows.map((row, index) => <div key={booking.passengers[index]?.id ?? index}><div><strong>{row.name}</strong><small>{row.category}</small></div><strong>{fareRowsMatchBooking && row.fare !== null ? bookingMoney(row.fare) : "Included in base fare"}</strong></div>)}</div>{booking.trip.type === "TRANSPORT" && <p className="booking-detail-help">Seat types reflect the current bus layout. Individual fares appear only when they match the saved base fare.</p>}</section>
             <section className="booking-detail-section"><h3>Fare calculation</h3><div className="booking-detail-totals"><div><span>Base fare</span><strong>{bookingMoney(baseFare)}</strong></div>{tourDiscount > 0 && <div><span>Tour package discounts</span><strong>−{bookingMoney(tourDiscount)}</strong></div>}{totalDiscount - tourDiscount > 0 && <div><span>{booking.trip.type === "TOUR" ? "Booking discount" : "Trip and booking discounts"}{booking.discountType && Number(booking.discountValue) > 0 ? <small>Selected {booking.discountType === "PERCENTAGE" ? `${booking.discountValue}%` : bookingMoney(Number(booking.discountValue))} discount</small> : null}</span><strong>−{bookingMoney(totalDiscount - tourDiscount)}</strong></div>}{totalDiscount === 0 && <div><span>Discounts</span><strong>{bookingMoney(0)}</strong></div>}<div><span>GST {Number(booking.taxRate) > 0 ? `(${Number(booking.taxRate)}%)` : "(not applied)"}</span><strong>{bookingMoney(Number(booking.taxAmount ?? 0))}</strong></div><div className="booking-detail-grand-total"><span>Total booking amount</span><strong>{bookingMoney(Number(booking.totalAmount))}</strong></div></div></section>
             <section className="booking-detail-section booking-detail-settlement"><h3>Payment status</h3><div className="booking-detail-totals"><div><span>Amount paid</span><strong>{bookingMoney(paidAmount)}</strong></div>{booking.status === "CANCELLED" ? <><div><span>Cancellation fee</span><strong>{bookingMoney(Number(booking.cancellationFee ?? 0))}</strong></div><div><span>Refunds recorded</span><strong>{bookingMoney(refundedAmount)}</strong></div></> : <div><span>Balance to collect</span><strong>{bookingMoney(Math.max(0, Number(booking.totalAmount) - paidAmount))}</strong></div>}</div></section>

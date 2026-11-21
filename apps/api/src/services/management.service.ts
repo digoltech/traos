@@ -16,6 +16,8 @@ import {
   teamError,
 } from "./team-policy.js";
 import { deletionData, restoreData, visibilityWhere, type Visibility } from "./soft-delete.service.js";
+import { recordAttribution } from "./record-attribution.service.js";
+import { appCache } from "../utils/in-memory-cache.js";
 
 export type AgencyQuery = {
   visibility?: Visibility;
@@ -699,6 +701,7 @@ export async function updateBranch(
         });
       return result;
     });
+    appCache.delete(`branch:${branchId}`);
     await recordManagementAudit(
       context,
       branch.agencyId,
@@ -752,6 +755,7 @@ export async function deactivateBranch(context: AuthContext, branchId: string) {
     });
     return result;
   });
+  appCache.delete(`branch:${branchId}`);
   await recordManagementAudit(
     context,
     branch.agencyId,
@@ -844,27 +848,30 @@ export async function listAgents(
     }),
   ]);
 
+  const mapped = agents.map((agent) => ({
+    id: agent.id,
+    firstName: agent.firstName,
+    lastName: agent.lastName,
+    email: agent.email,
+    phone: agent.phone,
+    status: agent.status,
+    deletedAt: agent.deletedAt,
+    purgeAt: agent.purgeAt,
+    agencyId: agent.agencyId,
+    branchId: agent.branchId,
+    branchIds: agent.branchIds,
+    branchName: agent.branch?.name ?? null,
+    agencyName: agent.agency?.name ?? null,
+    createdAt: agent.createdAt,
+    updatedAt: agent.updatedAt,
+    roleId: agent.roleId,
+    roleName: standardRoleNames[agent.role.code] ?? agent.role.name,
+    roleCode: agent.role.code,
+  }));
+  const rows = await recordAttribution("User", mapped);
+
   return parseListResponse(
-    agents.map((agent) => ({
-      id: agent.id,
-      firstName: agent.firstName,
-      lastName: agent.lastName,
-      email: agent.email,
-      phone: agent.phone,
-      status: agent.status,
-      deletedAt: agent.deletedAt,
-      purgeAt: agent.purgeAt,
-      agencyId: agent.agencyId,
-      branchId: agent.branchId,
-      branchIds: agent.branchIds,
-      branchName: agent.branch?.name ?? null,
-      agencyName: agent.agency?.name ?? null,
-      createdAt: agent.createdAt,
-      updatedAt: agent.updatedAt,
-      roleId: agent.roleId,
-      roleName: standardRoleNames[agent.role.code] ?? agent.role.name,
-      roleCode: agent.role.code,
-    })),
+    rows,
     page,
     limit,
     total,
@@ -907,6 +914,95 @@ export async function getAgent(context: AuthContext, agentId: string) {
     role: {
       ...agent.role,
       name: standardRoleNames[agent.role.code] ?? agent.role.name,
+    },
+  };
+}
+
+export async function getAgentPerformance(context: AuthContext, agentId: string) {
+  assertTeamManager(context);
+  const agent = await prisma.user.findUnique({
+    where: { id: agentId },
+    select: { id: true, agencyId: true, branchId: true, branchIds: true },
+  });
+  if (!agent) {
+    const error = new Error("Agent not found") as Error & { statusCode?: number };
+    error.statusCode = 404;
+    throw error;
+  }
+  ensureAgencyAccess(context, agent.agencyId!);
+  if (isBranchScoped(context)) {
+    const allowed = context.branchIds?.length ? context.branchIds : context.branchId ? [context.branchId] : [];
+    if (agent.branchId && !allowed.includes(agent.branchId)) {
+      const error = new Error("Forbidden") as Error & { statusCode?: number };
+      error.statusCode = 403;
+      throw error;
+    }
+  }
+
+  const bookings = await prisma.booking.findMany({
+    where: {
+      bookedById: agentId,
+      agencyId: agent.agencyId!,
+    },
+    select: {
+      id: true,
+      pnr: true,
+      status: true,
+      totalAmount: true,
+      commissionAmount: true,
+      createdAt: true,
+      trip: {
+        select: {
+          type: true,
+        },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  const totalBookings = bookings.length;
+  const confirmedBookings = bookings.filter((b) => b.status === "CONFIRMED");
+  const cancelledBookings = bookings.filter((b) => b.status === "CANCELLED");
+
+  const totalBookingValue = confirmedBookings.reduce((sum, b) => sum + Number(b.totalAmount || 0), 0);
+  const totalCommission = confirmedBookings.reduce((sum, b) => sum + Number(b.commissionAmount || 0), 0);
+  const cancellationRate = totalBookings > 0 ? (cancelledBookings.length / totalBookings) * 100 : 0;
+  const averageBookingValue = confirmedBookings.length > 0 ? totalBookingValue / confirmedBookings.length : 0;
+
+  const monthlyMap = new Map<string, { month: string; bookings: number; value: number; commission: number }>();
+  const now = new Date();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+    const key = d.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+    monthlyMap.set(key, { month: key, bookings: 0, value: 0, commission: 0 });
+  }
+
+  for (const b of confirmedBookings) {
+    const date = new Date(b.createdAt);
+    const key = date.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+    if (monthlyMap.has(key)) {
+      const item = monthlyMap.get(key)!;
+      item.bookings += 1;
+      item.value += Number(b.totalAmount || 0);
+      item.commission += Number(b.commissionAmount || 0);
+    }
+  }
+
+  const transportCount = bookings.filter((b) => b.trip?.type === "TRANSPORT").length;
+  const tourCount = bookings.filter((b) => b.trip?.type === "TOUR").length;
+
+  return {
+    totalBookings,
+    confirmedBookings: confirmedBookings.length,
+    cancelledBookings: cancelledBookings.length,
+    totalBookingValue,
+    totalCommission,
+    cancellationRate,
+    averageBookingValue,
+    monthly: Array.from(monthlyMap.values()),
+    tripTypes: {
+      transport: transportCount,
+      tour: tourCount,
     },
   };
 }

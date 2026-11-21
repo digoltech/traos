@@ -5,11 +5,9 @@ import { Button } from "../../ui/Button";
 import { ThemeMenu } from "../../ui/ThemeMenu";
 import { useAuth } from "../auth/components/AuthProvider";
 import { replayWalkthrough } from "../walkthrough/WalkthroughController";
-import { adminRequest, type Enrollment } from "./admin-client";
-import { AdminMfaStep, RecoveryCodes } from "./AdminAuthFlow";
+import { adminRequest } from "./admin-client";
+
 type Security = {
-  mfaEnabled: boolean;
-  recoveryCodesRemaining: number;
   sessions: {
     id: string;
     current: boolean;
@@ -18,6 +16,7 @@ type Security = {
     expiresAt: string;
   }[];
 };
+
 export function AdminSettings() {
   const { user, refreshUser } = useAuth();
   const [tab, setTab] = useState("Account");
@@ -25,18 +24,16 @@ export function AdminSettings() {
   const [lastName, setLastName] = useState(user?.lastName ?? "");
   const [security, setSecurity] = useState<Security | null>(null);
   const [password, setPassword] = useState("");
-  const [code, setCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
-  const [codes, setCodes] = useState<string[] | null>(null);
-  const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
   const load = useCallback(async () => {
     setSecurity(await adminRequest<Security>("/security"));
   }, []);
+
   useEffect(() => {
     let active = true;
     adminRequest<Security>("/security")
@@ -55,11 +52,13 @@ export function AdminSettings() {
       active = false;
     };
   }, []);
+
   useEffect(() => {
     if (!confirmed) return;
     const timer = window.setTimeout(() => setConfirmed(false), 5 * 60000);
     return () => window.clearTimeout(timer);
   }, [confirmed]);
+
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -84,6 +83,7 @@ export function AdminSettings() {
       setError("Browser preferences could not be saved.");
     }
   };
+
   return (
     <>
       <div className="platform-page-heading">
@@ -198,208 +198,122 @@ export function AdminSettings() {
       )}
       {tab === "Security" && (
         <>
-          {codes ? (
-            <section className="platform-panel">
-              <RecoveryCodes
-                codes={codes}
-                onContinue={() => {
-                  setCodes(null);
-                  void load();
-                }}
+          <section className="platform-panel">
+            <h2>Account protection</h2>
+            <p className="admin-caption">
+              Sessions expire after 15 minutes idle or four hours. Confirm your
+              password before changing security settings.
+            </p>
+            <form
+              className="admin-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void run(async () => {
+                  await adminRequest("/reauth", { password });
+                  setPassword("");
+                  setConfirmed(true);
+                  await load();
+                  setMessage(
+                    "Identity confirmed. Security changes are available for five minutes.",
+                  );
+                });
+              }}
+            >
+              <Input
+                label="Current password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
               />
-            </section>
-          ) : enrollment ? (
-            <section className="platform-panel">
-              <AdminMfaStep
-                challenge={enrollment}
-                onCancel={() => setEnrollment(null)}
-                onComplete={(result) => {
-                  setEnrollment(null);
-                  setConfirmed(false);
-                  if (result) setCodes(result);
-                  void load();
-                }}
+              <Button type="submit" loading={busy}>
+                Confirm identity
+              </Button>
+            </form>
+          </section>
+          <section className="platform-panel">
+            <h2>Change password</h2>
+            <form
+              className="admin-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void run(async () => {
+                  if (newPassword !== confirm)
+                    throw new Error("Passwords do not match");
+                  await adminRequest("/password", { password: newPassword });
+                  signIn();
+                });
+              }}
+            >
+              <Input
+                label="New password"
+                required
+                type="password"
+                minLength={12}
+                maxLength={256}
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
               />
-            </section>
-          ) : (
-            <>
-              <section className="platform-panel">
-                <h2>Account protection</h2>
-                <p>
-                  Authenticator: {security?.mfaEnabled ? "Enabled" : "Loading…"}{" "}
-                  · {security?.recoveryCodesRemaining ?? "…"} recovery codes
-                  remaining.
-                </p>
-                <p className="admin-caption">
-                  Sessions expire after 15 minutes idle or four hours. Confirm
-                  your password and a fresh authenticator code before changing
-                  security settings.
-                </p>
-                <form
-                  className="admin-form"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void run(async () => {
-                      await adminRequest("/reauth", { password, code });
-                      setPassword("");
-                      setCode("");
-                      setConfirmed(true);
-                      await load();
-                      setMessage(
-                        "Identity confirmed. Security changes are available for five minutes.",
-                      );
-                    });
-                  }}
-                >
-                  <Input
-                    label="Current password"
-                    type="password"
-                    autoComplete="current-password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                  <Input
-                    label="Authenticator code"
-                    inputMode="numeric"
-                    pattern="[0-9]{6}"
-                    minLength={6}
-                    maxLength={6}
-                    autoComplete="one-time-code"
-                    required
-                    value={code}
-                    onChange={(e) => setCode(e.target.value)}
-                  />
-                  <Button type="submit" loading={busy}>
-                    Confirm identity
-                  </Button>
-                </form>
-              </section>
-              <div className="admin-settings-grid">
-                <section className="platform-panel">
-                  <h2>Authenticator and recovery</h2>
-                  <p>
-                    Generating new recovery codes invalidates every previous
-                    code.
-                  </p>
-                  <div className="admin-form">
-                    <Button
-                      disabled={!confirmed || busy}
-                      variant="secondary"
-                      onClick={() =>
-                        void run(async () => {
-                          const result = await adminRequest<{
-                            recoveryCodes: string[];
-                          }>("/recovery-codes", {});
-                          setCodes(result.recoveryCodes);
-                        })
-                      }
-                    >
-                      Generate new recovery codes
-                    </Button>
-                    <Button
-                      disabled={!confirmed || busy}
-                      variant="secondary"
-                      onClick={() =>
-                        void run(async () => {
-                          setEnrollment(
-                            await adminRequest<Enrollment>("/mfa/replace", {}),
-                          );
-                        })
-                      }
-                    >
-                      Replace authenticator
-                    </Button>
+              <Input
+                label="Confirm password"
+                required
+                type="password"
+                autoComplete="new-password"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+              />
+              <p className="admin-caption">
+                At least 12 characters with uppercase, lowercase, a number and a
+                symbol. Changing it signs out all sessions.
+              </p>
+              <Button type="submit" disabled={!confirmed} loading={busy}>
+                Change password
+              </Button>
+            </form>
+          </section>
+          <section className="platform-panel">
+            <h2>Active sessions</h2>
+            <div className="admin-session-list">
+              {security?.sessions.map((session) => (
+                <article key={session.id}>
+                  <div>
+                    <strong>
+                      {session.current ? "This session" : "Admin session"}
+                    </strong>
+                    <small>
+                      Signed in {new Date(session.createdAt).toLocaleString()}
+                    </small>
+                    <small>
+                      Last active{" "}
+                      {new Date(session.lastSeenAt).toLocaleString()}
+                    </small>
+                    <small>
+                      Expires {new Date(session.expiresAt).toLocaleString()}
+                    </small>
                   </div>
-                </section>
-                <section className="platform-panel">
-                  <h2>Change password</h2>
-                  <form
-                    className="admin-form"
-                    onSubmit={(event) => {
-                      event.preventDefault();
+                  <Button
+                    variant="secondary"
+                    disabled={!confirmed || busy}
+                    onClick={() =>
                       void run(async () => {
-                        if (newPassword !== confirm)
-                          throw new Error("Passwords do not match");
-                        await adminRequest("/password", {
-                          password: newPassword,
-                        });
-                        signIn();
-                      });
-                    }}
+                        await adminRequest(
+                          "/sessions/" + session.id,
+                          undefined,
+                          "DELETE",
+                        );
+                        if (session.current) signIn();
+                        else await load();
+                      })
+                    }
                   >
-                    <Input
-                      label="New password"
-                      required
-                      type="password"
-                      minLength={12}
-                      maxLength={256}
-                      autoComplete="new-password"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                    />
-                    <Input
-                      label="Confirm password"
-                      required
-                      type="password"
-                      autoComplete="new-password"
-                      value={confirm}
-                      onChange={(e) => setConfirm(e.target.value)}
-                    />
-                    <p className="admin-caption">
-                      At least 12 characters with uppercase, lowercase, a number
-                      and a symbol. Changing it signs out all sessions.
-                    </p>
-                    <Button type="submit" disabled={!confirmed} loading={busy}>
-                      Change password
-                    </Button>
-                  </form>
-                </section>
-              </div>
-              <section className="platform-panel">
-                <h2>Active sessions</h2>
-                <div className="admin-session-list">
-                  {security?.sessions.map((session) => (
-                    <article key={session.id}>
-                      <div>
-                        <strong>
-                          {session.current ? "This session" : "Admin session"}
-                        </strong>
-                        <small>
-                          Signed in{" "}
-                          {new Date(session.createdAt).toLocaleString()}
-                        </small>
-                        <small>
-                          Last active{" "}
-                          {new Date(session.lastSeenAt).toLocaleString()}
-                        </small>
-                        <small>
-                          Expires {new Date(session.expiresAt).toLocaleString()}
-                        </small>
-                      </div>
-                      <Button
-                        variant="secondary"
-                        disabled={!confirmed || busy}
-                        onClick={() =>
-                          void run(async () => {
-                            await adminRequest(
-                              "/sessions/" + session.id,
-                              undefined,
-                              "DELETE",
-                            );
-                            if (session.current) signIn();
-                            else await load();
-                          })
-                        }
-                      >
-                        Revoke session
-                      </Button>
-                    </article>
-                  ))}
-                </div>
-              </section>
-            </>
-          )}
+                    Revoke session
+                  </Button>
+                </article>
+              ))}
+            </div>
+          </section>
         </>
       )}
     </>

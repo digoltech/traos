@@ -109,7 +109,7 @@
   padding: 18px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--card, #fff);
+  background: hsl(var(--card));
 }
 .operator-stat-card > span { display: block; color: var(--muted); font-size: 13px; }
 .operator-stat-card > strong { display: block; margin: 8px 0 12px; font-size: 24px; }
@@ -118,14 +118,15 @@
 .operator-stats-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
 .operator-stat-panel h3 { margin: 0 0 18px; font-size: 15px; }
 .operator-stat-row { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(80px, 2fr) auto; align-items: center; gap: 12px; margin: 12px 0; font-size: 13px; }
-.operator-quickview-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: rgb(15 23 42 / 48%); }
-.operator-quickview { position: relative; width: min(100%, 480px); padding: 26px; border: 1px solid var(--line); border-radius: 16px; background: var(--card, #fff); box-shadow: 0 24px 80px rgb(15 23 42 / 24%); }
-.operator-quickview h2 { margin: 0 42px 20px 0; font-size: 20px; }
-.operator-quickview-close { position: absolute; top: 14px; right: 14px; display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid var(--line); border-radius: 9px; background: transparent; cursor: pointer; }
-.operator-quickview-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 16px 0; border-block: 1px solid var(--line); }
+.operator-quickview-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: rgb(15 23 42 / 48%); backdrop-filter: blur(4px); }
+.operator-quickview { position: relative; width: min(100%, 480px); padding: 26px 28px; border: 1px solid var(--line); border-radius: 18px; background: hsl(var(--card)); color: var(--ink); box-shadow: 0 24px 80px rgb(0 0 0 / 22%); }
+.operator-quickview h2 { margin: 0 42px 18px 0; font-size: 20px; font-weight: 700; color: var(--ink); }
+.operator-quickview-close { position: absolute; top: 18px; right: 18px; display: grid; width: 34px; height: 34px; place-items: center; border: 1px solid var(--line); border-radius: 9px; background: transparent; color: var(--muted); cursor: pointer; transition: all 0.15s ease; }
+.operator-quickview-close:hover { background: var(--surface-subtle, #f4f7f8); color: var(--ink); }
+.operator-quickview-fields { display: grid; grid-template-columns: 1fr 1fr; row-gap: 14px; column-gap: 12px; padding: 16px 0; border-block: 1px solid var(--line); }
 .operator-quickview-fields span { color: var(--muted); font-size: 13px; }
-.operator-quickview-fields strong { text-align: right; font-size: 13px; }
-.operator-quickview-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.operator-quickview-fields strong { text-align: right; font-size: 13px; font-weight: 600; color: var(--ink); }
+.operator-quickview-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
 @media (max-width: 640px) {
   .fleet-profile-grid {
     grid-template-columns: 1fr;
@@ -138,3 +139,202 @@
   }
   .operator-quickview { padding: 22px 18px; }
 }
+
+/* Bus Profile Tabs & Tab Layouts */
+.fleet-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+  margin-bottom: 22px;
+}
+
+.fleet-tabs button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 42px;
+  padding: 10px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+  background: white;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.fleet-tabs button:hover,
+.fleet-tabs button.active {
+  background: var(--brand-soft);
+  color: var(--brand);
+  border-color: var(--brand-border);
+}
+
+.fleet-tabs button span {
+  background: #f1f5f9;
+  color: var(--ink);
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+
+.fleet-tabs button.active span {
+  background: var(--brand);
+  color: white;
+}
+
+.fleet-empty-tab {
+  padding: 3rem 1.5rem;
+  text-align: center;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.fleet-empty-tab h4 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.fleet-empty-tab p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+  max-width: 420px;
+}
+
+.fleet-seatmap-box {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 1.5rem;
+  margin-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.fleet-seatmap-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.fleet-seatmap-metrics {
+  display: flex;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.fleet-seatmap-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fleet-seatmap-metric .label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.fleet-seatmap-metric .value {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.fleet-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.fleet-gallery-card {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  aspect-ratio: 16 / 10;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.fleet-gallery-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.1);
+  border-color: var(--brand);
+}
+
+.fleet-gallery-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fleet-gallery-badge {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  background: rgba(15, 23, 42, 0.75);
+  color: white;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  backdrop-filter: blur(4px);
+}
+
+.fleet-stats-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.fleet-stats-metric-card {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fleet-stats-metric-card .label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.fleet-stats-metric-card .value {
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.fleet-stats-metric-card .sub {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+

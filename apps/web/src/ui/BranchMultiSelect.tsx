@@ -7,6 +7,7 @@ import "../styles/branch-multi-select.css";
 type BranchOption = { id: string; name: string };
 
 export function BranchMultiSelect({
+  className = "",
   branches,
   selectedIds,
   onChange,
@@ -16,6 +17,7 @@ export function BranchMultiSelect({
   describedBy,
   disabled = false,
 }: {
+  className?: string;
   branches: BranchOption[];
   selectedIds: string[];
   onChange: (ids: string[]) => void;
@@ -37,7 +39,7 @@ export function BranchMultiSelect({
   }
 
   return (
-    <div className="trip-branches-field" role="group" aria-label={label} aria-describedby={describedBy}>
+    <div className={`trip-branches-field ${className}`.trim()} role="group" aria-label={label} aria-describedby={describedBy} aria-required={required}>
       <span className="field-caption">
         {label}<RequiredMark required={required} />
       </span>

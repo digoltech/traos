@@ -2,6 +2,7 @@ import { queueNotificationEvent } from "./notification-events.js";
 import { financeBookingSummary } from "./finance-report-summary.js";
 import { Prisma, type BookingStatus } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
+import { actorAndBranchNames } from "./record-attribution.service.js";
 import { calculateCancellation, calculateCancellationSettlement } from "./finance-calculations.js";
 import type { AuthContext } from "../types/auth.js";
 import {
@@ -698,10 +699,17 @@ export async function listLedger(
   const branchId = isBranchScoped(context)
     ? (context.branchId ?? "__missing__")
     : filters.branchId;
-  return prisma.financeLedger.findMany({
+  const entries = await prisma.financeLedger.findMany({
     where: {
       ...(agencyId ? { agencyId } : {}),
-      ...(branchId ? { branchId } : {}),
+      ...(branchId
+        ? {
+            OR: [
+              { branchId },
+              { booking: { branchId } },
+            ],
+          }
+        : {}),
       ...(from || to
         ? {
             createdAt: {
@@ -710,21 +718,61 @@ export async function listLedger(
             },
           }
         : {}),
-      ...(filters.agentId || filters.tripId
+      ...(filters.agentId
         ? {
-            booking: {
-              ...(filters.agentId ? { bookedById: filters.agentId } : {}),
-              ...(filters.tripId ? { tripId: filters.tripId } : {}),
-            },
+            OR: [
+              { booking: { bookedById: filters.agentId } },
+              { partyId: filters.agentId },
+            ],
+          }
+        : {}),
+      ...(filters.tripId
+        ? {
+            booking: { tripId: filters.tripId },
           }
         : {}),
     },
     include: {
-      booking: { select: { pnr: true, branchId: true } },
+      booking: { select: { pnr: true, branchId: true, bookedById: true } },
       branch: { select: { id: true, name: true } },
     },
     orderBy: { createdAt: "desc" },
     take: 500,
+  });
+
+  const actorIds = entries
+    .flatMap((entry) => [
+      entry.booking?.bookedById,
+      entry.party === "AGENT" ? entry.partyId : null,
+    ])
+    .filter((id): id is string => Boolean(id));
+
+  const branchIds = entries
+    .flatMap((entry) => [entry.branchId, entry.booking?.branchId])
+    .filter((id): id is string => Boolean(id));
+
+  const names = await actorAndBranchNames(actorIds, branchIds);
+
+  return entries.map((entry) => {
+    const resolvedBranchId = entry.branchId ?? entry.booking?.branchId ?? null;
+    const resolvedBranchName =
+      entry.branch?.name ??
+      (resolvedBranchId ? names.branches.get(resolvedBranchId) : null) ??
+      "Main Agency";
+    const resolvedEmployeeId =
+      entry.booking?.bookedById ??
+      (entry.party === "AGENT" ? entry.partyId : null);
+    const resolvedEmployeeName = resolvedEmployeeId
+      ? names.actors.get(resolvedEmployeeId) ?? "Assigned Staff"
+      : "System / Direct";
+
+    return {
+      ...entry,
+      branchId: resolvedBranchId,
+      branchName: resolvedBranchName,
+      employeeId: resolvedEmployeeId,
+      employeeName: resolvedEmployeeName,
+    };
   });
 }
 export async function listFinancePeople(
@@ -787,36 +835,41 @@ export async function getCancellationActivity(
     ...(from ? { gte: new Date(`${from}T00:00:00.000Z`) } : {}),
     ...(to ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}),
   };
+  const activityBookingSelect = {
+    pnr: true,
+    branchId: true,
+    totalAmount: true,
+    currency: true,
+    status: true,
+    createdAt: true,
+    bookedById: true,
+    boardingStop: { select: { name: true, city: true } },
+    dropOffStop: { select: { name: true, city: true } },
+    trip: { select: { id: true, tripCode: true, type: true, travelDate: true, departureTime: true, route: { select: { name: true, source: true, destination: true } } } },
+    passengers: { select: { id: true, firstName: true, lastName: true, age: true, gender: true, phone: true, email: true, seatName: true } },
+    cancellationRequest: { select: { reason: true, status: true, requestedBy: true, reviewedBy: true, reviewNote: true, createdAt: true, reviewedAt: true } },
+    cancellation: { select: { reason: true, feeAmount: true, eligibleRefund: true, cancelledAt: true } },
+  } satisfies Prisma.BookingSelect;
   const [cancellations, refunds] = await Promise.all([
     prisma.bookingCancellation.findMany({
       where: { booking, ...(from || to ? { cancelledAt: eventDate } : {}) },
       include: {
-        booking: {
-          select: {
-            pnr: true,
-            branchId: true,
-            totalAmount: true,
-            currency: true,
-          },
-        },
+        booking: { select: activityBookingSelect },
       },
       orderBy: { cancelledAt: "desc" },
     }),
     prisma.refundRecord.findMany({
       where: { booking, ...(from || to ? { refundedAt: eventDate } : {}) },
       include: {
-        booking: {
-          select: {
-            pnr: true,
-            branchId: true,
-            totalAmount: true,
-            currency: true,
-          },
-        },
+        booking: { select: activityBookingSelect },
       },
       orderBy: { refundedAt: "desc" },
     }),
   ]);
+  const names = await actorAndBranchNames(
+    [...cancellations.map((item) => item.cancelledById), ...refunds.map((item) => item.recordedById), ...[...cancellations, ...refunds].flatMap((item) => [item.booking.bookedById, item.booking.cancellationRequest?.requestedBy, item.booking.cancellationRequest?.reviewedBy].filter((id): id is string => Boolean(id)))],
+    [...cancellations.map((item) => item.booking.branchId), ...refunds.map((item) => item.booking.branchId)],
+  );
   return [
     ...cancellations.map((item) => ({
       id: `cancel-${item.bookingId}`,
@@ -825,6 +878,19 @@ export async function getCancellationActivity(
       bookingId: item.bookingId,
       pnr: item.booking.pnr,
       branchId: item.booking.branchId,
+      branchName: names.branches.get(item.booking.branchId) ?? item.booking.branchId,
+      recordedByName: names.actors.get(item.cancelledById) ?? null,
+      bookedByName: names.actors.get(item.booking.bookedById) ?? null,
+      requestedByName: item.booking.cancellationRequest?.requestedBy ? names.actors.get(item.booking.cancellationRequest.requestedBy) ?? null : null,
+      reviewedByName: item.booking.cancellationRequest?.reviewedBy ? names.actors.get(item.booking.cancellationRequest.reviewedBy) ?? null : null,
+      bookingStatus: item.booking.status,
+      bookingCreatedAt: item.booking.createdAt,
+      boardingStop: item.booking.boardingStop,
+      dropOffStop: item.booking.dropOffStop,
+      trip: item.booking.trip,
+      passengers: item.booking.passengers,
+      request: item.booking.cancellationRequest,
+      cancellation: item.booking.cancellation,
       currency: item.booking.currency,
       bookingTotal: item.booking.totalAmount,
       feeAmount: item.feeAmount,
@@ -841,10 +907,24 @@ export async function getCancellationActivity(
       bookingId: item.bookingId,
       pnr: item.booking.pnr,
       branchId: item.booking.branchId,
+      branchName: names.branches.get(item.booking.branchId) ?? item.booking.branchId,
+      recordedByName: names.actors.get(item.recordedById) ?? null,
+      bookedByName: names.actors.get(item.booking.bookedById) ?? null,
+      requestedByName: item.booking.cancellationRequest?.requestedBy ? names.actors.get(item.booking.cancellationRequest.requestedBy) ?? null : null,
+      reviewedByName: item.booking.cancellationRequest?.reviewedBy ? names.actors.get(item.booking.cancellationRequest.reviewedBy) ?? null : null,
+      bookingStatus: item.booking.status,
+      bookingCreatedAt: item.booking.createdAt,
+      boardingStop: item.booking.boardingStop,
+      dropOffStop: item.booking.dropOffStop,
+      trip: item.booking.trip,
+      passengers: item.booking.passengers,
+      request: item.booking.cancellationRequest,
+      cancellation: item.booking.cancellation,
       currency: item.booking.currency,
       bookingTotal: item.booking.totalAmount,
       feeAmount: null,
       eligibleRefund: null,
+      reason: item.booking.cancellation?.reason ?? null,
       amount: item.amount,
       method: item.method,
       reference: item.reference,
@@ -933,6 +1013,7 @@ export async function getReports(
         id: true,
         pnr: true,
         branchId: true,
+        bookedById: true,
         status: true,
         totalAmount: true,
         taxAmount: true,
@@ -1004,6 +1085,16 @@ export async function getReports(
   );
   const total = filteredTotal ?? summaryBookings;
 
+  const bookingActorIds = bookings.map((b) => b.bookedById).filter((id): id is string => Boolean(id));
+  const bookingBranchIds = bookings.map((b) => b.branchId).filter((id): id is string => Boolean(id));
+  const bookingAttributions = await actorAndBranchNames(bookingActorIds, bookingBranchIds);
+
+  const enrichedBookings = bookings.map((b) => ({
+    ...b,
+    branchName: bookingAttributions.branches.get(b.branchId) ?? b.branchId,
+    bookedByName: (b.bookedById ? bookingAttributions.actors.get(b.bookedById) : null) ?? null,
+  }));
+
   return {
     totals: {
       bookings: summaryBookings,
@@ -1020,7 +1111,7 @@ export async function getReports(
         ? Math.round((sold / capacity) * 10000) / 100
         : 0,
     },
-    bookings,
+    bookings: enrichedBookings,
     ledger,
     ...summary,
     meta: {

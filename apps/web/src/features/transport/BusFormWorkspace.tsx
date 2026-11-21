@@ -51,13 +51,16 @@ import {
   getBusById,
   getSeatLayout,
   getOperator,
+  getOperators,
   saveSeatLayout,
   uploadBusPhoto,
   updateBus,
   type Branch,
   type Bus,
+  type Operator,
 } from "../auth/services/api-client";
 import { SeatGlyph, SeatMap } from "./SeatMap";
+import { AddOperatorModal } from "./AddOperatorModal";
 import {
   createDefaultSeatLayout,
   SeatLayoutEditor,
@@ -151,17 +154,43 @@ export function BusFormWorkspace({
   const confirm = useConfirmation();
   const [originalStatus, setOriginalStatus] = useState<string>();
   const { user } = useAuth();
+  const canCreateOperator =
+    user?.role === "SUPER_ADMIN" || Boolean(user?.permissions.includes("bus:create"));
   const editing = Boolean(busId);
   const [form, setForm] = useState<BusForm>({
     ...emptyForm,
-    operatorId: initialOperatorId ?? "",
+    operatorId: (initialOperatorId && initialOperatorId.toLowerCase() !== "self") ? initialOperatorId : "",
     branchId: initialBranchId ?? user?.branchId ?? "",
     branchIds: [initialBranchId ?? user?.branchId ?? ""].filter(Boolean),
   });
   const [createdBusId, setCreatedBusId] = useState("");
   const [branches, setBranches] = useState<Branch[]>([]);
   const [agencies, setAgencies] = useState<{ id: string; name: string }[]>([]);
+  const [operators, setOperators] = useState<Operator[]>([]);
+  const [operatorsLoading, setOperatorsLoading] = useState(false);
+  const [showAddOperator, setShowAddOperator] = useState(false);
   const [selectedAgencyId, setSelectedAgencyId] = useState(initialAgencyId ?? "");
+  useEffect(() => {
+    const agencyId = selectedAgencyId || user?.agencyId;
+    if (!agencyId) { setOperators([]); setOperatorsLoading(false); return; }
+    let active = true;
+    setOperators([]);
+    setOperatorsLoading(true);
+    (async () => {
+      const rows: Operator[] = [];
+      let page = 1;
+      let totalPages = 1;
+      do {
+        const result = await getOperators({ agencyId, page: String(page), limit: "100" });
+        rows.push(...result.data);
+        totalPages = result.meta.totalPages;
+        page++;
+      } while (page <= totalPages && active);
+      if (active) setOperators(rows);
+    })().catch(() => { if (active) setError("Unable to load operators."); })
+      .finally(() => { if (active) setOperatorsLoading(false); });
+    return () => { active = false; };
+  }, [selectedAgencyId, user?.agencyId]);
   const [layout, setLayout] = useState<SeatLayoutData>(() =>
     createDefaultSeatLayout(40),
   );
@@ -307,7 +336,7 @@ export function BusFormWorkspace({
   }, [user?.agencyId, user?.role, initialAgencyId]);
 
   useEffect(() => {
-    if (!initialOperatorId || editing) return;
+    if (!initialOperatorId || editing || initialOperatorId.toLowerCase() === "self") return;
     let active = true;
     getOperator(initialOperatorId)
       .then((operator) => {
@@ -374,8 +403,18 @@ export function BusFormWorkspace({
     availableBranches.find(
       (branch) => branch.id === user?.branchId && branch.status !== "INACTIVE",
     ) ?? availableBranches.find((branch) => branch.status !== "INACTIVE");
-  const effectiveBranchId = form.branchId || defaultBranch?.id || "";
-  const effectiveBranchIds = form.branchIds.length ? form.branchIds : effectiveBranchId ? [effectiveBranchId] : [];
+  const effectiveBranchId =
+    (form.branchId && availableBranches.some((branch) => branch.id === form.branchId)
+      ? form.branchId
+      : defaultBranch?.id) ?? "";
+  const validSelectedBranchIds = form.branchIds.filter((id) =>
+    availableBranches.some((branch) => branch.id === id),
+  );
+  const effectiveBranchIds = validSelectedBranchIds.length
+    ? validSelectedBranchIds
+    : effectiveBranchId
+      ? [effectiveBranchId]
+      : [];
   const mixedTotal = Number(form.totalSeats) || 0;
   const mixedSeaterCount = Array.from({ length: mixedTotal }, (_, index) => {
     const name = `${String.fromCharCode(65 + Math.floor(index / layout.columns))}${index % layout.columns + 1}`;
@@ -443,6 +482,14 @@ export function BusFormWorkspace({
   }
 
   function validateDetails() {
+    if (operatorsLoading) {
+      setError("Wait for operator options to load.");
+      return false;
+    }
+    if (form.operatorId && !operators.some((operator) => operator.id === form.operatorId)) {
+      setError("Select an operator from this agency or choose Self.");
+      return false;
+    }
     const missing = [
       [form.busNumber, "Bus number"],
       [form.totalSeats, "Seat count"],
@@ -451,7 +498,7 @@ export function BusFormWorkspace({
       setError(`${missing[1]} is required.`);
       return false;
     }
-    if (!effectiveBranchId) {
+    if (!effectiveBranchIds.length) {
       setError(
         "No branch is available for this agency. Add an active branch before saving a bus.",
       );
@@ -691,75 +738,98 @@ export function BusFormWorkspace({
                     />
                   </p>
                 </div>
-                {user?.role === "SUPER_ADMIN" && (
-                  <label className={labelClass}>
-                    <Translate text={"Agency"} />{" "}
-                    <span className="bus-form-style-243">*</span>
-                    <select
-                      required
-                      className={inputClass}
-                      value={selectedAgencyId}
-                      onChange={(event) => {
-                        setSelectedAgencyId(event.target.value);
-                        setField("branchId", "");
-                        setField("branchIds", []);
-                        setField("operatorId", "");
-                      }}
-                    >
-                      <option value="">
-                        <Translate text={"Select agency"} />
-                      </option>
-                      {agencies.map((agency) => (
-                        <option key={agency.id} value={agency.id}>
-                          {agency.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                <div className="bus-form-style-244">
-                  <label className={labelClass}>
-                    <Translate text={"Bus number"} />{" "}
-                    <span className="bus-form-style-245">*</span>
-                    <input
-                      required
-                      className={inputClass}
-                      value={form.busNumber}
-                      onChange={(event) =>
-                        setField("busNumber", editing ? event.target.value : event.target.value.toUpperCase())
-                      }
-                      placeholder="e.g. AT-204"
-                      autoComplete="off"
-                    />
-                  </label>
-                  <div className="bus-form-branch-field">
-                    <BranchMultiSelect
-                      branches={availableBranches.filter((branch) => branch.status !== "INACTIVE" || form.branchIds.includes(branch.id)).map((branch) => ({ id: branch.id, name: branch.status === "INACTIVE" ? `${branch.name} (Inactive)` : branch.name }))}
-                      selectedIds={form.branchIds}
-                      onChange={(ids) => setForm((current) => ({ ...current, branchIds: ids, branchId: ids.includes(current.branchId) ? current.branchId : ids[0] ?? "" }))}
-                      currentBranchId={user?.branchId ?? undefined}
-                      label="Branches (optional)"
-                    />
-                  </div>
-                  {editing && (
+                <div className="bus-details-card">
+                  {user?.role === "SUPER_ADMIN" && (
                     <label className={labelClass}>
-                      <Translate text={"Status"} />
+                      <Translate text={"Agency"} />{" "}
+                      <span className="bus-form-style-243">*</span>
                       <select
+                        required
                         className={inputClass}
-                        value={form.status}
-                        onChange={(event) =>
-                          setField("status", event.target.value)
-                        }
+                        value={selectedAgencyId}
+                        onChange={(event) => {
+                          setSelectedAgencyId(event.target.value);
+                          setField("branchId", "");
+                          setField("branchIds", []);
+                          setField("operatorId", "");
+                        }}
                       >
-                        <option value="ACTIVE">
-                          <Translate text={"Active"} />
+                        <option value="">
+                          <Translate text={"Select agency"} />
                         </option>
-                        <option value="INACTIVE">
-                          <Translate text={"Inactive"} />
-                        </option>
+                        {agencies.map((agency) => (
+                          <option key={agency.id} value={agency.id}>
+                            {agency.name}
+                          </option>
+                        ))}
                       </select>
                     </label>
                   )}
+                  <div className="bus-form-style-244">
+                    <label className={labelClass}>
+                      <Translate text={"Bus number"} />{" "}
+                      <span className="bus-form-style-245">*</span>
+                      <input
+                        required
+                        className={inputClass}
+                        value={form.busNumber}
+                        onChange={(event) =>
+                          setField("busNumber", editing ? event.target.value : event.target.value.toUpperCase())
+                        }
+                        placeholder="e.g. AT-204"
+                        autoComplete="off"
+                      />
+                    </label>
+                    <label className={labelClass}>
+                      <Translate text={"Operator"} />
+                      <select
+                        className={inputClass}
+                        value={form.operatorId}
+                        disabled={operatorsLoading}
+                        onChange={(event) => {
+                          if (event.target.value === "__add_operator__") {
+                            setShowAddOperator(true);
+                            return;
+                          }
+                          setField("operatorId", event.target.value);
+                        }}
+                      >
+                        {canCreateOperator && <option value="__add_operator__">+ {t("Add operator")}</option>}
+                        <option value="">Self (our fleet)</option>
+                        {operators.map((operator) => <option key={operator.id} value={operator.id}>{operator.name}</option>)}
+                      </select>
+                    </label>
+                    <div className="bus-form-branch-field">
+                      <BranchMultiSelect
+                        className="bus-branch-picker"
+                        branches={availableBranches.filter((branch) => branch.status !== "INACTIVE" || effectiveBranchIds.includes(branch.id)).map((branch) => ({ id: branch.id, name: branch.status === "INACTIVE" ? `${branch.name} (Inactive)` : branch.name }))}
+                        selectedIds={effectiveBranchIds}
+                        onChange={(ids) => setForm((current) => ({ ...current, branchIds: ids, branchId: ids.includes(current.branchId) ? current.branchId : ids[0] ?? "" }))}
+                        currentBranchId={user?.branchId ?? undefined}
+                        label="Branches"
+                        required
+                      />
+                    </div>
+                    {editing && (
+                      <label className={labelClass}>
+                        <Translate text={"Status"} />
+                        <select
+                          className={inputClass}
+                          value={form.status}
+                          onChange={(event) =>
+                            setField("status", event.target.value)
+                          }
+                        >
+                          <option value="ACTIVE">
+                            <Translate text={"Active"} />
+                          </option>
+                          <option value="INACTIVE">
+                            <Translate text={"Inactive"} />
+                          </option>
+                        </select>
+                      </label>
+                    )}
+                  </div>
                 </div>
                 <div className="bus-vehicle-card"><div className="bus-card-heading"><span><BusFront size={18} /></span><div><strong>Vehicle information</strong><small>Add the bus vehicle details (optional).</small></div></div>
                 <div className="bus-form-style-259">
@@ -903,12 +973,16 @@ export function BusFormWorkspace({
                   </p>
                 </div>
                 <fieldset className="bus-amenities-card">
-                  <legend className="bus-form-style-267">
-                    <Translate text={"Amenities"} />{" "}
-                    <span className="bus-form-style-267-2">
-                      <Translate text={"Optional"} />
-                    </span>
+                  <legend className="visually-hidden">
+                    <Translate text={"Amenities"} />
                   </legend>
+                  <div className="bus-card-heading">
+                    <span><Wifi size={18} /></span>
+                    <div>
+                      <strong><Translate text={"Amenities"} /></strong>
+                      <small><Translate text={"Optional"} /></small>
+                    </div>
+                  </div>
                   <div className="bus-form-style-268">
                     {amenitiesOptions.map((amenity, index) => { const Icon = amenityIcons[index]; return (
                       <label
@@ -1241,6 +1315,26 @@ export function BusFormWorkspace({
               <div className="bus-preview-dialog-map">{renderSeatMapPreview()}</div>
             </section>
           </div>
+        )}
+        {showAddOperator && (
+          <AddOperatorModal
+            initialAgencyId={selectedAgencyId || user?.agencyId || ""}
+            onClose={() => setShowAddOperator(false)}
+            onCreated={(operator) => {
+              if (user?.role === "SUPER_ADMIN" && operator.agencyId !== selectedAgencyId) {
+                setSelectedAgencyId(operator.agencyId);
+                setField("branchId", "");
+                setField("branchIds", []);
+              }
+              setOperators((current) =>
+                [...current.filter((item) => item.id !== operator.id), operator].sort(
+                  (left, right) => left.name.localeCompare(right.name),
+                ),
+              );
+              setField("operatorId", operator.id);
+              setShowAddOperator(false);
+            }}
+          />
         )}
       </Card>
     </RecordPage>

@@ -2,7 +2,7 @@
 .tour-pricing-main { display: grid; gap: 16px; min-width: 0; }
 .tour-pricing-intro { padding: 0 2px; }
 .tour-pricing-intro h3 { margin: 0; color: var(--ink); font-size: 17px; }
-.tour-pricing-intro p { margin: 5px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.tour-pricing-intro p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .tour-pricing-panel { min-width: 0; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .tour-pricing-panel-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
 .tour-pricing-panel-icon { display: grid; place-items: center; flex: 0 0 34px; width: 34px; height: 34px; border-radius: 9px; background: var(--brand-soft); color: var(--brand); }
@@ -34,10 +34,12 @@
 .tour-pricing-outline-button { margin-left: auto; background: var(--surface); color: var(--brand); }
 .tour-pricing-error { display: block; margin: 8px 0 0; color: #b42318; font-size: 11px; line-height: 1.4; }
 .tour-pricing-discounts-heading { margin-bottom: 8px; }
-.tour-pricing-discount-row { display: grid; grid-template-columns: minmax(110px, 1.2fr) minmax(100px, 1fr) minmax(85px, .8fr) minmax(75px, .7fr) auto; align-items: center; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
-.tour-pricing-discount-row > div:first-child { display: grid; gap: 2px; min-width: 0; }
-.tour-pricing-discount-row > div:first-child strong { font-size: 12px; }
-.tour-pricing-discount-row > div:first-child span { color: var(--muted); font-size: 11px; }
+.tour-pricing-discount-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, .8fr) minmax(0, .7fr) auto; align-items: center; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+.tour-pricing-discount-name { display: flex; align-items: center; min-width: 0; min-height: 40px; }
+.tour-pricing-discount-name strong { display: block; width: 100%; min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
+.tour-pricing-discount-name input { width: 100%; }
+.tour-pricing-discount-row .tour-pricing-row-actions button { width: 40px; height: 40px; }
+.tour-pricing-discount-row > .tour-pricing-error { grid-column: 1 / -1; margin-top: 0; }
 .tour-pricing-row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
 .tour-pricing-row-actions button { display: grid; place-items: center; width: 31px; height: 31px; border: 0; border-radius: 6px; background: transparent; color: var(--brand); cursor: pointer; }
 .tour-pricing-row-actions button:hover { background: var(--brand-soft); }

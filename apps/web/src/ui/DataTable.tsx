@@ -1,10 +1,13 @@
 "use client";
 
 import {
+  memo,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { useMobileViewport } from "./useMobileViewport";
@@ -59,6 +62,8 @@ type DataTableProps<T> = {
   renderRow?: (row: T, selectionCell: ReactNode) => ReactNode;
   /** Opt into labeled phone cards using the existing column/cell content. */
   mobileCards?: boolean;
+  compactCards?: boolean;
+  className?: string;
   renderMobileCard?: (row: T, controls: MobileCardControls) => ReactNode;
   title: string;
   searchPlaceholder?: string;
@@ -92,6 +97,14 @@ type DataTableProps<T> = {
 };
 
 const emptyTableFilters: TableFilter<unknown>[] = [];
+const compactQuery = "(max-width: 900px)";
+function subscribeCompact(onChange: () => void) {
+  const media = window.matchMedia(compactQuery);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+const compactSnapshot = () => window.matchMedia(compactQuery).matches;
+const compactServerSnapshot = () => false;
 
 function isActionColumn<T>(column: TableColumn<T>) {
   return (
@@ -100,6 +113,134 @@ function isActionColumn<T>(column: TableColumn<T>) {
   );
 }
 
+function getRowBranchNames(row: unknown): string[] {
+  if (!row || typeof row !== "object") return [];
+  const r = row as Record<string, unknown>;
+  const names: string[] = [];
+  if (Array.isArray(r.branchNames)) {
+    for (const b of r.branchNames) {
+      if (typeof b === "string" && b.trim()) names.push(b.trim());
+    }
+  }
+  if (typeof r.branchName === "string" && r.branchName.trim()) {
+    names.push(r.branchName.trim());
+  }
+  if (typeof r.branch === "string" && r.branch.trim()) {
+    names.push(r.branch.trim());
+  } else if (r.branch && typeof r.branch === "object") {
+    const bObj = r.branch as Record<string, unknown>;
+    if (typeof bObj.name === "string" && bObj.name.trim()) {
+      names.push(bObj.name.trim());
+    }
+  }
+  return [...new Set(names)];
+}
+
+function getRowEmployeeNames(row: unknown): string[] {
+  if (!row || typeof row !== "object") return [];
+  const r = row as Record<string, unknown>;
+  const names: string[] = [];
+  const check = (val: unknown) => {
+    if (typeof val === "string" && val.trim()) names.push(val.trim());
+    else if (val && typeof val === "object") {
+      const o = val as Record<string, unknown>;
+      if (typeof o.name === "string" && o.name.trim()) names.push(o.name.trim());
+      else if (typeof o.firstName === "string") {
+        const full = `${o.firstName} ${o.lastName ?? ""}`.trim();
+        if (full) names.push(full);
+      }
+    }
+  };
+  check(r.addedBy);
+  check(r.bookedByName);
+  check(r.recordedByName);
+  check(r.requestedByName);
+  check(r.reviewedByName);
+  check(r.employee);
+  check(r.employeeName);
+  check(r.agentName);
+  check(r.actor);
+  check(r.creator);
+  check(r.createdByName);
+  if (typeof r.firstName === "string" || typeof r.lastName === "string") {
+    const full = `${r.firstName ?? ""} ${r.lastName ?? ""}`.trim();
+    if (full) names.push(full);
+  }
+  return [...new Set(names)];
+}
+
+function defaultRowSearchText<T>(row: T): string {
+  if (!row || typeof row !== "object") return String(row ?? "");
+  const parts: string[] = [];
+  const r = row as Record<string, unknown>;
+  for (const key of Object.keys(r)) {
+    const val = r[key];
+    if (typeof val === "string" && val.trim()) {
+      parts.push(val.trim());
+    } else if (typeof val === "number" || typeof val === "boolean") {
+      parts.push(String(val));
+    }
+  }
+  return parts.join(" ");
+}
+
+type DataTableRowProps<T> = {
+  row: T;
+  rowId: string;
+  className?: string;
+  isSelected: boolean;
+  isSelectable: boolean;
+  tooltip?: string;
+  columns: TableColumn<T>[];
+  onToggleSelected: (id: string, checked: boolean) => void;
+  renderRow?: (row: T, selectionCell: ReactNode) => ReactNode;
+};
+
+const DataTableRow = memo(function DataTableRow<T>({
+  row,
+  rowId,
+  className,
+  isSelected,
+  isSelectable,
+  tooltip,
+  columns,
+  onToggleSelected,
+  renderRow,
+}: DataTableRowProps<T>) {
+  const selectionCell = (
+    <td className="data-table-select-cell" title={tooltip}>
+      <input
+        type="checkbox"
+        aria-label={`Select row ${rowId}`}
+        checked={isSelected}
+        disabled={!isSelectable}
+        title={tooltip}
+        onChange={(event) => onToggleSelected(rowId, event.target.checked)}
+      />
+    </td>
+  );
+
+  if (renderRow) {
+    return renderRow(row, selectionCell);
+  }
+
+  return (
+    <tr className={className}>
+      {selectionCell}
+      {columns.map((column) => (
+        <td
+          key={column.id}
+          className={
+            isActionColumn(column) ? "data-table-actions-cell" : undefined
+          }
+        >
+          {column.render?.(row)}
+        </td>
+      ))}
+    </tr>
+  );
+}) as <T>(props: DataTableRowProps<T>) => React.JSX.Element;
+
 export function DataTable<T>({
   data,
   columns,
@@ -107,6 +248,8 @@ export function DataTable<T>({
   rowClassName,
   renderRow,
   mobileCards = false,
+  compactCards = false,
+  className,
   renderMobileCard,
   title,
   searchPlaceholder = "Search records",
@@ -136,7 +279,8 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
   const t = useTranslations();
   const phone = useMobileViewport();
-  const showCards = phone && (mobileCards || Boolean(renderMobileCard));
+  const compact = useSyncExternalStore(subscribeCompact, compactSnapshot, compactServerSnapshot);
+  const showCards = (phone || (compactCards && compact)) && (mobileCards || Boolean(renderMobileCard));
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersRef = useRef<HTMLElement>(null);
   const closeFilters = useCallback(() => setFiltersOpen(false), []);
@@ -146,7 +290,25 @@ export function DataTable<T>({
     const timer = window.setTimeout(closeFilters, 0);
     return () => window.clearTimeout(timer);
   }, [phone, closeFilters]);
-  const [localSearch, setLocalSearch] = useState("");
+  const [searchInput, setSearchInput] = useState(searchValue ?? "");
+  const [debouncedSearch, setDebouncedSearch] = useState(searchValue ?? "");
+
+  useEffect(() => {
+    if (searchValue !== undefined) {
+      setSearchInput(searchValue);
+      setDebouncedSearch(searchValue);
+    }
+  }, [searchValue]);
+
+  useEffect(() => {
+    if (searchValue !== undefined) return;
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchInput);
+      onSearchChange?.(searchInput);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchInput, searchValue, onSearchChange]);
+
   const [localFilters, setLocalFilters] = useState<Record<string, string>>({});
   const [pageSize, setPageSize] = useState(initialPageSize);
   const [selection, setSelection] = useState<{
@@ -202,14 +364,17 @@ export function DataTable<T>({
     setLocalSortDirection(direction);
     onSortChange?.({ id, direction });
   }
-  const search = searchValue ?? localSearch;
+  const search = searchValue ?? debouncedSearch;
   // Keep action/navigation controls at the far edge of every shared table,
   // even when a feature adds its columns in a different order.
-  const displayColumns = [
-    ...columns.filter((column) => !isActionColumn(column)),
-    ...columns.filter(isActionColumn),
-  ];
-  const columnValue = (row: T, column: TableColumn<T>) => {
+  const displayColumns = useMemo(
+    () => [
+      ...columns.filter((column) => !isActionColumn(column)),
+      ...columns.filter(isActionColumn),
+    ],
+    [columns],
+  );
+  const columnValue = useCallback((row: T, column: TableColumn<T>) => {
     const raw = (row as Record<string, unknown>)[column.id];
     const value =
       column.sortValue?.(row) ??
@@ -223,107 +388,220 @@ export function DataTable<T>({
       value instanceof Date
       ? value
       : tableText(value as ReactNode);
-  };
-  const sortableColumns = hideSorting
-    ? []
-    : columns.filter(
-        (column) => column.sortable !== false && !isActionColumn(column),
+  }, []);
+  const sortableColumns = useMemo(
+    () =>
+      hideSorting
+        ? []
+        : columns.filter(
+            (column) => column.sortable !== false && !isActionColumn(column),
+          ),
+    [hideSorting, columns],
+  );
+  const hasBranchFilter = filters.some(
+    (filter) => /branch/i.test(filter.id) || /branch/i.test(filter.label),
+  );
+  const hasEmployeeFilter = filters.some(
+    (filter) =>
+      /employee|agent|actor|creator|added\s*by|booked\s*by|recorded\s*by|requested\s*by|reviewed\s*by/i.test(
+        filter.id,
+      ) ||
+      /employee|agent|actor|creator|added\s*by|booked\s*by|recorded\s*by|requested\s*by|reviewed\s*by/i.test(
+        filter.label,
+      ),
+  );
+
+  const autoBranchFilter: TableFilter<T>[] = useMemo(() => {
+    if (pagination || manualFiltering || hasBranchFilter) return [];
+    const options = Array.from(
+      new Set(data.flatMap((row) => getRowBranchNames(row))),
+    ).sort();
+    if (options.length === 0) return [];
+    return [
+      {
+        id: "auto-branch",
+        label: "Branch",
+        allLabel: "All branches",
+        options: options.map((v) => ({ value: v, label: v })),
+        matches: (row: T, value: string) => {
+          if (!value) return true;
+          return getRowBranchNames(row).includes(value);
+        },
+      },
+    ];
+  }, [pagination, manualFiltering, hasBranchFilter, data]);
+
+  const autoEmployeeFilter: TableFilter<T>[] = useMemo(() => {
+    if (pagination || manualFiltering || hasEmployeeFilter) return [];
+    const options = Array.from(
+      new Set(data.flatMap((row) => getRowEmployeeNames(row))),
+    ).sort();
+    if (options.length === 0) return [];
+    return [
+      {
+        id: "auto-employee",
+        label: "Employee",
+        allLabel: "All employees",
+        options: options.map((v) => ({ value: v, label: v })),
+        matches: (row: T, value: string) => {
+          if (!value) return true;
+          return getRowEmployeeNames(row).includes(value);
+        },
+      },
+    ];
+  }, [pagination, manualFiltering, hasEmployeeFilter, data]);
+
+  const autoFilters: TableFilter<T>[] = useMemo(() => {
+    if (pagination || manualFiltering) return [];
+    return columns
+      .filter((column) => {
+        if (
+          isActionColumn(column) ||
+          filters.some((filter) => filter.id === column.id) ||
+          (/branch/i.test(column.id) && autoBranchFilter.length > 0) ||
+          (/employee|agent|actor/i.test(column.id) &&
+            autoEmployeeFilter.length > 0)
+        )
+          return false;
+        const values = new Set(
+          data
+            .map((row) =>
+              String(column.filterValue?.(row) ?? columnValue(row, column)),
+            )
+            .filter(Boolean),
+        );
+        const isBranchOrEmployeeCol =
+          /branch/i.test(column.id) ||
+          /branch/i.test(column.header) ||
+          /employee|agent|actor|creator|booked\s*by|added\s*by|recorded\s*by|requested\s*by|reviewed\s*by/i.test(
+            column.id,
+          ) ||
+          /employee|agent|actor|creator|booked\s*by|added\s*by|recorded\s*by|requested\s*by|reviewed\s*by/i.test(
+            column.header,
+          );
+        return (
+          values.size > 1 &&
+          (isBranchOrEmployeeCol ? values.size <= 500 : values.size <= 50)
+        );
+      })
+      .map(
+        (column) =>
+          ({
+            id: `column-${column.id}`,
+            label: column.header,
+            options: [
+              ...new Set(
+                data
+                  .map((row) =>
+                    String(column.filterValue?.(row) ?? columnValue(row, column)),
+                  )
+                  .filter(Boolean),
+              ),
+            ]
+              .sort()
+              .map((value) => ({ value, label: value })),
+            matches: (row: T, value: string) =>
+              String(column.filterValue?.(row) ?? columnValue(row, column)) ===
+              value,
+          }) satisfies TableFilter<T>,
       );
-  const autoFilters: TableFilter<T>[] = columns
-    .filter((column) => {
-      if (
-        pagination ||
-        manualFiltering ||
-        isActionColumn(column) ||
-        filters.some((filter) => filter.id === column.id)
-      )
-        return false;
-      const values = new Set(
-        data
-          .map((row) =>
-            String(column.filterValue?.(row) ?? columnValue(row, column)),
-          )
-          .filter(Boolean),
-      );
-      return values.size > 1 && values.size <= 10;
-    })
-    .map(
-      (column) =>
-        ({
-          id: `column-${column.id}`,
-          label: column.header,
-          options: [
-            ...new Set(
-              data
-                .map((row) =>
-                  String(column.filterValue?.(row) ?? columnValue(row, column)),
-                )
-                .filter(Boolean),
-            ),
-          ]
-            .sort()
-            .map((value) => ({ value, label: value })),
-          matches: (row: T, value: string) =>
-            String(column.filterValue?.(row) ?? columnValue(row, column)) ===
-            value,
-        }) satisfies TableFilter<T>,
-    );
-  const allFilters = [...filters, ...autoFilters];
-  const activeFilters = allFilters.map((filter) => ({
-    ...filter,
-    current: filter.value ?? localFilters[filter.id] ?? "",
-  }));
+  }, [pagination, manualFiltering, columns, filters, autoBranchFilter, autoEmployeeFilter, data, columnValue]);
+
+  const allFilters = useMemo(
+    () => [
+      ...filters,
+      ...autoBranchFilter,
+      ...autoEmployeeFilter,
+      ...autoFilters,
+    ],
+    [filters, autoBranchFilter, autoEmployeeFilter, autoFilters],
+  );
+
+  const activeFilters = useMemo(
+    () =>
+      allFilters.map((filter) => ({
+        ...filter,
+        current: filter.value ?? localFilters[filter.id] ?? "",
+      })),
+    [allFilters, localFilters],
+  );
+
   const visibleFilters = activeFilters;
   const isAppliedFilter = (filter: (typeof activeFilters)[number]) =>
     Boolean(filter.current) &&
     (filter.id !== "visibility" || filter.current !== "active");
   const showSortingControls =
-    (!hideSortControls || phone) &&
-    (sortableColumns.length > 0 || Boolean(sortId));
-  const scope = JSON.stringify([
-    search,
-    activeFilters.map((filter) => [filter.id, filter.current]),
-    sortId,
-    sortDirection,
-    pageSize,
-  ]);
+    sortableColumns.length > 0 || Boolean(sortId);
+  const scope = useMemo(
+    () =>
+      JSON.stringify([
+        search,
+        activeFilters.map((filter) => [filter.id, filter.current]),
+        sortId,
+        sortDirection,
+        pageSize,
+      ]),
+    [search, activeFilters, sortId, sortDirection, pageSize],
+  );
   const [position, setPosition] = useState({ scope, page: 1 });
-  const filtered = (() => {
+
+  const rowSearchCache = useMemo(() => {
+    if (pagination || manualFiltering) return null;
+    const map = new Map<T, string>();
+    for (let i = 0; i < data.length; i++) {
+      const row = data[i];
+      const text = searchText ? searchText(row) : defaultRowSearchText(row);
+      map.set(row, text.toLocaleLowerCase());
+    }
+    return map;
+  }, [data, searchText, pagination, manualFiltering]);
+
+  const filtered = useMemo(() => {
     // Server-backed views filter the full dataset through their API.
     if (pagination || manualFiltering) return data;
     const query = search.trim().toLocaleLowerCase();
-    return data.filter(
-      (row) =>
-        (!query ||
-          (searchText ? searchText(row) : JSON.stringify(row))
-            .toLocaleLowerCase()
-            .includes(query)) &&
-        allFilters.every((filter) => {
-          const value = filter.value ?? localFilters[filter.id] ?? "";
-          return !value || !filter.matches || filter.matches(row, value);
-        }),
-    );
-  })();
+    return data.filter((row) => {
+      if (query) {
+        const cached = rowSearchCache?.get(row);
+        if (cached !== undefined) {
+          if (!cached.includes(query)) return false;
+        } else {
+          const raw = searchText ? searchText(row) : defaultRowSearchText(row);
+          if (!raw.toLocaleLowerCase().includes(query)) return false;
+        }
+      }
+      return allFilters.every((filter) => {
+        const value = filter.value ?? localFilters[filter.id] ?? "";
+        return !value || !filter.matches || filter.matches(row, value);
+      });
+    });
+  }, [data, pagination, manualFiltering, search, rowSearchCache, allFilters, localFilters, searchText]);
+
   const size = pagination?.pageSize ?? pageSize;
   const total = pagination?.total ?? filtered.length;
   const pages = Math.max(1, pagination?.totalPages ?? Math.ceil(total / size));
   const page =
     pagination?.page ??
     Math.min(position.scope === scope ? position.page : 1, pages);
-  const sorted =
-    sortId && !onSortChange
-      ? [...filtered].sort((a, b) => {
-          const column = columns.find((item) => item.id === sortId);
-          if (!column) return 0;
-          const left = columnValue(a, column);
-          const right = columnValue(b, column);
-          const comparison = compareSortValues(left, right);
-          return sortDirection === "asc" ? comparison : -comparison;
-        })
-      : filtered;
-  const visible = pagination
-    ? sorted
-    : sorted.slice((page - 1) * size, page * size);
+
+  const sorted = useMemo(() => {
+    if (!sortId || onSortChange) return filtered;
+    const column = columns.find((item) => item.id === sortId);
+    if (!column) return filtered;
+    return [...filtered].sort((a, b) => {
+      const left = columnValue(a, column);
+      const right = columnValue(b, column);
+      const comparison = compareSortValues(left, right);
+      return sortDirection === "asc" ? comparison : -comparison;
+    });
+  }, [filtered, sortId, onSortChange, columns, columnValue, sortDirection]);
+
+  const visible = useMemo(() => {
+    return pagination
+      ? sorted
+      : sorted.slice((page - 1) * size, page * size);
+  }, [pagination, sorted, page, size]);
+
   const start = total && visible.length ? (page - 1) * size + 1 : 0;
   const end = start ? Math.min(start + visible.length - 1, total) : 0;
   const hasTableFilters = Boolean(
@@ -340,13 +618,19 @@ export function DataTable<T>({
       ),
     ...(externalFiltersActive ? [t("Page filters are active")] : []),
   ].join(" · ");
-  const isRowSelectable = (row: T) => (canSelectRow ? canSelectRow(row) : true);
-  const getRowTooltip = (row: T) =>
-    !isRowSelectable(row)
-      ? typeof cannotSelectTooltip === "function"
-        ? cannotSelectTooltip(row)
-        : cannotSelectTooltip
-      : undefined;
+  const isRowSelectable = useCallback(
+    (row: T) => (canSelectRow ? canSelectRow(row) : true),
+    [canSelectRow],
+  );
+  const getRowTooltip = useCallback(
+    (row: T) =>
+      !isRowSelectable(row)
+        ? typeof cannotSelectTooltip === "function"
+          ? cannotSelectTooltip(row)
+          : cannotSelectTooltip
+        : undefined,
+    [isRowSelectable, cannotSelectTooltip],
+  );
 
   const selectedIds =
     selection.scope === scope && selection.page === page ? selection.ids : [];
@@ -360,7 +644,8 @@ export function DataTable<T>({
   const allVisibleSelected =
     selectableVisibleIds.length > 0 &&
     selectableVisibleIds.every((id) => selectedIds.includes(id));
-  function toggleSelected(id: string, checked: boolean) {
+
+  const toggleSelected = useCallback((id: string, checked: boolean) => {
     if (canSelectRow) {
       const targetRow = data.find((r) => String(rowKey(r)) === id);
       if (targetRow && !canSelectRow(targetRow)) return;
@@ -378,7 +663,7 @@ export function DataTable<T>({
           : ids.filter((item) => item !== id),
       };
     });
-  }
+  }, [canSelectRow, data, rowKey, scope, page]);
   function toggleVisible(checked: boolean) {
     setSelection((current) => {
       const ids =
@@ -447,10 +732,16 @@ export function DataTable<T>({
     else setPosition({ scope, page: next });
   }
   function changeSearch(value: string) {
-    setPosition({ scope, page: 1 });
-    setLocalSearch(value);
-    onSearchChange?.(value);
-    if (pagination) pagination.onPageChange(1);
+    setSearchInput(value);
+    if (!value) {
+      setDebouncedSearch("");
+      onSearchChange?.("");
+      setPosition((prev) => ({ ...prev, page: 1 }));
+      if (pagination) pagination.onPageChange(1);
+    } else {
+      setPosition((prev) => ({ ...prev, page: 1 }));
+      if (pagination) pagination.onPageChange(1);
+    }
   }
   function changeFilter(filter: TableFilter<T>, value: string) {
     setPosition({ scope, page: 1 });
@@ -465,6 +756,51 @@ export function DataTable<T>({
         changeFilter(filter, filter.id === "visibility" ? "active" : "");
     });
   }
+  const selectionBar = (
+    <div
+      className="data-table-selection-bar"
+      role="region"
+      aria-label={t("Selected row actions")}
+    >
+      <div className="data-table-selection-actions">
+        <button
+          type="button"
+          className="data-table-selection-action"
+          onClick={() => openExport(true)}
+          disabled={selectedRows.length === 0}
+        >
+          <Download size={16} /> {t("Download selected")}
+        </button>
+        {deletionResource && (
+          <BulkDeleteButton
+            resource={deletionResource}
+            ids={selectedRows.map((row) => String(rowKey(row)))}
+            disabled={selectedRows.length === 0}
+            onComplete={() => {
+              setSelection({ scope, page, ids: [] });
+              if (onBulkDeleteComplete) onBulkDeleteComplete();
+              else window.location.reload();
+            }}
+          />
+        )}
+        {selectedRows.length > 0 &&
+          selectionActions?.(selectedRows, () =>
+            setSelection({ scope, page, ids: [] }),
+          )}
+        <button
+          type="button"
+          className="data-table-selection-clear"
+          disabled={selectedRows.length === 0}
+          onClick={() => setSelection({ scope, page, ids: [] })}
+        >
+          {t("Clear selection")}
+        </button>
+      </div>
+      <strong>
+        {selectedIds.length} {t("selected")}
+      </strong>
+    </div>
+  );
   const filterControls = (
     <div className="data-table-controls">
       {visibleFilters.length > 0 && (
@@ -514,18 +850,13 @@ export function DataTable<T>({
           )}
         </div>
       )}
-      {showSortingControls && (
-          <div className="data-table-sorting">
-            <span className="data-table-filter-label">{t("Sorting")}</span>
-            {sortableColumns.length > 0 && (!hideSortControls || phone) && (
+      {(showSortingControls || !showCards) && (
+        <div className="data-table-sorting">
+          {sortableColumns.length > 0 ? (
+            <div className="data-table-sorting-left">
+              <span className="data-table-filter-label">{t("Sorting")}</span>
               <label>
-                <span>
-                  {t(
-                    pagination && !onSortChange
-                      ? "Sort current page"
-                      : "Sort by",
-                  )}
-                </span>
+                <span>{t("Sort by")}</span>
                 <select
                   value={sortId}
                   onChange={(event) => setSortId(event.target.value)}
@@ -538,10 +869,8 @@ export function DataTable<T>({
                   ))}
                 </select>
               </label>
-            )}
-            {sortId && (!hideSortControls || phone) && (
               <label>
-                <span>{t("Order")}</span>
+                <span>{t("Order by")}</span>
                 <select
                   value={sortDirection}
                   onChange={(event) =>
@@ -552,59 +881,22 @@ export function DataTable<T>({
                   <option value="desc">{t("Descending")}</option>
                 </select>
               </label>
-            )}
-          </div>
-        )}
+            </div>
+          ) : (
+            <div className="data-table-sorting-left" />
+          )}
+          {!showCards && (
+            <div className="data-table-sorting-right">
+              {selectionBar}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
   const firstPage = Math.max(1, Math.min(page - 2, pages - 4));
-  const selectionBar = (
-    <div
-      className="data-table-selection-bar"
-      role="region"
-      aria-label={t("Selected row actions")}
-    >
-      <div className="data-table-selection-actions">
-        <button
-          type="button"
-          className="data-table-selection-action"
-          onClick={() => openExport(true)}
-          disabled={selectedRows.length === 0}
-        >
-          <Download size={16} /> {t("Download selected")}
-        </button>
-        {deletionResource && (
-          <BulkDeleteButton
-            resource={deletionResource}
-            ids={selectedRows.map((row) => String(rowKey(row)))}
-            disabled={selectedRows.length === 0}
-            onComplete={() => {
-              setSelection({ scope, page, ids: [] });
-              if (onBulkDeleteComplete) onBulkDeleteComplete();
-              else window.location.reload();
-            }}
-          />
-        )}
-        {selectedRows.length > 0 &&
-          selectionActions?.(selectedRows, () =>
-            setSelection({ scope, page, ids: [] }),
-          )}
-        <button
-          type="button"
-          className="data-table-selection-clear"
-          disabled={selectedRows.length === 0}
-          onClick={() => setSelection({ scope, page, ids: [] })}
-        >
-          {t("Clear selection")}
-        </button>
-      </div>
-      <strong>
-        {selectedIds.length} {t("selected")}
-      </strong>
-    </div>
-  );
   return (
-    <div className="data-table" aria-busy={loading}>
+    <div className={`data-table${className ? ` ${className}` : ""}`} aria-busy={loading}>
       <div className="data-table-top">
         <div className="data-table-toolbar">
           {!hideSearch ? (
@@ -612,12 +904,12 @@ export function DataTable<T>({
               <Search size={19} aria-hidden="true" />
               <input
                 type="search"
-                value={search}
+                value={searchInput}
                 onChange={(event) => changeSearch(event.target.value)}
                 placeholder={t(searchPlaceholder)}
                 aria-label={`${t("Search")} ${t(title)}`}
               />
-              {search && (
+              {searchInput && (
                 <button
                   type="button"
                   onClick={() => changeSearch("")}
@@ -627,9 +919,7 @@ export function DataTable<T>({
                 </button>
               )}
             </label>
-          ) : (
-            !phone && (visibleFilters.length > 0 || showSortingControls) ? filterControls : null
-          )}
+          ) : null}
           <div className="data-table-toolbar-end">
             {toolbarActions && (
               <div className="data-table-toolbar-actions">{toolbarActions}</div>
@@ -644,7 +934,7 @@ export function DataTable<T>({
             </button>}
           </div>
         </div>
-        {(visibleFilters.length > 0 || showSortingControls) &&
+        {(visibleFilters.length > 0 || showSortingControls || !showCards) &&
           (phone ? (
             <>
               <button
@@ -696,9 +986,9 @@ export function DataTable<T>({
                 </div>
               )}
             </>
-          ) : !hideSearch ? (
+          ) : (
             filterControls
-          ) : null)}
+          ))}
         {hasTableFilters && (
           <div className="data-table-applied" aria-label={t("Applied filters")}>
             {search && (
@@ -853,9 +1143,6 @@ export function DataTable<T>({
           <table>
             <caption className="visually-hidden">{t(title)}</caption>
             <thead>
-              <tr className="data-table-bulk-row">
-                <th colSpan={displayColumns.length + 1}>{selectionBar}</th>
-              </tr>
               <tr>
                 <th scope="col" className="data-table-select-cell">
                   <input
@@ -901,57 +1188,23 @@ export function DataTable<T>({
                 <SkeletonTableRows columns={displayColumns.length + 1} />
               ) : visible.length ? (
                 visible.map((row) => {
+                  const id = String(rowKey(row));
                   const isSelectable = isRowSelectable(row);
                   const tooltip = getRowTooltip(row);
-                  return renderRow ? (
-                    renderRow(
-                      row,
-                      <td className="data-table-select-cell" title={tooltip}>
-                        <input
-                          type="checkbox"
-                          aria-label={`Select row ${rowKey(row)}`}
-                          checked={selectedIds.includes(String(rowKey(row)))}
-                          disabled={!isSelectable}
-                          title={tooltip}
-                          onChange={(event) =>
-                            toggleSelected(
-                              String(rowKey(row)),
-                              event.target.checked,
-                            )
-                          }
-                        />
-                      </td>,
-                    )
-                  ) : (
-                    <tr key={rowKey(row)} className={rowClassName?.(row)}>
-                      <td className="data-table-select-cell" title={tooltip}>
-                        <input
-                          type="checkbox"
-                          aria-label={`Select row ${rowKey(row)}`}
-                          checked={selectedIds.includes(String(rowKey(row)))}
-                          disabled={!isSelectable}
-                          title={tooltip}
-                          onChange={(event) =>
-                            toggleSelected(
-                              String(rowKey(row)),
-                              event.target.checked,
-                            )
-                          }
-                        />
-                      </td>
-                      {displayColumns.map((column) => (
-                        <td
-                          key={column.id}
-                          className={
-                            isActionColumn(column)
-                              ? "data-table-actions-cell"
-                              : undefined
-                          }
-                        >
-                          {column.render?.(row)}
-                        </td>
-                      ))}
-                    </tr>
+                  const isSelected = selectedIds.includes(id);
+                  return (
+                    <DataTableRow
+                      key={id}
+                      row={row}
+                      rowId={id}
+                      className={rowClassName?.(row)}
+                      isSelected={isSelected}
+                      isSelectable={isSelectable}
+                      tooltip={tooltip}
+                      columns={displayColumns}
+                      onToggleSelected={toggleSelected}
+                      renderRow={renderRow}
+                    />
                   );
                 })
               ) : (

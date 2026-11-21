@@ -330,12 +330,16 @@ describe("transport deletion with reviewed impact", () => {
       "operator",
     );
     expect(plan.associations[0].count).toBe(1);
+    state.driver.push({ id: "operator-driver", agencyId: "a", branchId: "b", operatorId: "operator", updatedAt: new Date("2026-01-01") });
+    const refreshedPlan = await previewTransportDeletion(context, "operators", "operator");
+    expect(refreshedPlan.associations.find((item) => item.label === "Linked drivers")?.count).toBe(1);
     await deleteTransportRecord(context, "operators", "operator", {
-      version: plan.version,
+      version: refreshedPlan.version,
       acknowledged: true,
     });
     expect(state.bus.find((row) => row.id === "bus")?.operatorName).toBeNull();
     expect(state.bus.find((row) => row.id === "bus")?.operatorId).toBeNull();
+    expect(state.driver.find((row) => row.id === "operator-driver")?.operatorId).toBeNull();
     expect(state.bus.find((row) => row.id === "foreign")?.operatorName).toBe(
       "Operator",
     );

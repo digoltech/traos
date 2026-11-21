@@ -2,6 +2,8 @@ import { isTransactionConflict } from "../utils/database-conflict.js";
 import { Prisma, type DiscountType } from "@prisma/client";
 import { randomBytes, randomUUID } from "node:crypto";
 import { prisma } from "../config/prisma.js";
+import { appCache } from "../utils/in-memory-cache.js";
+import { actorAndBranchNames } from "./record-attribution.service.js";
 import type { AuthContext } from "../types/auth.js";
 import {
   canAccessTenant,
@@ -197,7 +199,14 @@ export async function searchTrips(
             },
           },
         ],
-        bus: { status: "ACTIVE", deletedAt: null },
+        AND: [
+          {
+            OR: [
+              { bus: { is: null } },
+              { bus: { is: { status: "ACTIVE", deletedAt: null } } },
+            ],
+          },
+        ],
       },
     ],
     deletedAt: null,
@@ -210,7 +219,21 @@ export async function searchTrips(
       : {
           agencyId: context.agencyId ?? "__missing__",
           ...(isBranchScoped(context)
-            ? { AND: [{ OR: [{ branchId: { in: context.branchIds?.length ? context.branchIds : [context.branchId ?? "__missing__"] } }, { branchIds: { hasSome: context.branchIds?.length ? context.branchIds : [context.branchId ?? "__missing__"] } }] }] }
+            ? {
+                AND: [
+                  {
+                    OR: context.branchIds?.length
+                      ? [
+                          { branchId: { in: context.branchIds } },
+                          { branchIds: { hasSome: context.branchIds } },
+                        ]
+                      : [
+                          { branchId: context.branchId ?? "__missing__" },
+                          { branchIds: { has: context.branchId ?? "__missing__" } },
+                        ],
+                  },
+                ],
+              }
             : {}),
         }),
     route: { status: "ACTIVE", deletedAt: null },
@@ -227,6 +250,7 @@ export async function searchTrips(
     },
     itinerary: { orderBy: { sequence: "asc" } },
     bus: { include: { seatLayout: true } },
+    prices: { orderBy: { sequence: "asc" } },
     branch: true,
   } satisfies Prisma.TripInclude;
   const orderBy = [
@@ -402,6 +426,8 @@ export async function searchTrips(
     availableSeats:
       trip.type === "TOUR" && trip.capacity == null
         ? null
+        : trip.type === "TRANSPORT" && !trip.bus
+          ? null
         : Math.max(
             0,
             trip.type === "TOUR"
@@ -468,6 +494,7 @@ export async function tripAvailability(context: AuthContext, tripId: string) {
     discountCap: {
       type: trip.agency.maxDiscountType,
       value: Number(trip.agency.maxDiscountValue),
+      enabled: trip.agency.discountEnabled,
     },
   };
 }
@@ -529,18 +556,19 @@ export async function getDiscountCap(context: AuthContext) {
   if (!context.agencyId) fail(400, "INVALID_REQUEST", "Select an agency first");
   const agency = await prisma.agency.findUnique({
     where: { id: context.agencyId },
-    select: { maxDiscountType: true, maxDiscountValue: true },
+    select: { maxDiscountType: true, maxDiscountValue: true, discountEnabled: true },
   });
   if (!agency) fail(404, "NOT_FOUND", "Agency not found");
   return {
     type: agency.maxDiscountType,
     value: Number(agency.maxDiscountValue),
+    enabled: agency.discountEnabled,
   };
 }
 
 export async function updateDiscountCap(
   context: AuthContext,
-  input: { type: DiscountType; value: number },
+  input: { type: DiscountType; value: number; enabled: boolean },
 ) {
   if (!context.agencyId) fail(400, "INVALID_REQUEST", "Select an agency first");
   if (context.role !== "AGENCY_ADMIN")
@@ -551,12 +579,13 @@ export async function updateDiscountCap(
     );
   const agency = await prisma.agency.update({
     where: { id: context.agencyId },
-    data: { maxDiscountType: input.type, maxDiscountValue: input.value },
-    select: { maxDiscountType: true, maxDiscountValue: true },
+    data: { maxDiscountType: input.type, maxDiscountValue: input.value, discountEnabled: input.enabled },
+    select: { maxDiscountType: true, maxDiscountValue: true, discountEnabled: true },
   });
   return {
     type: agency.maxDiscountType,
     value: Number(agency.maxDiscountValue),
+    enabled: agency.discountEnabled,
   };
 }
 
@@ -821,7 +850,7 @@ export async function confirmBooking(
       "Choose valid boarding and drop-off points in route order",
     );
   const expectedSeats = input.passengers.map((p) => p.seatName).sort();
-  const transportPrices = trip.prices.filter((price) => price.kind === "PRICE" && price.busType && price.seatType);
+  const transportPrices = (trip.prices ?? []).filter((price) => price.kind === "PRICE" && price.busType && price.seatType);
   const seatFare = (seatName: string) => {
     if (!transportPrices.length) return Number(trip.fare);
     const seat = layout.seatDetails[seatName];
@@ -836,7 +865,8 @@ export async function confirmBooking(
   const configuredDiscountAmount = money((trip.prices ?? []).filter((price) => price.kind === "DISCOUNT").reduce((sum, price) => {
     const applicablePassengers = price.audience === "COUPLE"
       ? normalizedPassengers.length === 2 ? [normalizedPassengers[0]] : []
-      : price.audience === "CHILD" ? normalizedPassengers.filter((passenger) => passenger.age <= 12) : [];
+      : price.audience === "CHILD" ? normalizedPassengers.filter((passenger) => passenger.age <= 12)
+      : price.audience === "CUSTOM" ? normalizedPassengers : [];
     return sum + applicablePassengers.reduce((subtotal, passenger) => {
       const unitFare = seatFare(passenger.seatName);
       return subtotal + (price.amountType === "PERCENTAGE" ? unitFare * Number(price.amount) / 100 : Number(price.amount));
@@ -855,7 +885,7 @@ export async function confirmBooking(
   const cap = Number(trip.agency.maxDiscountValue);
   if (
     discountType &&
-    (discountType !== trip.agency.maxDiscountType || discountValue > cap)
+    (!trip.agency.discountEnabled || discountType !== trip.agency.maxDiscountType || discountValue > cap)
   )
     fail(
       400,
@@ -1135,8 +1165,8 @@ export async function getBookingByPnr(context: AuthContext, pnr: string) {
           brandColor: true,
         },
       },
-      payments: { select: { amount: true } },
-      refunds: { select: { amount: true } },
+      payments: { select: { id: true, amount: true, method: true, reference: true, receivedAt: true, recordedById: true }, orderBy: { receivedAt: "asc" } },
+      refunds: { select: { id: true, amount: true, method: true, reference: true, refundedAt: true, recordedById: true }, orderBy: { refundedAt: "asc" } },
       passengers: true,
       trip: {
         include: {
@@ -1150,11 +1180,24 @@ export async function getBookingByPnr(context: AuthContext, pnr: string) {
       boardingStop: true,
       dropOffStop: true,
       cancellationRequest: true,
+      cancellation: true,
     },
   });
   if (!booking) fail(404, "NOT_FOUND", "Booking not found");
   assertAccess(context, booking.agencyId, booking.branchId);
-  return booking;
+  const actorIds = [booking.bookedById, booking.cancellation?.cancelledById, booking.cancellationRequest?.requestedBy, booking.cancellationRequest?.reviewedBy,
+    ...(booking.payments ?? []).map((payment) => payment.recordedById), ...(booking.refunds ?? []).map((refund) => refund.recordedById)].filter((id): id is string => Boolean(id));
+  const names = await actorAndBranchNames(actorIds, [booking.branchId]);
+  return {
+    ...booking,
+    branchName: names.branches.get(booking.branchId) ?? booking.branchId,
+    bookedByName: names.actors.get(booking.bookedById) ?? null,
+    cancelledByName: booking.cancellation ? names.actors.get(booking.cancellation.cancelledById) ?? null : null,
+    requestedByName: booking.cancellationRequest ? names.actors.get(booking.cancellationRequest.requestedBy) ?? null : null,
+    reviewedByName: booking.cancellationRequest?.reviewedBy ? names.actors.get(booking.cancellationRequest.reviewedBy) ?? null : null,
+    payments: (booking.payments ?? []).map((payment) => ({ ...payment, recordedByName: names.actors.get(payment.recordedById) ?? null })),
+    refunds: (booking.refunds ?? []).map((refund) => ({ ...refund, recordedByName: names.actors.get(refund.recordedById) ?? null })),
+  };
 }
 
 export async function listBookings(
@@ -1171,6 +1214,8 @@ export async function listBookings(
     type?: "TRANSPORT" | "TOUR";
     sortBy?: "createdAt" | "pnr" | "totalAmount" | "status" | "travelDate";
     sortOrder?: "asc" | "desc";
+    branchId?: string;
+    employee?: string;
   },
 ) {
   const page = Math.max(1, query.page);
@@ -1263,6 +1308,33 @@ export async function listBookings(
       : {}),
     ...(Object.keys(tripWhere).length > 0 ? { trip: tripWhere } : {}),
   };
+  if (query.branchId?.trim() && !isBranchScoped(context)) {
+    const bTerm = query.branchId.trim();
+    const matchedBranches = await (prisma.branch?.findMany ? prisma.branch.findMany({
+      where: {
+        ...(context.role === "SUPER_ADMIN" ? {} : { agencyId: context.agencyId ?? "__missing__" }),
+        OR: [{ id: bTerm }, { name: { equals: bTerm, mode: "insensitive" } }],
+      },
+      select: { id: true },
+    }) : []);
+    const bIds = matchedBranches.map((b) => b.id);
+    where.branchId = bIds.length ? { in: bIds } : bTerm;
+  }
+  if (query.employee?.trim()) {
+    const empTerm = query.employee.trim();
+    const matchedUsers = await (prisma.user?.findMany ? prisma.user.findMany({
+      where: {
+        ...(context.role === "SUPER_ADMIN" ? {} : { agencyId: context.agencyId ?? "__missing__" }),
+        OR: [
+          { firstName: { contains: empTerm, mode: "insensitive" } },
+          { lastName: { contains: empTerm, mode: "insensitive" } },
+          { id: empTerm },
+        ],
+      },
+      select: { id: true },
+    }) : []);
+    where.bookedById = { in: matchedUsers.map((u) => u.id) };
+  }
   const order = query.sortOrder ?? "desc";
   const orderBy: Prisma.BookingOrderByWithRelationInput =
     query.sortBy === "travelDate"
@@ -1279,7 +1351,6 @@ export async function listBookings(
             route: true,
             bus: true,
             branch: true,
-            itinerary: { orderBy: { sequence: "asc" } },
           },
         },
         boardingStop: true,
@@ -1334,8 +1405,21 @@ export async function listBookings(
       customer.id,
     ]),
   );
+  const branchIds = [...new Set(data.map((booking) => booking.branchId))];
+  const uncachedBranchIds = branchIds.filter((id) => !appCache.get<string>(`branch:${id}`));
+  const [agents, freshBranches] = await Promise.all([
+    data.length && prisma.user?.findMany ? prisma.user.findMany({ where: { id: { in: [...new Set(data.map((booking) => booking.bookedById))] } }, select: { id: true, firstName: true, lastName: true } }) : [],
+    uncachedBranchIds.length && prisma.branch?.findMany ? prisma.branch.findMany({ where: { id: { in: uncachedBranchIds } }, select: { id: true, name: true } }) : [],
+  ]);
+  for (const b of freshBranches) {
+    appCache.set(`branch:${b.id}`, b.name, 120);
+  }
+  const agentNames = new Map(agents.map((agent) => [agent.id, `${agent.firstName} ${agent.lastName}`.trim()]));
+  const bookingBranchNames = new Map(branchIds.map((id) => [id, appCache.get<string>(`branch:${id}`) ?? id]));
   const dataWithCustomerIds = data.map((booking) => ({
     ...booking,
+    addedBy: agentNames.get(booking.bookedById) ?? null,
+    branchNames: [bookingBranchNames.get(booking.branchId) ?? booking.branchId],
     passengers: booking.passengers.map((passenger) => {
       return {
         ...passenger,

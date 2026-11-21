@@ -23,7 +23,11 @@ module.exports = {
       script: bunBinary,
       interpreter: "none",
       args: ["run", "start"],
-      env: { NODE_ENV: "production", PORT: 4105 },
+      env: {
+        NODE_ENV: "production",
+        PORT: 4105,
+        COOKIE_DOMAIN: process.env.COOKIE_DOMAIN || ".digoltech.com",
+      },
     },
   ],
 };

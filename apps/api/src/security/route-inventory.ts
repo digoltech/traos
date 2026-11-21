@@ -25,11 +25,13 @@ const mounts: Record<string, string> = {
   "bulk.routes.ts": "/api",
   "contact.routes.ts": "/api/contact",
   "finance.routes.ts": "/api",
+  "global-search.routes.ts": "/api",
   "health.routes.ts": "/api/health",
   "management.routes.ts": "/api",
   "newsletter.routes.ts": "/api/newsletter",
   "platform-reports.routes.ts": "/api",
   "privacy.routes.ts": "/api",
+  "public-share.routes.ts": "/api",
   "push.routes.ts": "/api/notifications/push",
   "roles.routes.ts": "/api",
   "stage4.routes.ts": "/api",
@@ -40,7 +42,6 @@ const mounts: Record<string, string> = {
 
 const publicRoutes = new Set([
   "POST /api/super-admin/auth/login",
-  "POST /api/super-admin/auth/mfa/verify",
   "POST /api/super-admin/auth/forgot-password",
   "POST /api/super-admin/auth/forgot-password/verify",
   "POST /api/super-admin/auth/forgot-password/reset",
@@ -49,6 +50,7 @@ const publicRoutes = new Set([
   "GET /api/billing/plans",
   "POST /api/webhooks/razorpay",
   "POST /api/auth/login",
+  "POST /api/auth/login/mfa",
   "POST /api/auth/register",
   "POST /api/auth/forgot-password",
   "POST /api/auth/forgot-password/verify",
@@ -63,6 +65,8 @@ const publicRoutes = new Set([
   "POST /api/newsletter/unsubscribe",
   "POST /api/privacy/public-requests",
   "GET /api/india-cities",
+  "GET /api/public/tickets/:pnr",
+  "GET /api/public/trips/:tripCode",
 ]);
 
 function rootDirectory() {

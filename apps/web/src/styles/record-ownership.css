@@ -1,0 +1,17 @@
+.data-table.ownership-table table { min-width: 0; width: 100%; table-layout: fixed; }
+.data-table.ownership-table table :is(th, td) { padding: 10px 12px; white-space: normal; overflow-wrap: anywhere; }
+.data-table.ownership-table table th { line-height: 1.3; }
+.data-table.ownership-table .data-table-select-cell { width: 38px; padding-inline: 8px; }
+.data-table.ownership-table .table-actions { width: auto; min-width: 0; }
+.data-table.ownership-table .table-actions :is(a.button, button.button),
+.data-table.ownership-table .data-table-actions-cell :is(a.button, button.button) { min-width: 0; width: auto; }
+.record-ownership-cell { display: grid; gap: 4px; min-width: 0; line-height: 1.35; }
+.record-ownership-branches { font-weight: 650; overflow-wrap: anywhere; }
+.record-ownership-cell small { color: var(--muted); font-size: 11px; }
+.data-table.ownership-table .route-stop-row-actions { display: flex; flex-wrap: wrap; width: auto; white-space: normal; }
+.data-table.ownership-table table td.route-stop-actions-cell { min-width: 0; }
+.data-table.ownership-table .route-stop-move-actions { flex-wrap: wrap; }
+.data-table.ownership-table .booking-history-total { min-width: 0; }
+.data-table.ownership-table .booking-history-journey,
+.data-table.ownership-table .trip-table-journey,
+.data-table.ownership-table .trip-table-resources { min-width: 0; overflow-wrap: anywhere; }

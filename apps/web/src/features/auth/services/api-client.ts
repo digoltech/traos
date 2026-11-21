@@ -540,17 +540,54 @@ export function requestBookingCancellation(id: string, reason: string) {
     { method: "POST", body: JSON.stringify({ reason }) },
   );
 }
+export type CancellationPassenger = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  age: number;
+  gender: string;
+  phone: string;
+  email?: string | null;
+  seatName?: string | null;
+};
+export type CancellationTrip = {
+  id: string;
+  tripCode: string;
+  type: "TRANSPORT" | "TOUR";
+  travelDate: string;
+  departureTime?: string | null;
+  route: { name: string; source: string; destination: string };
+};
+export type CancellationStop = { name: string; city: string | null } | null;
+export type CancellationRequestSummary = {
+  reason: string | null;
+  status: string;
+  reviewNote: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+};
 export function getCancellationRequests() {
   return request<
     {
       id: string;
       reason: string | null;
       createdAt: string;
+      status: string;
+      branchName: string;
+      requestedByName: string | null;
+      bookedByName: string | null;
       booking: {
         id: string;
         pnr: string;
         totalAmount: number | string;
-        trip: { route: { source: string; destination: string } };
+        currency: string;
+        branchId: string;
+        status: string;
+        createdAt: string;
+        boardingStop: CancellationStop;
+        dropOffStop: CancellationStop;
+        passengers: CancellationPassenger[];
+        trip: CancellationTrip;
       };
     }[]
   >("/api/cancellation-requests");
@@ -970,6 +1007,35 @@ export function deactivateAgent(id: string) {
   return updateAgent(id, { status: "INACTIVE" });
 }
 
+export function activateAgent(id: string) {
+  return updateAgent(id, { status: "ACTIVE" });
+}
+
+export function deleteAgent(id: string) {
+  return request<unknown>(`/api/agents/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export type AgentPerformance = {
+  totalBookings: number;
+  confirmedBookings: number;
+  cancelledBookings: number;
+  totalBookingValue: number;
+  totalCommission: number;
+  cancellationRate: number;
+  averageBookingValue: number;
+  monthly: { month: string; bookings: number; value: number; commission: number }[];
+  tripTypes: {
+    transport: number;
+    tour: number;
+  };
+};
+
+export function getAgentPerformance(id: string) {
+  return request<AgentPerformance>(`/api/agents/${id}/performance`);
+}
+
 export type PageResult<T> = {
   data: T[];
   meta: { page: number; limit: number; total: number; totalPages: number };
@@ -982,6 +1048,8 @@ export type Branch = {
   status?: string;
 };
 export type Bus = {
+  addedBy?: string | null;
+  branchNames?: string[];
   updatedAt?: string;
   deletedAt?: string | null;
   purgeAt?: string | null;
@@ -1008,6 +1076,8 @@ export type Bus = {
   seatLayout?: { seatDetails: Record<string, { type?: string; restriction?: string }> } | null;
 };
 export type Operator = {
+  addedBy?: string | null;
+  branchNames?: string[];
   createdAt?: string;
   updatedAt?: string;
   deletedAt?: string | null;
@@ -1016,18 +1086,27 @@ export type Operator = {
   agencyId: string;
   name: string;
   contactPhone?: string | null;
+  contactPerson?: string | null;
+  alternatePhone?: string | null;
   email?: string | null;
   address?: string | null;
   gstin?: string | null;
-  _count?: { buses: number };
+  pan?: string | null;
+  website?: string | null;
+  notes?: string | null;
+  _count?: { buses: number; drivers: number };
   activeVehicles?: number;
   totalSeats?: number;
 };
 export type Driver = {
+  addedBy?: string | null;
+  branchNames?: string[];
   updatedAt?: string;
   deletedAt?: string | null;
   purgeAt?: string | null;
   id: string;
+  operatorId?: string | null;
+  operator?: Pick<Operator, "id" | "name"> | null;
   branchIds?: string[];
   firstName: string;
   lastName: string;
@@ -1039,6 +1118,8 @@ export type Driver = {
   branch: Branch;
 };
 export type Route = {
+  addedBy?: string | null;
+  branchNames?: string[];
   deletedAt?: string | null;
   purgeAt?: string | null;
   id: string;
@@ -1048,10 +1129,13 @@ export type Route = {
   source: string;
   destination: string;
   description?: string | null;
+  distanceKm?: number | null;
   status: string;
   _count?: { stops: number };
 };
 export type Stop = {
+  addedBy?: string | null;
+  branchNames?: string[];
   deletedAt?: string | null;
   purgeAt?: string | null;
   id: string;
@@ -1066,6 +1150,8 @@ export type Stop = {
   points: { pointType: string; status: string; timeOffset?: number | null }[];
 };
 export type Trip = {
+  addedBy?: string | null;
+  branchNames?: string[];
   seriesId?: string | null;
   deletedAt?: string | null;
   purgeAt?: string | null;
@@ -1101,6 +1187,15 @@ export type Trip = {
   bus: Bus | null;
   driver: Driver | null;
   branch: Branch;
+  agency?: {
+    id?: string;
+    name: string;
+    email?: string | null;
+    phone?: string | null;
+    address?: string | null;
+    city?: string | null;
+    state?: string | null;
+  };
 };
 export type TripPrice = {
   id?: string;
@@ -1141,7 +1236,7 @@ export type SeatAvailability = {
   seats: SeatMapAvailability[];
   mapSeats?: SeatMapAvailability[];
   pricing: { taxRate: number; gstAfterDiscount: boolean };
-  discountCap: { type: "FIXED" | "PERCENTAGE"; value: number };
+  discountCap: { type: "FIXED" | "PERCENTAGE"; value: number; enabled: boolean };
 };
 export type BookingPassengerInput = {
   seatName?: string | null;
@@ -1172,6 +1267,7 @@ export function getTourAvailability(tripId: string) {
     trip: Trip;
     availablePlaces: number | null;
     pricing: { taxRate: number; gstAfterDiscount: boolean };
+    discountCap: { type: "FIXED" | "PERCENTAGE"; value: number; enabled: boolean };
   }>(`/api/bookings/tours/${tripId}/availability`);
 }
 export function createTourHold(
@@ -1250,7 +1346,15 @@ export function confirmBooking(data: {
 export function getBookingByPnr(pnr: string) {
   return request<BookingRecord>(`/api/bookings/pnr/${encodeURIComponent(pnr)}`);
 }
-export type BookingDiscountCap = { type: "FIXED" | "PERCENTAGE"; value: number };
+
+export function getPublicTicket(pnr: string) {
+  return request<BookingRecord>(`/api/public/tickets/${encodeURIComponent(pnr)}`);
+}
+
+export function getPublicTrip(tripCode: string) {
+  return request<Trip>(`/api/public/trips/${encodeURIComponent(tripCode)}`);
+}
+export type BookingDiscountCap = { type: "FIXED" | "PERCENTAGE"; value: number; enabled: boolean };
 export function getBookingDiscountCap() {
   return request<BookingDiscountCap>("/api/bookings/discount-cap");
 }
@@ -1330,6 +1434,19 @@ export function getCancellationActivity(filters: FinanceFilters = {}) {
       bookingId: string;
       pnr: string;
       branchId: string;
+      branchName: string;
+      recordedByName: string | null;
+      bookedByName: string | null;
+      requestedByName: string | null;
+      reviewedByName: string | null;
+      bookingStatus: string;
+      bookingCreatedAt: string;
+      boardingStop: CancellationStop;
+      dropOffStop: CancellationStop;
+      trip: CancellationTrip;
+      passengers: CancellationPassenger[];
+      request: CancellationRequestSummary | null;
+      cancellation: { reason: string | null; feeAmount: number | string; eligibleRefund: number | string; cancelledAt: string } | null;
       currency: string;
       bookingTotal: number | string;
       feeAmount: number | string | null;
@@ -1460,10 +1577,19 @@ export function financeExportUrl(
   return `${apiUrl}/api/finance/reports/export/${format}?${query}`;
 }
 export type BookingRecord = {
+  addedBy?: string | null;
+  branchNames?: string[];
+  branchId: string;
   id: string;
   pnr: string;
   status: "CONFIRMED" | "CANCELLED";
-  cancellationRequest?: { status: "PENDING" | "APPROVED" | "REJECTED" } | null;
+  branchName?: string;
+  bookedByName?: string | null;
+  cancelledByName?: string | null;
+  requestedByName?: string | null;
+  reviewedByName?: string | null;
+  cancellationRequest?: { status: "PENDING" | "APPROVED" | "REJECTED"; reason: string | null; reviewNote: string | null; createdAt: string; reviewedAt: string | null } | null;
+  cancellation?: { reason: string | null; feeAmount: number | string; eligibleRefund: number | string; cancelledAt: string } | null;
   currency: string;
   createdAt?: string;
   agency?: {
@@ -1481,8 +1607,8 @@ export type BookingRecord = {
   discountType?: "FIXED" | "PERCENTAGE" | null;
   discountValue?: number | string;
   cancellationFee?: number | string;
-  payments?: { amount: number | string }[];
-  refunds?: { amount: number | string }[];
+  payments?: { id?: string; amount: number | string; method?: string; reference?: string | null; receivedAt?: string; recordedByName?: string | null }[];
+  refunds?: { id?: string; amount: number | string; method?: string; reference?: string | null; refundedAt?: string; recordedByName?: string | null }[];
   baseFare: number | string;
   discountAmount: number | string;
   tourDiscountAmount?: number | string;
@@ -1512,6 +1638,9 @@ export type BookingRecord = {
   } | null;
 };
 export type CustomerRecord = {
+  profileId?: string | null;
+  addedBy?: string | null;
+  branchName?: string | null;
   id: string;
   firstName: string;
   lastName: string;
@@ -1555,6 +1684,8 @@ export function getCustomers(
     limit?: number;
     sortBy?: string;
     sortDirection?: "asc" | "desc";
+    branch?: string;
+    employee?: string;
   } = {},
 ) {
   const query = new URLSearchParams();
@@ -1563,10 +1694,38 @@ export function getCustomers(
   if (params.limit) query.set("limit", String(params.limit));
   if (params.sortBy) query.set("sortBy", params.sortBy);
   if (params.sortDirection) query.set("sortDirection", params.sortDirection);
+  if (params.branch) query.set("branch", params.branch);
+  if (params.employee) query.set("employee", params.employee);
   return request<PageResult<CustomerRecord>>(`/api/customers?${query}`);
 }
 export function getCustomer(id: string) {
   return request<CustomerRecord>(`/api/customers/${encodeURIComponent(id)}`);
+}
+export function updateCustomer(id: string, data: Partial<{
+  firstName: string; lastName: string; phone: string; email: string; leadSource: string;
+  leadDetails: string; address: string; notes: string; tripId: string;
+}>) {
+  return request<CustomerRecord>(`/api/customers/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(data) });
+}
+export function deleteCustomer(id: string) {
+  return request<{ deleted: boolean }>(`/api/customers/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+export type CustomerBooking = {
+  id: string; pnr: string; status: "CONFIRMED" | "CANCELLED"; currency: string; totalAmount: number | string;
+  createdAt: string; branchId: string; branchName: string; addedBy: string | null;
+  passengers: { id: string; firstName: string; lastName: string; phone: string; seatName: string | null }[];
+  trip: { id: string; tripCode: string; type: "TRANSPORT" | "TOUR"; travelDate: string; route: { source: string; destination: string } };
+};
+export function getCustomerBookings(id: string, params: { page?: number; limit?: number; search?: string; status?: string; type?: string; date?: string } = {}) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) if (value !== undefined && value !== "") query.set(key, String(value));
+  return request<PageResult<CustomerBooking>>(`/api/customers/${encodeURIComponent(id)}/bookings?${query}`);
+}
+export type CustomerStats = { totalBookings: number; totalValue: number; averageValue: number;
+  status: { confirmed: number; cancelled: number }; type: { transport: number; tour: number };
+  monthly: { month: string; bookings: number; value: number }[] };
+export function getCustomerStats(id: string) {
+  return request<CustomerStats>(`/api/customers/${encodeURIComponent(id)}/stats`);
 }
 export function addCustomer(data: {
   firstName: string;
@@ -1634,18 +1793,23 @@ export function getOperator(id: string) {
 }
 export function createOperator(data: {
   name: string;
+  contactPhone: string;
   agencyId?: string;
-  contactPhone?: string;
+  contactPerson?: string;
+  alternatePhone?: string;
   email?: string;
   address?: string;
   gstin?: string;
+  pan?: string;
+  website?: string;
+  notes?: string;
 }) {
   return request<Operator>("/api/operators", {
     method: "POST",
     body: JSON.stringify(data),
   });
 }
-export function updateOperator(id: string, data: { name?: string; contactPhone?: string; email?: string; address?: string; gstin?: string }) {
+export function updateOperator(id: string, data: { name?: string; contactPhone?: string; contactPerson?: string; alternatePhone?: string; email?: string; address?: string; gstin?: string; pan?: string; website?: string; notes?: string }) {
   return request<Operator>(`/api/operators/${id}`, {
     method: "PATCH",
     body: JSON.stringify(data),
@@ -1883,6 +2047,11 @@ export type RecurringTripInput = {
   arrivalTime?: string | null;
   dayTimings?: {
     weekday: number;
+    departureTime?: string;
+    arrivalTime?: string;
+  }[];
+  dateTimings?: {
+    date: string;
     departureTime?: string;
     arrivalTime?: string;
   }[];

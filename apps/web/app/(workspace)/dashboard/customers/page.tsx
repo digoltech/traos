@@ -1,7 +1,10 @@
 "use client";
 import { DataTable } from "../../../../src/ui/DataTable";
+import { RecordOwnershipCell } from "../../../../src/ui/RecordOwnershipCell";
+import "../../../../src/styles/record-ownership.css";
 import { fetchAllPages } from "../../../../src/ui/fetch-all-pages";
 import { useTablePageSize } from "../../../../src/ui/useTablePageSize";
+import { useAgencyBranchesAndEmployees } from "../../../../src/ui/useAgencyBranchesAndEmployees";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -19,11 +22,14 @@ import { useAuth } from "../../../../src/features/auth/components/AuthProvider";
 export default function CustomersPage() {
   const pageSize = useTablePageSize();
   const { user } = useAuth();
+  const { branches, employees } = useAgencyBranchesAndEmployees();
   const [sort, setSort] = useState<{ id: string; direction: "asc" | "desc" }>({
     id: "name",
     direction: "asc",
   });
   const [search, setSearch] = useState("");
+  const [branchFilter, setBranchFilter] = useState("");
+  const [employeeFilter, setEmployeeFilter] = useState("");
   const [page, setPage] = useState(1);
   const [rows, setRows] = useState<CustomerRecord[]>([]);
   const [total, setTotal] = useState(0);
@@ -40,6 +46,8 @@ export default function CustomersPage() {
         limit: pageSize,
         sortBy: sort.id,
         sortDirection: sort.direction,
+        branch: branchFilter || undefined,
+        employee: employeeFilter || undefined,
       });
       setRows(result.data);
       setTotal(result.meta.total);
@@ -51,7 +59,7 @@ export default function CustomersPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, page, pageSize, sort]);
+  }, [search, page, pageSize, sort, branchFilter, employeeFilter]);
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 200);
     return () => window.clearTimeout(timer);
@@ -75,10 +83,14 @@ export default function CustomersPage() {
       )}
       <DataTable
         mobileCards
+        compactCards
+        className="ownership-table customer-ownership-table"
         title="Customers"
         exportRows={(scope) => fetchAllPages((nextPage) => getCustomers({
           page: nextPage, limit: 50, search: scope === "filtered" ? search : "",
           sortBy: sort.id, sortDirection: sort.direction,
+          branch: scope === "filtered" ? branchFilter || undefined : undefined,
+          employee: scope === "filtered" ? employeeFilter || undefined : undefined,
         }))}
         data={rows}
         rowKey={(customer) => customer.id}
@@ -101,6 +113,30 @@ export default function CustomersPage() {
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Search name, phone or email"
+        filters={[
+          {
+            id: "branch",
+            label: "Branch",
+            allLabel: "All branches",
+            value: branchFilter,
+            onChange: (val) => {
+              setBranchFilter(val);
+              setPage(1);
+            },
+            options: branches.map((b) => ({ value: b.name, label: b.name })),
+          },
+          {
+            id: "employee",
+            label: "Employee name",
+            allLabel: "All employees",
+            value: employeeFilter,
+            onChange: (val) => {
+              setEmployeeFilter(val);
+              setPage(1);
+            },
+            options: employees.map((e) => ({ value: e.name, label: e.name })),
+          },
+        ]}
         pagination={{
           page,
           pageSize,
@@ -140,6 +176,7 @@ export default function CustomersPage() {
                 .replaceAll("_", " ")
                 .toLowerCase(),
           },
+          { id: "ownership", header: "Branch · added by", exportValue: (customer) => `${customer.branchName ?? "Agency-wide"} · ${customer.addedBy ?? "Unknown"}`, render: (customer) => <RecordOwnershipCell branchNames={customer.branchName ? [customer.branchName] : undefined} agencyWide addedBy={customer.addedBy} /> },
           {
             id: "actions",
             header: "Actions",

@@ -13,6 +13,13 @@ import { saveBusImage } from "../services/bus-assets.service.js";
 
 type Controller = (request: Request, response: Response) => Promise<unknown>;
 const id = z.string().min(1);
+const operatorPhone = z.string().trim().min(7).max(30)
+  .regex(/^[+()\d\s.-]+$/)
+  .refine((value) => value.replace(/\D/g, "").length >= 7, "Enter a valid phone number");
+const optionalOperatorPhone = z.string().trim().max(30)
+  .refine((value) => !value || (/^[+()\d\s.-]+$/.test(value) && value.replace(/\D/g, "").length >= 7), "Enter a valid phone number");
+const operatorWebsite = z.string().trim().max(200)
+  .refine((value) => !value || /^https?:\/\//i.test(value), "Website must start with http:// or https://");
 const deletionResource = z.enum([
   "buses",
   "drivers",
@@ -108,6 +115,7 @@ const list = z.object({
   travelDate: z.string().optional(),
   departureAfter: z.string().datetime().optional(),
   type: z.enum(["TRANSPORT", "TOUR"]).optional(),
+  employee: z.string().optional(),
 });
 const agency = z.string().min(1).optional();
 const status = z.enum(["ACTIVE", "INACTIVE"]).optional();
@@ -197,14 +205,37 @@ export const getOperatorController = wrap(async (r) =>
 export const createOperatorController = created(async (r) =>
   service.createOperator(
     r.auth!,
-    z.object({ agencyId: agency, name: z.string().trim().min(1).max(160), contactPhone: z.string().trim().max(30).optional(), email: z.email().optional().or(z.literal("")), address: z.string().trim().max(500).optional(), gstin: z.string().trim().max(15).optional() }).parse(r.body),
+    z.object({
+      agencyId: agency,
+      name: z.string().trim().min(1).max(160),
+      contactPhone: operatorPhone,
+      contactPerson: z.string().trim().max(120).optional(),
+      alternatePhone: optionalOperatorPhone.optional(),
+      email: z.email().optional().or(z.literal("")),
+      address: z.string().trim().max(500).optional(),
+      gstin: z.string().trim().max(15).optional(),
+      pan: z.string().trim().toUpperCase().regex(/^(?:[A-Z]{5}\d{4}[A-Z])?$/).optional(),
+      website: operatorWebsite.optional(),
+      notes: z.string().trim().max(1000).optional(),
+    }).parse(r.body),
   ),
 );
 export const updateOperatorController = wrap(async (r) =>
   service.updateOperator(
     r.auth!,
     id.parse(param(r.params.id)),
-    z.object({ name: z.string().trim().min(1).max(160), contactPhone: z.string().trim().max(30), email: z.email().or(z.literal("")), address: z.string().trim().max(500), gstin: z.string().trim().max(15) }).partial().parse(r.body),
+    z.object({
+      name: z.string().trim().min(1).max(160),
+      contactPhone: operatorPhone,
+      contactPerson: z.string().trim().max(120),
+      alternatePhone: optionalOperatorPhone,
+      email: z.email().or(z.literal("")),
+      address: z.string().trim().max(500),
+      gstin: z.string().trim().max(15),
+      pan: z.string().trim().toUpperCase().regex(/^(?:[A-Z]{5}\d{4}[A-Z])?$/),
+      website: operatorWebsite,
+      notes: z.string().trim().max(1000),
+    }).partial().parse(r.body),
   ),
 );
 export const getBusController = wrap(async (r) =>
@@ -238,6 +269,7 @@ export const deleteBusController = wrap(async (r) =>
 
 const driverPayload = z.object({
   agencyId: agency,
+  operatorId: z.string().min(1).nullable().optional(),
   branchId: id,
   branchIds: z.array(id).min(1).optional(),
   firstName: z.string().min(1),
@@ -460,6 +492,16 @@ const recurringTripPayload = z.object({
       }),
     )
     .max(7)
+    .optional(),
+  dateTimings: z
+    .array(
+      z.object({
+        date: z.iso.date(),
+        departureTime: z.iso.time({ precision: -1 }).optional(),
+        arrivalTime: z.iso.time({ precision: -1 }).optional(),
+      }),
+    )
+    .max(366)
     .optional(),
   fare: z.coerce.number().min(0).optional(),
   prices: z.array(z.object({

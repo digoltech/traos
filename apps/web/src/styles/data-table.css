@@ -380,11 +380,36 @@
   display: grid;
   gap: 12px;
 }
-.data-table :is(.data-table-filters, .data-table-sorting) {
+.data-table .data-table-filters {
   display: flex;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+}
+.data-table .data-table-sorting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.data-table .data-table-sorting-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.data-table .data-table-sorting-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+.data-table .data-table-sorting-right .data-table-selection-bar {
+  min-height: unset;
+  overflow: visible;
+  padding: 0;
+  gap: 10px;
 }
 .data-table .data-table-filters + .data-table-sorting {
   padding-top: 12px;
@@ -398,14 +423,14 @@
   font-weight: 700;
   color: var(--muted);
 }
-.data-table :is(.data-table-filters, .data-table-sorting) label {
+.data-table :is(.data-table-filters, .data-table-sorting, .data-table-sorting-left) label {
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 12px;
   color: var(--muted);
 }
-.data-table :is(.data-table-filters, .data-table-sorting) select,
+.data-table :is(.data-table-filters, .data-table-sorting, .data-table-sorting-left) select,
 .data-table .data-table-filters input,
 .data-table .data-table-pagination select {
   min-height: 40px;

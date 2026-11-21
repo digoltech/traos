@@ -229,7 +229,10 @@ export function WeeklyScheduleModal({
           An arrival time at or before departure means the next day.
         </p>
         <label className="trip-end-date">
-          Repeat until <small>Optional</small>
+          <span className="trip-end-date-heading">
+            <strong>Repeat until</strong>
+            <small>Optional</small>
+          </span>
           <input
             type="date"
             min={startDate}
@@ -241,7 +244,7 @@ export function WeeklyScheduleModal({
               }))
             }
           />
-          <span className="trip-field-help">
+          <span className="trip-field-help trip-end-date-help">
             Leave blank to generate the next 4 weeks, starting from the travel
             date. You can create another series later.
           </span>

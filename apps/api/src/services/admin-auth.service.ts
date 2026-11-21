@@ -205,7 +205,6 @@ export async function reauthenticateAdmin(
   userId: string,
   sessionId: string,
   password: string,
-  code: string,
 ) {
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
@@ -223,25 +222,15 @@ export async function reauthenticateAdmin(
         lastSeenAt: { gt: new Date(Date.now() - 900000) },
       },
     });
-    const credential = await tx.adminCredential.findUnique({
-      where: { userId },
-    });
     if (
       !user ||
       !session ||
-      !credential ||
       user.role.code !== "SUPER_ADMIN" ||
       !user.emailVerifiedAt ||
       !accountIsActive(user) ||
       !(await verifyPassword(password, user.passwordHash))
     )
       throw adminError();
-    const step = verifiedStep(decryptSecret(credential.encryptedSecret), code);
-    if (step === null || step <= credential.lastUsedStep) throw adminError();
-    await tx.adminCredential.update({
-      where: { userId },
-      data: { lastUsedStep: step },
-    });
     await tx.session.update({
       where: { id: sessionId },
       data: { revokedAt: new Date() },

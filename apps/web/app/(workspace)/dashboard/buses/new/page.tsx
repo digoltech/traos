@@ -3,8 +3,8 @@ import { BusFormWorkspace } from "../../../../../src/features/transport/BusFormW
 export default async function NewBusPage({
   searchParams,
 }: {
-  searchParams: Promise<{ operatorId?: string }>;
+  searchParams: Promise<{ operatorId?: string; agencyId?: string }>;
 }) {
-  const { operatorId } = await searchParams;
-  return <BusFormWorkspace initialOperatorId={operatorId} />;
+  const { operatorId, agencyId } = await searchParams;
+  return <BusFormWorkspace initialOperatorId={operatorId} initialAgencyId={agencyId} />;
 }

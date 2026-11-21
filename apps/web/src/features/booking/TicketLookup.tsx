@@ -1,21 +1,24 @@
 "use client";
 import { ValidatedForm } from "../../ui/ValidatedForm";
 import { useId, useState, type FormEvent } from "react";
-import { Search, Ticket } from "lucide-react";
+import { Search, Share2, Ticket } from "lucide-react";
 import Link from "next/link";
 import { getBookings, type BookingRecord } from "../auth/services/api-client";
 import { useFormattingLocale } from "../../i18n/format-client";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { Button } from "../../ui/Button";
 import { DataTable } from "../../ui/DataTable";
+import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { useTablePageSize } from "../../ui/useTablePageSize";
+import { BookingShareModal } from "./BookingShareModal";
 import "../../styles/ticket.css";
 import "../../styles/booking-flow.css";
 export function TicketLookup() {
   const t = useTranslations();
   const locale = useFormattingLocale();
   const pageSize = useTablePageSize();
+  const { branches, employees } = useAgencyBranchesAndEmployees();
   const id = useId();
   const [pnr, setPnr] = useState("");
   const [matches, setMatches] = useState<BookingRecord[]>([]);
@@ -23,8 +26,11 @@ export function TicketLookup() {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("");
   const [travelDate, setTravelDate] = useState("");
+  const [branchFilter, setBranchFilter] = useState("");
+  const [employeeFilter, setEmployeeFilter] = useState("");
   const [sortBy, setSortBy] = useState("createdAt");
   const [sortOrder, setSortOrder] = useState("desc");
+  const [shareBooking, setShareBooking] = useState<BookingRecord | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function search(event: FormEvent) {
@@ -45,6 +51,8 @@ export function TicketLookup() {
         page: String(nextPage),
         status,
         date: travelDate,
+        ...(branchFilter ? { branchId: branchFilter } : {}),
+        ...(employeeFilter ? { employee: employeeFilter } : {}),
         sortBy,
         sortOrder,
       });
@@ -125,7 +133,7 @@ export function TicketLookup() {
             </select>
           </label>
           <label>
-            {t("Order")}
+            {t("Order by")}
             <select
               value={sortOrder}
               onChange={(event) => setSortOrder(event.target.value)}
@@ -161,12 +169,38 @@ export function TicketLookup() {
               search: scope === "filtered" ? pnr.trim() : "",
               status: scope === "filtered" ? status : "",
               date: scope === "filtered" ? travelDate : "",
+              ...(scope === "filtered" && branchFilter ? { branchId: branchFilter } : {}),
+              ...(scope === "filtered" && employeeFilter ? { employee: employeeFilter } : {}),
               sortBy, sortOrder,
             }))}
-            externalFiltersActive={Boolean(pnr.trim() || status || travelDate)}
+            externalFiltersActive={Boolean(pnr.trim() || status || travelDate || branchFilter || employeeFilter)}
             data={matches}
             rowKey={(booking) => booking.id}
             hideSearch
+            filters={[
+              {
+                id: "branch",
+                label: "Branch",
+                allLabel: "All branches",
+                value: branchFilter,
+                onChange: (val) => {
+                  setBranchFilter(val);
+                  void loadPage(1);
+                },
+                options: branches.map((b) => ({ value: b.id, label: b.name })),
+              },
+              {
+                id: "employee",
+                label: "Employee name",
+                allLabel: "All employees",
+                value: employeeFilter,
+                onChange: (val) => {
+                  setEmployeeFilter(val);
+                  void loadPage(1);
+                },
+                options: employees.map((e) => ({ value: e.name, label: e.name })),
+              },
+            ]}
             pagination={{
               page,
               pageSize,
@@ -229,9 +263,31 @@ export function TicketLookup() {
                 filterValue: (row) => row.status,
                 render: (row) => t(row.status),
               },
+              {
+                id: "actions",
+                header: "Actions",
+                sortable: false,
+                render: (row) => (
+                  <button
+                    type="button"
+                    className="table-share-btn"
+                    onClick={() => setShareBooking(row)}
+                    title={t("Share ticket on WhatsApp")}
+                  >
+                    <Share2 size={13} aria-hidden="true" />
+                    {t("Share")}
+                  </button>
+                ),
+              },
             ]}
           />
         </div>
+      )}
+      {shareBooking && (
+        <BookingShareModal
+          booking={shareBooking}
+          onClose={() => setShareBooking(null)}
+        />
       )}
     </section>
   );

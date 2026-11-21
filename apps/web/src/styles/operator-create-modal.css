@@ -1,0 +1,49 @@
+.operator-create-backdrop {
+  z-index: 1100;
+}
+
+.operator-create-modal {
+  width: min(760px, 100%);
+  padding: 30px;
+}
+
+.operator-create-heading {
+  margin: 0 42px 24px 0;
+}
+
+.operator-create-heading > span {
+  color: var(--brand);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.operator-create-heading h2 {
+  margin: 8px 0;
+  color: var(--ink);
+  font-size: clamp(22px, 3vw, 28px);
+}
+
+.operator-create-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.operator-create-modal .state-message {
+  margin-bottom: 18px;
+}
+
+@media (max-width: 640px) {
+  .operator-create-backdrop {
+    align-items: end;
+    padding: 10px;
+  }
+
+  .operator-create-modal {
+    max-height: 92dvh;
+    padding: 24px 18px;
+    border-radius: 18px 18px 10px 10px;
+  }
+}

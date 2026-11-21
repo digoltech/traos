@@ -2,14 +2,27 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { getCustomer, type CustomerRecord } from "../auth/services/api-client";
+import { useRouter } from "next/navigation";
+import { Plus, Pencil, Trash2 } from "lucide-react";
+import { deleteCustomer, getCustomer, type CustomerRecord } from "../auth/services/api-client";
 import { RecordFields, RecordPage, RecordSection } from "../../ui/RecordPage";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { RecordSkeleton } from "../../ui/Skeleton";
+import { useConfirmation } from "../../ui/ConfirmationModal";
+import { useAuth } from "../auth/components/AuthProvider";
+import { CustomerBookingsTab, CustomerStatsTab } from "./CustomerDetailTabs";
+import "../../styles/customer-detail.css";
 
 export function CustomerRecordPage({ id }: { id: string }) {
-  const customerId = id;
+  let customerId = id;
+  if (id.includes("%")) { try { customerId = decodeURIComponent(id); } catch { /* Keep literal ID. */ } }
   const t = useTranslations();
+  const router = useRouter();
+  const confirm = useConfirmation();
+  const { user } = useAuth();
+  const canManage = Boolean(user?.agencyId && user.permissions.includes("booking:create"));
+  const [tab, setTab] = useState<"info" | "bookings" | "stats">("info");
+  const [deleting, setDeleting] = useState(false);
   const [customer, setCustomer] = useState<CustomerRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -33,6 +46,14 @@ export function CustomerRecordPage({ id }: { id: string }) {
       active = false;
     };
   }, [customerId]);
+  async function remove() {
+    if (!customer || deleting) return;
+    const approved = await confirm({ title: "Delete customer profile?", description: `Remove ${customer.firstName} ${customer.lastName} from the customer list? Existing bookings will remain intact.`, confirmLabel: "Delete customer", destructive: true });
+    if (!approved) return;
+    setDeleting(true);
+    try { await deleteCustomer(customer.id); router.push("/dashboard/customers"); router.refresh(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to delete customer"); setDeleting(false); }
+  }
   return (
     <RecordPage
       title={
@@ -43,7 +64,12 @@ export function CustomerRecordPage({ id }: { id: string }) {
       description="Customer contact details, lead information and booking history."
       backHref="/dashboard/customers"
       backLabel="Back to list"
-      eyebrow="Customer profile"
+      eyebrow="CUSTOMER DETAILS"
+      actions={canManage ? <div className="customer-detail-actions">
+        <Link className="button button-secondary" href="/dashboard/customers/new"><Plus size={15} /> Add</Link>
+        {customer && <Link className="button button-secondary" href={`/dashboard/customers/${encodeURIComponent(customer.id)}/edit`}><Pencil size={15} /> Edit</Link>}
+        {customer && <button type="button" className="button button-secondary" disabled={deleting} onClick={() => void remove()}><Trash2 size={15} /> {deleting ? "Deleting…" : "Delete"}</button>}
+      </div> : undefined}
       summary={
         customer
           ? [
@@ -72,6 +98,12 @@ export function CustomerRecordPage({ id }: { id: string }) {
       ) : (
         customer && (
           <>
+            <div className="customer-detail-tabs" role="tablist" aria-label="Customer sections">
+              {([ ["info", "Info"], ["bookings", "Bookings"], ["stats", "Stats"] ] as const).map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)}>{label}</button>)}
+            </div>
+            {tab === "bookings" && <CustomerBookingsTab id={customerId} />}
+            {tab === "stats" && <CustomerStatsTab id={customerId} />}
+            {tab === "info" && <>
             <RecordSection title="Contact information">
               <RecordFields
                 fields={[
@@ -133,6 +165,7 @@ export function CustomerRecordPage({ id }: { id: string }) {
                 <p>{t("No bookings found")}</p>
               )}
             </RecordSection>
+            </>}
           </>
         )
       )}

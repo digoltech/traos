@@ -150,4 +150,34 @@ describe("responsive record presentation", () => {
     expect(html).not.toContain('class="data-table-record-view"');
     expect(html).not.toContain('class="data-table-applied"');
   });
+
+  test("table header places filters in the first row, sorting with Sort by and Order by below it, and selection actions on the right without a 3rd bulk row", () => {
+    const html = renderToStaticMarkup(
+      <DataTable
+        title="Customers"
+        data={[{ id: "1", name: "John Doe" }]}
+        rowKey={(row) => row.id}
+        columns={[{ id: "name", header: "Customer", render: (row) => row.name }]}
+        filters={[
+          {
+            id: "branch",
+            label: "Branch",
+            allLabel: "All branches",
+            value: "",
+            options: [{ value: "b1", label: "Main Branch" }],
+          },
+        ]}
+      />,
+    );
+    expect(html).toContain('<div class="data-table-filters">');
+    expect(html).toContain("All branches");
+    expect(html).toContain('<div class="data-table-sorting">');
+    expect(html).toContain("Sort by");
+    expect(html).toContain("Order by");
+    expect(html).toContain('<div class="data-table-sorting-right">');
+    expect(html).toContain("Download selected");
+    expect(html).toContain("Clear selection");
+    expect(html).toContain("selected");
+    expect(html).not.toContain("data-table-bulk-row");
+  });
 });

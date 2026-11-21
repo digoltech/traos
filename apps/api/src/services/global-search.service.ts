@@ -69,18 +69,30 @@ export async function searchWorkspace(context: AuthContext, input: string) {
 
   if (permission(context, "booking:read")) {
     jobs.push((async () => {
-      const phoneMatches = hasPhoneSearch
+      let phoneMatches = hasPhoneSearch
         ? await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
             SELECT DISTINCT b.id
             FROM "BookingPassenger" p
             JOIN "Booking" b ON b.id = p."bookingId"
-            WHERE regexp_replace(p.phone, '[^0-9]', '', 'g') LIKE ${`%${digits}%`}
+            WHERE (p.phone ILIKE ${`%${digits}%`} OR p.phone ILIKE ${`%${query}%`})
               ${context.role === "SUPER_ADMIN" ? Prisma.empty : Prisma.sql`AND b."agencyId" = ${context.agencyId ?? "__missing__"}`}
               ${isBranchScoped(context) ? Prisma.sql`AND b."branchId" = ${context.branchId ?? "__missing__"}` : Prisma.empty}
             ORDER BY b."createdAt" DESC
             LIMIT ${MAX_CANDIDATES_PER_KIND}
           `)
         : [];
+      if (hasPhoneSearch && phoneMatches.length === 0 && digits.length >= 7) {
+        phoneMatches = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+          SELECT DISTINCT b.id
+          FROM "BookingPassenger" p
+          JOIN "Booking" b ON b.id = p."bookingId"
+          WHERE regexp_replace(p.phone, '[^0-9]', '', 'g') LIKE ${`%${digits}%`}
+            ${context.role === "SUPER_ADMIN" ? Prisma.empty : Prisma.sql`AND b."agencyId" = ${context.agencyId ?? "__missing__"}`}
+            ${isBranchScoped(context) ? Prisma.sql`AND b."branchId" = ${context.branchId ?? "__missing__"}` : Prisma.empty}
+          ORDER BY b."createdAt" DESC
+          LIMIT ${MAX_CANDIDATES_PER_KIND}
+        `);
+      }
       const phoneIds = phoneMatches.map((row) => row.id);
       const rows = await prisma.booking.findMany({
         where: {
@@ -241,18 +253,30 @@ export async function searchWorkspace(context: AuthContext, input: string) {
       const driverPhoneBranchScope = isBranchScoped(context)
         ? Prisma.sql`AND (d."branchId" IN (${Prisma.join(scopedBranches)}) OR d."branchIds" && ARRAY[${Prisma.join(scopedBranches)}]::text[])`
         : Prisma.empty;
-      const phoneMatches = hasPhoneSearch
+      let phoneMatches = hasPhoneSearch
         ? await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
             SELECT d.id
             FROM "Driver" d
             WHERE d."deletedAt" IS NULL
-              AND regexp_replace(d.phone, '[^0-9]', '', 'g') LIKE ${`%${digits}%`}
+              AND (d.phone ILIKE ${`%${digits}%`} OR d.phone ILIKE ${`%${query}%`})
               ${context.role === "SUPER_ADMIN" ? Prisma.empty : Prisma.sql`AND d."agencyId" = ${context.agencyId ?? "__missing__"}`}
               ${driverPhoneBranchScope}
             ORDER BY d."updatedAt" DESC
             LIMIT ${MAX_CANDIDATES_PER_KIND}
           `)
         : [];
+      if (hasPhoneSearch && phoneMatches.length === 0 && digits.length >= 7) {
+        phoneMatches = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+          SELECT d.id
+          FROM "Driver" d
+          WHERE d."deletedAt" IS NULL
+            AND regexp_replace(d.phone, '[^0-9]', '', 'g') LIKE ${`%${digits}%`}
+            ${context.role === "SUPER_ADMIN" ? Prisma.empty : Prisma.sql`AND d."agencyId" = ${context.agencyId ?? "__missing__"}`}
+            ${driverPhoneBranchScope}
+          ORDER BY d."updatedAt" DESC
+          LIMIT ${MAX_CANDIDATES_PER_KIND}
+        `);
+      }
       const phoneIds = phoneMatches.map((row) => row.id);
       const rows = await prisma.driver.findMany({
         where: {

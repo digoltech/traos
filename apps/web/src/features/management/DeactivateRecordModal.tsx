@@ -6,6 +6,7 @@ import { AlertTriangle, ArrowUpRight, Ban, Calendar, LoaderCircle, MapPin, X } f
 import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import {
+  getBuses,
   getDeletionPreview,
   getRouteStops,
   getTrips,
@@ -82,6 +83,21 @@ export function DeactivateRecordModal({
           promises.push(
             getTrips({ driverId: id, limit: "50" })
               .then((res) => { if (active) setTrips(res.data); })
+              .catch(() => { if (active) setTrips([]); })
+          );
+        } else if (resource === "operators") {
+          promises.push(
+            getBuses({ operatorId: id, limit: "100" })
+              .then(async (res) => {
+                const tripResults = await Promise.all(
+                  res.data.map((bus) => getTrips({ busId: bus.id, limit: "50" }).catch(() => ({ data: [] })))
+                );
+                if (active) {
+                  const allTrips = tripResults.flatMap((r) => r.data);
+                  const tripMap = new Map(allTrips.map((t) => [t.id, t]));
+                  setTrips(Array.from(tripMap.values()));
+                }
+              })
               .catch(() => { if (active) setTrips([]); })
           );
         }

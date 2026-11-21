@@ -54,7 +54,23 @@ export function TripCancellationsTab({ trip }: { trip: Trip }) {
         loading={loading}
         emptyMessage="No cancellations or refunds recorded for this trip."
         searchPlaceholder="Search PNR, reason, method or reference"
-        searchText={(row) => `${row.pnr} ${row.type} ${row.reason ?? ""} ${row.method ?? ""} ${row.reference ?? ""}`}
+        filters={[
+          {
+            id: "branch",
+            label: "Branch",
+            allLabel: "All branches",
+            options: Array.from(new Set(rows.map((r) => r.branchName).filter(Boolean))).sort().map((b) => ({ value: b, label: b })),
+            matches: (r, val) => !val || r.branchName === val,
+          },
+          {
+            id: "employee",
+            label: "Employee name",
+            allLabel: "All employees",
+            options: Array.from(new Set(rows.map((r) => r.recordedByName).filter((x): x is string => Boolean(x)))).sort().map((e) => ({ value: e, label: e })),
+            matches: (r, val) => !val || (r.recordedByName?.toLowerCase().includes(val.toLowerCase()) ?? false),
+          },
+        ]}
+        searchText={(row) => `${row.pnr} ${row.type} ${row.reason ?? ""} ${row.method ?? ""} ${row.reference ?? ""} ${row.branchName ?? ""} ${row.recordedByName ?? ""}`}
         columns={[
           {
             id: "date",

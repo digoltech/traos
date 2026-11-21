@@ -31,11 +31,11 @@ describe("effective API authentication boundary", () => {
   test("all public routes have an explicit test and public forms reject missing fields", async () => {
     const cases: Record<string, number> = {
       "POST /api/super-admin/auth/login": 403,
-      "POST /api/super-admin/auth/mfa/verify": 403,
       "POST /api/super-admin/auth/forgot-password": 403,
       "POST /api/super-admin/auth/forgot-password/verify": 403,
       "POST /api/super-admin/auth/forgot-password/reset": 403,
       "POST /api/auth/login": 400,
+      "POST /api/auth/login/mfa": 400,
       "POST /api/auth/register": 400,
       "POST /api/auth/forgot-password": 400,
       "POST /api/auth/forgot-password/verify": 400,
@@ -56,6 +56,8 @@ describe("effective API authentication boundary", () => {
       "GET /api/auth/invitations/:token",
       "GET /api/india-cities",
       "POST /api/webhooks/razorpay",
+      "GET /api/public/tickets/:pnr",
+      "GET /api/public/trips/:tripCode",
     ];
     for (const route of routes.filter((entry) => entry.access === "public")) {
       const key = `${route.method} ${route.path}`;

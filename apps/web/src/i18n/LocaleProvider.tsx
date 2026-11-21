@@ -11,6 +11,7 @@ import { usePathname } from "next/navigation";
 import {
   formatLocalizedDate,
   formatLocalizedNumber,
+  loadGeneratedTranslations,
   translate,
   type Locale,
 } from "./dictionaries";
@@ -44,105 +45,157 @@ function translatedText(source: string, locale: Locale) {
 
 function LocalizedAttributes({ locale }: { locale: Locale }) {
   useEffect(() => {
-    function localizeTitle() {
-      const title = document.querySelector<HTMLTitleElement>("head title");
-      if (!title) return;
-      const value = title.textContent ?? "";
-      let source = titleSources.get(title);
-      const versions = source
-        ? (["en", "hi", "gu"] as const).map((candidate) =>
-            translatedTitle(source!, candidate),
-          )
-        : [];
-      if (!source || !versions.includes(value)) {
-        source = value;
-        titleSources.set(title, source);
-      }
-      const next = translatedTitle(source, locale);
-      if (next !== value) title.textContent = next;
-    }
-    function localizeText(node: Text) {
-      const parent = node.parentElement;
-      if (
-        !parent ||
-        excludedTextParents.has(parent.tagName) ||
-        parent.isContentEditable
-      ) return;
-      const value = node.nodeValue ?? "";
-      if (!value.trim()) return;
-      let source = textSources.get(node);
-      if (
-        !source ||
-        !(["en", "hi", "gu"] as const).some(
-          (candidate) => translatedText(source!, candidate) === value,
+    if (locale === "en") {
+      document.body
+        .querySelectorAll(
+          "[data-i18n-source-arialabel], [data-i18n-source-title], [data-i18n-source-placeholder], [data-i18n-source-alt]",
         )
-      ) {
-        source = value;
-        textSources.set(node, source);
-      }
-      const next = translatedText(source, locale);
-      if (next !== value) node.nodeValue = next;
+        .forEach((el) => {
+          for (const name of localizedAttributes) {
+            const src = el.getAttribute(
+              `data-i18n-source-${name.replaceAll("-", "")}`,
+            );
+            if (src) el.setAttribute(name, src);
+          }
+        });
+      return;
     }
-    function localize(element: Element) {
-      for (const name of localizedAttributes) {
-        const value = element.getAttribute(name);
-        if (!value) continue;
-        const sourceAttribute = `data-i18n-source-${name.replaceAll("-", "")}`;
-        let source = element.getAttribute(sourceAttribute);
-        if (!source && locale === "en") continue;
+
+    let active = true;
+    let observer: MutationObserver | null = null;
+    let headObserver: MutationObserver | null = null;
+    let mutationTimer: number | null = null;
+    const pendingElements: Element[] = [];
+    const pendingTexts: Text[] = [];
+
+    void loadGeneratedTranslations().then(() => {
+      if (!active) return;
+
+      function localizeTitle() {
+        const title = document.querySelector<HTMLTitleElement>("head title");
+        if (!title) return;
+        const value = title.textContent ?? "";
+        let source = titleSources.get(title);
+        const versions = source
+          ? (["en", "hi", "gu"] as const).map((candidate) =>
+              translatedTitle(source!, candidate),
+            )
+          : [];
+        if (!source || !versions.includes(value)) {
+          source = value;
+          titleSources.set(title, source);
+        }
+        const next = translatedTitle(source, locale);
+        if (next !== value) title.textContent = next;
+      }
+      function localizeText(node: Text) {
+        const parent = node.parentElement;
+        if (
+          !parent ||
+          excludedTextParents.has(parent.tagName) ||
+          parent.isContentEditable
+        )
+          return;
+        const value = node.nodeValue ?? "";
+        if (!value.trim()) return;
+        let source = textSources.get(node);
         if (
           !source ||
           !(["en", "hi", "gu"] as const).some(
-            (candidate) => translate(candidate, source ?? "") === value,
+            (candidate) => translatedText(source!, candidate) === value,
           )
         ) {
           source = value;
-          element.setAttribute(sourceAttribute, source);
+          textSources.set(node, source);
         }
-        const translated = translate(locale, source);
-        if (translated !== value) element.setAttribute(name, translated);
+        const next = translatedText(source, locale);
+        if (next !== value) node.nodeValue = next;
       }
-    }
-    function scan(root: Element) {
-      localize(root);
-      root
-        .querySelectorAll("[aria-label], [title], [placeholder], [alt]")
-        .forEach(localize);
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      let node: Node | null;
-      while ((node = walker.nextNode())) localizeText(node as Text);
-    }
-    scan(document.body);
-    localizeTitle();
-    const headObserver = new MutationObserver(localizeTitle);
-    headObserver.observe(document.head, {
-      subtree: true,
-      childList: true,
-      characterData: true,
-    });
-    const observer = new MutationObserver((records) => {
-      for (const record of records) {
-        if (record.type === "attributes") localize(record.target as Element);
-        else if (record.type === "characterData")
-          localizeText(record.target as Text);
-        else {
-          for (const node of record.addedNodes) {
-            if (node instanceof Element) scan(node);
-            else if (node instanceof Text) localizeText(node);
+      function localize(element: Element) {
+        for (const name of localizedAttributes) {
+          const value = element.getAttribute(name);
+          if (!value) continue;
+          const sourceAttribute = `data-i18n-source-${name.replaceAll("-", "")}`;
+          let source = element.getAttribute(sourceAttribute);
+          if (!source && locale === "en") continue;
+          if (
+            !source ||
+            !(["en", "hi", "gu"] as const).some(
+              (candidate) => translate(candidate, source ?? "") === value,
+            )
+          ) {
+            source = value;
+            element.setAttribute(sourceAttribute, source);
+          }
+          const translated = translate(locale, source);
+          if (translated !== value) element.setAttribute(name, translated);
+        }
+      }
+      function scan(root: Element) {
+        localize(root);
+        root
+          .querySelectorAll("[aria-label], [title], [placeholder], [alt]")
+          .forEach(localize);
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        let node: Node | null;
+        while ((node = walker.nextNode())) localizeText(node as Text);
+      }
+
+      scan(document.body);
+      localizeTitle();
+
+      headObserver = new MutationObserver(localizeTitle);
+      headObserver.observe(document.head, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+      });
+
+      function flushMutations() {
+        if (!active) return;
+        for (let i = 0; i < pendingElements.length; i++) {
+          scan(pendingElements[i]);
+        }
+        for (let i = 0; i < pendingTexts.length; i++) {
+          localizeText(pendingTexts[i]);
+        }
+        pendingElements.length = 0;
+        pendingTexts.length = 0;
+        mutationTimer = null;
+      }
+
+      observer = new MutationObserver((records) => {
+        for (const record of records) {
+          if (record.type === "attributes") {
+            localize(record.target as Element);
+          } else if (record.type === "characterData") {
+            pendingTexts.push(record.target as Text);
+          } else {
+            for (const node of record.addedNodes) {
+              if (node instanceof Element) pendingElements.push(node);
+              else if (node instanceof Text) pendingTexts.push(node);
+            }
           }
         }
-      }
+        if (!mutationTimer) {
+          mutationTimer = window.setTimeout(flushMutations, 100);
+        }
+      });
+
+      observer.observe(document.body, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: [...localizedAttributes],
+      });
     });
-    observer.observe(document.body, {
-      subtree: true,
-      childList: true,
-      characterData: true,
-      attributes: true,
-      attributeFilter: [...localizedAttributes],
-    });
+
     return () => {
-      observer.disconnect();
-      headObserver.disconnect();
+      active = false;
+      if (mutationTimer) window.clearTimeout(mutationTimer);
+      observer?.disconnect();
+      headObserver?.disconnect();
     };
   }, [locale]);
   return null;

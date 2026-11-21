@@ -1,6 +1,9 @@
 "use client";
 import { DataTable } from "../../ui/DataTable";
+import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
+import "../../styles/record-ownership.css";
 import { RestoreRecordButton } from "../../ui/RestoreRecordButton";
+import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { useTablePageSize } from "../../ui/useTablePageSize";
 import { localizeText } from "../../i18n/errors";
@@ -52,12 +55,14 @@ const copy = {
 export function TransportPage({ resource, operatorId }: { resource: Resource; operatorId?: string }) {
   const pageSize = useTablePageSize();
   const { user } = useAuth();
+  const { employees } = useAgencyBranchesAndEmployees();
   const [rows, setRows] = useState<Row[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [visibility, setVisibility] = useState("active");
   const [branchFilter, setBranchFilter] = useState("");
+  const [employeeFilter, setEmployeeFilter] = useState("");
   const [busTypeFilter, setBusTypeFilter] = useState("");
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
@@ -78,6 +83,7 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
               status: statusFilter,
               visibility,
               branchId: branchFilter,
+              employee: employeeFilter,
               climate: busTypeFilter,
               operatorId,
             })
@@ -89,6 +95,7 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
                 status: statusFilter,
                 visibility,
                 branchId: branchFilter,
+                employee: employeeFilter,
               })
             : await getRoutes({
                 page: String(page),
@@ -96,6 +103,8 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
                 search,
                 status: statusFilter,
                 visibility,
+                branchId: branchFilter,
+                employee: employeeFilter,
               });
       setRows(result.data as Row[]);
       setPages(result.meta.totalPages);
@@ -117,6 +126,7 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
     statusFilter,
     visibility,
     branchFilter,
+    employeeFilter,
     busTypeFilter,
     operatorId,
   ]);
@@ -172,6 +182,8 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
       )}
       <DataTable
         mobileCards
+        compactCards
+        className="ownership-table transport-ownership-table"
         title={copy[resource][1]}
         exportRows={(scope) => fetchAllPages(async (nextPage) => {
           const params = {
@@ -180,10 +192,11 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
             visibility,
             status: scope === "filtered" ? statusFilter : "",
             branchId: scope === "filtered" ? branchFilter : "",
+            employee: scope === "filtered" ? employeeFilter : "",
           };
           if (resource === "buses") return getBuses({ ...params, climate: scope === "filtered" ? busTypeFilter : "", operatorId }) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
           if (resource === "drivers") return getDrivers(params) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
-          return getRoutes({ page: params.page, limit: params.limit, search: params.search, status: params.status, visibility }) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
+          return getRoutes({ page: params.page, limit: params.limit, search: params.search, status: params.status, visibility, branchId: params.branchId, employee: params.employee }) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
         })}
         deletionResource={can("delete") && visibility === "active" ? resource : undefined}
         onBulkDeleteComplete={() => void load()}
@@ -197,6 +210,31 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
           { id: "visibility", label: "Records", value: visibility, onChange: (value) => { setVisibility(value); setPage(1); },
             options: [{ value: "active", label: "Active records" }, { value: "deleted", label: "Deleted records" }, { value: "all", label: "All records" }] },
           {
+            id: "branch",
+            label: "Branch",
+            allLabel: "All branches",
+            value: branchFilter,
+            onChange: (value) => {
+              setBranchFilter(value);
+              setPage(1);
+            },
+            options: branches.map((branch) => ({
+              value: branch.id,
+              label: branch.name,
+            })),
+          },
+          {
+            id: "employee",
+            label: "Employee name",
+            allLabel: "All employees",
+            value: employeeFilter,
+            onChange: (value) => {
+              setEmployeeFilter(value);
+              setPage(1);
+            },
+            options: employees.map((e) => ({ value: e.name, label: e.name })),
+          },
+          {
             id: "status",
             label: "Status",
             value: statusFilter,
@@ -206,20 +244,6 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
               { value: "INACTIVE", label: "Inactive" },
             ],
           },
-          ...(resource !== "routes"
-            ? [
-                {
-                  id: "branch",
-                  label: "Branch",
-                  value: branchFilter,
-                  onChange: setBranchFilter,
-                  options: branches.map((branch) => ({
-                    value: branch.id,
-                    label: branch.name,
-                  })),
-                },
-              ]
-            : []),
           ...(resource === "buses"
             ? [
                 {
@@ -260,10 +284,10 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
         }
         columns={[
           ...(resource === "buses"
-            ? ["Bus", "Type / seats", "Branch"]
+            ? ["Bus", "Type / seats", "Branch · added by", "Operator"]
             : resource === "drivers"
-              ? ["Name", "Phone", "License", "Branch"]
-              : ["Route", "Used for", "Code", "From", "To", "Stops"]),
+              ? ["Driver", "Contact · licence", "Branch · added by", "Operator"]
+              : ["Route · journey", "Used for", "Stops", "Branch · added by"]),
           "Status",
           "Actions",
         ].map((header) => ({
@@ -279,7 +303,8 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
                   {
                     Bus: bus.busNumber,
                     "Type / seats": `${bus.climate === "AC" ? "AC" : "Non-AC"} ${bus.totalSeats}`,
-                    Branch: bus.branch.name,
+                    "Branch · added by": `${(bus.branchNames ?? [bus.branch.name]).join(", ")} ${bus.addedBy ?? ""}`,
+                    Operator: bus.operator?.name ?? "Self",
                   } as Record<string, string | number>
                 )[header] ?? ""
               );
@@ -289,10 +314,10 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
               return (
                 (
                   {
-                    Name: `${driver.firstName} ${driver.lastName}`,
-                    Phone: driver.phone,
-                    License: driver.licenseNumber,
-                    Branch: driver.branch.name,
+                    Driver: `${driver.firstName} ${driver.lastName}`,
+                    "Contact · licence": `${driver.phone} ${driver.licenseNumber}`,
+                    "Branch · added by": `${(driver.branchNames ?? [driver.branch.name]).join(", ")} ${driver.addedBy ?? ""}`,
+                    Operator: driver.operator?.name ?? "Self",
                   } as Record<string, string | number>
                 )[header] ?? ""
               );
@@ -301,12 +326,10 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
             return (
               (
                 {
-                  Route: route.name,
+                  "Route · journey": `${route.name} ${route.code} ${route.source} ${route.destination}`,
                   "Used for": route.type === "TOUR" ? "Tour packages" : "Normal trips",
-                  Code: route.code,
-                  From: route.source,
-                  To: route.destination,
                   Stops: route._count?.stops ?? 0,
+                  "Branch · added by": `Agency-wide ${route.addedBy ?? ""}`,
                 } as Record<string, string | number>
               )[header] ?? ""
             );
@@ -326,7 +349,8 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
                   </Link>}
                 </td>
                 <td><div className="bus-type-seats"><strong>{(row as Bus).climate === "AC" ? "AC" : "Non-AC"}</strong><small>{(row as Bus).totalSeats} seats</small></div></td>
-                <td>{(row as Bus).branch.name}</td>
+                <td><RecordOwnershipCell branchNames={(row as Bus).branchNames ?? [(row as Bus).branch.name]} addedBy={(row as Bus).addedBy} /></td>
+                <td>{(row as Bus).operator?.name ?? "Self"}</td>
               </>
             ) : resource === "drivers" ? (
               <>
@@ -338,9 +362,9 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
                     {(row as Driver).firstName} {(row as Driver).lastName}
                   </Link>}
                 </td>
-                <td>{(row as Driver).phone}</td>
-                <td>{(row as Driver).licenseNumber}</td>
-                <td>{(row as Driver).branch.name}</td>
+                <td><div className="record-ownership-cell"><span>{(row as Driver).phone}</span><small>{(row as Driver).licenseNumber}</small></div></td>
+                <td><RecordOwnershipCell branchNames={(row as Driver).branchNames ?? [(row as Driver).branch.name]} addedBy={(row as Driver).addedBy} /></td>
+                <td>{(row as Driver).operator?.name ?? "Self"}</td>
               </>
             ) : (
               <>
@@ -350,13 +374,11 @@ export function TransportPage({ resource, operatorId }: { resource: Resource; op
                     href={`/dashboard/routes/${row.id}`}
                   >
                     {(row as Route).name}
-                  </Link>}
+                  </Link>}<div className="record-ownership-cell"><small>{(row as Route).code} · {(row as Route).source} → {(row as Route).destination}</small></div>
                 </td>
                 <td>{(row as Route).type === "TOUR" ? "Tour packages" : "Normal trips"}</td>
-                <td>{(row as Route).code}</td>
-                <td>{(row as Route).source}</td>
-                <td>{(row as Route).destination}</td>
                 <td>{(row as Route)._count?.stops ?? 0}</td>
+                <td><RecordOwnershipCell agencyWide addedBy={(row as Route).addedBy} /></td>
               </>
             )}
             <td>

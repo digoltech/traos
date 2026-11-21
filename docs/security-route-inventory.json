@@ -201,7 +201,7 @@
     "tenantScope": "platform",
     "dataClass": "personal",
     "changesState": true,
-    "rateLimit": "persistent-admin:60/ip/15m; login:5/account+10/ip/15m; mfa:5/challenge+10/account/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
+    "rateLimit": "persistent-admin:120/ip/15m; login:5/account+10/ip/15m; reauth:10/account+20/ip/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
     "requestBodyLimit": "2mb",
     "source": "apps/api/src/routes/admin-auth.routes.ts",
     "middleware": [
@@ -1101,7 +1101,7 @@
     "tenantScope": "platform",
     "dataClass": "personal",
     "changesState": false,
-    "rateLimit": "persistent-admin:60/ip/15m; login:5/account+10/ip/15m; mfa:5/challenge+10/account/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
+    "rateLimit": "persistent-admin:120/ip/15m; login:5/account+10/ip/15m; reauth:10/account+20/ip/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
     "requestBodyLimit": "none",
     "source": "apps/api/src/routes/admin-auth.routes.ts",
     "middleware": [
@@ -1119,7 +1119,7 @@
     "tenantScope": "platform",
     "dataClass": "personal",
     "changesState": false,
-    "rateLimit": "persistent-admin:60/ip/15m; login:5/account+10/ip/15m; mfa:5/challenge+10/account/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
+    "rateLimit": "persistent-admin:120/ip/15m; login:5/account+10/ip/15m; reauth:10/account+20/ip/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
     "requestBodyLimit": "none",
     "source": "apps/api/src/routes/admin-auth.routes.ts",
     "middleware": [
@@ -1137,7 +1137,7 @@
     "tenantScope": "platform",
     "dataClass": "personal",
     "changesState": false,
-    "rateLimit": "persistent-admin:60/ip/15m; login:5/account+10/ip/15m; mfa:5/challenge+10/account/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
+    "rateLimit": "persistent-admin:120/ip/15m; login:5/account+10/ip/15m; reauth:10/account+20/ip/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
     "requestBodyLimit": "none",
     "source": "apps/api/src/routes/admin-auth.routes.ts",
     "middleware": [
@@ -1391,7 +1391,7 @@
     "tenantScope": "platform",
     "dataClass": "personal",
     "changesState": true,
-    "rateLimit": "persistent-admin:60/ip/15m; login:5/account+10/ip/15m; mfa:5/challenge+10/account/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
+    "rateLimit": "persistent-admin:120/ip/15m; login:5/account+10/ip/15m; reauth:10/account+20/ip/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
     "requestBodyLimit": "2mb",
     "source": "apps/api/src/routes/admin-auth.routes.ts",
     "middleware": [
@@ -2213,7 +2213,7 @@
     "tenantScope": "none",
     "dataClass": "personal",
     "changesState": true,
-    "rateLimit": "persistent-admin:60/ip/15m; login:5/account+10/ip/15m; mfa:5/challenge+10/account/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
+    "rateLimit": "persistent-admin:120/ip/15m; login:5/account+10/ip/15m; reauth:10/account+20/ip/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
     "requestBodyLimit": "2mb",
     "source": "apps/api/src/routes/admin-auth.routes.ts",
     "middleware": ["adminLimit(\"all\")", "adminLimit(\"reset\")"],
@@ -2227,7 +2227,7 @@
     "tenantScope": "none",
     "dataClass": "personal",
     "changesState": true,
-    "rateLimit": "persistent-admin:60/ip/15m; login:5/account+10/ip/15m; mfa:5/challenge+10/account/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
+    "rateLimit": "persistent-admin:120/ip/15m; login:5/account+10/ip/15m; reauth:10/account+20/ip/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
     "requestBodyLimit": "2mb",
     "source": "apps/api/src/routes/admin-auth.routes.ts",
     "middleware": ["adminLimit(\"all\")", "adminLimit(\"reset-code\")"],
@@ -2241,7 +2241,7 @@
     "tenantScope": "none",
     "dataClass": "personal",
     "changesState": true,
-    "rateLimit": "persistent-admin:60/ip/15m; login:5/account+10/ip/15m; mfa:5/challenge+10/account/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
+    "rateLimit": "persistent-admin:120/ip/15m; login:5/account+10/ip/15m; reauth:10/account+20/ip/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
     "requestBodyLimit": "2mb",
     "source": "apps/api/src/routes/admin-auth.routes.ts",
     "middleware": ["adminLimit(\"all\")", "adminLimit(\"reset-code\")"],
@@ -2255,7 +2255,7 @@
     "tenantScope": "none",
     "dataClass": "personal",
     "changesState": true,
-    "rateLimit": "persistent-admin:60/ip/15m; login:5/account+10/ip/15m; mfa:5/challenge+10/account/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
+    "rateLimit": "persistent-admin:120/ip/15m; login:5/account+10/ip/15m; reauth:10/account+20/ip/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
     "requestBodyLimit": "2mb",
     "source": "apps/api/src/routes/admin-auth.routes.ts",
     "middleware": ["adminLimit(\"all\")", "adminLimit(\"login\")"],
@@ -2269,7 +2269,7 @@
     "tenantScope": "platform",
     "dataClass": "personal",
     "changesState": true,
-    "rateLimit": "persistent-admin:60/ip/15m; login:5/account+10/ip/15m; mfa:5/challenge+10/account/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
+    "rateLimit": "persistent-admin:120/ip/15m; login:5/account+10/ip/15m; reauth:10/account+20/ip/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
     "requestBodyLimit": "2mb",
     "source": "apps/api/src/routes/admin-auth.routes.ts",
     "middleware": [
@@ -2277,38 +2277,6 @@
       "requireRole(\"SUPER_ADMIN\")",
       "adminLimit(\"all\")"
     ],
-    "implicitMethods": []
-  },
-  {
-    "method": "POST",
-    "path": "/api/super-admin/auth/mfa/replace",
-    "access": "authenticated",
-    "authorization": "platform",
-    "tenantScope": "platform",
-    "dataClass": "personal",
-    "changesState": true,
-    "rateLimit": "persistent-admin:60/ip/15m; login:5/account+10/ip/15m; mfa:5/challenge+10/account/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
-    "requestBodyLimit": "2mb",
-    "source": "apps/api/src/routes/admin-auth.routes.ts",
-    "middleware": [
-      "authenticate",
-      "requireRole(\"SUPER_ADMIN\")",
-      "adminLimit(\"all\")"
-    ],
-    "implicitMethods": []
-  },
-  {
-    "method": "POST",
-    "path": "/api/super-admin/auth/mfa/verify",
-    "access": "public",
-    "authorization": "none",
-    "tenantScope": "none",
-    "dataClass": "personal",
-    "changesState": true,
-    "rateLimit": "persistent-admin:60/ip/15m; login:5/account+10/ip/15m; mfa:5/challenge+10/account/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
-    "requestBodyLimit": "2mb",
-    "source": "apps/api/src/routes/admin-auth.routes.ts",
-    "middleware": ["adminLimit(\"all\")", "adminLimit(\"mfa\")"],
     "implicitMethods": []
   },
   {
@@ -2319,7 +2287,7 @@
     "tenantScope": "platform",
     "dataClass": "personal",
     "changesState": true,
-    "rateLimit": "persistent-admin:60/ip/15m; login:5/account+10/ip/15m; mfa:5/challenge+10/account/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
+    "rateLimit": "persistent-admin:120/ip/15m; login:5/account+10/ip/15m; reauth:10/account+20/ip/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
     "requestBodyLimit": "2mb",
     "source": "apps/api/src/routes/admin-auth.routes.ts",
     "middleware": [
@@ -2337,32 +2305,14 @@
     "tenantScope": "platform",
     "dataClass": "personal",
     "changesState": true,
-    "rateLimit": "persistent-admin:60/ip/15m; login:5/account+10/ip/15m; mfa:5/challenge+10/account/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
+    "rateLimit": "persistent-admin:120/ip/15m; login:5/account+10/ip/15m; reauth:10/account+20/ip/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
     "requestBodyLimit": "2mb",
     "source": "apps/api/src/routes/admin-auth.routes.ts",
     "middleware": [
       "authenticate",
       "requireRole(\"SUPER_ADMIN\")",
       "adminLimit(\"all\")",
-      "adminLimit(\"mfa\")"
-    ],
-    "implicitMethods": []
-  },
-  {
-    "method": "POST",
-    "path": "/api/super-admin/auth/recovery-codes",
-    "access": "authenticated",
-    "authorization": "platform",
-    "tenantScope": "platform",
-    "dataClass": "personal",
-    "changesState": true,
-    "rateLimit": "persistent-admin:60/ip/15m; login:5/account+10/ip/15m; mfa:5/challenge+10/account/15m; reset-request:3/account+5/ip/1h; reset-code:5/account+10/ip/15m",
-    "requestBodyLimit": "2mb",
-    "source": "apps/api/src/routes/admin-auth.routes.ts",
-    "middleware": [
-      "authenticate",
-      "requireRole(\"SUPER_ADMIN\")",
-      "adminLimit(\"all\")"
+      "adminLimit(\"reauth\")"
     ],
     "implicitMethods": []
   },

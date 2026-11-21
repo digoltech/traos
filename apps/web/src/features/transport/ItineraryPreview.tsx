@@ -52,22 +52,32 @@ export function ItineraryPreview({
         )}
       </div>
       {!stops.length ? (
-        <p>Add daily schedule entries above to preview the sequence.</p>
+        <div className="trip-preview-empty">
+          <span className="trip-preview-empty-icon"><Compass size={22} aria-hidden="true" /></span>
+          <div>
+            <strong>No schedule stops yet</strong>
+            <p>Add daily schedule stops to preview the journey here.</p>
+          </div>
+        </div>
       ) : (
         <ol className="trip-preview-days">
           {entries.map(({ day, date, stops: [stop], sequence }) => (
             <li key={sequence}>
-              <h4>
-                {stop.title || stop.place || stop.city || stop.kind || `Schedule item ${sequence}`}{" "}
-                {day ? <span>Day {day}</span> : null} {date ? <span>{date}</span> : null}
-              </h4>
-              <p>
-                {getKindLabel(stop.kind)}
-                {stop.city ? ` · ${stop.city}` : ""}
-                {stop.place ? ` · ${stop.place}` : ""}
-                {stop.arrivalTime ? ` · Arrive ${stop.arrivalTime.slice(11)}` : ""}
-                {stop.departureTime ? ` · Depart ${stop.departureTime.slice(11)}` : ""}
-              </p>
+              <span className="trip-preview-sequence">{sequence}</span>
+              <div className="trip-preview-day-content">
+                <div className="trip-preview-day-top">
+                  <h4>{stop.title || stop.place || stop.city || `Schedule item ${sequence}`}</h4>
+                  <span className="trip-preview-kind">{getKindLabel(stop.kind)}</span>
+                </div>
+                {(day || date) && <div className="trip-preview-meta">
+                  {day ? <span>Day {day}</span> : null}
+                  {date ? <span><Calendar size={13} aria-hidden="true" />{date}</span> : null}
+                </div>}
+                {(stop.city || stop.place || stop.arrivalTime || stop.departureTime) && <div className="trip-preview-details">
+                  {(stop.city || stop.place) && <span><MapPin size={13} aria-hidden="true" />{[stop.place, stop.city].filter(Boolean).join(", ")}</span>}
+                  {(stop.arrivalTime || stop.departureTime) && <span><Clock size={13} aria-hidden="true" />{stop.arrivalTime ? `Arrive ${stop.arrivalTime.slice(11)}` : ""}{stop.arrivalTime && stop.departureTime ? " · " : ""}{stop.departureTime ? `Depart ${stop.departureTime.slice(11)}` : ""}</span>}
+                </div>}
+              </div>
             </li>
           ))}
         </ol>

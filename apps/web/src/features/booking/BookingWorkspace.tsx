@@ -25,6 +25,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
+  AlertTriangle,
   Bus,
   CalendarDays,
   Clock3,
@@ -66,7 +67,9 @@ import { TourBookingFlow } from "./TourBookingFlow";
 import { BookingHistory } from "./BookingHistory";
 import { BookingTypePicker } from "./BookingTypePicker";
 import { TourCatalog } from "./TourCatalog";
+import { TransportTripsTable } from "./TransportTripsTable";
 import "../../styles/booking-entry.css";
+import "../../styles/record-page.css";
 
 type Passenger = BookingPassengerInput;
 type Hold = { holdToken: string; expiresAt: string };
@@ -86,11 +89,13 @@ const emptyPassenger = (seatName: string): Passenger => ({
 export function BookingWorkspace({
   hideHistory = false,
   initialType = null,
+  tripId,
   tourId,
   pnr,
 }: {
   hideHistory?: boolean;
   initialType?: "TRANSPORT" | "TOUR" | null;
+  tripId?: string;
   tourId?: string;
   pnr?: string;
 }) {
@@ -148,9 +153,11 @@ export function BookingWorkspace({
   const [trips, setTrips] = useState<BookingTrip[]>([]);
   const [tourTrip, setTourTrip] = useState<BookingTrip | null>(null);
   const [tourPrefillLoading, setTourPrefillLoading] = useState(Boolean(tourId));
+  const [tripPrefillLoading, setTripPrefillLoading] = useState(Boolean(tripId));
   const [availability, setAvailability] = useState<SeatAvailability | null>(
     null,
   );
+  const [busRequiredTrip, setBusRequiredTrip] = useState<BookingTrip | null>(null);
   const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
   const [hold, setHold] = useState<Hold | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
@@ -265,6 +272,60 @@ export function BookingWorkspace({
     };
   }, [tourId]);
 
+  useEffect(() => {
+    if (!tripId) return;
+
+    let active = true;
+    setTripPrefillLoading(true);
+    setError("");
+
+    void getSeatAvailability(tripId)
+      .then((data) => {
+        if (!active) return;
+        if (data.trip.type === "TOUR") {
+          setBookingType("TOUR");
+          void getTourAvailability(tripId).then(({ trip, availablePlaces }) => {
+            if (!active) return;
+            setTourTrip({ ...trip, availableSeats: availablePlaces });
+          });
+          return;
+        }
+        setBookingType("TRANSPORT");
+        setAvailability(data);
+        if (data.trip.route) {
+          setSource(data.trip.route.source ?? "");
+          setDestination(data.trip.route.destination ?? "");
+        }
+        if (data.trip.travelDate) {
+          setDate(data.trip.travelDate.slice(0, 10));
+        }
+        setTrips([data.trip as unknown as BookingTrip]);
+        setSelectedSeats([]);
+        setHold(null);
+        setBooking(null);
+        setDiscountMode("NONE");
+        setDiscountValue(0);
+        setApplyGst(false);
+        goToStep(2);
+      })
+      .catch((cause) => {
+        if (active) {
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : localizeText("Unable to load trip"),
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setTripPrefillLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [tripId]);
+
   const loadAvailability = useCallback(async (tripId: string) => {
     try {
       setAvailability(await getSeatAvailability(tripId));
@@ -355,6 +416,10 @@ export function BookingWorkspace({
     setError("");
     if (trip.type === "TOUR") {
       setTourTrip(trip);
+      return;
+    }
+    if (!trip.bus) {
+      setBusRequiredTrip(trip);
       return;
     }
     if (!source.trim()) setSource(trip.route.source);
@@ -599,7 +664,8 @@ export function BookingWorkspace({
   const configuredDiscount = Math.round((availability?.trip.prices ?? []).filter((price) => price.kind === "DISCOUNT").reduce((sum, price) => {
     const applicablePassengers = price.audience === "COUPLE"
       ? passengers.length === 2 ? [passengers[0]] : []
-      : price.audience === "CHILD" ? passengers.filter((passenger) => passenger.age <= 12) : [];
+      : price.audience === "CHILD" ? passengers.filter((passenger) => passenger.age <= 12)
+      : price.audience === "CUSTOM" ? passengers : [];
     return sum + applicablePassengers.reduce((subtotal, passenger) => {
       const unitFare = priceForSeat(passenger.seatName ?? "");
       return subtotal + (price.amountType === "PERCENTAGE" ? unitFare * Number(price.amount) / 100 : Number(price.amount));
@@ -607,10 +673,10 @@ export function BookingWorkspace({
   }, 0) * 100) / 100;
   const manualDiscountBase = Math.max(0, baseFare - configuredDiscount);
   const manualDiscountCap = Math.min(
-    manualDiscountBase,
-    cap?.type === "PERCENTAGE"
+    cap?.enabled ? manualDiscountBase : 0,
+    cap?.enabled && cap.type === "PERCENTAGE"
       ? (manualDiscountBase * Math.max(0, cap.value)) / 100
-      : Math.max(0, cap?.value ?? 0),
+      : cap?.enabled ? Math.max(0, cap.value) : 0,
   );
   const gstConfigured = (availability?.pricing?.taxRate ?? 0) > 0;
   const gstRate = applyGst ? (availability?.pricing?.taxRate ?? 0) : 0;
@@ -692,25 +758,33 @@ export function BookingWorkspace({
       </>
     );
 
+  if (tripPrefillLoading)
+    return (
+      <div className="booking-flow step-form-panel">
+        <Card className={cn("management-card", "booking-results-loading")}>
+          <Bus size={28} className="spin" aria-hidden="true" />
+          <p style={{ margin: 0, fontWeight: 600 }}>{t("Loading trip and seat layout…")}</p>
+        </Card>
+      </div>
+    );
+
   return (
     <>
       {step < 2 && <FormError message={error} />}
       <div className="booking-flow step-form-panel">
         {step === 0 && (
           <div className="booking-entry-header-actions">
-            <Button variant="secondary" onClick={() => handleChooseType(null)} disabled={loading || saving}>
-              Change booking type
-            </Button>
-            <Link href="/dashboard/bookings" className="button button-secondary">{t("Back to bookings")}</Link>
+            <Link prefetch={false} href="/dashboard/bookings" className="record-back">
+              <ArrowLeft size={16} aria-hidden="true" />
+              <span>{t("Back to bookings")}</span>
+            </Link>
           </div>
         )}
         <div>
         {(
           <Card className={cn("management-form", "booking-search-panel")}>
             <div className="form-step-intro">
-              <span className="booking-search-eyebrow">PLAN YOUR JOURNEY</span>
               <h2 data-step-heading>{panelTitle}</h2>
-              <p>{panelDescription}</p>
             </div>
             <ValidatedForm
               key={step}
@@ -812,88 +886,12 @@ export function BookingWorkspace({
           </Card>
         )}
         {availableTrips.length > 0 && (
-            <Card className={cn("management-card", "booking-results-panel")}>
-              <div className="booking-results-heading">
-                <div><span className="booking-search-eyebrow">READY TO BOOK</span><h2>Available normal trips</h2><p>Choose a departure, or use the fields above to narrow the list.</p></div>
-                <span className="booking-results-count">{availableTrips.length} {availableTrips.length === 1 ? "trip" : "trips"}</span>
-              </div>
-              {availableTrips.map((trip) => (
-                  <div className="booking-bus-result" key={trip.id}>
-                    <Bus size={19} />
-                    <div>
-                      <p className="eyebrow">
-                        {trip.type === "TOUR"
-                          ? "Tour package"
-                          : trip.bus?.operatorName || trip.bus?.busNumber}
-                      </p>
-                      <strong>
-                        {trip.route.source} → {trip.route.destination} ·{" "}
-                        {trip.type === "TOUR"
-                          ? trip.route.name
-                          : trip.bus?.busNumber}
-                      </strong>
-                      <span>
-                        {new Date(trip.travelDate).toLocaleDateString(getFormattingLocale(), {
-                          day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
-                        })} ·{" "}
-                        {trip.departureTime ? new Date(trip.departureTime).toLocaleTimeString(
-                          getFormattingLocale(),
-                          {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                            timeZone: "Asia/Kolkata",
-                          },
-                        ) : new Date(trip.travelDate).toLocaleDateString(getFormattingLocale(),{timeZone:"UTC"})}{" "}
-                        {trip.departureTime ? "→ " : ""}
-                        {trip.arrivalTime
-                          ? new Date(trip.arrivalTime).toLocaleTimeString(
-                              getFormattingLocale(),
-                              {
-                                hour: "2-digit",
-                                minute: "2-digit",
-                                timeZone: "Asia/Kolkata",
-                              },
-                            )
-                          : "Arrival not set"}
-                        ·{" "}
-                        {trip.type === "TOUR"
-                          ? "Tour package"
-                          : trip.bus?.busType.replaceAll("_", " ")}{" "}
-                        ·{" "}
-                        {trip.availableSeats == null ? (
-                          "No fixed traveller limit · ₹"
-                        ) : (
-                          <>
-                            {trip.availableSeats}{" "}
-                            <Translate
-                              text={
-                                trip.type === "TOUR"
-                                  ? "places · ₹"
-                                  : "seats · ₹"
-                              }
-                            />
-                          </>
-                        )}
-                        {formatDecimal(Number(trip.fare))}{" "}
-                        <Translate
-                          text={trip.type === "TOUR" ? "/ person" : "/ seat"}
-                        />
-                      </span>
-                    </div>
-                    <Button
-                      variant="secondary"
-                      disabled={saving || trip.availableSeats === 0}
-                      onClick={() => void chooseTrip(trip)}
-                    >
-                      <Translate
-                        text={trip.type === "TOUR" ? "Book tour package" : "Select seats"}
-                      />{" "}
-                      <ArrowRight size={15} />
-                    </Button>
-                  </div>
-                ))}
-            </Card>
-          )}
+          <TransportTripsTable
+            trips={availableTrips}
+            onChooseTrip={(trip) => void chooseTrip(trip)}
+            saving={saving}
+          />
+        )}
         </div>
         <dialog
           ref={bookingDialogRef}
@@ -1464,7 +1462,7 @@ export function BookingWorkspace({
                         }}
                       />
                       <span className="booking-billing-option-icon"><Percent size={18} aria-hidden="true" /></span>
-                      <span className="booking-billing-option-copy"><strong>Apply discount</strong><small>{manualDiscountCap > 0 ? `Enter an amount up to ₹${formatDecimal(manualDiscountCap)}` : "Agency discount limit is ₹0. Ask an agency administrator to set a limit."}</small></span>
+                      <span className="booking-billing-option-copy"><strong>Apply discount</strong><small>{manualDiscountCap > 0 ? `Enter an amount up to ₹${formatDecimal(manualDiscountCap)}` : "Discounts are disabled by your agency administrator."}</small></span>
                     </label>
                     {discountMode !== "NONE" && manualDiscountCap > 0 && (
                       <div className="booking-discount-panel">
@@ -1477,7 +1475,7 @@ export function BookingWorkspace({
                   {(!gstConfigured || manualDiscountCap <= 0) && (
                     <p className="booking-pricing-hint">
                       {!gstConfigured && <>GST is not configured. <Link href="/dashboard/finance?tab=policy">Open Finance policy</Link>. </>}
-                      {manualDiscountCap <= 0 && "Discounts are unavailable because the agency discount limit is zero; an agency administrator must set the limit."}
+                      {manualDiscountCap <= 0 && "Discounts are unavailable because an agency administrator has disabled them or set a limit that does not apply to this booking."}
                     </p>
                   )}
                   {discountMode !== "NONE" && (requestedDiscount < 0 || requestedDiscount > baseFare || normalizedDiscountValue > (cap?.value ?? 0) + 0.000001) && (
@@ -1615,6 +1613,39 @@ export function BookingWorkspace({
           </div>
         </dialog>
       </div>
+      {busRequiredTrip && (
+        <div
+          className="booking-bus-required-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setBusRequiredTrip(null);
+          }}
+        >
+          <section
+            className="booking-bus-required-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="booking-bus-required-title"
+          >
+            <div className="booking-bus-required-icon"><AlertTriangle size={22} /></div>
+            <h2 id="booking-bus-required-title">Bus required before seat selection</h2>
+            <p>
+              No bus is assigned to <strong>{busRequiredTrip.tripCode}</strong>, so its seat layout is not available. Assign a bus and driver to this trip before creating a seat booking.
+            </p>
+            <div className="booking-bus-required-actions">
+              <Button variant="secondary" onClick={() => setBusRequiredTrip(null)}>Choose another trip</Button>
+              {(user?.role === "SUPER_ADMIN" || user?.permissions.includes("trip:update")) && (
+                <Link
+                  className="button button-primary"
+                  href={`/dashboard/trips/${encodeURIComponent(busRequiredTrip.id)}/edit`}
+                >
+                  Assign bus and driver
+                </Link>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
       {!hideHistory && <BookingHistory />}
     </>
   );

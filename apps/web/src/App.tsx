@@ -323,6 +323,7 @@ export function Shell({ children }: { children: ReactNode }) {
     null,
   );
   const pathname = usePathname();
+  const router = useRouter();
   const { user, logout } = useAuth();
   const navigation = getWorkspaceNavigation(user);
   const primaryItems = mobilePrimaryPaths.flatMap((path) =>
@@ -581,6 +582,8 @@ export function Shell({ children }: { children: ReactNode }) {
                     return (
                       <Link
                         prefetch={false}
+                        onMouseEnter={() => router.prefetch(destination)}
+                        onFocus={() => router.prefetch(destination)}
                         key={item.path}
                         data-walkthrough-link={item.path.split("/").at(-1)}
                         data-mobile-primary={

@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Save, Route, UserRound, Megaphone } from "lucide-react";
-import { addCustomer, getTrips, type Trip } from "../auth/services/api-client";
+import { addCustomer, getCustomer, updateCustomer, getTrips, type Trip } from "../auth/services/api-client";
 import { useAuth } from "../auth/components/AuthProvider";
 import { RecordPage, RecordSection } from "../../ui/RecordPage";
 import { Input } from "../../ui/Input";
@@ -22,7 +22,7 @@ export const leadSources = [
   { value: "SOCIAL_MEDIA", label: "Social media" },
   { value: "OTHER", label: "Other" },
 ];
-export function CustomerForm() {
+export function CustomerForm({ customerId }: { customerId?: string }) {
   const router = useRouter();
   const { user } = useAuth();
   const [form, setForm] = useState({
@@ -47,7 +47,21 @@ export function CustomerForm() {
   const [docFileName, setDocFileName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [identityLocked, setIdentityLocked] = useState(false);
   const canLinkTrip = user?.permissions.includes("trip:read");
+  useEffect(() => {
+    if (!customerId) return;
+    let active = true;
+    void getCustomer(customerId).then((customer) => {
+      if (!active) return;
+      setIdentityLocked(customer.bookings > 0);
+      setForm({ firstName: customer.firstName, lastName: customer.lastName, phone: customer.phone,
+        email: customer.email ?? "", leadSource: !customer.leadSource || customer.leadSource === "BOOKING" ? "OTHER" : customer.leadSource,
+        leadDetails: customer.leadDetails ?? "", address: customer.address ?? "", notes: customer.notes ?? "" });
+      if (customer.trip) { setLinkTrip(true); setTripId(customer.trip.id); }
+    }).catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Unable to load customer"); });
+    return () => { active = false; };
+  }, [customerId]);
   useEffect(() => {
     if (!linkTrip) return;
     let active = true;
@@ -85,7 +99,7 @@ export function CustomerForm() {
     setBusy(true);
     setError("");
     try {
-      const result = await addCustomer({
+      const payload = {
         ...form,
         notes: [
           form.notes,
@@ -95,7 +109,8 @@ export function CustomerForm() {
           .filter(Boolean)
           .join("\n"),
         ...(linkTrip && tripId ? { tripId } : {}),
-      });
+      };
+      const result = customerId ? await updateCustomer(customerId, payload) : await addCustomer(payload);
       router.push(
         `/dashboard/customers/${encodeURIComponent(result.id)}?created=1`,
       );
@@ -108,10 +123,10 @@ export function CustomerForm() {
   }
   return (
     <RecordPage
-      title="Add customer"
+      title={customerId ? "Edit customer" : "Add customer"}
       eyebrow="CUSTOMERS"
       description="Save a customer or enquiry before they book. A trip connection is optional."
-      backHref="/dashboard/customers"
+      backHref={customerId ? `/dashboard/customers/${encodeURIComponent(customerId)}` : "/dashboard/customers"}
     >
       <ValidatedForm onSubmit={submit} className="customer-form">
         {error && (
@@ -126,10 +141,12 @@ export function CustomerForm() {
               <UserRound size={16} aria-hidden="true" /> First name and phone
               number are required. Add other details when available.
             </p>
+            {identityLocked && <p className="customer-form-help">Name and phone are locked because existing bookings use them to identify this customer.</p>}
             <div className="customer-field-grid">
               <Input
                 label="First name"
                 value={form.firstName}
+                disabled={identityLocked}
                 onChange={(e) => field("firstName", e.target.value)}
                 required
                 maxLength={80}
@@ -138,6 +155,7 @@ export function CustomerForm() {
               <Input
                 label="Last name"
                 value={form.lastName}
+                disabled={identityLocked}
                 onChange={(e) => field("lastName", e.target.value)}
                 maxLength={80}
                 autoComplete="family-name"
@@ -146,6 +164,7 @@ export function CustomerForm() {
                 label="Phone number"
                 type="tel"
                 value={form.phone}
+                disabled={identityLocked}
                 onChange={(e) => field("phone", e.target.value)}
                 required
                 minLength={7}
@@ -321,7 +340,7 @@ export function CustomerForm() {
           )}
         </fieldset>
         <div className="customer-form-actions">
-          <Link className="button button-secondary" href="/dashboard/customers">
+          <Link className="button button-secondary" href={customerId ? `/dashboard/customers/${encodeURIComponent(customerId)}` : "/dashboard/customers"}>
             Cancel
           </Link>
           <Button type="submit" loading={busy} loadingLabel="Saving customer…">

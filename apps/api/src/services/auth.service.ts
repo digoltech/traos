@@ -70,14 +70,19 @@ export function toAuthContext(user: UserWithAccess): AuthContext {
     agencyId: user.agencyId,
     agencyName: user.agency?.name ?? null,
     branchId: user.branchId,
-    branchIds: user.branchIds?.length ? user.branchIds : user.branchId ? [user.branchId] : [],
+    branchIds: user.branchIds?.length
+      ? user.branchIds
+      : user.branchId
+        ? [user.branchId]
+        : [],
     permissions: [
       ...(standardRolePermissions[user.role.code] ??
         user.role.permissions.map(({ permission }) => permission.code)),
     ],
     onboardingCompleted: user.onboardingCompleted,
     walkthroughVersion: user.walkthroughVersion,
-    walkthroughOutcome: user.walkthroughOutcome as "COMPLETED" | "SKIPPED" | null,
+    walkthroughOutcome: user.walkthroughOutcome as
+      "COMPLETED" | "SKIPPED" | null,
     emailVerified: user.emailVerifiedAt !== null,
     sessionId: user.sessionId,
     billingAccess: billingAccess(user.agency?.subscription),
@@ -98,7 +103,8 @@ export function toSafeUser(context: AuthContext): SafeUser {
     agencyId: context.agencyId,
     agencyName: context.agencyName ?? null,
     branchId: context.branchId,
-    branchIds: context.branchIds ?? (context.branchId ? [context.branchId] : []),
+    branchIds:
+      context.branchIds ?? (context.branchId ? [context.branchId] : []),
     permissions: context.permissions,
     onboardingCompleted: context.onboardingCompleted !== false,
     walkthroughVersion: context.walkthroughVersion ?? 0,
@@ -133,37 +139,41 @@ export async function findUserById(id: string) {
 
 export async function createSession(
   user: AuthContext,
-  adminMfa = false,
-  recentAuthenticator = true,
+  adminSession = false,
+  recentPassword = true,
   client: Pick<Prisma.TransactionClient, "session"> = prisma,
   verifiedPasswordAt = new Date(),
   customerMfa = false,
 ) {
-  if (user.role === "SUPER_ADMIN" && !adminMfa)
-    throw new Error("Admin MFA is required");
-  if (adminMfa && user.role !== "SUPER_ADMIN")
+  if (user.role === "SUPER_ADMIN" && !adminSession)
+    throw new Error("Admin session is required");
+  if (adminSession && user.role !== "SUPER_ADMIN")
     throw new Error("Invalid admin role");
-  if (!adminMfa && !customerMfa && await prisma.accountMfa.findUnique({ where: { userId: user.userId } }))
+  if (
+    !adminSession &&
+    !customerMfa &&
+    (await prisma.accountMfa.findUnique({ where: { userId: user.userId } }))
+  )
     throw new Error("Two-factor verification is required");
   const sessionId = randomBytes(32).toString("hex");
-  const ttlSeconds = adminMfa ? 4 * 3600 : 24 * 3600;
+  const ttlSeconds = adminSession ? 4 * 3600 : 24 * 3600;
   await client.session.create({
     data: {
       userId: user.userId,
       tokenHash: hashToken(sessionId),
-      realm: adminMfa ? "ADMIN" : "CUSTOMER",
-      mfaVerifiedAt: adminMfa || customerMfa ? new Date() : null,
+      realm: adminSession ? "ADMIN" : "CUSTOMER",
+      mfaVerifiedAt: customerMfa ? new Date() : null,
       reauthenticatedAt:
-        adminMfa && recentAuthenticator ? verifiedPasswordAt : null,
+        adminSession && recentPassword ? verifiedPasswordAt : null,
       expiresAt: new Date(Date.now() + ttlSeconds * 1000),
     },
   });
   return new SignJWT({
     type: "session",
-    realm: adminMfa ? "ADMIN" : "CUSTOMER",
+    realm: adminSession ? "ADMIN" : "CUSTOMER",
   })
     .setProtectedHeader({ alg: "HS256" })
-    .setAudience(adminMfa ? "Traos-admin" : "Traos-customer")
+    .setAudience(adminSession ? "Traos-admin" : "Traos-customer")
     .setSubject(user.userId)
     .setJti(sessionId)
     .setIssuedAt()
@@ -192,7 +202,6 @@ export async function verifySession(
       realm,
       ...(realm === "ADMIN"
         ? {
-            mfaVerifiedAt: { not: null },
             lastSeenAt: { gt: new Date(Date.now() - 15 * 60 * 1000) },
           }
         : {}),
@@ -208,8 +217,17 @@ export async function verifySession(
       expiresAt: true,
       user: {
         include: {
-          role: { select: { code: true, name: true, scope: true, deletedAt: true } },
-          agency: { select: { name: true, status: true, deletedAt: true, subscription: true } },
+          role: {
+            select: { code: true, name: true, scope: true, deletedAt: true },
+          },
+          agency: {
+            select: {
+              name: true,
+              status: true,
+              deletedAt: true,
+              subscription: true,
+            },
+          },
           branch: { select: { status: true, deletedAt: true } },
         },
       },
@@ -217,7 +235,12 @@ export async function verifySession(
   });
   if (!sessionIsActive(session, payload.sub)) return null;
   const user = session!.user;
-  if (realm === "CUSTOMER" && await prisma.accountMfa.findUnique({ where: { userId: user.id } }) && !session!.mfaVerifiedAt) return null;
+  if (
+    realm === "CUSTOMER" &&
+    (await prisma.accountMfa.findUnique({ where: { userId: user.id } })) &&
+    !session!.mfaVerifiedAt
+  )
+    return null;
   if ((realm === "ADMIN") !== (user.role.code === "SUPER_ADMIN")) return null;
   if (realm === "ADMIN" && (!user.emailVerifiedAt || user.status !== "ACTIVE"))
     return null;

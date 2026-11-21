@@ -8,6 +8,7 @@ import {
   deleteBranchController,
   getAgencyController,
   getAgentController,
+  getAgentPerformanceController,
   getBranchController,
   getSummary,
   listAgenciesController,
@@ -133,6 +134,12 @@ managementRouter.get(
   authenticate,
   requirePermission("agent:read"),
   getAgentController,
+);
+managementRouter.get(
+  "/agents/:id/performance",
+  authenticate,
+  requirePermission("agent:read"),
+  getAgentPerformanceController,
 );
 managementRouter.post(
   "/agencies/:agencyId/agents",

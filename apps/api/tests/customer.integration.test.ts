@@ -116,7 +116,7 @@ describe("customer creation", () => {
     );
     expect(tripWhere).toMatchObject({
       agencyId: "agency-a",
-      branchId: "branch-a",
+      OR: [{ branchId: "branch-a" }, { branchIds: { has: "branch-a" } }],
     });
     expect(profiles[0].tripId).toBe("own-trip");
   });

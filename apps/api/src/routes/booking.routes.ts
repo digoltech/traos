@@ -15,6 +15,10 @@ bookingRouter.use(
 bookingRouter.get("/bookings/search", controller.searchTrips);
 bookingRouter.get("/customers", controller.customers);
 bookingRouter.get("/customers/:id", controller.customer);
+bookingRouter.get("/customers/:id/bookings", controller.customerBookings);
+bookingRouter.get("/customers/:id/stats", controller.customerStats);
+bookingRouter.patch("/customers/:id", requirePermission("booking:create"), controller.editCustomer);
+bookingRouter.delete("/customers/:id", requirePermission("booking:create"), controller.removeCustomer);
 bookingRouter.post(
   "/customers",
   requirePermission("booking:create"),

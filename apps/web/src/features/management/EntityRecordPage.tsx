@@ -192,6 +192,7 @@ export function EntityRecordPage({
   routeId,
   initialAgencyId,
   initialBranchId,
+  initialOperatorId,
   initialRoleCode,
   onSaved,
   optionalFields = [],
@@ -204,6 +205,7 @@ export function EntityRecordPage({
   routeId?: string;
   initialAgencyId?: string;
   initialBranchId?: string;
+  initialOperatorId?: string;
   initialRoleCode?: string;
   onSaved?: (record: RecordData) => void;
   optionalFields?: string[];
@@ -223,6 +225,7 @@ export function EntityRecordPage({
     status: "ACTIVE",
     type: "TRANSPORT",
     branchId: initialBranchId ?? user?.branchId ?? "",
+    operatorId: (initialOperatorId && initialOperatorId.toLowerCase() !== "self") ? initialOperatorId : "",
   });
   const [selectedBranchIds, setSelectedBranchIds] = useState<string[]>([initialBranchId ?? user?.branchId ?? ""].filter(Boolean));
   const manageableBranchIds = user?.branchIds?.length ? user.branchIds : user?.branchId ? [user.branchId] : [];
@@ -232,6 +235,8 @@ export function EntityRecordPage({
   );
   const [agencies, setAgencies] = useState<{ id: string; name: string }[]>([]);
   const [branches, setBranches] = useState<api.Branch[]>([]);
+  const [operators, setOperators] = useState<api.Operator[]>([]);
+  const [operatorsLoading, setOperatorsLoading] = useState(false);
   const [addBranchOpen, setAddBranchOpen] = useState(false);
   const [newBranchName, setNewBranchName] = useState("");
   const [newBranchCode, setNewBranchCode] = useState("");
@@ -294,6 +299,7 @@ export function EntityRecordPage({
           draft[field.key] = String(value[field.key] ?? "");
         draft.status = value.status;
         draft.branchId = String(value.branchId ?? value.branch?.id ?? "");
+        if (resource === "drivers") draft.operatorId = String(value.operatorId ?? "");
         setSelectedBranchIds(Array.isArray(value.branchIds) && value.branchIds.length ? value.branchIds.map(String) : draft.branchId ? [draft.branchId] : []);
         draft.roleId = String(value.roleId ?? "");
         if (draft.licenseExpiryDate)
@@ -379,6 +385,27 @@ export function EntityRecordPage({
     };
   }, [mode, agencyId, resource, user?.role, initialRoleCode]);
 
+  useEffect(() => {
+    if (resource !== "drivers" || mode === "detail" || !agencyId) return;
+    let active = true;
+    setOperators([]);
+    setOperatorsLoading(true);
+    (async () => {
+      const rows: api.Operator[] = [];
+      let page = 1;
+      let totalPages = 1;
+      do {
+        const result = await api.getOperators({ agencyId, page: String(page), limit: "100" });
+        rows.push(...result.data);
+        totalPages = result.meta.totalPages;
+        page++;
+      } while (page <= totalPages && active);
+      if (active) setOperators(rows);
+    })().catch(() => { if (active) setError("Unable to load operators."); })
+      .finally(() => { if (active) setOperatorsLoading(false); });
+    return () => { active = false; };
+  }, [resource, mode, agencyId]);
+
   function update(key: string, value: string) {
     setForm((current) => ({ ...current, [key]: value }));
   }
@@ -399,6 +426,10 @@ export function EntityRecordPage({
       setError("Select a route before adding a stop.");
       return;
     }
+    if (resource === "drivers" && (operatorsLoading || (form.operatorId && !operators.some((operator) => operator.id === form.operatorId)))) {
+      setError(operatorsLoading ? "Wait for operator options to load." : "Select an operator from this agency or choose Self.");
+      return;
+    }
     const assignedBranchIds = selectedBranchIds.length ? selectedBranchIds : user?.role === "BRANCH_ADMIN" && mode === "new" && user.branchId ? [user.branchId] : [];
     if ((resource === "drivers" || (resource === "agents" && (mode === "new" || record?.role?.isSystem || record?.role?.scope === "BRANCH"))) && !assignedBranchIds.length) {
       setError("Select at least one branch.");
@@ -416,6 +447,7 @@ export function EntityRecordPage({
     if (resource === "routes" && mode === "new") input.code = generatedRouteCode;
     input.status = form.status;
     if (resource === "drivers") {
+      input.operatorId = form.operatorId || null;
       if (canEditBranchAssignment) {
         input.branchId = assignedBranchIds.includes(form.branchId) ? form.branchId : assignedBranchIds[0] ?? "";
         input.branchIds = assignedBranchIds;
@@ -733,6 +765,7 @@ export function EntityRecordPage({
                           ).toLocaleDateString(locale, { timeZone: "UTC" })
                         : String(record[field.key] ?? "—"),
                   })),
+                  ...(resource === "drivers" ? [{ label: "Operator", value: (record.operator as { name?: string } | null)?.name ?? "Self (our fleet)" }] : []),
                   ...(resource === "stops" ? [{ label: "Stop type", value: record.category === "HOTEL" ? "Hotel" : record.category === "REST_STOP" ? "Rest stop" : "Stop" }] : []),
 
                   ...(resource === "agents" && record.role
@@ -864,6 +897,7 @@ export function EntityRecordPage({
                         setAgencyId(event.target.value);
                         setOptionsLoading(true);
                         update("branchId", "");
+                        update("operatorId", "");
                         setSelectedBranchIds([]);
                         update("roleId", "");
                       }}
@@ -949,6 +983,15 @@ export function EntityRecordPage({
                   )}
                 </label>
               ))}
+              {resource === "drivers" && (
+                <label>
+                  <span>{t("Operator")}</span>
+                  <select value={form.operatorId ?? ""} disabled={operatorsLoading} onChange={(event) => update("operatorId", event.target.value)}>
+                    <option value="">Self (our fleet)</option>
+                    {operators.map((operator) => <option key={operator.id} value={operator.id}>{operator.name}</option>)}
+                  </select>
+                </label>
+              )}
               {(resource === "agents" || resource === "drivers") && (
                 <div className="record-branch-field">
                   <BranchMultiSelect

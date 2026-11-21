@@ -6,6 +6,8 @@ import { ArrowDown, ArrowUp, ArrowUpRight, Eye, GripVertical, Pencil, Plus } fro
 import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { DataTable } from "../../ui/DataTable";
+import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
+import "../../styles/record-ownership.css";
 import { RestoreRecordButton } from "../../ui/RestoreRecordButton";
 import { configurePoint, createStop, getRoute, getRouteStops, reorderRouteStops, restoreTransportRecord, updateStop, type Route, type Stop } from "../auth/services/api-client";
 import { StopEditorDialog } from "./StopEditorDialog";
@@ -141,6 +143,8 @@ export function RouteStopsManager({
     {error && <p className="state-message state-error" role="alert">{error}</p>}
     <DataTable
       mobileCards
+      compactCards
+      className="ownership-table stops-ownership-table"
       title="Stops"
       data={stops}
       rowKey={(stop) => stop.id}
@@ -151,18 +155,33 @@ export function RouteStopsManager({
       canSelectRow={(stop) => !isMainEndpoint(stop).isEndpoint}
       cannotSelectTooltip={(stop) => isMainEndpoint(stop).reason ?? "This stop cannot be deleted."}
       onBulkDeleteComplete={() => void refresh()}
-      filters={[{ id: "visibility", label: "Records", value: visibility, onChange: setVisibility,
-        options: [{ value: "active", label: "Active records" }, { value: "deleted", label: "Deleted records" }, { value: "all", label: "All records" }] }]}
+      filters={[
+        { id: "visibility", label: "Records", value: visibility, onChange: setVisibility,
+          options: [{ value: "active", label: "Active records" }, { value: "deleted", label: "Deleted records" }, { value: "all", label: "All records" }] },
+        {
+          id: "branch",
+          label: "Branch",
+          allLabel: "All branches",
+          options: [{ value: "Agency-wide", label: "Agency-wide" }, ...Array.from(new Set(stops.flatMap((s) => s.branchNames ?? []).filter(Boolean))).sort().map((b) => ({ value: b, label: b }))],
+          matches: (s, val) => !val || (val === "Agency-wide" ? true : (s.branchNames?.includes(val) ?? false)),
+        },
+        {
+          id: "employee",
+          label: "Employee name",
+          allLabel: "All employees",
+          options: Array.from(new Set(stops.map((s) => s.addedBy).filter((x): x is string => Boolean(x)))).sort().map((e) => ({ value: e, label: e })),
+          matches: (s, val) => !val || (s.addedBy?.toLowerCase().includes(val.toLowerCase()) ?? false),
+        },
+      ]}
       toolbarActions={canAdd && visibility === "active" ? <Button type="button" onClick={() => setAdding(true)}><Plus size={16} /> Add stop</Button> : undefined}
       emptyMessage="No stops yet. Add the first stop to this route."
       columns={[
         { id: "order", header: "Order", exportValue: (stop) => stops.findIndex((row) => row.id === stop.id) + 1 },
-        { id: "stop", header: "Stop", exportValue: (stop) => stop.name },
-        { id: "category", header: "Type", exportValue: (stop) => stop.category === "HOTEL" ? "Hotel" : stop.category === "REST_STOP" ? "Rest stop" : "Stop" },
-        { id: "city", header: "City", exportValue: (stop) => stop.city ?? "" },
+        { id: "stop", header: "Stop · city", exportValue: (stop) => `${stop.name} · ${stop.city ?? ""}` },
+        { id: "category", header: "Type · status", exportValue: (stop) => `${stop.category ?? "STOP"} · ${stop.status}` },
         { id: "use", header: "Stop use", exportValue: stopUse },
         { id: "time", header: "Approx. to destination", exportValue: (stop) => stop.estimatedMinutesToDestination == null ? "" : `${stop.estimatedMinutesToDestination} min` },
-        { id: "status", header: "Status", exportValue: (stop) => stop.status },
+        { id: "ownership", header: "Branch · added by", exportValue: (stop) => `Agency-wide · ${stop.addedBy ?? "Unknown"}` },
         { id: "actions", header: "Actions" },
       ]}
       renderRow={(stop, selectionCell: ReactNode) => {
@@ -189,12 +208,11 @@ export function RouteStopsManager({
         >
           {selectionCell}
           <td><span className="route-stop-order"><GripVertical size={16} aria-hidden="true" /> {index + 1}</span></td>
-          <td>{stop.deletedAt ? <strong>{stop.name}</strong> : <button type="button" className="text-link" style={{ background: "none", border: 0, padding: 0, font: "inherit", fontWeight: 600, cursor: "pointer", textAlign: "left" }} onClick={() => setViewing({ stop, order: index + 1 })}>{stop.name}</button>}</td>
-          <td>{stop.category === "HOTEL" ? "Hotel" : stop.category === "REST_STOP" ? "Rest stop" : "Stop"}</td>
-          <td>{stop.city || "—"}</td>
+          <td><div className="record-ownership-cell">{stop.deletedAt ? <strong>{stop.name}</strong> : <button type="button" className="text-link" style={{ background: "none", border: 0, padding: 0, font: "inherit", fontWeight: 600, cursor: "pointer", textAlign: "left" }} onClick={() => setViewing({ stop, order: index + 1 })}>{stop.name}</button>}<small>{stop.city || "City not set"}</small></div></td>
+          <td><div className="record-ownership-cell"><span>{stop.category === "HOTEL" ? "Hotel" : stop.category === "REST_STOP" ? "Rest stop" : "Stop"}</span><Badge>{stop.deletedAt ? "Deleted" : stop.status}</Badge></div></td>
           <td>{stopUse(stop)}</td>
           <td>{stop.estimatedMinutesToDestination == null ? "—" : `${stop.estimatedMinutesToDestination} min`}</td>
-          <td><Badge>{stop.deletedAt ? "Deleted" : stop.status}</Badge></td>
+          <td><RecordOwnershipCell agencyWide addedBy={stop.addedBy} /></td>
           <td className="data-table-actions-cell route-stop-actions-cell"><div className="route-stop-row-actions">
             {stop.deletedAt ? (canDelete && <RestoreRecordButton deletedAt={stop.deletedAt} purgeAt={stop.purgeAt} onRestore={async()=>{await restoreTransportRecord("stops",stop.id);await refresh();}} />) : canUpdate && <>
               <span className="route-stop-move-actions" aria-label="Reorder stop">

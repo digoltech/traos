@@ -24,10 +24,12 @@ import { generalLimit, webhookLimit } from "./middleware/rate-limit.js";
 import { auditPlatformMutation } from "./middleware/security-audit.js";
 import { privacyRouter } from "./routes/privacy.routes.js";
 import { platformReportsRouter } from "./routes/platform-reports.routes.js";
+import { publicShareRouter } from "./routes/public-share.routes.js";
 
 import { adminAuthRouter } from "./routes/admin-auth.routes.js";
 import { globalSearchRouter } from "./routes/global-search.routes.js";
 import { requestPerformance } from "./config/performance.js";
+import compression from "compression";
 
 export const app = express();
 export default app;
@@ -35,6 +37,15 @@ export default app;
 app.disable("x-powered-by");
 app.set("trust proxy", "loopback");
 app.use(helmet());
+app.use(
+  compression({
+    threshold: 1024,
+    filter: (request, response) => {
+      if (request.path.startsWith("/bus-assets")) return false;
+      return compression.filter(request, response);
+    },
+  }),
+);
 app.use(
   "/bus-assets",
   express.static(busAssetStorageRoot, {
@@ -90,6 +101,7 @@ app.use((request, response, next) => {
   requestPerformance.run(metrics, next);
 });
 app.use("/api/health", healthRouter);
+app.use("/api", publicShareRouter);
 app.use("/api/super-admin/auth", adminAuthRouter);
 app.use("/api", billingRouter);
 app.use("/api/notifications/push", pushRouter);

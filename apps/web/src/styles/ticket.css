@@ -175,13 +175,22 @@
 .tour-ticket-stop-notes { margin: 3px 0 0; color: #526b73; font-size: 11px; line-height: 1.5; }
 .tour-ticket-empty-plan { display: grid; gap: 5px; padding: 16px; border: 1px dashed #cbd7db; border-radius: 11px; background: #f8fafb; }
 .tour-ticket-empty-plan span { color: #647780; font-size: 12px; }
-.tour-ticket-travelers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.tour-ticket-traveler { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 11px; border: 1px solid #e3eaec; border-radius: 10px; }
-.tour-ticket-traveler-index { display: grid; flex: 0 0 32px; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: #eef3f4; color: #526b73; font-size: 10px; font-weight: 800; }
-.tour-ticket-traveler > div { display: grid; gap: 3px; min-width: 0; }
-.tour-ticket-traveler strong { font-size: 12px; overflow-wrap: anywhere; }
-.tour-ticket-traveler small { color: #647780; font-size: 10px; overflow-wrap: anywhere; }
-.tour-ticket-seat { margin-left: auto; padding: 5px 7px; border-radius: 7px; background: #f7f9fa; color: #526b73; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.tour-ticket-travelers { display: table; width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; border: 1px solid #e3eaec; border-radius: 10px; font-size: 11px; }
+.tour-ticket-travelers th, .tour-ticket-travelers td { padding: 10px 8px; text-align: left; overflow-wrap: anywhere; vertical-align: top; }
+.tour-ticket-travelers thead th { background: #f4f7f8; color: #526b73; font-size: 9px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.tour-ticket-travelers tbody th { color: #102a36; font-weight: 700; }
+.tour-ticket-travelers tbody tr + tr > * { border-top: 1px solid #e3eaec; }
+.tour-ticket-travelers tbody tr:nth-child(even) { background: #fafcfc; }
+.tour-ticket-travelers tr > :nth-child(1) { width: 7%; color: #647780; }
+.tour-ticket-travelers tr > :nth-child(2) { width: 31%; }
+.tour-ticket-travelers tr > :nth-child(3) { width: 10%; }
+.tour-ticket-travelers tr > :nth-child(4) { width: 17%; }
+.tour-ticket-travelers tr > :nth-child(5) { width: 35%; }
+.tour-ticket-travelers.has-seats tr > :nth-child(2) { width: 27%; }
+.tour-ticket-travelers.has-seats tr > :nth-child(3) { width: 9%; }
+.tour-ticket-travelers.has-seats tr > :nth-child(4) { width: 14%; }
+.tour-ticket-travelers.has-seats tr > :nth-child(5) { width: 31%; }
+.tour-ticket-travelers.has-seats tr > :nth-child(6) { width: 12%; }
 .tour-ticket-total { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-top: 22px; padding: 16px 18px; border: 1px solid color-mix(in srgb, var(--tour-ticket-accent) 20%, white); border-radius: 13px; background: color-mix(in srgb, var(--tour-ticket-accent) 5%, white); }
 .tour-ticket-total > div:first-child { display: grid; gap: 4px; }
 .tour-ticket-total > div:first-child > strong { color: var(--tour-ticket-accent); font-size: 23px; }
@@ -618,7 +627,9 @@
   .tour-ticket-date-symbol { flex-basis: 30px; width: 30px; height: 30px; }
   .tour-ticket-stop { grid-template-columns: 52px minmax(0, 1fr); gap: 9px; padding: 10px; }
   .tour-ticket-stop-kind { grid-column: 2; }
-  .tour-ticket-travelers { grid-template-columns: 1fr; }
+  .tour-ticket-travelers { font-size: 10px; }
+  .tour-ticket-travelers th, .tour-ticket-travelers td { padding: 8px 4px; }
+  .tour-ticket-travelers thead th { font-size: 8px; letter-spacing: 0; }
   .tour-ticket-total { align-items: flex-start; flex-direction: column; gap: 8px; padding: 13px; }
   .tour-ticket-total-breakdown { text-align: left; }
   .tour-ticket-footer { padding: 13px 16px; }

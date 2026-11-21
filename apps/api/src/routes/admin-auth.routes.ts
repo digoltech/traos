@@ -16,19 +16,18 @@ import {
   findUserByEmail,
   verifyPassword,
   toSafeUser,
+  toAuthContext,
+  createSession,
+  accountIsActive,
   revokeSession,
   requestPasswordReset,
   verifyPasswordResetOtp,
   resetPassword,
 } from "../services/auth.service.js";
 import {
-  beginChallenge,
-  completeChallenge,
-  checkAdmin,
   reauthenticateAdmin,
   adminError,
 } from "../services/admin-auth.service.js";
-import { digest, recoveryCodes } from "../services/admin-crypto.js";
 export const adminAuthRouter = Router();
 adminAuthRouter.use((_request, response, next) => {
   response.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet");
@@ -50,9 +49,6 @@ const credentials = z.object({
     .max(254)
     .transform((v) => v.trim().toLowerCase()),
   password: z.string().min(8).max(256),
-});
-const codeSchema = z.object({
-  code: z.string().regex(/^(\d{6}|[a-f0-9]{32})$/),
 });
 const emailSchema = z.object({ email: z.email().max(254) });
 const otpSchema = emailSchema.extend({ otp: z.string().regex(/^\d{6}$/) });
@@ -76,7 +72,7 @@ const recent: RequestHandler = async (request, response, next) => {
       response,
       403,
       "ADMIN_REAUTH_REQUIRED",
-      "Confirm your password and authenticator code first",
+      "Confirm your password first",
     );
   next();
 };
@@ -87,6 +83,14 @@ const wrapped =
       await handler(req, res, next);
     } catch (error) {
       const item = error as { statusCode?: number };
+      if (!item.statusCode || item.statusCode >= 500)
+        console.error("[admin auth] request failed", {
+          name: error instanceof Error ? error.name : "UnknownError",
+          code:
+            typeof (error as { code?: unknown })?.code === "string"
+              ? (error as { code: string }).code
+              : undefined,
+        });
       if (item.statusCode)
         return sendError(
           res,
@@ -126,58 +130,20 @@ adminAuthRouter.post(
       !valid ||
       !user ||
       user.role.code !== "SUPER_ADMIN" ||
-      user.status !== "ACTIVE" ||
+      !accountIsActive(user) ||
       !user.emailVerifiedAt
     ) {
       await adminAudit("LOGIN_FAILED", undefined, input.data.email);
       throw adminError("Invalid email or password");
     }
-    const challenge = await beginChallenge(
-      user.id,
-      user.email,
-      false,
-      user.passwordHash,
-    );
-    setAdminCookie(res, ADMIN_CHALLENGE_COOKIE, challenge.token, 300);
-    await adminAudit("PASSWORD_VERIFIED", user.id);
+    const token = await createSession(toAuthContext(user), true);
+    setAdminCookie(res, ADMIN_COOKIE, token, 14400);
+    setAdminCookie(res, ADMIN_CHALLENGE_COOKIE, "", 0);
+    await adminAudit("LOGIN_SUCCEEDED", user.id);
     res.json({
       success: true,
-      data: {
-        enrollment: challenge.enrollment,
-        secret: challenge.secret,
-        qr: challenge.qr,
-      },
+      data: { user: toSafeUser(toAuthContext(user)) },
     });
-  }),
-);
-adminAuthRouter.post(
-  "/mfa/verify",
-  adminLimit("all"),
-  adminLimit("mfa"),
-  wrapped(async (req, res) => {
-    const input = codeSchema.safeParse(req.body);
-    const token = readCookie(req, ADMIN_CHALLENGE_COOKIE);
-    if (!input.success || !token) {
-      sendError(
-        res,
-        400,
-        "INVALID_REQUEST",
-        "Enter a valid authenticator or recovery code",
-      );
-      return;
-    }
-    try {
-      const result = await completeChallenge(token, input.data.code);
-      setAdminCookie(res, ADMIN_COOKIE, result.token, 14400);
-      setAdminCookie(res, ADMIN_CHALLENGE_COOKIE, "", 0);
-      res.json({
-        success: true,
-        data: { user: toSafeUser(result.context), recoveryCodes: result.codes },
-      });
-    } catch (error) {
-      await adminAudit("MFA_FAILED", undefined, digest(token));
-      throw error;
-    }
   }),
 );
 adminAuthRouter.post(
@@ -288,30 +254,25 @@ adminAuthRouter.get(
   adminLimit("all"),
   async (req, res) => {
     const userId = req.auth!.userId;
-    const [credential, sessions] = await Promise.all([
-      prisma.adminCredential.findUnique({ where: { userId } }),
-      prisma.session.findMany({
-        where: {
-          userId,
-          realm: "ADMIN",
-          revokedAt: null,
-          expiresAt: { gt: new Date() },
-          lastSeenAt: { gt: new Date(Date.now() - 900000) },
-        },
-        select: {
-          id: true,
-          createdAt: true,
-          lastSeenAt: true,
-          expiresAt: true,
-        },
-        orderBy: { createdAt: "desc" },
-      }),
-    ]);
+    const sessions = await prisma.session.findMany({
+      where: {
+        userId,
+        realm: "ADMIN",
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+        lastSeenAt: { gt: new Date(Date.now() - 900000) },
+      },
+      select: {
+        id: true,
+        createdAt: true,
+        lastSeenAt: true,
+        expiresAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+    });
     res.json({
       success: true,
       data: {
-        mfaEnabled: Boolean(credential),
-        recoveryCodesRemaining: credential?.recoveryHashes.length ?? 0,
         sessions: sessions.map((session) => ({
           ...session,
           current: session.id === req.auth!.sessionId,
@@ -325,21 +286,15 @@ adminAuthRouter.post(
   authenticate,
   requireRole("SUPER_ADMIN"),
   adminLimit("all"),
-  adminLimit("mfa"),
+  adminLimit("reauth"),
   wrapped(async (req, res) => {
     const input = z
       .object({
         password: z.string().min(8).max(256),
-        code: z.string().regex(/^\d{6}$/),
       })
       .safeParse(req.body);
     if (!input.success) {
-      sendError(
-        res,
-        400,
-        "INVALID_REQUEST",
-        "Enter your password and authenticator code",
-      );
+      sendError(res, 400, "INVALID_REQUEST", "Enter your password");
       return;
     }
     try {
@@ -347,7 +302,6 @@ adminAuthRouter.post(
         req.auth!.userId,
         req.auth!.sessionId!,
         input.data.password,
-        input.data.code,
       );
       setAdminCookie(res, ADMIN_COOKIE, token, 14400);
     } catch (error) {
@@ -355,41 +309,6 @@ adminAuthRouter.post(
       throw error;
     }
     res.json({ success: true, data: {} });
-  }),
-);
-adminAuthRouter.post(
-  "/recovery-codes",
-  authenticate,
-  requireRole("SUPER_ADMIN"),
-  adminLimit("all"),
-  recent,
-  wrapped(async (req, res) => {
-    const recovery = recoveryCodes();
-    await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${req.auth!.userId} FOR UPDATE`;
-      await tx.adminCredential.update({
-        where: { userId: req.auth!.userId },
-        data: { recoveryHashes: recovery.hashes, version: { increment: 1 } },
-      });
-    });
-    await adminAudit("RECOVERY_CODES_REGENERATED", req.auth!.userId);
-    res.json({ success: true, data: { recoveryCodes: recovery.codes } });
-  }),
-);
-adminAuthRouter.post(
-  "/mfa/replace",
-  authenticate,
-  requireRole("SUPER_ADMIN"),
-  adminLimit("all"),
-  recent,
-  wrapped(async (req, res) => {
-    const user = await checkAdmin(req.auth!.userId);
-    const challenge = await beginChallenge(user.id, user.email, true);
-    setAdminCookie(res, ADMIN_CHALLENGE_COOKIE, challenge.token, 300);
-    res.json({
-      success: true,
-      data: { enrollment: true, secret: challenge.secret, qr: challenge.qr },
-    });
   }),
 );
 adminAuthRouter.post(

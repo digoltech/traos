@@ -373,18 +373,32 @@ export function TourBookingFlow({
   const configuredDiscount = Math.round((availability?.trip.prices?.filter(price => price.kind === "DISCOUNT").reduce((sum, price) => {
     const eligibleFares = price.audience === "COUPLE"
       ? quantity === 2 ? [Math.min(...passengerFares)] : []
-      : price.audience === "CHILD" ? passengerFares.filter((_, index) => passengers[index]?.age <= 12) : [];
+      : price.audience === "CHILD" ? passengerFares.filter((_, index) => passengers[index]?.age <= 12)
+      : price.audience === "CUSTOM" ? passengerFares : [];
     return sum + eligibleFares.reduce((discount, fare) => discount + (price.amountType === "PERCENTAGE" ? fare * Number(price.amount) / 100 : Number(price.amount)), 0);
   }, 0) ?? 0) * 100) / 100;
-  const discountType = "FIXED" as const;
-  const discountCap = Math.max(0, base - configuredDiscount);
+  const discountType = availability?.discountCap.type ?? "FIXED";
+  const remainingFareForManualDiscount = Math.max(0, base - configuredDiscount);
+  const agencyDiscountCap = availability?.discountCap.enabled
+    ? Number(availability.discountCap.value)
+    : 0;
+  const discountCap = !availability?.discountCap.enabled
+    ? 0
+    : Math.min(
+        remainingFareForManualDiscount,
+        discountType === "PERCENTAGE"
+          ? remainingFareForManualDiscount * agencyDiscountCap / 100
+          : agencyDiscountCap,
+      );
   const discountNumber = Number(discountValue);
+  const discountInputCap = discountType === "PERCENTAGE" ? agencyDiscountCap : discountCap;
   const discountValid = !applyDiscount || discountValue.trim() === "" || (
     Number.isFinite(discountNumber) &&
-    discountNumber > 0 && discountNumber <= discountCap
+    discountNumber > 0 && discountNumber <= discountInputCap &&
+    (discountType !== "PERCENTAGE" || discountNumber <= 100)
   );
   const discount = applyDiscount && discountValue.trim() !== "" && discountValid
-    ? Math.round(discountNumber * 100) / 100
+    ? Math.round((discountType === "PERCENTAGE" ? remainingFareForManualDiscount * discountNumber / 100 : discountNumber) * 100) / 100
     : 0;
   const totalDiscount = configuredDiscount + discount;
   const configuredTaxRate = Number(availability?.pricing.taxRate ?? 0);
@@ -468,7 +482,9 @@ export function TourBookingFlow({
       return;
     }
     if (!discountValid) {
-      setError(`Enter a discount greater than zero and no more than ₹${discountCap.toFixed(2)}.`);
+      setError(discountType === "PERCENTAGE"
+        ? `Enter a discount above zero and no more than ${agencyDiscountCap}%.`
+        : `Enter a discount greater than zero and no more than ₹${discountCap.toFixed(2)}.`);
       return;
     }
     if (
@@ -1222,8 +1238,12 @@ export function TourBookingFlow({
                       <strong>Apply discount</strong>
                       <small>
                         {discountCap > 0
-                          ? `Enter an amount up to ₹${discountCap.toFixed(2)}`
-                          : "No fare remains to discount"}
+                          ? discountType === "PERCENTAGE"
+                            ? `Up to ${agencyDiscountCap}% of the remaining fare`
+                            : `Enter an amount up to ₹${discountCap.toFixed(2)}`
+                          : !availability?.discountCap.enabled
+                            ? "Discounts are disabled by your agency administrator."
+                            : "No fare remains to discount"}
                       </small>
                     </span>
                   </label>
@@ -1232,11 +1252,11 @@ export function TourBookingFlow({
                       <label className="tour-discount-field">
                         <span>Discount amount</span>
                         <span className="tour-discount-input">
-                          <span>₹</span>
+                          <span>{discountType === "PERCENTAGE" ? "%" : "₹"}</span>
                           <input
                             type="number"
                             min="0.01"
-                            max={discountCap}
+                            max={discountInputCap}
                             step="0.01"
                             value={discountValue}
                             onChange={(event) => { setDiscountValue(event.target.value); setApplyDiscount(event.target.value !== ""); }}

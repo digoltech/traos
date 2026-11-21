@@ -188,22 +188,31 @@ export function TripStatsTab({ trip }: { trip: Trip }) {
   const chartHeight = 160;
   const paddingX = 40;
   const paddingY = 24;
-  const maxVal = Math.max(1, ...(stats.timeline.map((t) => t.cumulative) || [1]));
 
-  const points = stats.timeline.map((item, index) => {
-    const x =
-      stats.timeline.length <= 1
-        ? chartWidth / 2
-        : paddingX + index * ((chartWidth - 2 * paddingX) / (stats.timeline.length - 1));
-    const y = chartHeight - paddingY - (item.cumulative / maxVal) * (chartHeight - 2 * paddingY);
-    return { x, y, date: item.date, cumulative: item.cumulative };
-  });
-
-  const pointsString = points.map((p) => `${p.x},${p.y}`).join(" ");
-  const areaString =
-    points.length > 0
-      ? `${points[0].x},${chartHeight - paddingY} ${pointsString} ${points[points.length - 1].x},${chartHeight - paddingY}`
-      : "";
+  const { points, pointsString, areaString } = useMemo(() => {
+    if (!stats.timeline.length) {
+      return { points: [], pointsString: "", areaString: "", maxVal: 1 };
+    }
+    const maxVal = Math.max(1, ...stats.timeline.map((t) => t.cumulative));
+    const pts = stats.timeline.map((item, index) => {
+      const x =
+        stats.timeline.length <= 1
+          ? chartWidth / 2
+          : paddingX +
+            index * ((chartWidth - 2 * paddingX) / (stats.timeline.length - 1));
+      const y =
+        chartHeight -
+        paddingY -
+        (item.cumulative / maxVal) * (chartHeight - 2 * paddingY);
+      return { x, y, date: item.date, cumulative: item.cumulative };
+    });
+    const pStr = pts.map((p) => `${p.x},${p.y}`).join(" ");
+    const aStr =
+      pts.length > 0
+        ? `${pts[0].x},${chartHeight - paddingY} ${pStr} ${pts[pts.length - 1].x},${chartHeight - paddingY}`
+        : "";
+    return { points: pts, pointsString: pStr, areaString: aStr, maxVal };
+  }, [stats.timeline]);
 
   return (
     <div className="trip-stats-container">

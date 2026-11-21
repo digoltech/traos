@@ -53,4 +53,3 @@ export function safeAdminReturn(value: string | null) {
     return "/super-admin/dashboard";
   }
 }
-export type Enrollment = { enrollment: boolean; secret?: string; qr?: string };

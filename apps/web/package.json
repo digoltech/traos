@@ -8,6 +8,7 @@
     "build": "next build",
     "lint": "eslint .",
     "i18n:check": "node scripts/audit-translations.cjs --broad --check",
+    "i18n:dashboard-check": "node scripts/audit-translations.cjs --workspace --broad --check",
     "typecheck": "tsc --noEmit",
     "start": "next start"
   },

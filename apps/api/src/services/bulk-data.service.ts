@@ -48,6 +48,7 @@ const columns: Record<BulkEntity, string[]> = {
     "licenseNumber",
     "email",
     "licenseExpiryDate",
+    "operatorName",
   ],
   routes: ["code", "name", "source", "destination", "description"],
   stops: [
@@ -98,9 +99,21 @@ async function routeByCode(agencyId: string, code: string) {
     fail(`Active route '${code}' was not found`);
   return route;
 }
+async function operatorIdByName(agencyId: string, name: string) {
+  if (!name || name.toLowerCase() === "self") return null;
+  const operator = await prisma.operator.findFirst({
+    where: { agencyId, name: { equals: name, mode: "insensitive" }, deletedAt: null },
+  });
+  if (!operator) fail(`Operator '${name}' was not found in this agency`);
+  return operator.id;
+}
 function requireFields(row: CsvRow, fields: string[]) {
   const missing = fields.find((field) => !value(row, field));
   if (missing) fail(`${missing} is required`);
+}
+function requireOperatorColumn(row: CsvRow) {
+  if (!Object.prototype.hasOwnProperty.call(row, "operatorName"))
+    fail("operatorName column is required; use Self for your own fleet");
 }
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Invalid row";
@@ -122,7 +135,7 @@ export async function exportRows(
   if (entity === "buses") {
     const data = await prisma.bus.findMany({
       where: { agencyId, deletedAt: null, ...(branchScope ? { branchId: branchScope } : {}) },
-      include: { branch: true },
+      include: { branch: true, operator: true },
       orderBy: { busNumber: "asc" },
       take: 10000,
     });
@@ -133,7 +146,7 @@ export async function exportRows(
         busNumber: x.busNumber,
         busType: x.busType,
         totalSeats: x.totalSeats,
-        operatorName: x.operatorName,
+        operatorName: x.operator?.name ?? "Self",
         make: x.make,
         model: x.model,
         year: x.year,
@@ -147,7 +160,7 @@ export async function exportRows(
   if (entity === "drivers") {
     const data = await prisma.driver.findMany({
       where: { agencyId, deletedAt: null, ...(branchScope ? { branchId: branchScope } : {}) },
-      include: { branch: true },
+      include: { branch: true, operator: true },
       orderBy: { lastName: "asc" },
       take: 10000,
     });
@@ -160,6 +173,7 @@ export async function exportRows(
         licenseNumber: x.licenseNumber,
         email: x.email,
         licenseExpiryDate: x.licenseExpiryDate?.toISOString(),
+        operatorName: x.operator?.name ?? "Self",
       })),
       columns.drivers,
     );
@@ -199,13 +213,13 @@ async function applyRow(
   validateOnly: boolean,
 ) {
   if (entity === "buses") {
+    requireOperatorColumn(row);
     requireFields(row, [
       "branchCode",
       "registrationNumber",
       "busNumber",
       "busType",
       "totalSeats",
-      "operatorName",
     ]);
     const branch = await branchByCode(
       context,
@@ -214,6 +228,7 @@ async function applyRow(
     );
     const busType = value(row, "busType").toUpperCase();
     const totalSeats = num(row, "totalSeats");
+    const operatorId = await operatorIdByName(agencyId, value(row, "operatorName"));
     if (!["SEATER", "SLEEPER", "SEATER_SLEEPER"].includes(busType))
       fail("busType must be SEATER, SLEEPER, or SEATER_SLEEPER");
     if (!Number.isInteger(totalSeats) || totalSeats < 1 || totalSeats > 1000)
@@ -239,7 +254,7 @@ async function applyRow(
       registrationNumber: value(row, "registrationNumber"),
       busType: busType as "SEATER" | "SLEEPER" | "SEATER_SLEEPER",
       totalSeats,
-      operatorName: value(row, "operatorName"),
+      operatorId,
       make: value(row, "make") || null,
       model: value(row, "model") || null,
       year: value(row, "year") ? num(row, "year") : null,
@@ -252,6 +267,7 @@ async function applyRow(
     });
   }
   if (entity === "drivers") {
+    requireOperatorColumn(row);
     requireFields(row, [
       "branchCode",
       "firstName",
@@ -269,6 +285,7 @@ async function applyRow(
     });
     if (conflict) fail("License number already exists");
     const expiry = value(row, "licenseExpiryDate");
+    const operatorId = await operatorIdByName(agencyId, value(row, "operatorName"));
     if (expiry && !Number.isFinite(new Date(expiry).getTime()))
       fail("licenseExpiryDate must be a valid date");
     if (validateOnly)
@@ -285,6 +302,7 @@ async function applyRow(
       licenseNumber: value(row, "licenseNumber"),
       email: value(row, "email"),
       licenseExpiryDate: expiry || undefined,
+      operatorId,
     });
   }
   if (entity === "routes") {

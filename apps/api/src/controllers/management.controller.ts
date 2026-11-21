@@ -9,6 +9,7 @@ import {
   restoreManagementRecord,
   getAgency,
   getAgent,
+  getAgentPerformance,
   getBranch,
   getDashboardSummary,
   listAgencies,
@@ -402,6 +403,18 @@ export async function getAgentController(request: Request, response: Response) {
     const agentId = idParam.parse(request.params.id);
     const agent = await getAgent(request.auth!, agentId);
     return response.json({ success: true, data: agent });
+  } catch (error) {
+    if (error instanceof z.ZodError)
+      return sendError(response, 400, "INVALID_REQUEST", "Invalid agent id");
+    return handleServiceError(response, error);
+  }
+}
+
+export async function getAgentPerformanceController(request: Request, response: Response) {
+  try {
+    const agentId = idParam.parse(request.params.id);
+    const performance = await getAgentPerformance(request.auth!, agentId);
+    return response.json({ success: true, data: performance });
   } catch (error) {
     if (error instanceof z.ZodError)
       return sendError(response, 400, "INVALID_REQUEST", "Invalid agent id");

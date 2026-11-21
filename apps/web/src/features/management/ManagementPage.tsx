@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { DataTable } from "../../ui/DataTable";
+import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
 import { RestoreRecordButton } from "../../ui/RestoreRecordButton";
 import { BulkDeleteRecordsButton } from "../../ui/BulkDeleteRecordsButton";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
@@ -62,12 +63,15 @@ export function ManagementPage({
   const [statusFilter, setStatusFilter] = useState("");
   const [visibility, setVisibility] = useState("active");
   const [branchFilter, setBranchFilter] = useState(initialBranchId);
+  const [employeeFilter, setEmployeeFilter] = useState("");
   const [branchOptions, setBranchOptions] = useState<
     { id: string; name: string }[]
   >([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const scopeAgencyId = user?.agencyId ?? selectedAgencyId;
+  const { branches: agencyBranches, employees: agencyEmployees } =
+    useAgencyBranchesAndEmployees(scopeAgencyId);
   const path = resource === "agents" ? "team" : resource;
   const singular =
     resource === "agencies"
@@ -136,6 +140,43 @@ export function ManagementPage({
   const can = (action: string) =>
     user?.role === "SUPER_ADMIN" ||
     user?.permissions.includes(`${singular}:${action}`);
+  const displayedRows = useMemo(() => {
+    let list = rows;
+    if (resource === "branches") {
+      if (branchFilter) {
+        list = list.filter((r) => r.id === branchFilter || r.name === branchFilter);
+      }
+      if (employeeFilter) {
+        list = list.filter((r) => {
+          const admins =
+            (r.branchAdmins as
+              | { id: string; firstName: string; lastName: string }[]
+              | undefined) ?? [];
+          return admins.some(
+            (a) =>
+              a.id === employeeFilter ||
+              `${a.firstName} ${a.lastName}`
+                .trim()
+                .toLowerCase()
+                .includes(employeeFilter.toLowerCase()),
+          );
+        });
+      }
+    } else if (resource === "agents") {
+      if (employeeFilter) {
+        list = list.filter(
+          (r) =>
+            r.id === employeeFilter ||
+            `${r.firstName ?? ""} ${r.lastName ?? ""}`
+              .trim()
+              .toLowerCase()
+              .includes(employeeFilter.toLowerCase()),
+        );
+      }
+    }
+    return list;
+  }, [rows, resource, branchFilter, employeeFilter]);
+
   if (resource === "agents" && !canManageTeam(user?.role))
     return (
       <PageHeader
@@ -194,7 +235,7 @@ export function ManagementPage({
             onComplete={() => { clearSelection(); void load(); }}
           />
         ) : null}
-        data={rows}
+        data={displayedRows}
         rowKey={(row) => row.id}
         loading={loading}
         manualFiltering
@@ -216,20 +257,98 @@ export function ManagementPage({
               { value: "INACTIVE", label: "Inactive" },
             ],
           },
-          ...(resource === "agents" && isAgencyOwner(user?.role)
+          ...(resource === "agents"
             ? [
                 {
                   id: "branch",
                   label: "Branch",
+                  allLabel: "All branches",
                   value: branchFilter,
                   onChange: setBranchFilter,
-                  options: branchOptions.map((branch) => ({
-                    value: branch.id,
-                    label: branch.name,
+                  options: (agencyBranches.length ? agencyBranches : branchOptions).map(
+                    (branch) => ({
+                      value: branch.id,
+                      label: branch.name,
+                    }),
+                  ),
+                },
+                {
+                  id: "employee",
+                  label: "Employee",
+                  allLabel: "All employees",
+                  value: employeeFilter,
+                  onChange: setEmployeeFilter,
+                  options: (agencyEmployees.length
+                    ? agencyEmployees
+                    : rows.map((r) => ({
+                        id: r.id,
+                        name:
+                          `${r.firstName ?? ""} ${r.lastName ?? ""}`.trim() ||
+                          r.id,
+                      }))
+                  ).map((emp) => ({
+                    value: emp.id,
+                    label: emp.name,
                   })),
                 },
               ]
-            : []),
+            : resource === "branches"
+              ? [
+                  {
+                    id: "branch",
+                    label: "Branch",
+                    allLabel: "All branches",
+                    value: branchFilter,
+                    onChange: setBranchFilter,
+                    options: rows.map((b) => ({
+                      value: b.id,
+                      label: String(b.name ?? b.id),
+                    })),
+                  },
+                  {
+                    id: "employee",
+                    label: "Employee",
+                    allLabel: "All employees",
+                    value: employeeFilter,
+                    onChange: setEmployeeFilter,
+                    options: agencyEmployees.map((emp) => ({
+                      value: emp.id,
+                      label: emp.name,
+                    })),
+                  },
+                ]
+              : [
+                  ...(agencyBranches.length
+                    ? [
+                        {
+                          id: "branch",
+                          label: "Branch",
+                          allLabel: "All branches",
+                          value: branchFilter,
+                          onChange: setBranchFilter,
+                          options: agencyBranches.map((b) => ({
+                            value: b.id,
+                            label: b.name,
+                          })),
+                        },
+                      ]
+                    : []),
+                  ...(agencyEmployees.length
+                    ? [
+                        {
+                          id: "employee",
+                          label: "Employee",
+                          allLabel: "All employees",
+                          value: employeeFilter,
+                          onChange: setEmployeeFilter,
+                          options: agencyEmployees.map((e) => ({
+                            value: e.id,
+                            label: e.name,
+                          })),
+                        },
+                      ]
+                    : []),
+                ]),
         ]}
         toolbarActions={
           <>
@@ -250,36 +369,14 @@ export function ManagementPage({
                 </select>
               </label>
             )}
-            {resource === "agents" && (isAgencyOwner(user?.role) || can("create")) && (
-              <div className="management-team-actions">
-              {isAgencyOwner(user?.role) && <Link
-                prefetch={false}
-                className="button button-secondary"
-                href={`/dashboard/team/roles/new${scopeAgencyId ? `?agencyId=${encodeURIComponent(scopeAgencyId)}` : ""}`}
-              >
-                <Plus size={16} />
-                {t("Add custom role")}
-              </Link>}
-              {can("create") && (
-                <Link
-                  prefetch={false}
-                  className="button button-primary"
-                  href={`/dashboard/${path}/new${scopeAgencyId ? `?agencyId=${encodeURIComponent(scopeAgencyId)}` : ""}`}
-                >
-                  <Plus size={16} />
-                  {t("Add team member")}
-                </Link>
-              )}
-              </div>
-            )}
-            {resource !== "agents" && can("create") && (
+            {can("create") && (
               <Link
                 prefetch={false}
                 className="button button-primary"
                 href={`/dashboard/${path}/new${scopeAgencyId ? `?agencyId=${encodeURIComponent(scopeAgencyId)}` : ""}`}
               >
                 <Plus size={16} />
-                {t(`Add ${singular}`)}
+                {t(resource === "agents" ? "Add team member" : `Add ${singular}`)}
               </Link>
             )}
           </>
@@ -323,7 +420,14 @@ export function ManagementPage({
                 {
                   id: "branch",
                   header: "Branch",
-                  render: (row: Row) => String(row.branchName ?? "—"),
+                  render: (row: Row) => (
+                    <div className="flex flex-col gap-0.5 text-sm">
+                      <span className="font-medium text-slate-800">{String(row.branchName ?? "—")}</span>
+                      <small className="text-xs text-slate-500">
+                        {t("Added by")}: {String(row.addedBy ?? "System / Owner")}
+                      </small>
+                    </div>
+                  ),
                 },
               ]
             : []),

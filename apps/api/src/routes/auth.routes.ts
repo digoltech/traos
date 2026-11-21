@@ -50,12 +50,18 @@ authRouter.put("/walkthrough", authenticate, saveWalkthroughOutcome);
 authRouter.get("/profile", authenticate, profile);
 authRouter.patch("/profile", authenticate, saveProfile);
 authRouter.get("/security", authenticate, accountSecurityStatus);
-for (const action of ["email/start", "email/confirm", "password/start", "password/confirm", "mfa/start", "mfa/confirm", "mfa/disable/start", "mfa/disable/confirm"]) {
-  authRouter.post(`/security/${action}`, ...otpLimit, authenticate, (req, res) => {
-    req.params.action = action;
-    void accountSecurityAction(req, res);
-  });
-}
+const securityAction = (action: string) => (req: any, res: any) => {
+  req.params.action = action;
+  void accountSecurityAction(req, res);
+};
+authRouter.post("/security/email/start", authenticate, ...otpLimit, securityAction("email/start"));
+authRouter.post("/security/email/confirm", authenticate, ...otpLimit, securityAction("email/confirm"));
+authRouter.post("/security/password/start", authenticate, ...otpLimit, securityAction("password/start"));
+authRouter.post("/security/password/confirm", authenticate, ...otpLimit, securityAction("password/confirm"));
+authRouter.post("/security/mfa/start", authenticate, ...otpLimit, securityAction("mfa/start"));
+authRouter.post("/security/mfa/confirm", authenticate, ...otpLimit, securityAction("mfa/confirm"));
+authRouter.post("/security/mfa/disable/start", authenticate, ...otpLimit, securityAction("mfa/disable/start"));
+authRouter.post("/security/mfa/disable/confirm", authenticate, ...otpLimit, securityAction("mfa/disable/confirm"));
 authRouter.post(
   "/profile/email-change",
   verificationLimit,

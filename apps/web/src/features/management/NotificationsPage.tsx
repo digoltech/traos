@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Bell, Check, MailOpen, Settings2, Trash2 } from "lucide-react";
 import { notificationCategories, notificationCategoryLabels, type NotificationCategory } from "@traos/shared";
@@ -7,6 +7,7 @@ import { PageHeader } from "../../ui/PageHeader";
 import { DataTable, type TableColumn, type TableFilter } from "../../ui/DataTable";
 import { BulkDeleteRecordsButton } from "../../ui/BulkDeleteRecordsButton";
 import { RestoreRecordButton } from "../../ui/RestoreRecordButton";
+import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
 import {
   getNotifications,
   markNotificationRead,
@@ -41,6 +42,9 @@ export function NotificationsPage({
   const [read, setRead] = useState<ReadFilter>("all");
   const [visibility, setVisibility] = useState<"active" | "deleted" | "all">("active");
   const [category, setCategory] = useState("");
+  const [branchFilter, setBranchFilter] = useState("");
+  const [employeeFilter, setEmployeeFilter] = useState("");
+  const { branches, employees } = useAgencyBranchesAndEmployees();
   const [busy, setBusy] = useState("");
   const [loading, setLoading] = useState(!preferencesOnly);
   const [error, setError] = useState("");
@@ -152,6 +156,30 @@ export function NotificationsPage({
   }
   if (preferencesOnly) return <NotificationSettings />;
 
+  const displayedItems = useMemo(() => {
+    let list = items;
+    if (branchFilter) {
+      list = list.filter((item) => {
+        const itemRecord = item as Record<string, unknown>;
+        const b =
+          (itemRecord.booking as Record<string, unknown> | undefined)
+            ?.branchId ?? itemRecord.branchId;
+        return b === branchFilter;
+      });
+    }
+    if (employeeFilter) {
+      list = list.filter((item) => {
+        const itemRecord = item as Record<string, unknown>;
+        return (
+          itemRecord.userId === employeeFilter ||
+          itemRecord.bookedById === employeeFilter ||
+          itemRecord.actorId === employeeFilter
+        );
+      });
+    }
+    return list;
+  }, [items, branchFilter, employeeFilter]);
+
   const filters: TableFilter<Notice>[] = [
     { id: "visibility", label: "Records", value: visibility, onChange: (value) => setVisibility(value as typeof visibility),
       options: [{ value: "active", label: "Active records" }, { value: "deleted", label: "Deleted records" }, { value: "all", label: "All records" }] },
@@ -169,6 +197,30 @@ export function NotificationsPage({
       ],
       onChange: (value) => { requestId.current += 1; setCategory(value); setLoading(true); },
     },
+    ...(branches.length
+      ? [
+          {
+            id: "branch",
+            label: "Branch",
+            allLabel: "All branches",
+            value: branchFilter,
+            options: branches.map((b) => ({ value: b.id, label: b.name })),
+            onChange: (value: string) => setBranchFilter(value),
+          },
+        ]
+      : []),
+    ...(employees.length
+      ? [
+          {
+            id: "employee",
+            label: "Employee",
+            allLabel: "All employees",
+            value: employeeFilter,
+            options: employees.map((e) => ({ value: e.id, label: e.name })),
+            onChange: (value: string) => setEmployeeFilter(value),
+          },
+        ]
+      : []),
   ];
   const columns: TableColumn<Notice>[] = [
     {
@@ -240,7 +292,7 @@ export function NotificationsPage({
       <DataTable
         mobileCards
         title="Notifications"
-        data={items}
+        data={displayedItems}
         rowKey={(item) => item.id}
         rowClassName={(item) => item.userId && !item.readAt ? "notice-table-row-unread" : undefined}
         columns={columns}
@@ -266,7 +318,7 @@ export function NotificationsPage({
             onComplete={() => { clearSelection(); void load().then(announceNotificationsChanged); }}
           />
         ) : null}
-        externalFiltersActive={Boolean(search || read !== "all" || category)}
+        externalFiltersActive={Boolean(search || read !== "all" || category || branchFilter || employeeFilter)}
       />
       {!loading && <div className="notice-inbox-load-more">
         <span>Showing {items.length} of {totalCount} matching notifications</span>

@@ -19,6 +19,7 @@ import {
   Ban,
   UserRound,
   X,
+  Share2,
 } from "lucide-react";
 import { localizeText } from "../../../../../src/i18n/errors";
 import { useFormattingLocale } from "../../../../../src/i18n/format-client";
@@ -40,6 +41,7 @@ import {
   type Trip,
 } from "../../../../../src/features/auth/services/api-client";
 import { createTripBrochurePdf } from "../../../../../src/features/transport/TripBrochure";
+import { TripShareModal } from "../../../../../src/features/transport/TripShareModal";
 import { DuplicateTripDialog } from "../../../../../src/features/transport/DuplicateTripDialog";
 import { TripResourceDetailsModal } from "../../../../../src/features/transport/TripResourceDetailsModal";
 import { TripBookingsTab } from "../../../../../src/features/transport/TripBookingsTab";
@@ -95,6 +97,7 @@ export default function TripDetailPage() {
   const [brochureBusy, setBrochureBusy] = useState(false);
   const [brochureError, setBrochureError] = useState("");
   const [duplicateOpen, setDuplicateOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const tripLabel = trip?.type === "TOUR" ? "tour package" : "normal trip";
   useEffect(() => {
     void getTrip(id)
@@ -216,12 +219,30 @@ export default function TripDetailPage() {
       <div className="trip-detail-toolbar">
         <strong>{trip?.tripCode ?? "Journey details"}</strong>
         <div className="trip-detail-actions">
-          {trip?.type === "TOUR" && trip.status === "SCHEDULED" &&
-            (user?.role === "SUPER_ADMIN" || user?.permissions.includes("booking:create")) && (
-              <Link className="button button-primary" href={`/dashboard/bookings/new?type=tour&tourId=${encodeURIComponent(trip.id)}`}><Ticket size={16} /> Add booking</Link>
-            )}
           {trip && (user?.role === "SUPER_ADMIN" || user?.permissions.includes("trip:create")) && <Button variant="secondary" onClick={() => setDuplicateOpen(true)}><Copy size={16} /> Duplicate {tripLabel}</Button>}
-          {trip && <div className="trip-detail-brochure-actions"><Button variant="secondary" disabled={brochureBusy} onClick={() => void makeBrochure("preview")}><Eye size={16} /> {brochureBusy ? "Preparing…" : "Preview brochure"}</Button><Button variant="secondary" disabled={brochureBusy} onClick={() => void makeBrochure("download")}><Download size={16} /> {brochureBusy ? "Preparing…" : "Download brochure"}</Button></div>}
+          {trip && trip.status === "SCHEDULED" &&
+            (user?.role === "SUPER_ADMIN" || user?.permissions.includes("booking:create")) && (
+              <Link
+                className="button button-primary"
+                href={
+                  trip.type === "TOUR"
+                    ? `/dashboard/bookings/new?type=tour&tourId=${encodeURIComponent(trip.id)}&tripId=${encodeURIComponent(trip.id)}`
+                    : `/dashboard/bookings/new?type=standard&tripId=${encodeURIComponent(trip.id)}`
+                }
+              >
+                <Ticket size={16} /> Add booking
+              </Link>
+            )}
+          {trip && (
+            <Button
+              variant="secondary"
+              onClick={() => setShareOpen(true)}
+              title="Share trip/tour via WhatsApp or brochure"
+            >
+              <Share2 size={16} /> Share
+            </Button>
+          )}
+          {trip && <div className="trip-detail-brochure-actions"><Button variant="secondary" disabled={brochureBusy} onClick={() => void makeBrochure("preview")}><Eye size={16} /> {brochureBusy ? "Preparing…" : "Preview"}</Button><Button variant="secondary" disabled={brochureBusy} onClick={() => void makeBrochure("download")}><Download size={16} /> {brochureBusy ? "Preparing…" : "Download"}</Button></div>}
           <div className="trip-detail-record-actions">
             {(user?.role === "SUPER_ADMIN" || user?.permissions.includes("trip:update")) && <EditRecordLink href={`/dashboard/trips/${id}/edit`} />}
             {trip && (user?.role === "SUPER_ADMIN" || user?.permissions.includes("trip:cancel")) && (trip.status !== "CANCELLED" || series.some((row) => row.status === "SCHEDULED")) && <Button variant="secondary" onClick={() => { setError(""); setCancelOpen(true); }}><Ban size={16} /> Cancel {trip.type === "TOUR" ? "tour" : "trip"}</Button>}
@@ -511,6 +532,13 @@ export default function TripDetailPage() {
         </section>
       </div>}
       {duplicateOpen && trip && <DuplicateTripDialog trip={trip} onClose={() => setDuplicateOpen(false)} />}
+      {shareOpen && trip && (
+        <TripShareModal
+          trip={trip}
+          agencyName={user?.agencyId ? "Traos Transport" : "Traos Transport"}
+          onClose={() => setShareOpen(false)}
+        />
+      )}
     </RecordPage>
   );
 }

@@ -81,7 +81,33 @@ const sourceFiles = [
   ...files(path.join(root, "src")),
   ...uiDataFiles,
 ];
-for (const file of sourceFiles) {
+const workspaceOnly = process.argv.includes("--workspace");
+const workspaceSourceRoots = [
+  "app/(workspace)/",
+  "src/App.tsx",
+  "src/ui/",
+  "src/features/auth/",
+  "src/features/billing/",
+  "src/features/booking/",
+  "src/features/finance/",
+  "src/features/management/",
+  "src/features/transport/",
+  "src/features/walkthrough/",
+  "src/lib/form-validation.ts",
+  "src/lib/auth-diagnostics.ts",
+  "src/features/management/dashboard-data.ts",
+].map((entry) => entry.replaceAll("/", path.sep));
+const auditedFiles = workspaceOnly
+  ? sourceFiles.filter((file) => {
+      const relative = path.relative(root, file);
+      return workspaceSourceRoots.some((entry) =>
+        entry.endsWith(path.sep)
+          ? relative.startsWith(entry)
+          : relative === entry,
+      );
+    })
+  : sourceFiles;
+for (const file of auditedFiles) {
   const source = ts.createSourceFile(
     file,
     fs.readFileSync(file, "utf8"),
@@ -161,7 +187,7 @@ for (const file of sourceFiles) {
   }
   visit(source);
 }
-console.log(`Audited ${sourceFiles.length} source files; translated keys: ${translated.size}; untranslated UI phrases: ${missing.size}`);
+console.log(`Audited ${auditedFiles.length} source files${workspaceOnly ? " (workspace dashboard)" : ""}; translated keys: ${translated.size}; untranslated UI phrases: ${missing.size}`);
 if (process.argv.includes("--json")) {
   console.log(JSON.stringify([...missing.keys()]));
   process.exit(0);

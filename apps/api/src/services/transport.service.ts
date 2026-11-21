@@ -14,6 +14,7 @@ import { audit } from "./stage4.service.js";
 import { isAgencyOwner } from "@traos/shared/team-access";
 import { notifyAgencyActivity } from "./activity-notifications.service.js";
 import { deletionData, restoreData, visibilityWhere, type Visibility } from "./soft-delete.service.js";
+import { recordAttribution } from "./record-attribution.service.js";
 
 export type ListQuery = {
   visibility?: Visibility;
@@ -32,7 +33,30 @@ export type ListQuery = {
   travelDate?: string;
   departureAfter?: string;
   type?: string;
+  employee?: string;
 };
+
+async function employeeEntityIds(entityType: string, employee?: string) {
+  if (!employee?.trim()) return null;
+  const term = employee.trim();
+  const audits = prisma.auditLog?.findMany
+    ? await prisma.auditLog.findMany({
+        where: {
+          entityType,
+          action: `${entityType.toUpperCase()}_CREATED`,
+          actor: {
+            OR: [
+              { firstName: { contains: term, mode: "insensitive" } },
+              { lastName: { contains: term, mode: "insensitive" } },
+              { id: term },
+            ],
+          },
+        },
+        select: { entityId: true },
+      })
+    : [];
+  return audits.map((a) => a.entityId).filter((id): id is string => Boolean(id));
+}
 
 type ServiceError = Error & { statusCode?: number; code?: string };
 function fail(statusCode: number, code: string, message: string): never {
@@ -40,6 +64,9 @@ function fail(statusCode: number, code: string, message: string): never {
   error.statusCode = statusCode;
   error.code = code;
   throw error;
+}
+function validOperatorPhone(value: string) {
+  return /^[+()\d\s.-]+$/.test(value) && value.replace(/\D/g, "").length >= 7;
 }
 function pageResult<T>(data: T[], page: number, limit: number, total: number) {
   return {
@@ -167,7 +194,7 @@ export async function listBuses(context: AuthContext, query: ListQuery) {
       : {}),
     ...(query.climate && Object.values(BusClimate).includes(query.climate as BusClimate) ? { climate: query.climate as BusClimate } : {}),
     ...(branchIds.length ? { AND: [{ OR: [{ branchId: { in: branchIds } }, { branchIds: { hasSome: branchIds } }] }] } : {}),
-    ...(query.operatorId ? { operatorId: query.operatorId } : {}),
+    ...(query.operatorId ? { operatorId: query.operatorId === "self" ? null : query.operatorId } : {}),
     ...(query.search
       ? {
           OR: [
@@ -183,6 +210,8 @@ export async function listBuses(context: AuthContext, query: ListQuery) {
         }
       : {}),
   };
+  const empIds = await employeeEntityIds("Bus", query.employee);
+  if (empIds) where.id = { in: empIds };
   const [total, data] = await Promise.all([
     prisma.bus.count({ where }),
     prisma.bus.findMany({
@@ -193,7 +222,7 @@ export async function listBuses(context: AuthContext, query: ListQuery) {
       take: limit,
     }),
   ]);
-  return pageResult(data, page, limit, total);
+  return pageResult(await recordAttribution("Bus", data), page, limit, total);
 }
 export async function getBus(context: AuthContext, id: string) {
   const data = await prisma.bus.findUnique({
@@ -229,16 +258,18 @@ export async function createBus(
 ) {
   const agencyId = scopedAgency(context, input.agencyId);
   const branchIds = await validatedTripBranches(context, agencyId, input.branchId, input.branchIds);
+  if (input.operatorId !== undefined && input.operatorName?.trim())
+    fail(400, "INVALID_REQUEST", "Choose either an operator or Self; do not send an operator name with an operator selection");
   let operator = input.operatorId
     ? await prisma.operator.findFirst({ where: { id: input.operatorId, agencyId, deletedAt: null } })
     : null;
-  if (!input.operatorId && input.operatorName?.trim()) {
+  if (!input.operatorId && input.operatorName?.trim() && input.operatorName.trim().toLowerCase() !== "self") {
     const name = input.operatorName.trim();
     operator = await prisma.operator.findFirst({
       where: { agencyId, name: { equals: name, mode: "insensitive" } },
     });
     if (operator?.deletedAt) fail(409, "CONFLICT", "Restore the deleted operator or choose another name");
-    if (!operator) operator = await prisma.operator.create({ data: { agencyId, name } });
+    if (!operator) fail(400, "INVALID_REQUEST", "Create this operator with a required contact phone before assigning it to a bus");
   }
   if (input.operatorId && !operator)
     fail(400, "INVALID_REQUEST", "Select an operator from this agency");
@@ -289,6 +320,8 @@ export async function updateBus(
   }>,
 ) {
   const current = await getBus(context, id);
+  if (input.operatorId !== undefined && input.operatorName?.trim())
+    fail(400, "INVALID_REQUEST", "Choose either an operator or Self; do not send an operator name with an operator selection");
   if (input.totalSeats !== undefined && input.totalSeats !== current.totalSeats && await prisma.tripSeat.count({ where: { trip: { busId: id }, status: { in: ["HELD", "BOOKED"] } } })) fail(409, "LAYOUT_IN_USE", "Cannot change capacity while this bus has held or booked seats.");
   const branchId = input.branchId ?? current.branchId;
   const branchIds = input.branchId !== undefined || input.branchIds !== undefined
@@ -301,13 +334,13 @@ export async function updateBus(
       : null;
   if (input.operatorId === undefined && input.operatorName !== undefined) {
     const name = input.operatorName?.trim();
-    if (!name) operator = null;
+    if (!name || name.toLowerCase() === "self") operator = null;
     else {
       operator = await prisma.operator.findFirst({
         where: { agencyId: current.agencyId, name: { equals: name, mode: "insensitive" } },
       });
       if (operator?.deletedAt) fail(409, "CONFLICT", "Restore the deleted operator or choose another name");
-      if (!operator) operator = await prisma.operator.create({ data: { agencyId: current.agencyId, name } });
+      if (!operator) fail(400, "INVALID_REQUEST", "Create this operator with a required contact phone before assigning it to a bus");
     }
   }
   if (input.operatorId && !operator)
@@ -350,6 +383,10 @@ export async function deactivateBus(context: AuthContext, id: string) {
 
 export async function listOperators(context: AuthContext, query: ListQuery) {
   const { page, limit } = paging(query);
+  const branchIds = scopedListBranchIds(context, query.branchId);
+  const branchScope = branchIds.length
+    ? { OR: [{ branchId: { in: branchIds } }, { branchIds: { hasSome: branchIds } }] }
+    : {};
   const where: Prisma.OperatorWhereInput = {
     ...visibilityWhere(query.visibility),
     ...(context.role === "SUPER_ADMIN"
@@ -371,7 +408,7 @@ export async function listOperators(context: AuthContext, query: ListQuery) {
   const busStats = operators.length
     ? await prisma.bus.groupBy({
         by: ["operatorId"],
-        where: { operatorId: { in: operators.map((operator) => operator.id) }, deletedAt: null },
+        where: { operatorId: { in: operators.map((operator) => operator.id) }, deletedAt: null, ...branchScope },
         _count: { _all: true },
         _sum: { totalSeats: true },
       })
@@ -379,22 +416,30 @@ export async function listOperators(context: AuthContext, query: ListQuery) {
   const activeStats = operators.length
     ? await prisma.bus.groupBy({
         by: ["operatorId"],
-        where: { operatorId: { in: operators.map((operator) => operator.id) }, status: "ACTIVE", deletedAt: null },
+        where: { operatorId: { in: operators.map((operator) => operator.id) }, status: "ACTIVE", deletedAt: null, ...branchScope },
+        _count: { _all: true },
+      })
+    : [];
+  const driverStats = operators.length
+    ? await prisma.driver.groupBy({
+        by: ["operatorId"],
+        where: { operatorId: { in: operators.map((operator) => operator.id) }, deletedAt: null, ...branchScope },
         _count: { _all: true },
       })
     : [];
   const stats = new Map(busStats.map((item) => [item.operatorId, item]));
   const activeCounts = new Map(activeStats.map((item) => [item.operatorId, item._count._all]));
+  const driverCounts = new Map(driverStats.map((item) => [item.operatorId, item._count._all]));
   const data = operators.map((operator) => {
     const item = stats.get(operator.id);
     return {
       ...operator,
-      _count: { buses: item?._count._all ?? 0 },
+      _count: { buses: item?._count._all ?? 0, drivers: driverCounts.get(operator.id) ?? 0 },
       activeVehicles: activeCounts.get(operator.id) ?? 0,
       totalSeats: item?._sum.totalSeats ?? 0,
     };
   });
-  return pageResult(data, page, limit, total);
+  return pageResult(await recordAttribution("Operator", data), page, limit, total);
 }
 
 export async function getOperator(context: AuthContext, id: string) {
@@ -407,18 +452,33 @@ export async function getOperator(context: AuthContext, id: string) {
 
 export async function createOperator(
   context: AuthContext,
-  input: { agencyId?: string; name: string; contactPhone?: string; email?: string; address?: string; gstin?: string },
+  input: { agencyId?: string; name: string; contactPhone: string; contactPerson?: string; alternatePhone?: string; email?: string; address?: string; gstin?: string; pan?: string; website?: string; notes?: string },
 ) {
   const agencyId = scopedAgency(context, input.agencyId);
   const name = input.name.trim();
   if (!name) fail(400, "INVALID_REQUEST", "Operator name is required");
+  if (!validOperatorPhone(input.contactPhone.trim())) fail(400, "INVALID_REQUEST", "A valid operator contact phone is required");
+  if (input.alternatePhone && !validOperatorPhone(input.alternatePhone.trim())) fail(400, "INVALID_REQUEST", "Enter a valid alternate phone number");
+  if (name.toLowerCase() === "self") fail(400, "INVALID_REQUEST", "Self is reserved for the agency's own fleet");
   const duplicate = await prisma.operator.findFirst({
     where: { agencyId, name: { equals: name, mode: "insensitive" } },
   });
   if (duplicate) fail(409, "CONFLICT", "This operator already exists");
   try {
-    const operator = await prisma.operator.create({ data: { agencyId, name, contactPhone: input.contactPhone || null, email: input.email || null, address: input.address || null, gstin: input.gstin || null } });
-    await audit(context, agencyId, "OPERATOR_CREATED", "Operator", operator.id, { name });
+    const operator = await prisma.operator.create({ data: {
+      agencyId,
+      name,
+      contactPhone: input.contactPhone.trim(),
+      contactPerson: input.contactPerson?.trim() || null,
+      alternatePhone: input.alternatePhone?.trim() || null,
+      email: input.email || null,
+      address: input.address || null,
+      gstin: input.gstin?.trim().toUpperCase() || null,
+      pan: input.pan?.trim().toUpperCase() || null,
+      website: input.website?.trim() || null,
+      notes: input.notes?.trim() || null,
+    } });
+    await audit(context, agencyId, "OPERATOR_CREATED", "Operator", operator.id, { name, branchId: context.branchId });
     return operator;
   } catch (error) {
     return handleUnique(error);
@@ -428,14 +488,19 @@ export async function createOperator(
 export async function updateOperator(
   context: AuthContext,
   id: string,
-  input: { name?: string; contactPhone?: string; email?: string; address?: string; gstin?: string },
+  input: { name?: string; contactPhone?: string; contactPerson?: string; alternatePhone?: string; email?: string; address?: string; gstin?: string; pan?: string; website?: string; notes?: string },
 ) {
   if (!isAgencyOwner(context.role))
     fail(403, "FORBIDDEN", "Only agency owners can edit shared operators");
   const current = await getOperator(context, id);
+  const contactPhone = input.contactPhone?.trim() || current.contactPhone?.trim() || "";
+  if (!validOperatorPhone(contactPhone)) fail(400, "INVALID_REQUEST", "A valid operator contact phone is required");
+  if (input.alternatePhone?.trim() && !validOperatorPhone(input.alternatePhone.trim())) fail(400, "INVALID_REQUEST", "Enter a valid alternate phone number");
   const name = input.name?.trim();
   if (input.name !== undefined && !name)
     fail(400, "INVALID_REQUEST", "Operator name is required");
+  if (name?.toLowerCase() === "self" && name !== current.name)
+    fail(400, "INVALID_REQUEST", "Self is reserved for the agency's own fleet");
   if (name) {
     const duplicate = await prisma.operator.findFirst({
       where: { agencyId: current.agencyId, id: { not: id }, name: { equals: name, mode: "insensitive" } },
@@ -445,7 +510,18 @@ export async function updateOperator(
   try {
     const operator = await prisma.operator.update({
       where: { id },
-      data: { ...(name ? { name, buses: { updateMany: { where: {}, data: { operatorName: name } } } } : {}), ...(input.contactPhone !== undefined ? { contactPhone: input.contactPhone || null } : {}), ...(input.email !== undefined ? { email: input.email || null } : {}), ...(input.address !== undefined ? { address: input.address || null } : {}), ...(input.gstin !== undefined ? { gstin: input.gstin || null } : {}) },
+      data: {
+        ...(name ? { name, buses: { updateMany: { where: {}, data: { operatorName: name } } } } : {}),
+        ...(input.contactPhone !== undefined || !current.contactPhone ? { contactPhone } : {}),
+        ...(input.contactPerson !== undefined ? { contactPerson: input.contactPerson || null } : {}),
+        ...(input.alternatePhone !== undefined ? { alternatePhone: input.alternatePhone || null } : {}),
+        ...(input.email !== undefined ? { email: input.email || null } : {}),
+        ...(input.address !== undefined ? { address: input.address || null } : {}),
+        ...(input.gstin !== undefined ? { gstin: input.gstin?.trim().toUpperCase() || null } : {}),
+        ...(input.pan !== undefined ? { pan: input.pan?.trim().toUpperCase() || null } : {}),
+        ...(input.website !== undefined ? { website: input.website || null } : {}),
+        ...(input.notes !== undefined ? { notes: input.notes || null } : {}),
+      },
     });
     await audit(context, current.agencyId, "OPERATOR_UPDATED", "Operator", id, { name: operator.name });
     return operator;
@@ -460,11 +536,12 @@ export async function listDrivers(context: AuthContext, query: ListQuery) {
   const where: Prisma.DriverWhereInput = {
     ...visibilityWhere(query.visibility),
     ...(context.role === "SUPER_ADMIN"
-      ? {}
+      ? (query.agencyId ? { agencyId: query.agencyId } : {})
       : {
           agencyId: context.agencyId ?? "__missing__",
         }),
     ...(status(query.status) ? { status: status(query.status) } : {}),
+    ...(query.operatorId ? { operatorId: query.operatorId === "self" ? null : query.operatorId } : {}),
     ...(branchIds.length ? { AND: [{ OR: [{ branchId: { in: branchIds } }, { branchIds: { hasSome: branchIds } }] }] } : {}),
     ...(query.search
       ? {
@@ -477,22 +554,24 @@ export async function listDrivers(context: AuthContext, query: ListQuery) {
         }
       : {}),
   };
+  const empIds = await employeeEntityIds("Driver", query.employee);
+  if (empIds) where.id = { in: empIds };
   const [total, data] = await Promise.all([
     prisma.driver.count({ where }),
     prisma.driver.findMany({
       where,
-      include: { branch: { select: { id: true, name: true, code: true } } },
+      include: { branch: { select: { id: true, name: true, code: true } }, operator: { select: { id: true, name: true } } },
       orderBy: { updatedAt: "desc" },
       skip: (page - 1) * limit,
       take: limit,
     }),
   ]);
-  return pageResult(data, page, limit, total);
+  return pageResult(await recordAttribution("Driver", data), page, limit, total);
 }
 export async function getDriver(context: AuthContext, id: string) {
   const data = await prisma.driver.findUnique({
     where: { id },
-    include: { branch: true },
+    include: { branch: true, operator: { select: { id: true, name: true } } },
   });
   if (!data || data.deletedAt) fail(404, "NOT_FOUND", "Driver not found");
   if (!canAccessAssignedBranches(context, data.agencyId, data.branchId, data.branchIds))
@@ -503,6 +582,7 @@ export async function createDriver(
   context: AuthContext,
   input: {
     agencyId?: string;
+    operatorId?: string | null;
     branchId: string;
     branchIds?: string[];
     firstName: string;
@@ -515,6 +595,8 @@ export async function createDriver(
 ) {
   const agencyId = scopedAgency(context, input.agencyId);
   const branchIds = await validatedTripBranches(context, agencyId, input.branchId, input.branchIds);
+  if (input.operatorId && !await prisma.operator.findFirst({ where: { id: input.operatorId, agencyId, deletedAt: null } }))
+    fail(400, "INVALID_REQUEST", "Select an operator from this agency");
   try {
     const created = await prisma.driver.create({
       data: {
@@ -542,6 +624,7 @@ export async function updateDriver(
   input: Partial<{
     branchId: string;
     branchIds: string[];
+    operatorId: string | null;
     firstName: string;
     lastName: string;
     phone: string;
@@ -556,6 +639,8 @@ export async function updateDriver(
   const branchIds = input.branchId !== undefined || input.branchIds !== undefined
     ? await validatedTripBranches(context, current.agencyId, branchId, input.branchIds ?? (input.branchId && input.branchId !== current.branchId ? [input.branchId] : current.branchIds))
     : current.branchIds;
+  if (input.operatorId && !await prisma.operator.findFirst({ where: { id: input.operatorId, agencyId: current.agencyId, deletedAt: null } }))
+    fail(400, "INVALID_REQUEST", "Select an operator from this agency");
   try {
     const updated = await prisma.driver.update({
       where: { id },
@@ -616,6 +701,8 @@ export async function listRoutes(context: AuthContext, query: ListQuery) {
         }
       : {}),
   };
+  const empIds = await employeeEntityIds("Route", query.employee);
+  if (empIds) where.id = { in: empIds };
   const [total, data] = await Promise.all([
     prisma.route.count({ where }),
     prisma.route.findMany({
@@ -626,7 +713,7 @@ export async function listRoutes(context: AuthContext, query: ListQuery) {
       take: limit,
     }),
   ]);
-  return pageResult(data, page, limit, total);
+  return pageResult(await recordAttribution("Route", data), page, limit, total);
 }
 export async function getRoute(context: AuthContext, id: string) {
   const data = await prisma.route.findUnique({
@@ -811,11 +898,12 @@ async function ownedStop(context: AuthContext, id: string) {
 }
 export async function listStops(context: AuthContext, routeId: string, visibility: Visibility = "active") {
   await getRoute(context, routeId);
-  return prisma.stop.findMany({
+  const stops = await prisma.stop.findMany({
     where: { routeId, ...visibilityWhere(visibility) },
     include: { points: true },
     orderBy: { sequence: "asc" },
   });
+  return recordAttribution("Stop", stops);
 }
 export async function createStop(
   context: AuthContext,
@@ -1189,6 +1277,8 @@ export async function listTrips(context: AuthContext, query: ListQuery) {
         }
       : {}),
   };
+  const empIds = await employeeEntityIds("Trip", query.employee);
+  if (empIds) where.id = { in: empIds };
   // Split before pagination so past records cannot fill the first pages.
   const now = new Date();
   const todayIST = new Date(now.getTime() + 330 * 60000)
@@ -1234,8 +1324,6 @@ export async function listTrips(context: AuthContext, query: ListQuery) {
     bus: true,
     driver: true,
     branch: true,
-    itinerary: { orderBy: { sequence: "asc" } },
-      prices: { orderBy: { sequence: "asc" } },
   } satisfies Prisma.TripInclude;
   const [upcoming, past] = await Promise.all([
     upcomingTake
@@ -1258,7 +1346,7 @@ export async function listTrips(context: AuthContext, query: ListQuery) {
       : [],
   ]);
   const data = [...upcoming, ...past];
-  return pageResult(data, page, limit, total);
+  return pageResult(await recordAttribution("Trip", data), page, limit, total);
 }
 export async function getTrip(context: AuthContext, id: string) {
   return ownedTrip(context, id);
@@ -1324,6 +1412,13 @@ export function itineraryRows(rows: ItineraryInput[] | undefined, durationDays?:
     };
   });
 }
+function invalidTripDiscount(price: { audience?: string | null; label: string; amount: number; amountType?: string }) {
+  return !["COUPLE", "CHILD", "CUSTOM"].includes(price.audience ?? "") ||
+    (price.audience === "CUSTOM" && !price.label.trim()) ||
+    price.amount <= 0 ||
+    (price.amountType === "PERCENTAGE" && price.amount > 100);
+}
+
 export async function createTrip(
   context: AuthContext,
   input: {
@@ -1370,11 +1465,11 @@ export async function createTrip(
     fail(400, "INVALID_REQUEST", "Itinerary stops are for tour packages");
   if (input.type === "TOUR") {
     const categories = input.prices?.filter((price) => price.kind === "PRICE") ?? [];
-    if (!categories.length || categories.some((price) => !price.busType || !["SLEEPER", "SEATER"].includes(price.seatType ?? "") || (price.berthType && !["UPPER", "LOWER"].includes(price.berthType)) || price.amount <= 0 || price.amountType !== "FIXED") || categories.filter((price) => price.isDefault).length !== 1)
+    if (!categories.length || categories.some((price) => !price.busType || !["SLEEPER", "SEATER"].includes(price.seatType ?? "") || (price.berthType && (!["UPPER", "LOWER"].includes(price.berthType) || price.seatType !== "SLEEPER")) || price.amount <= 0 || price.amountType !== "FIXED") || categories.filter((price) => price.isDefault).length !== 1)
       fail(400, "INVALID_TOUR_PRICING", "Add positive category fares and choose one default category");
     if (new Set(categories.map((price) => `${price.busType}:${price.seatType}:${price.berthType ?? ""}`)).size !== categories.length)
       fail(400, "INVALID_TOUR_PRICING", "Each bus, seat and berth combination needs one fare");
-    if (input.prices?.some((price) => price.kind === "DISCOUNT" && (!(["COUPLE", "CHILD"].includes(price.audience ?? "")) || price.amount <= 0 || (price.amountType === "PERCENTAGE" && price.amount > 100))))
+    if (input.prices?.some((price) => price.kind === "DISCOUNT" && invalidTripDiscount(price)))
       fail(400, "INVALID_TOUR_PRICING", "Tour discounts must have a valid audience and value");
     const discounts = input.prices?.filter((price) => price.kind === "DISCOUNT") ?? [];
     if (new Set(discounts.map((price) => price.audience)).size !== discounts.length)
@@ -1382,11 +1477,11 @@ export async function createTrip(
   } else if (input.prices?.length) {
     const categories = input.prices.filter((price) => price.kind === "PRICE");
     const discounts = input.prices.filter((price) => price.kind === "DISCOUNT");
-    if (!categories.length || categories.filter((price) => price.isDefault).length !== 1 || categories.some((price) => !["AC", "NON_AC"].includes(price.busType ?? "") || !["SEATER", "SLEEPER"].includes(price.seatType ?? "") || (price.berthType && !["UPPER", "LOWER"].includes(price.berthType)) || price.amount < 0 || price.amountType !== "FIXED"))
+    if (!categories.length || categories.filter((price) => price.isDefault).length !== 1 || categories.some((price) => !["AC", "NON_AC"].includes(price.busType ?? "") || !["SEATER", "SLEEPER"].includes(price.seatType ?? "") || (price.berthType && (!["UPPER", "LOWER"].includes(price.berthType) || price.seatType !== "SLEEPER")) || price.amount < 0 || price.amountType !== "FIXED"))
       fail(400, "INVALID_TRIP_PRICING", "Add valid fixed fare categories and choose one default fare");
     if (new Set(categories.map((price) => `${price.busType}:${price.seatType}:${price.berthType ?? ""}`)).size !== categories.length)
       fail(400, "INVALID_TRIP_PRICING", "Each bus, seat and berth combination can have one fare");
-    if (discounts.some((price) => !["COUPLE", "CHILD"].includes(price.audience ?? "") || price.amount <= 0 || (price.amountType === "PERCENTAGE" && price.amount > 100)))
+    if (discounts.some(invalidTripDiscount))
       fail(400, "INVALID_TRIP_PRICING", "Trip discounts must have a valid audience and value");
     if (new Set(discounts.map((price) => price.audience)).size !== discounts.length)
       fail(400, "INVALID_TRIP_PRICING", "Add each trip discount only once");
@@ -1501,6 +1596,11 @@ export type RecurringTripInput = {
     departureTime?: string;
     arrivalTime?: string;
   }[];
+  dateTimings?: {
+    date: string;
+    departureTime?: string;
+    arrivalTime?: string;
+  }[];
   fare?: number;
   prices?: { kind: string; label: string; amount: number; amountType?: string; basis?: string; audience?: string | null; details?: string | null; busType?: string | null; seatType?: string | null; berthType?: string | null; isDefault?: boolean }[];
 };
@@ -1579,7 +1679,7 @@ export function weeklyOccurrences(input: RecurringTripInput) {
     let arrivalTime = baseArrival
       ? new Date(baseArrival.getTime() + delta)
       : null;
-    const timing = input.dayTimings?.find(
+    const timing = input.dateTimings?.find((row) => row.date === day) ?? input.dayTimings?.find(
       (row) => row.weekday === date.getUTCDay(),
     );
     if (timing?.departureTime)
@@ -1757,12 +1857,12 @@ export async function updateTrip(
   if (input.prices && (input.type ?? current.type) === "TOUR") {
     const categories = input.prices.filter((price) => price.kind === "PRICE");
     const discounts = input.prices.filter((price) => price.kind === "DISCOUNT");
-    if (!categories.length || categories.filter((price) => price.isDefault).length !== 1 || categories.some((price) => !price.busType || !["SLEEPER", "SEATER"].includes(price.seatType ?? "") || (price.berthType && !["UPPER", "LOWER"].includes(price.berthType)) || price.amount <= 0 || price.amountType === "PERCENTAGE") || new Set(categories.map((price) => `${price.busType}:${price.seatType}:${price.berthType ?? ""}`)).size !== categories.length || discounts.some((price) => !["COUPLE", "CHILD"].includes(price.audience ?? "") || price.amount <= 0 || (price.amountType === "PERCENTAGE" && price.amount > 100)) || new Set(discounts.map((price) => price.audience)).size !== discounts.length)
+    if (!categories.length || categories.filter((price) => price.isDefault).length !== 1 || categories.some((price) => !price.busType || !["SLEEPER", "SEATER"].includes(price.seatType ?? "") || (price.berthType && (!["UPPER", "LOWER"].includes(price.berthType) || price.seatType !== "SLEEPER")) || price.amount <= 0 || price.amountType === "PERCENTAGE") || new Set(categories.map((price) => `${price.busType}:${price.seatType}:${price.berthType ?? ""}`)).size !== categories.length || discounts.some(invalidTripDiscount) || new Set(discounts.map((price) => price.audience)).size !== discounts.length)
       fail(400, "INVALID_TOUR_PRICING", "Choose valid category fares, one default, and valid discounts");
   } else if (input.prices?.length && (input.type ?? current.type) === "TRANSPORT") {
     const categories = input.prices.filter((price) => price.kind === "PRICE");
     const discounts = input.prices.filter((price) => price.kind === "DISCOUNT");
-    if (!categories.length || categories.filter((price) => price.isDefault).length !== 1 || categories.some((price) => !["AC", "NON_AC"].includes(price.busType ?? "") || !["SLEEPER", "SEATER"].includes(price.seatType ?? "") || (price.berthType && !["UPPER", "LOWER"].includes(price.berthType)) || price.amount < 0 || price.amountType !== "FIXED") || new Set(categories.map((price) => `${price.busType}:${price.seatType}:${price.berthType ?? ""}`)).size !== categories.length || discounts.some((price) => !["COUPLE", "CHILD"].includes(price.audience ?? "") || price.amount <= 0 || (price.amountType === "PERCENTAGE" && price.amount > 100)) || new Set(discounts.map((price) => price.audience)).size !== discounts.length)
+    if (!categories.length || categories.filter((price) => price.isDefault).length !== 1 || categories.some((price) => !["AC", "NON_AC"].includes(price.busType ?? "") || !["SLEEPER", "SEATER"].includes(price.seatType ?? "") || (price.berthType && (!["UPPER", "LOWER"].includes(price.berthType) || price.seatType !== "SLEEPER")) || price.amount < 0 || price.amountType !== "FIXED") || new Set(categories.map((price) => `${price.busType}:${price.seatType}:${price.berthType ?? ""}`)).size !== categories.length || discounts.some(invalidTripDiscount) || new Set(discounts.map((price) => price.audience)).size !== discounts.length)
       fail(400, "INVALID_TRIP_PRICING", "Choose valid fare categories, one default fare, and valid discounts");
   }
   const merged = {

@@ -252,3 +252,51 @@ html[data-theme="dark"] .app-shell .trip-date-status .badge.trip-status-past { b
 html[data-theme="dark"] .app-shell .trip-past-label {
   color: #ffd097;
 }
+.operator-self-agency { display: flex; align-items: center; gap: .75rem; margin: 0 0 1rem; font-weight: 600; }
+.operator-self-agency select { min-width: 16rem; padding: .6rem; border: 1px solid var(--border, #d6dce5); border-radius: .5rem; background: white; }
+.operator-self-card { margin-bottom: 1.5rem; padding: 1.25rem; }
+.operator-self-heading { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
+.operator-self-heading h2 { margin: .25rem 0; font-size: 1.5rem; }
+.operator-self-heading p { margin: 0; color: #64748b; }
+.operator-self-actions, .operator-self-counts { display: flex; flex-wrap: wrap; gap: .75rem; }
+.operator-self-counts { margin: 1rem 0; }
+.operator-self-counts span { display: inline-flex; align-items: center; gap: .4rem; padding: .55rem .8rem; border-radius: .6rem; background: #f1f5f9; }
+.operator-self-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.operator-self-lists > div { display: flex; flex-direction: column; gap: .35rem; padding: .85rem; border: 1px solid #e2e8f0; border-radius: .7rem; }
+.operator-self-lists h3 { margin: 0 0 .35rem; font-size: 1rem; }
+.operator-self-lists p { margin: 0; color: #64748b; }
+.operator-self-lists a { color: #2563eb; text-decoration: none; }
+.operator-self-lists a:hover { text-decoration: underline; }
+@media (max-width: 640px) { .operator-self-heading { flex-direction: column; } .operator-self-lists { grid-template-columns: 1fr; } }
+.data-table.operators-unified-table table { width: 100%; table-layout: fixed; min-width: 0; }
+.operators-unified-table table :is(th, td) { overflow-wrap: anywhere; }
+.operators-unified-table table :is(th, td):nth-child(2) { width: 19%; }
+.operators-unified-table table :is(th, td):nth-child(3), .operators-unified-table table :is(th, td):nth-child(4) { width: 7%; }
+.operators-unified-table table :is(th, td):nth-child(5) { width: 14%; }
+.operators-unified-table table :is(th, td):nth-child(6) { width: 7%; }
+.operators-unified-table table :is(th, td):nth-child(7) { width: 22%; }
+.operators-unified-table table :is(th, td):nth-child(8) { width: 21%; }
+.operators-unified-table .operator-self-row { background: #fff2f2; }
+.operators-unified-table .operator-self-row:hover { background: #ffe7e8; }
+.operators-unified-table .operator-self-row td:first-child { border-left: 3px solid #c9232c; }
+.operator-record-name, .operator-record-status { display: grid; gap: 3px; min-width: 0; }
+.operator-record-name small, .operator-record-status small { color: var(--muted, #64748b); font-size: 10px; }
+.operator-row-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.operator-row-actions .button { min-width: 0; padding: 5px 8px; font-size: 11px; }
+.operator-fleet-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 18px; background: #102a3699; }
+.operator-fleet-modal { width: min(680px, 100%); max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; border: 1px solid #dce5e8; border-radius: 16px; background: var(--surface, #fff); box-shadow: 0 24px 65px #102a3640; }
+.operator-fleet-modal > header, .operator-fleet-modal > footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px; }
+.operator-fleet-modal > header { border-bottom: 1px solid #dce5e8; }
+.operator-fleet-modal > header h2 { margin: 4px 0; }
+.operator-fleet-modal > header p { margin: 0; color: #64748b; }
+.operator-fleet-modal > header button { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid #dce5e8; border-radius: 9px; background: white; cursor: pointer; }
+.operator-fleet-modal-body { overflow-y: auto; padding: 20px 22px; }
+.operator-fleet-summary { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 15px; }
+.operator-fleet-summary span { display: inline-flex; align-items: center; gap: 6px; padding: 8px 11px; border-radius: 8px; background: #f1f5f9; }
+.operator-fleet-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.operator-fleet-lists section { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 14px; border: 1px solid #dce5e8; border-radius: 10px; }
+.operator-fleet-lists h3 { margin: 0 0 4px; font-size: 15px; }
+.operator-fleet-lists a { overflow-wrap: anywhere; }
+.operator-fleet-lists p { margin: 0; color: #64748b; }
+.operator-fleet-modal > footer { justify-content: flex-end; flex-wrap: wrap; border-top: 1px solid #dce5e8; }
+@media (max-width: 680px) { .operator-fleet-lists { grid-template-columns: 1fr; } .operator-fleet-modal > header, .operator-fleet-modal > footer { padding: 14px 16px; } .operator-fleet-modal-body { padding: 16px; } }

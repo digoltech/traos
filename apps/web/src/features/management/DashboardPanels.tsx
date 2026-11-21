@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -33,6 +34,7 @@ export type DashboardMetric = {
 
 export function DashboardActions({ actions }: { actions: DashboardAction[] }) {
   const t = useTranslations();
+  const router = useRouter();
   if (!actions.length) return null;
   return (
     <section
@@ -49,6 +51,8 @@ export function DashboardActions({ actions }: { actions: DashboardAction[] }) {
         {actions.map(({ title, description, href, icon: Icon, primary }) => (
           <Link
             prefetch={false}
+            onMouseEnter={() => router.prefetch(href)}
+            onFocus={() => router.prefetch(href)}
             className={`dashboard-action${primary ? " dashboard-action-primary" : ""}`}
             href={href}
             key={href}
@@ -105,7 +109,7 @@ export function DashboardStats({
         })
         .catch(() => undefined);
     };
-    refresh();
+    const initialTimer = window.setTimeout(refresh, 500);
     const timer = window.setInterval(refresh, 30000);
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("notifications-changed", refresh);
@@ -113,6 +117,7 @@ export function DashboardStats({
     if (channel) channel.onmessage = refresh;
     return () => {
       active = false;
+      window.clearTimeout(initialTimer);
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("notifications-changed", refresh);

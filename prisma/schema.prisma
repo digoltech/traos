@@ -232,6 +232,7 @@ model Agency {
   status               RecordStatus          @default(ACTIVE)
   maxDiscountType      DiscountType          @default(PERCENTAGE)
   maxDiscountValue     Decimal               @default(0) @db.Decimal(10, 2)
+  discountEnabled      Boolean               @default(false)
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @updatedAt
   users                User[]
@@ -476,13 +477,19 @@ model Operator {
   agencyId  String
   name      String
   contactPhone String?
+  contactPerson String?
+  alternatePhone String?
   email     String?
   address   String?
   gstin     String?
+  pan       String?
+  website   String?
+  notes     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   agency    Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
   buses     Bus[]
+  drivers   Driver[]
 
   @@unique([agencyId, name])
   @@index([agencyId, createdAt])
@@ -496,6 +503,7 @@ model Driver {
   purgedAt          DateTime?
   id                String       @id @default(cuid())
   agencyId          String
+  operatorId        String?
   branchId          String
   branchIds         String[]     @default([])
   firstName         String
@@ -508,6 +516,7 @@ model Driver {
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
   agency            Agency       @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  operator          Operator?    @relation(fields: [operatorId], references: [id], onDelete: SetNull)
   branch            Branch       @relation(fields: [branchId, agencyId], references: [id, agencyId], onDelete: Restrict, onUpdate: Restrict)
   trips             Trip[]
 
@@ -515,6 +524,7 @@ model Driver {
   @@unique([id, agencyId])
   @@unique([id, agencyId, branchId])
   @@index([agencyId, branchId])
+  @@index([operatorId])
   @@index([branchIds], type: Gin)
   @@index([status])
   @@index([purgeAt])
@@ -633,6 +643,8 @@ model Trip {
   @@unique([id, agencyId])
   @@unique([id, agencyId, branchId])
   @@index([agencyId, travelDate])
+  @@index([agencyId, deletedAt, travelDate])
+  @@index([agencyId, deletedAt, status, departureTime])
   @@index([agencyId, seriesId, travelDate])
   @@index([busId, departureTime, arrivalTime])
   @@index([driverId, departureTime, arrivalTime])
@@ -804,8 +816,10 @@ model Booking {
   notifications       Notification[]
 
   @@index([agencyId, createdAt])
+  @@index([agencyId, status, createdAt])
   @@index([branchId, createdAt])
   @@index([tripId, status])
+  @@index([tripId, createdAt])
   @@index([agencyId, bookedById, createdAt])
   @@index([bookedById])
   @@index([pnr(ops: raw("gin_trgm_ops"))], type: Gin, map: "Booking_pnr_trgm_idx")
@@ -827,12 +841,15 @@ model Customer {
   tripId String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  deletedAt DateTime?
   agency Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
   branch Branch? @relation(fields: [branchId, agencyId], references: [id, agencyId], onDelete: Restrict, onUpdate: Restrict)
   trip Trip? @relation(fields: [tripId, agencyId], references: [id, agencyId], onDelete: Restrict, onUpdate: Restrict)
   @@unique([agencyId, firstName, lastName, phone])
   @@index([agencyId, branchId, createdAt])
   @@index([tripId, agencyId, branchId])
+  @@index([agencyId, deletedAt])
+  @@index([agencyId, deletedAt, createdAt])
 }
 
 model BookingPassenger {
@@ -1008,6 +1025,7 @@ model FinanceLedger {
   branch      Branch?          @relation(fields: [branchId], references: [id], onDelete: Restrict)
 
   @@index([agencyId, createdAt])
+  @@index([agencyId, type, createdAt])
   @@index([bookingId, createdAt])
   @@index([agencyId, branchId, createdAt])
 }
@@ -1167,6 +1185,7 @@ model AuditLog {
 
   @@index([agencyId, createdAt])
   @@index([actorId, createdAt])
+  @@index([entityType, entityId, action, createdAt])
   @@index([agencyId, branchId, createdAt])
 }
 

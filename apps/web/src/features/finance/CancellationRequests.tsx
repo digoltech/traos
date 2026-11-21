@@ -1,15 +1,19 @@
 "use client";
 import { DataTable } from "../../ui/DataTable";
+import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import { localizeText } from "../../i18n/errors";
 import { getFormattingLocale } from "../../i18n/format-client";
 import { Translate } from "../../i18n/Translate";
 
 import "../../styles/finance.css";
+import "../../styles/record-ownership.css";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Eye } from "lucide-react";
 import { EditRecordLink } from "../../ui/RecordPage";
 import { SectionHeader } from "../../ui/SectionHeader";
+import { CancellationDetailModal, type CancellationDetail } from "./CancellationDetailModal";
 import {
   getCancellationActivity,
   getCancellationRequests,
@@ -29,6 +33,7 @@ export function CancellationRequests({
   >([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [detail, setDetail] = useState<CancellationDetail | null>(null);
   async function refresh() {
     setLoading(true);
     try {
@@ -65,14 +70,32 @@ export function CancellationRequests({
       {error && <p role="alert">{error}</p>}
       <DataTable
         mobileCards
+        compactCards
+        className="ownership-table finance-cancellation-table"
         title="Cancellation review"
         data={rows}
         rowKey={(row) => row.id}
         loading={loading}
         emptyMessage="No pending cancellation requests."
         searchPlaceholder="Search booking PNR or reason"
+        filters={[
+          {
+            id: "branch",
+            label: "Branch",
+            allLabel: "All branches",
+            options: Array.from(new Set(rows.map((r) => r.branchName).filter(Boolean))).sort().map((b) => ({ value: b, label: b })),
+            matches: (r, val) => !val || r.branchName === val,
+          },
+          {
+            id: "employee",
+            label: "Employee name",
+            allLabel: "All employees",
+            options: Array.from(new Set(rows.map((r) => r.requestedByName).filter((x): x is string => Boolean(x)))).sort().map((e) => ({ value: e, label: e })),
+            matches: (r, val) => !val || r.requestedByName?.toLowerCase().includes(val.toLowerCase()) === true,
+          },
+        ]}
         searchText={(row) =>
-          `${row.booking.pnr} ${row.reason ?? ""} ${row.booking.trip.route.source} ${row.booking.trip.route.destination}`
+          `${row.booking.pnr} ${row.reason ?? ""} ${row.booking.trip.route.source} ${row.booking.trip.route.destination} ${row.branchName} ${row.requestedByName ?? ""}`
         }
         columns={[
           {
@@ -104,13 +127,15 @@ export function CancellationRequests({
             render: (row) =>
               `${row.booking.trip.route.source} → ${row.booking.trip.route.destination}`,
           },
+          { id: "ownership", header: "Branch · requested by", exportValue: (row) => `${row.branchName} · ${row.requestedByName ?? "Unknown"}`, render: (row) => <RecordOwnershipCell branchNames={[row.branchName]} addedBy={row.requestedByName} actorLabel="Requested by" /> },
           {
             id: "action",
             header: "Actions",
             render: (row) => (
-              <EditRecordLink
-                href={`/dashboard/cancellations/${row.id}/edit`}
-              />
+              <div className="table-actions">
+                <button type="button" className="button button-secondary record-edit-link" onClick={() => setDetail({ kind: "request", row })}><Eye size={15} /> View</button>
+                <EditRecordLink href={`/dashboard/cancellations/${row.id}/edit`} />
+              </div>
             ),
           },
         ]}
@@ -121,21 +146,38 @@ export function CancellationRequests({
       />
       <DataTable
         mobileCards
+        compactCards
+        className="ownership-table finance-activity-table"
         title="Cancellation and refund activity"
         data={activity}
         rowKey={(row) => row.id}
         loading={loading}
         emptyMessage="No cancellations or refunds in this period."
         searchPlaceholder="Search PNR, method or reference"
+        filters={[
+          {
+            id: "branch",
+            label: "Branch",
+            allLabel: "All branches",
+            options: Array.from(new Set(activity.map((r) => r.branchName).filter(Boolean))).sort().map((b) => ({ value: b, label: b })),
+            matches: (r, val) => !val || r.branchName === val,
+          },
+          {
+            id: "employee",
+            label: "Employee name",
+            allLabel: "All employees",
+            options: Array.from(new Set(activity.map((r) => r.recordedByName).filter((x): x is string => Boolean(x)))).sort().map((e) => ({ value: e, label: e })),
+            matches: (r, val) => !val || r.recordedByName?.toLowerCase().includes(val.toLowerCase()) === true,
+          },
+        ]}
         searchText={(row) =>
-          `${row.pnr} ${row.type} ${row.method ?? ""} ${row.reference ?? ""}`
+          `${row.pnr} ${row.type} ${row.method ?? ""} ${row.reference ?? ""} ${row.branchName} ${row.recordedByName ?? ""}`
         }
         columns={[
           {
             id: "date",
-            header: "Event date",
-            render: (row) =>
-              new Date(row.date).toLocaleString(getFormattingLocale()),
+            header: "Event · date",
+            render: (row) => <div className="record-ownership-cell"><strong>{row.type === "CANCELLATION" ? "Cancellation" : "Refund"}</strong><small>{new Date(row.date).toLocaleString(getFormattingLocale())}</small></div>,
           },
           {
             id: "pnr",
@@ -150,32 +192,10 @@ export function CancellationRequests({
             ),
           },
           {
-            id: "type",
-            header: "Type",
-            render: (row) =>
-              row.type === "CANCELLATION" ? "Cancellation" : "Refund",
-          },
-          {
-            id: "fee",
-            header: "Fee",
-            render: (row) =>
-              row.type === "CANCELLATION"
-                ? `₹${Number(row.feeAmount ?? 0).toFixed(2)}`
-                : "—",
-          },
-          {
-            id: "eligible",
-            header: "Refund eligible",
-            render: (row) =>
-              row.type === "CANCELLATION"
-                ? `₹${Number(row.eligibleRefund ?? 0).toFixed(2)}`
-                : "—",
-          },
-          {
-            id: "amount",
-            header: "Refund recorded",
-            render: (row) =>
-              row.type === "REFUND" ? `₹${Number(row.amount).toFixed(2)}` : "—",
+            id: "amounts",
+            header: "Amounts",
+            exportValue: (row) => row.type === "CANCELLATION" ? `Fee ₹${Number(row.feeAmount ?? 0).toFixed(2)} · Refund eligible ₹${Number(row.eligibleRefund ?? 0).toFixed(2)}` : `Refund recorded ₹${Number(row.amount).toFixed(2)}`,
+            render: (row) => row.type === "CANCELLATION" ? <div className="record-ownership-cell"><span>Fee ₹{Number(row.feeAmount ?? 0).toFixed(2)}</span><small>Eligible ₹{Number(row.eligibleRefund ?? 0).toFixed(2)}</small></div> : <div className="record-ownership-cell"><span>Refund ₹{Number(row.amount).toFixed(2)}</span></div>,
           },
           {
             id: "method",
@@ -183,8 +203,11 @@ export function CancellationRequests({
             render: (row) =>
               [row.method, row.reference].filter(Boolean).join(" · ") || "—",
           },
+          { id: "ownership", header: "Branch · recorded by", exportValue: (row) => `${row.branchName} · ${row.recordedByName ?? "Unknown"}`, render: (row) => <RecordOwnershipCell branchNames={[row.branchName]} addedBy={row.recordedByName} actorLabel="Recorded by" /> },
+          { id: "actions", header: "Actions", sortable: false, render: (row) => <button type="button" className="button button-secondary record-edit-link" onClick={() => setDetail({ kind: "activity", row })}><Eye size={15} /> View</button> },
         ]}
       />
+      {detail && <CancellationDetailModal detail={detail} onClose={() => setDetail(null)} />}
     </section>
   );
 }

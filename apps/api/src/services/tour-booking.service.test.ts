@@ -235,6 +235,19 @@ describe("whole-tour booking", () => {
     const booking = await service.confirm(agent, { tripId: trip.id, holdToken: held.holdToken, idempotencyKey: "priced", categoryPriceId: "ac-sleeper", discountType: "PERCENTAGE", discountValue: 10, passengers });
     expect(booking).toMatchObject({ discountAmount: 80.5, totalAmount: 319.5 });
   });
+  test("named custom discount applies to every traveller", async () => {
+    trip.prices = [
+      { id: "standard", kind: "PRICE", busType: "AC", seatType: "SEATER", amount: 100, amountType: "FIXED", audience: null, label: "AC · Seater" },
+      { id: "festival", kind: "DISCOUNT", busType: null, seatType: null, amount: 10, amountType: "PERCENTAGE", audience: "CUSTOM", label: "Festival discount" },
+    ];
+    const held = await service.hold(agent, { tripId: trip.id, quantity: 2 });
+    const passengers = [
+      { firstName: "Asha", lastName: "One", age: 30, gender: "Female", phone: "9876543210" },
+      { firstName: "Ravi", lastName: "Two", age: 31, gender: "Male", phone: "9876543210" },
+    ];
+    const booking = await service.confirm(agent, { tripId: trip.id, holdToken: held.holdToken, idempotencyKey: "custom-discount", categoryPriceId: "standard", passengers });
+    expect(booking).toMatchObject({ baseFare: 200, discountAmount: 20, totalAmount: 180 });
+  });
   test("lower and upper berth categories charge their own saved prices", async () => {
     trip.prices = [
       { id: "lower", kind: "PRICE", busType: "AC", seatType: "SLEEPER", berthType: "LOWER", amount: 150, amountType: "FIXED", audience: null, label: "AC · Sleeper · Lower berth" },
@@ -347,12 +360,16 @@ describe("whole-tour booking", () => {
     expect(html).toContain("Tour package confirmation");
     expect(html).toContain("Jaipur");
     expect(html).toContain("Riya Shah");
+    expect(html).toContain('<table class="tour-ticket-travelers');
+    expect(html).toContain('<th scope="col">Phone</th>');
+    expect(html).not.toContain('<th scope="col">Seat</th>');
     expect(html).toContain("Discount");
     expect(html).toContain("INR 10.00");
     expect(html).not.toContain("SEAT");
     const printable = renderTicketPrintDocument(document, "standard");
     expect(printable).toContain(".tour-ticket-brand{display:flex");
     expect(printable).toContain(".tour-ticket-empty-plan{display:grid");
+    expect(printable).toContain('<table class="tour-ticket-travelers');
     expect(printable).not.toContain("@media print{.tour-ticket");
   });
   test("only one of two concurrent holds can take the final places", async () => {

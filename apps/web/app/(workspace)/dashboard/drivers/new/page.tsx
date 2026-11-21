@@ -2,7 +2,7 @@ import { EntityRecordPage } from "../../../../../src/features/management/EntityR
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ agencyId?: string; routeId?: string }>;
+  searchParams: Promise<{ agencyId?: string; routeId?: string; operatorId?: string }>;
 }) {
   const query = await searchParams;
   return (
@@ -10,6 +10,7 @@ export default async function Page({
       resource="drivers"
       mode="new"
       initialAgencyId={query.agencyId}
+      initialOperatorId={query.operatorId}
       routeId={query.routeId}
     />
   );

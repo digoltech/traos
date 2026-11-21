@@ -80,6 +80,11 @@ export async function availability(context: AuthContext, tripId: string) {
       taxRate: Number(settings?.gstRate ?? 0),
       gstAfterDiscount: settings?.gstAfterDiscount !== false,
     },
+    discountCap: {
+      type: trip.agency.maxDiscountType,
+      value: Number(trip.agency.maxDiscountValue),
+      enabled: trip.agency.discountEnabled,
+    },
   };
 }
 export async function hold(
@@ -205,7 +210,8 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
   const configuredDiscount = (trip.prices ?? []).filter((price) => price.kind === "DISCOUNT").reduce((sum, price) => {
     const eligibleFares = price.audience === "COUPLE"
       ? input.passengers.length === 2 ? [Math.min(...passengerFares)] : []
-      : price.audience === "CHILD" ? passengerFares.filter((_, index) => input.passengers[index].age <= 12) : [];
+      : price.audience === "CHILD" ? passengerFares.filter((_, index) => input.passengers[index].age <= 12)
+      : price.audience === "CUSTOM" ? passengerFares : [];
     return sum + eligibleFares.reduce((discount, fare) => discount + (price.amountType === "PERCENTAGE" ? fare * Number(price.amount) / 100 : Number(price.amount)), 0);
   }, 0);
   const tourDiscountAmount = money(configuredDiscount);
@@ -217,6 +223,13 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
     (input.discountType === "PERCENTAGE" && discountValue > 100)
   )
     fail(400, "INVALID_DISCOUNT", "Discount is invalid");
+  if (
+    input.discountType &&
+    (!trip.agency.discountEnabled ||
+      input.discountType !== trip.agency.maxDiscountType ||
+      discountValue > Number(trip.agency.maxDiscountValue))
+  )
+    fail(400, "DISCOUNT_CAP_EXCEEDED", "Discount is disabled or exceeds the agency limit");
   const operatorDiscount =
     input.discountType === "PERCENTAGE"
       ? money(((baseFare - tourDiscountAmount) * discountValue) / 100)

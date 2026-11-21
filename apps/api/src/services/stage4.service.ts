@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import type { FinanceMethod } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
+import { actorAndBranchNames } from "./record-attribution.service.js";
 import { environment } from "../config/env.js";
 import type { AuthContext } from "../types/auth.js";
 import {
@@ -489,7 +490,7 @@ export async function requestCancellation(
   });
 }
 export async function listCancellationRequests(context: AuthContext) {
-  return prisma.cancellationRequest.findMany({
+  const requests = await prisma.cancellationRequest.findMany({
     where: {
       ...agencyScope(context),
       ...(isBranchScoped(context)
@@ -504,6 +505,16 @@ export async function listCancellationRequests(context: AuthContext) {
     },
     orderBy: { createdAt: "asc" },
   });
+  const names = await actorAndBranchNames(
+    requests.flatMap((request) => [request.requestedBy, request.booking.bookedById]),
+    requests.map((request) => request.booking.branchId),
+  );
+  return requests.map((request) => ({
+    ...request,
+    branchName: names.branches.get(request.booking.branchId) ?? request.booking.branchId,
+    requestedByName: names.actors.get(request.requestedBy) ?? null,
+    bookedByName: names.actors.get(request.booking.bookedById) ?? null,
+  }));
 }
 export async function reviewCancellation(
   context: AuthContext,

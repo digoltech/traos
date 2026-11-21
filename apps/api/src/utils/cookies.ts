@@ -54,12 +54,16 @@ export function setAdminCookie(
   token: string,
   seconds: number,
 ) {
+  const domain = environment.COOKIE_DOMAIN
+    ? `; Domain=${environment.COOKIE_DOMAIN}`
+    : "";
   response.append(
     "Set-Cookie",
     name +
       "=" +
       encodeURIComponent(token) +
       "; Path=/; HttpOnly; SameSite=Strict" +
+      domain +
       (environment.NODE_ENV === "production" ? "; Secure" : "") +
       "; Max-Age=" +
       seconds,
