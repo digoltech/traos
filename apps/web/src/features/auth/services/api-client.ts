@@ -469,6 +469,11 @@ export function saveNotificationPreferences(input: NotificationPreferences) {
     body: JSON.stringify(input),
   });
 }
+export function markAllNotificationsRead() {
+  return request<{ count: number }>("/api/notifications/read-all", {
+    method: "POST",
+  });
+}
 export function markNotificationRead(id: string) {
   return request<unknown>(`/api/notifications/${encodeURIComponent(id)}/read`, {
     method: "POST",
@@ -1425,6 +1430,9 @@ export function getFinanceReports(
 export function getFinanceLedger() {
   return request<Record<string, unknown>[]>("/api/finance/ledger");
 }
+export function getFinanceLedgerRecord(id: string) {
+  return request<Record<string, unknown>>(`/api/finance/ledger/${encodeURIComponent(id)}`);
+}
 export function getCancellationActivity(filters: FinanceFilters = {}) {
   return request<
     {
@@ -1562,6 +1570,16 @@ export function postFinanceSettlement(data: {
     body: JSON.stringify(data),
   });
 }
+export type CommissionFilters = { agencyId?: string; branchId?: string; agentId?: string; from?: string; to?: string; status?: string; search?: string; sort?: string; direction?: "asc" | "desc"; page?: number; limit?: number; timezone?: string };
+export type CommissionRow = { id: string; pnr: string; branchId: string; branchName: string; agentId: string; agentName: string; createdAt: string; status: string; total: number; tax: number; refunds: number; collected: number; cancellationFee: number; eligibleBase: number; earned: number; paid: number; remaining: number };
+export type CommissionReport = { rows: CommissionRow[]; totals: { bookings: number; cancellations: number; gross: number; tax: number; refunds: number; collected: number; cancellationFees: number; eligibleBase: number; earned: number; paid: number; received: number }; balance: number; overallBalance: number; meta: { page: number; limit: number; total: number; totalPages: number } };
+export type CommissionPreview = { bookingIds: string[]; bookingCount: number; eligibleBase: number; current: number; target: number; adjustment: number; alreadyPaid: number; ledgerBalance: number; available: number; debt: number; perBooking: { id: string; pnr: string; target: number; current: number; paid: number }[] };
+export type CommissionSettlement = { id: string; agentId: string; agentName: string; recordedBy: string; settledAt: string; amount: number; method: string; reference: string | null; periodFrom: string | null; periodTo: string | null; commissionMode: string | null; commissionValue: number | string | null; eligibleBase: number | string | null; targetCommission: number | string | null; legacy: boolean; mixedBranch: boolean; audit: { id: string; action: string; createdAt: string } | null; bookings: { id: string; pnr: string; branchId: string; before: number; after: number; paid: number }[]; ledgerEntries: { id: string; type: string; amount: number }[] };
+export type CommissionSettlementInput = { agencyId?: string; branchId?: string; agentId: string; from: string; to: string; timezone: string; mode: "PERCENTAGE" | "AMOUNT"; value: number; payoutAmount: number; method: FinanceMethod; reference?: string; idempotencyKey: string };
+export function getCommissionReport(filters: CommissionFilters) { return request<CommissionReport>(`/api/finance/commissions?${financeQuery(filters)}`); }
+export function getCommissionHistory(filters: CommissionFilters) { return request<{ rows: CommissionSettlement[]; meta: CommissionReport["meta"] }>(`/api/finance/commissions/settlements?${financeQuery(filters)}`); }
+export function previewCommission(data: Omit<CommissionSettlementInput, "payoutAmount" | "method" | "reference" | "idempotencyKey">) { return request<CommissionPreview>("/api/finance/commissions/preview", { method: "POST", body: JSON.stringify(data) }); }
+export function settleCommission(data: CommissionSettlementInput) { return request<CommissionSettlement>("/api/finance/commissions/settlements", { method: "POST", body: JSON.stringify(data) }); }
 export function financeExportUrl(
   format: "excel" | "pdf",
   from?: string,
@@ -2094,6 +2112,12 @@ export function getTripSeries(id: string) {
 }
 export function cancelTripSeries(id: string, fromDate: string) {
   return request<{ cancelled: number }>(`/api/trips/${id}/series/cancel`, { method: "POST", body: JSON.stringify({ fromDate }) });
+}
+export function deleteTrip(id: string) {
+  return request<{ deleted: boolean }>(`/api/trips/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+export function deleteTripSeries(id: string, fromDate: string) {
+  return request<{ deleted: number }>(`/api/trips/${encodeURIComponent(id)}/series/delete`, { method: "POST", body: JSON.stringify({ fromDate }) });
 }
 
 export type UserPersonalDetails = {

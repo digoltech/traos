@@ -93,6 +93,7 @@ enum LedgerType {
   REFUND
   COMMISSION
   COMMISSION_REVERSAL
+  COMMISSION_ADJUSTMENT
   SETTLEMENT
   OPERATOR_PAYABLE
 }
@@ -810,6 +811,7 @@ model Booking {
   payments            PaymentRecord[]
   refunds             RefundRecord[]
   commission          AgentCommission?
+  commissionSettlements CommissionSettlementBooking[]
   ledgerEntries       FinanceLedger[]
   cancellation        BookingCancellation?
   cancellationRequest CancellationRequest?
@@ -1002,6 +1004,16 @@ model Settlement {
   reference    String?
   settledAt    DateTime        @default(now())
   recordedById String
+  periodFrom   DateTime?
+  periodTo     DateTime?
+  periodTimezone String?
+  commissionMode String?
+  commissionValue Decimal? @db.Decimal(12, 2)
+  eligibleBase Decimal? @db.Decimal(12, 2)
+  targetCommission Decimal? @db.Decimal(12, 2)
+  idempotencyKey String? @unique
+  commissionBookings CommissionSettlementBooking[]
+  ledgerEntries FinanceLedger[]
   agency       Agency          @relation(fields: [agencyId], references: [id], onDelete: Restrict)
   branch       Branch?         @relation(fields: [branchId], references: [id], onDelete: Restrict)
 
@@ -1009,11 +1021,25 @@ model Settlement {
   @@index([agencyId, branchId, settledAt])
 }
 
+model CommissionSettlementBooking {
+  settlementId String
+  bookingId String
+  entitlementBefore Decimal @db.Decimal(12, 2)
+  entitlementAfter Decimal @db.Decimal(12, 2)
+  paidAmount Decimal @db.Decimal(12, 2)
+  settlement Settlement @relation(fields: [settlementId], references: [id], onDelete: Restrict)
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@id([settlementId, bookingId])
+  @@index([bookingId])
+}
+
 model FinanceLedger {
   id          String           @id @default(cuid())
   agencyId    String
   branchId    String?
   bookingId   String?
+  settlementId String?
   type        LedgerType
   party       SettlementParty?
   partyId     String?
@@ -1022,11 +1048,13 @@ model FinanceLedger {
   createdAt   DateTime         @default(now())
   agency      Agency           @relation(fields: [agencyId], references: [id], onDelete: Restrict)
   booking     Booking?         @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  settlement  Settlement?      @relation(fields: [settlementId], references: [id], onDelete: Restrict)
   branch      Branch?          @relation(fields: [branchId], references: [id], onDelete: Restrict)
 
   @@index([agencyId, createdAt])
   @@index([agencyId, type, createdAt])
   @@index([bookingId, createdAt])
+  @@index([settlementId])
   @@index([agencyId, branchId, createdAt])
 }
 

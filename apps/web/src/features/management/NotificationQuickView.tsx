@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { Bell, Check, MailOpen, Trash2, X } from "lucide-react";
+import { ArrowRight, Bell, Check, CheckCheck, MailOpen, Trash2, X } from "lucide-react";
 import {
   deleteNotification,
   getNotifications,
+  markAllNotificationsRead,
   markNotificationRead,
   markNotificationUnread,
 } from "../auth/services/api-client";
@@ -29,6 +30,7 @@ export function NotificationQuickView() {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
+  const [busyAll, setBusyAll] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [panelPosition, setPanelPosition] = useState<CSSProperties>();
@@ -138,6 +140,31 @@ export function NotificationQuickView() {
       setBusyId("");
     }
   }
+  async function markAllAsRead() {
+    if (busyAll || unreadCount === 0) return;
+    setBusyAll(true);
+    setError("");
+    try {
+      try {
+        await markAllNotificationsRead();
+      } catch {
+        const unreadItems = items.filter((item) => !item.readAt && item.userId);
+        await Promise.all(unreadItems.map((item) => markNotificationRead(item.id)));
+      }
+      setUnreadCount(0);
+      setItems((current) =>
+        current.map((entry) => ({
+          ...entry,
+          readAt: entry.readAt ?? new Date().toISOString(),
+        })),
+      );
+      announceNotificationsChanged();
+    } catch {
+      setError("Unable to mark all notifications as read.");
+    } finally {
+      setBusyAll(false);
+    }
+  }
   return (
     <div
       className="notification-quick-root"
@@ -176,15 +203,35 @@ export function NotificationQuickView() {
           style={panelPosition}
         >
           <div className="notification-quick-heading">
-            <strong>Notifications</strong>
-            <small>{unread === 1 ? "1 unread" : `${unread} unread`}</small>
-            <button
-              type="button"
-              aria-label="Close notifications"
-              onClick={() => setOpen(false)}
-            >
-              <X size={18} />
-            </button>
+            <div className="notification-quick-title-group">
+              <strong>Notifications</strong>
+              <span
+                className={`notification-quick-capsule ${unread === 0 ? "is-zero" : ""}`}
+              >
+                {unread === 1 ? "1 unread" : `${unread} unread`}
+              </span>
+            </div>
+            <div className="notification-quick-header-actions">
+              <button
+                type="button"
+                className="notification-quick-mark-all"
+                aria-label="Mark all as read"
+                title="Mark all as read"
+                disabled={unread === 0 || busyAll}
+                onClick={() => void markAllAsRead()}
+              >
+                <CheckCheck size={14} />
+                <span>Mark all as read</span>
+              </button>
+              <button
+                type="button"
+                className="notification-quick-close"
+                aria-label="Close notifications"
+                onClick={() => setOpen(false)}
+              >
+                <X size={18} />
+              </button>
+            </div>
           </div>
           {error && (
             <p className="state-message state-error" role="alert">
@@ -265,7 +312,8 @@ export function NotificationQuickView() {
             href="/dashboard/notifications"
             onClick={() => setOpen(false)}
           >
-            View all notifications
+            <span>View all notifications</span>
+            <ArrowRight size={13} className="notification-quick-all-icon" />
           </Link>
         </section>
       )}

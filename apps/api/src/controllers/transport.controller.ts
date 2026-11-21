@@ -529,5 +529,12 @@ export const updateTripController = wrap(async (r) =>
   ),
 );
 export const deleteTripController = wrap(async (r) =>
-  service.cancelTrip(r.auth!, id.parse(param(r.params.id))),
+  service.deleteTrip(r.auth!, id.parse(param(r.params.id))),
+);
+export const deleteTripSeriesController = wrap(async (r) =>
+  service.deleteTripSeries(
+    r.auth!,
+    id.parse(param(r.params.id)),
+    z.object({ fromDate: z.iso.date() }).parse(r.body).fromDate,
+  ),
 );

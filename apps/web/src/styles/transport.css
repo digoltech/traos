@@ -300,3 +300,38 @@ html[data-theme="dark"] .app-shell .trip-past-label {
 .operator-fleet-lists p { margin: 0; color: #64748b; }
 .operator-fleet-modal > footer { justify-content: flex-end; flex-wrap: wrap; border-top: 1px solid #dce5e8; }
 @media (max-width: 680px) { .operator-fleet-lists { grid-template-columns: 1fr; } .operator-fleet-modal > header, .operator-fleet-modal > footer { padding: 14px 16px; } .operator-fleet-modal-body { padding: 16px; } }
+
+.bus-type-seats-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.bus-climate-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5px 8.5px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.bus-climate-pill.is-ac {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+}
+.bus-climate-pill.is-non-ac {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+}
+.bus-seats-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink, #1e293b);
+}

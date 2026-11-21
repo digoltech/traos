@@ -6,6 +6,7 @@ import { ArrowRight, X } from "lucide-react";
 import {
   busPhotoUrl,
   getBranch,
+  getBranchesPage,
   getBusById,
   getDriver,
   type Branch,
@@ -13,6 +14,7 @@ import {
   type Driver,
   type Trip,
 } from "../auth/services/api-client";
+import { fetchAllPages } from "../../ui/fetch-all-pages";
 
 type Kind = "bus" | "driver" | "branch";
 type BranchDetails = Branch & Partial<Awaited<ReturnType<typeof getBranch>>> & {
@@ -39,6 +41,7 @@ export function TripResourceDetailsModal({ kind, trip, locale, onClose }: {
   const [detail, setDetail] = useState<Detail | null>(initial);
   const [loading, setLoading] = useState(Boolean(initial));
   const [error, setError] = useState("");
+  const [assignedBranches, setAssignedBranches] = useState<{ id: string; name: string }[]>([trip.branch]);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -58,6 +61,15 @@ export function TripResourceDetailsModal({ kind, trip, locale, onClose }: {
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [kind, initial]);
+
+  useEffect(() => {
+    if (kind !== "branch" || !trip.branch.agencyId || !trip.branchIds?.length) return;
+    let active = true;
+    void fetchAllPages((page) => getBranchesPage(trip.branch.agencyId!, page)).then((rows) => {
+      if (active) setAssignedBranches(rows.filter((row) => trip.branchIds?.includes(row.id)).map((row) => ({ id: row.id, name: row.name ?? "Unnamed branch" })));
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [kind, trip.branch.agencyId, trip.branchIds]);
 
   const bus = kind === "bus" ? detail as Bus | null : null;
   const driver = kind === "driver" ? detail as Driver | null : null;
@@ -101,7 +113,7 @@ export function TripResourceDetailsModal({ kind, trip, locale, onClose }: {
         { label: "License expiry", value: driver.licenseExpiryDate ? new Date(driver.licenseExpiryDate).toLocaleDateString(locale, { timeZone: "UTC" }) : null },
         { label: "Branch", value: driver.branch?.name ?? trip.branch.name },
       ]} /></section></div>}
-      {branch && <div className="trip-resource-detail-sections"><section><h3>Branch</h3><Fields fields={[
+      {branch && <div className="trip-resource-detail-sections"><section><h3>Assigned branches</h3><div className="trip-resource-seat-list">{assignedBranches.map((item) => <span key={item.id}>{item.name}{item.id === trip.branch.id ? " · Primary" : ""}</span>)}</div></section><section><h3>Primary branch details</h3><Fields fields={[
         { label: "Name", value: branch.name }, { label: "Code", value: branch.code },
         { label: "Status", value: formatted(branch.status) }, { label: "Agency", value: branch.agency?.name },
         { label: "Contact email", value: branch.email }, { label: "Phone", value: branch.phone },

@@ -150,6 +150,16 @@
   margin-bottom: 22px;
 }
 
+.fleet-info-tab,
+.fleet-seat-layout-tab,
+.fleet-images-tab,
+.fleet-journeys-tab,
+.fleet-stats-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
 .fleet-tabs button {
   display: flex;
   gap: 8px;

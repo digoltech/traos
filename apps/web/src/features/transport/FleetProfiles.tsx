@@ -494,6 +494,7 @@ export function BusProfile({ id }: { id: string }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deactivateModalOpen, setDeactivateModalOpen] = useState(false);
 
   const canEdit =
     user?.role === "SUPER_ADMIN" || user?.permissions.includes("bus:update");
@@ -538,25 +539,16 @@ export function BusProfile({ id }: { id: string }) {
     };
   }, [id]);
 
-  async function deactivate() {
-    if (
-      !bus ||
-      !(await confirm({
-        title: "Deactivate bus?",
-        description: "Inactive vehicles remain available for reference.",
-        confirmLabel: "Deactivate",
-        destructive: true,
-      }))
-    )
-      return;
+  async function handleDeactivateBus() {
     setSaving(true);
     try {
       await deactivateBusById(id);
-      setBus({ ...bus, status: "INACTIVE" });
+      setBus((prev) => (prev ? { ...prev, status: "INACTIVE" } : null));
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Unable to deactivate bus",
       );
+      throw cause;
     } finally {
       setSaving(false);
     }
@@ -573,26 +565,38 @@ export function BusProfile({ id }: { id: string }) {
   );
 
   return (
-    <RecordPage
-      title={bus?.busNumber ?? "Bus details"}
-      description="Vehicle information, facilities, seat layout and related journeys."
-      eyebrow="Bus profile"
-      backHref="/dashboard/buses"
-      actions={
-        bus && (
-          <>
-            <Badge>{t(bus.status)}</Badge>
-            {canEdit && <EditRecordLink href={`/dashboard/buses/${id}/edit`} />}
-            {canDelete && (
-              <DeleteRecordButton
-                resource="buses"
-                id={id}
-                returnHref="/dashboard/buses"
-              />
-            )}
-          </>
-        )
-      }
+    <>
+      <RecordPage
+        title={bus?.busNumber ?? "Bus details"}
+        description="Vehicle information, facilities, seat layout and related journeys."
+        eyebrow="Bus profile"
+        backHref="/dashboard/buses"
+        actions={
+          bus && (
+            <>
+              <Badge>{t(bus.status)}</Badge>
+              {canEdit && <EditRecordLink href={`/dashboard/buses/${id}/edit`} />}
+              {canDelete && bus.status === "ACTIVE" && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={saving}
+                  onClick={() => setDeactivateModalOpen(true)}
+                >
+                  <Ban size={15} />
+                  {t("Deactivate")}
+                </Button>
+              )}
+              {canDelete && (
+                <DeleteRecordButton
+                  resource="buses"
+                  id={id}
+                  returnHref="/dashboard/buses"
+                />
+              )}
+            </>
+          )
+        }
       summary={
         bus
           ? [
@@ -717,23 +721,6 @@ export function BusProfile({ id }: { id: string }) {
                     )}
                   </div>
                 </RecordSection>
-
-                {canDelete && bus.status === "ACTIVE" && (
-                  <RecordSection title="Record management">
-                    <p className="record-help">
-                      Deactivating this bus will hide it from new journey scheduling while preserving historical trip data.
-                    </p>
-                    <div style={{ marginTop: "12px" }}>
-                      <Button
-                        variant="secondary"
-                        disabled={saving}
-                        onClick={() => void deactivate()}
-                      >
-                        {t("Deactivate bus")}
-                      </Button>
-                    </div>
-                  </RecordSection>
-                )}
               </div>
             )}
 
@@ -1239,5 +1226,17 @@ export function BusProfile({ id }: { id: string }) {
         )
       )}
     </RecordPage>
+
+    {deactivateModalOpen && bus && (
+      <DeactivateRecordModal
+        open={deactivateModalOpen}
+        resource="buses"
+        id={id}
+        recordName={bus.busNumber}
+        onClose={() => setDeactivateModalOpen(false)}
+        onConfirm={handleDeactivateBus}
+      />
+    )}
+  </>
   );
 }

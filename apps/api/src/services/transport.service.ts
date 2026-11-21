@@ -549,6 +549,7 @@ export async function listDrivers(context: AuthContext, query: ListQuery) {
             { firstName: { contains: query.search, mode: "insensitive" } },
             { lastName: { contains: query.search, mode: "insensitive" } },
             { phone: { contains: query.search, mode: "insensitive" } },
+            { email: { contains: query.search, mode: "insensitive" } },
             { licenseNumber: { contains: query.search, mode: "insensitive" } },
           ],
         }
@@ -1377,6 +1378,50 @@ export async function cancelTripSeries(context: AuthContext, id: string, fromDat
   const result = await prisma.trip.updateMany({ where: { id: { in: ids }, agencyId: current.agencyId, status: "SCHEDULED" }, data: { status: "CANCELLED" } });
   await audit(context, current.agencyId, "TRIP_SERIES_CANCELLED", "Trip", id, { fromDate, count: result.count, branchId: current.branchId });
   return { cancelled: result.count };
+}
+
+export async function deleteTrip(context: AuthContext, id: string) {
+  const current = await ownedTrip(context, id);
+  if (current.status === "IN_PROGRESS") {
+    fail(409, "DELETION_BLOCKED", "Trip is currently in progress.");
+  }
+  const deletion = deletionData();
+  await prisma.trip.update({
+    where: { id: current.id },
+    data: { status: "CANCELLED", ...deletion },
+  });
+  await audit(context, current.agencyId, "TRIP_DELETED", "Trip", id, { branchId: current.branchId });
+  return { deleted: true };
+}
+
+export async function deleteTripSeries(context: AuthContext, id: string, fromDate: string) {
+  const current = await ownedTrip(context, id);
+  const date = new Date(`${fromDate}T00:00:00.000Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== fromDate)
+    fail(400, "INVALID_REQUEST", "Choose a valid stop date");
+  let occurrences = await tripSeries(context, id);
+  if (!occurrences.length) {
+    if (current.travelDate >= date && current.deletedAt === null) {
+      occurrences = [{ id: current.id, tripCode: current.tripCode, travelDate: current.travelDate, status: current.status }];
+    } else {
+      return { deleted: 0 };
+    }
+  }
+  const targetOccurrences = occurrences.filter((row) => row.travelDate >= date);
+  const ids = targetOccurrences.map((row) => row.id);
+  if (!ids.length) return { deleted: 0 };
+
+  if (targetOccurrences.some((t) => t.status === "IN_PROGRESS")) {
+    fail(409, "DELETION_BLOCKED", "A linked trip is currently in progress.");
+  }
+
+  const deletion = deletionData();
+  const result = await prisma.trip.updateMany({
+    where: { id: { in: ids }, agencyId: current.agencyId, deletedAt: null },
+    data: { status: "CANCELLED", ...deletion },
+  });
+  await audit(context, current.agencyId, "TRIP_SERIES_DELETED", "Trip", id, { fromDate, count: result.count, branchId: current.branchId });
+  return { deleted: result.count };
 }
 type ItineraryInput = {
   kind?: string;

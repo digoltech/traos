@@ -69,6 +69,8 @@ export const notifications = (req: Request, res: Response) =>
   );
 export const preferences = (req: Request, res: Response) =>
   run(res, () => service.getPreferences(req.auth!));
+export const markAllRead = (req: Request, res: Response) =>
+  run(res, () => service.markAllNotificationsRead(req.auth!));
 export const markRead = (req: Request, res: Response) =>
   run(res, () =>
     service.markNotificationRead(req.auth!, id.parse(req.params.id)),

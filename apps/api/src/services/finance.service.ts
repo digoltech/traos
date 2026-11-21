@@ -1,5 +1,6 @@
 import { queueNotificationEvent } from "./notification-events.js";
 import { financeBookingSummary } from "./finance-report-summary.js";
+import { financeLedgerWhere } from "./finance-ledger-filter.js";
 import { Prisma, type BookingStatus } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
 import { actorAndBranchNames } from "./record-attribution.service.js";
@@ -46,7 +47,10 @@ export async function getBookingFinanceByPnr(
   });
   if (!booking) fail(404, "NOT_FOUND", "Booking not found");
   assertAgency(context, booking.agencyId, booking.branchId);
-  return booking;
+  const selfOnlyCommission = context.role === "AGENT" || (context.roleScope === "BRANCH" && context.role !== "BRANCH_ADMIN" && !context.permissions.includes("agent:read"));
+  return selfOnlyCommission && booking.bookedById !== context.userId
+    ? { ...booking, commissionAmount: null }
+    : booking;
 }
 type CancellationCharge = { mode: "NONE" | "FIXED"; amount?: number };
 function assertValidCharge(charge: CancellationCharge) {
@@ -580,9 +584,13 @@ export async function postSettlement(
     reference?: string;
   },
 ) {
+  if (!["AGENCY_ADMIN", "BRANCH_ADMIN"].includes(context.role))
+    fail(403, "FORBIDDEN", "Only finance admins can post settlements");
   if (!context.agencyId) fail(403, "FORBIDDEN", "Agency context is required");
   if (input.amount <= 0)
     fail(400, "INVALID_REQUEST", "Settlement amount must be positive");
+  if (input.party === "AGENT")
+    fail(400, "USE_COMMISSION_SETTLEMENT", "Employee payouts must use the booking-linked commission settlement workflow");
   const agencyId = context.agencyId;
   if (input.party === "OPERATOR" && input.partyId !== agencyId)
     fail(
@@ -590,20 +598,6 @@ export async function postSettlement(
       "FORBIDDEN",
       "Operator settlements must target the trip-owning agency",
     );
-  if (input.party === "AGENT") {
-    const agent = await prisma.user.findFirst({
-      where: {
-        id: input.partyId,
-        deletedAt: null,
-        agencyId,
-        ...(isBranchScoped(context)
-          ? { branchId: context.branchId ?? "__missing__" }
-          : {}),
-      },
-      select: { id: true },
-    });
-    if (!agent) fail(404, "NOT_FOUND", "Agent not found in this agency");
-  }
   if (isBranchScoped(context) && !context.branchId)
     fail(403, "FORBIDDEN", "Assign your account to a branch first");
   const branchId = isBranchScoped(context) ? context.branchId : null;
@@ -648,6 +642,7 @@ export async function postSettlement(
         agencyId,
         branchId,
         type: "SETTLEMENT",
+        settlementId: settlement.id,
         party: input.party,
         partyId: input.partyId,
         amount: -input.amount,
@@ -682,56 +677,8 @@ export async function listLedger(
     tripId?: string;
   } = {},
 ) {
-  if (
-    isBranchScoped(context) &&
-    filters.branchId &&
-    filters.branchId !== context.branchId
-  )
-    fail(
-      403,
-      "FORBIDDEN",
-      "You can only view the ledger of your assigned branch",
-    );
-  const agencyId =
-    context.role === "SUPER_ADMIN"
-      ? filters.agencyId
-      : (context.agencyId ?? "__missing__");
-  const branchId = isBranchScoped(context)
-    ? (context.branchId ?? "__missing__")
-    : filters.branchId;
   const entries = await prisma.financeLedger.findMany({
-    where: {
-      ...(agencyId ? { agencyId } : {}),
-      ...(branchId
-        ? {
-            OR: [
-              { branchId },
-              { booking: { branchId } },
-            ],
-          }
-        : {}),
-      ...(from || to
-        ? {
-            createdAt: {
-              ...(from ? { gte: new Date(`${from}T00:00:00.000Z`) } : {}),
-              ...(to ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}),
-            },
-          }
-        : {}),
-      ...(filters.agentId
-        ? {
-            OR: [
-              { booking: { bookedById: filters.agentId } },
-              { partyId: filters.agentId },
-            ],
-          }
-        : {}),
-      ...(filters.tripId
-        ? {
-            booking: { tripId: filters.tripId },
-          }
-        : {}),
-    },
+    where: financeLedgerWhere(context, from, to, filters),
     include: {
       booking: { select: { pnr: true, branchId: true, bookedById: true } },
       branch: { select: { id: true, name: true } },
@@ -775,6 +722,18 @@ export async function listLedger(
     };
   });
 }
+export async function getLedgerEntry(context: AuthContext, id: string) {
+  const entry = await prisma.financeLedger.findUnique({ where: { id }, include: { booking: { select: { pnr: true, branchId: true, bookedById: true } }, branch: { select: { id: true, name: true } } } });
+  if (!entry || (context.role !== "SUPER_ADMIN" && entry.agencyId !== context.agencyId)) fail(404, "NOT_FOUND", "Ledger entry not found");
+  const ownCommission = entry.party === "AGENT" && entry.partyId === context.userId;
+  const branchId = entry.branchId ?? entry.booking?.branchId ?? null;
+  if (isBranchScoped(context) && !ownCommission && (!branchId || !(context.branchIds?.length ? context.branchIds : [context.branchId ?? "__missing__"]).includes(branchId))) fail(404, "NOT_FOUND", "Ledger entry not found");
+  const selfOnlyCommission = context.role === "AGENT" || (context.roleScope === "BRANCH" && context.role !== "BRANCH_ADMIN" && !context.permissions.includes("agent:read"));
+  if (selfOnlyCommission && ["COMMISSION", "COMMISSION_REVERSAL", "COMMISSION_ADJUSTMENT", "OPERATOR_PAYABLE", "SETTLEMENT"].includes(entry.type) && !ownCommission) fail(404, "NOT_FOUND", "Ledger entry not found");
+  const employeeId = entry.booking?.bookedById ?? (entry.party === "AGENT" ? entry.partyId : null);
+  const resolved = await actorAndBranchNames(employeeId ? [employeeId] : [], branchId ? [branchId] : []);
+  return { ...entry, branchId, branchName: entry.branch?.name ?? (branchId ? resolved.branches.get(branchId) : null) ?? "Main Agency", employeeId, employeeName: employeeId ? resolved.actors.get(employeeId) ?? "Assigned Staff" : "System / Direct" };
+}
 export async function listFinancePeople(
   context: AuthContext,
   requestedAgencyId?: string,
@@ -794,10 +753,10 @@ export async function listFinancePeople(
       status: "ACTIVE",
       deletedAt: null,
       ...(isBranchScoped(context)
-        ? { branchId: context.branchId ?? "__missing__" }
+        ? { OR: [{ branchId: { in: context.branchIds?.length ? context.branchIds : [context.branchId ?? "__missing__"] } }, { branchIds: { hasSome: context.branchIds?.length ? context.branchIds : [context.branchId ?? "__missing__"] } }] }
         : {}),
     },
-    select: { id: true, firstName: true, lastName: true, branchId: true },
+    select: { id: true, firstName: true, lastName: true, branchId: true, branchIds: true },
     orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
   });
 }
@@ -963,7 +922,10 @@ export async function getReports(
   const branchId = isBranchScoped(context)
     ? (context.branchId ?? "__missing__")
     : filters.branchId;
-  const agentId = filters.agentId;
+  const selfOnlyCommission = context.role === "AGENT" || (context.roleScope === "BRANCH" && context.role !== "BRANCH_ADMIN" && !context.permissions.includes("agent:read"));
+  if (selfOnlyCommission && filters.agentId && filters.agentId !== context.userId)
+    fail(403, "FORBIDDEN", "Employees can only view their own finance report");
+  const agentId = selfOnlyCommission ? context.userId : filters.agentId;
   const scope = {
     ...(agencyId ? { agencyId } : {}),
     ...(branchId ? { branchId } : {}),

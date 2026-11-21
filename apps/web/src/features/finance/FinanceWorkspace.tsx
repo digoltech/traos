@@ -19,10 +19,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   ArrowDownRight,
+  ArrowUpDown,
   Banknote,
   Ban,
   Building2,
   CalendarDays,
+  CheckCircle2,
   CreditCard,
   Download,
   FileSpreadsheet,
@@ -64,6 +66,7 @@ const CancellationRequests = dynamic(
     ssr: false,
   },
 );
+const CommissionWorkspace = dynamic(() => import("./CommissionWorkspace").then((mod) => mod.CommissionWorkspace), { loading: () => <Skeleton className="h-64 w-full" />, ssr: false });
 
 const QuickTripCreateModal = dynamic(
   () =>
@@ -90,6 +93,7 @@ type AgencyOption = { id: string; name: string };
 type BranchOption = { id: string; name: string };
 type AgentOption = {
   branchId?: string | null;
+  branchIds?: string[];
   id: string;
   firstName: string;
   lastName: string;
@@ -167,6 +171,12 @@ function getVoucherTypeMeta(type: string, rawAmt: number) {
         badgeClass: "ledger-badge-teal",
         effect: "Credit (Cr)",
       };
+    case "COMMISSION_ADJUSTMENT":
+      return {
+        label: "Comm. Adjustment",
+        badgeClass: rawAmt >= 0 ? "ledger-badge-amber" : "ledger-badge-teal",
+        effect: rawAmt >= 0 ? "Debit (Dr)" : "Credit (Cr)",
+      };
     case "SETTLEMENT":
       return {
         label: "Settlement",
@@ -197,6 +207,7 @@ function getVoucherTypeMeta(type: string, rawAmt: number) {
 const validTabs = [
   "overview",
   "reports",
+  "commission",
   "ledger",
   "cancellations",
   "policy",
@@ -238,6 +249,10 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
   const [reportSearch, setReportSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [reportStatus, setReportStatus] = useState("");
+  const [reportSort, setReportSort] = useState<{ id: string; direction: "asc" | "desc" }>({
+    id: "",
+    direction: "asc",
+  });
   const [reportPosition, setReportPosition] = useState({ scope: "", page: 1 });
   const branchScoped = user?.roleScope === "BRANCH";
   const [settings, setSettings] = useState(defaultSettings);
@@ -570,6 +585,8 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
     setBranchId("");
     setAgentId("");
     setTripId("");
+    setReportStatus("");
+    setReportSort({ id: "", direction: "asc" });
     if (user?.role === "SUPER_ADMIN") setAgencyId("");
   }
 
@@ -580,8 +597,10 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
     if (branchId) count++;
     if (agentId) count++;
     if (tripId) count++;
+    if (reportStatus) count++;
+    if (reportSort.id) count++;
     return count;
-  }, [from, to, agencyId, branchId, agentId, tripId]);
+  }, [from, to, agencyId, branchId, agentId, tripId, reportStatus, reportSort.id]);
 
   const ledgerProcessed: ProcessedLedgerEntry[] = useMemo(() => {
     const rawList = (ledger as unknown as LedgerRecord[]) ?? [];
@@ -608,12 +627,12 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
       let debit = 0;
       let credit = 0;
 
-      if (type === "PAYMENT" || type === "COMMISSION_REVERSAL") {
+      if (type === "PAYMENT" || type === "COMMISSION_REVERSAL" || (type === "COMMISSION_ADJUSTMENT" && rawAmt < 0)) {
         credit = abs;
       } else if (
         type === "REFUND" ||
         type === "COMMISSION" ||
-        type === "SETTLEMENT"
+        type === "SETTLEMENT" || (type === "COMMISSION_ADJUSTMENT" && rawAmt >= 0)
       ) {
         debit = abs;
       } else if (type === "OPERATOR_PAYABLE") {
@@ -905,6 +924,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
         {[
           { id: "overview", label: "Overview", icon: LayoutDashboard },
           { id: "reports", label: "Reports & bookings", icon: FileSpreadsheet },
+          { id: "commission", label: "Commission", icon: Banknote },
           { id: "ledger", label: "Ledger", icon: Wallet },
           ...(user?.permissions.includes("finance:cancel")
             ? [{ id: "cancellations", label: "Cancellations", icon: Ban }]
@@ -1132,10 +1152,8 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
             {!branchScoped && (
               <label className={cn("finance-filter-field")}>
                 <span className={cn("finance-field-label")}>
-                  <span className="flex items-center gap-1.5 font-semibold text-slate-800">
-                    <Building2 size={13} className="text-indigo-600" />
-                    <Translate text={"Branch"} />
-                  </span>
+                  <Building2 size={13} />
+                  <Translate text={"Branch"} />
                 </span>
                 <select
                   value={branchId}
@@ -1159,10 +1177,8 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
             )}
             <label className={cn("finance-filter-field")}>
               <span className={cn("finance-field-label")}>
-                <span className="flex items-center gap-1.5 font-semibold text-slate-800">
-                  <Users size={13} className="text-indigo-600" />
-                  <Translate text={"Employee"} />
-                </span>
+                <Users size={13} />
+                <Translate text={"Employee"} />
               </span>
               <select
                 value={agentId}
@@ -1181,6 +1197,29 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                   ))}
               </select>
             </label>
+            {tab === "reports" && (
+              <label className={cn("finance-filter-field")}>
+                <span className={cn("finance-field-label")}>
+                  <CheckCircle2 size={13} />
+                  <Translate text={"Status"} />
+                </span>
+                <select
+                  value={reportStatus}
+                  onChange={(event) => setReportStatus(event.target.value)}
+                  className="font-medium"
+                >
+                  <option value="">
+                    <Translate text={"All statuses"} />
+                  </option>
+                  <option value="CONFIRMED">
+                    <Translate text={"Confirmed"} />
+                  </option>
+                  <option value="CANCELLED">
+                    <Translate text={"Cancelled"} />
+                  </option>
+                </select>
+              </label>
+            )}
             <label className={cn("finance-filter-field finance-filter-field-wide")}>
               <span className={cn("finance-field-label")}>
                 <SlidersHorizontal size={13} />
@@ -1221,6 +1260,80 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                 )}
               </select>
             </label>
+            {tab === "reports" && (
+              <>
+                <label className={cn("finance-filter-field")}>
+                  <span className={cn("finance-field-label")}>
+                    <ArrowUpDown size={13} />
+                    <Translate text={"Sort by"} />
+                  </span>
+                  <select
+                    value={reportSort.id}
+                    onChange={(event) =>
+                      setReportSort((current) => ({
+                        ...current,
+                        id: event.target.value,
+                      }))
+                    }
+                    className="font-medium"
+                  >
+                    <option value="">
+                      <Translate text={"Default order"} />
+                    </option>
+                    <option value="0">
+                      <Translate text={"Booking"} />
+                    </option>
+                    <option value="branch">
+                      <Translate text={"Branch"} />
+                    </option>
+                    <option value="employee">
+                      <Translate text={"Employee"} />
+                    </option>
+                    <option value="1">
+                      <Translate text={"Date"} />
+                    </option>
+                    <option value="2">
+                      <Translate text={"Status"} />
+                    </option>
+                    <option value="3">
+                      <Translate text={"Total"} />
+                    </option>
+                    <option value="4">
+                      <Translate text={"Tax"} />
+                    </option>
+                    <option value="5">
+                      <Translate text={"Commission"} />
+                    </option>
+                    <option value="6">
+                      <Translate text={"Refund"} />
+                    </option>
+                  </select>
+                </label>
+                <label className={cn("finance-filter-field")}>
+                  <span className={cn("finance-field-label")}>
+                    <ArrowUpDown size={13} />
+                    <Translate text={"Order by"} />
+                  </span>
+                  <select
+                    value={reportSort.direction}
+                    onChange={(event) =>
+                      setReportSort((current) => ({
+                        ...current,
+                        direction: event.target.value as "asc" | "desc",
+                      }))
+                    }
+                    className="font-medium"
+                  >
+                    <option value="asc">
+                      <Translate text={"Ascending"} />
+                    </option>
+                    <option value="desc">
+                      <Translate text={"Descending"} />
+                    </option>
+                  </select>
+                </label>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -1241,9 +1354,6 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
           <h2>
             <Translate text="Branch performance" />
           </h2>
-          <p>
-            <Translate text="Booking value and refunds for the selected period." />
-          </p>
           <DataTable
             mobileCards
             title="Branch performance"
@@ -1478,7 +1588,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                 />
                 <div>
                   <small style={{ color: "var(--muted)", display: "block" }}>
-                    Commissions Paid
+                    Commissions Accrued
                   </small>
                   <strong>{money(financialRealization.commission)}</strong>{" "}
                   <span style={{ fontSize: "11px", color: "var(--muted)" }}>
@@ -1583,38 +1693,9 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
               onPageChange: (page) =>
                 setReportPosition({ scope: reportScope, page }),
             }}
-            filters={[
-              {
-                id: "branch",
-                label: "Branch",
-                allLabel: "All branches",
-                value: branchId,
-                onChange: setBranchId,
-                options: branches.map((b) => ({ value: b.id, label: b.name })),
-              },
-              {
-                id: "employee",
-                label: "Employee",
-                allLabel: "All employees",
-                value: agentId,
-                onChange: setAgentId,
-                options: agents.map((a) => ({
-                  value: a.id,
-                  label: `${a.firstName} ${a.lastName}`.trim() || a.id,
-                })),
-              },
-              {
-                id: "status",
-                label: "Status",
-                value: reportStatus,
-                onChange: setReportStatus,
-                options: ["CONFIRMED", "CANCELLED"].map((value) => ({
-                  value,
-                  label: value.replaceAll("_", " "),
-                })),
-                matches: (row, value) => row.status === value,
-              },
-            ]}
+            hideSortControls
+            sort={reportSort}
+            onSortChange={setReportSort}
             columns={[
               {
                 id: "0",
@@ -1685,8 +1766,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                   </Link>
                 </td>
                 <td>
-                  <span className="font-semibold text-xs text-slate-800 flex items-center gap-1">
-                    <Building2 size={11} className="text-slate-400 shrink-0" />
+                  <span className="font-semibold text-xs text-slate-800">
                     {row.branchName ??
                       branches.find((b) => b.id === row.branchId)?.name ??
                       "Branch"}
@@ -1731,6 +1811,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
           />
         </Card>
       </div>
+      {tab === "commission" && <CommissionWorkspace agencies={agencies} branches={branches} agents={agents} />}
       <div
         hidden={tab !== "policy" && tab !== "ledger"}
         className={cn("finance-lower-grid finance-tab-content")}
@@ -2348,6 +2429,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                       { value: "REFUND", label: "Refunds (REFUND)" },
                       { value: "COMMISSION", label: "Agent Commissions" },
                       { value: "COMMISSION_REVERSAL", label: "Commission Reversals" },
+                      { value: "COMMISSION_ADJUSTMENT", label: "Commission Adjustments" },
                       { value: "SETTLEMENT", label: "Settlements" },
                       { value: "OPERATOR_PAYABLE", label: "Operator Payables" },
                     ],

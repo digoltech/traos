@@ -39,13 +39,13 @@ const operations = [
   "finance:payment",
   "finance:refund",
   "finance:cancel",
-  "finance:settlement",
 ];
 
 export const standardRolePermissions: Record<string, readonly string[]> = {
   AGENT: operations,
   BRANCH_ADMIN: [
     ...operations,
+    "finance:settlement",
     "agent:read",
     "agent:create",
     "agent:update",
@@ -53,6 +53,7 @@ export const standardRolePermissions: Record<string, readonly string[]> = {
   ],
   AGENCY_ADMIN: [
     ...operations,
+    "finance:settlement",
     "agency:update",
     "branch:create",
     "branch:update",

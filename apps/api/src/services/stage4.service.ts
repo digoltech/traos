@@ -370,6 +370,18 @@ export async function listNotifications(
     totalCount,
   };
 }
+export async function markAllNotificationsRead(context: AuthContext) {
+  const result = await prisma.notification.updateMany({
+    where: {
+      ...notificationScope(context),
+      userId: context.userId,
+      channel: "IN_APP",
+      readAt: null,
+    },
+    data: { readAt: new Date() },
+  });
+  return { count: result.count };
+}
 export async function markNotificationRead(context: AuthContext, id: string) {
   const item = await prisma.notification.findFirst({
     where: {
@@ -820,7 +832,7 @@ export async function listAuditLogs(
   if (
     isBranchScoped(context) &&
     filters.branchId &&
-    filters.branchId !== context.branchId
+    !(context.branchIds?.length ? context.branchIds : [context.branchId ?? "__missing__"]).includes(filters.branchId)
   )
     fail(
       403,
@@ -831,7 +843,7 @@ export async function listAuditLogs(
     where: {
       ...agencyScope(context),
       ...(isBranchScoped(context)
-        ? { branchId: context.branchId ?? "__missing__" }
+        ? { branchId: filters.branchId ?? { in: context.branchIds?.length ? context.branchIds : [context.branchId ?? "__missing__"] } }
         : filters.branchId
           ? { branchId: filters.branchId }
           : {}),
@@ -881,11 +893,18 @@ export async function listAuditLogs(
   const can = (permission: string) => context.permissions.includes(permission);
   return rows
     .filter((row) => {
+      if (["SETTLEMENT_POSTED", "COMMISSION_SETTLEMENT_POSTED"].includes(row.action)) {
+        const selfOnly = context.role === "AGENT" || (context.roleScope === "BRANCH" && context.role !== "BRANCH_ADMIN" && !context.permissions.includes("agent:read"));
+        if (selfOnly) {
+          const details = row.details && typeof row.details === "object" && !Array.isArray(row.details) ? row.details as Record<string, unknown> : {};
+          return (row.action === "COMMISSION_SETTLEMENT_POSTED" ? details.agentId : details.partyId) === context.userId;
+        }
+        return can("finance:read");
+      }
       if (
         [
           "PAYMENT_RECORDED",
           "REFUND_RECORDED",
-          "SETTLEMENT_POSTED",
           "FINANCE_SETTINGS_UPDATED",
           "BOOKING_CANCELLED",
         ].includes(row.action)

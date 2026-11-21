@@ -58,7 +58,7 @@ const navGroups: { label: string; items: WorkspaceNavItem[] }[] = [
         permission: "finance:read",
       },
       {
-        label: "Buses",
+        label: "Buses & Drivers",
         path: "/dashboard/buses",
         icon: Bus,
         permission: "bus:read",
@@ -138,7 +138,11 @@ export function isWorkspaceNavActive(pathname: string, path: string) {
   const aliases: Record<string, string[]> = {
     "/dashboard/bookings": ["/dashboard/bookings", "/dashboard/cancellations"],
     "/dashboard/routes": ["/dashboard/routes", "/dashboard/stops"],
-    "/dashboard/buses": ["/dashboard/buses", "/dashboard/seat-layout"],
+    "/dashboard/buses": [
+      "/dashboard/buses",
+      "/dashboard/drivers",
+      "/dashboard/seat-layout",
+    ],
     "/dashboard/team": [
       "/dashboard/team",
       "/dashboard/agents",

@@ -26,6 +26,7 @@ stage4Router.post(
   "/notifications/test-email",
   controller.testEmailNotification,
 );
+stage4Router.post("/notifications/read-all", controller.markAllRead);
 stage4Router.post("/notifications/:id/read", controller.markRead);
 stage4Router.post("/notifications/:id/unread", controller.markUnread);
 stage4Router.delete("/notifications/:id", controller.deleteNotification);

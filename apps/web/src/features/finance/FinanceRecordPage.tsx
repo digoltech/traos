@@ -6,7 +6,7 @@ import { Check, X } from "lucide-react";
 import {
   getCancellationRequests,
   getCancellationQuote,
-  getFinanceLedger,
+  getFinanceLedgerRecord,
   reviewCancellationRequest,
   type CancellationQuote,
 } from "../auth/services/api-client";
@@ -68,8 +68,7 @@ export function FinanceRecordPage({
           );
         if (active) setRequest(found);
       } else {
-        const found = (await getFinanceLedger()).find((row) => row.id === id);
-        if (!found) throw new Error("Ledger entry not found.");
+        const found = await getFinanceLedgerRecord(id);
         if (active) setEntry(found);
       }
     }

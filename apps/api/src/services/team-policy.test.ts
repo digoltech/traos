@@ -115,7 +115,7 @@ describe("simplified team hierarchy", () => {
     expect(standardRoleNames.AGENT).toBe("Employee");
     expect(standardRolePermissions.AGENT).toContain("trip:create");
     expect(standardRolePermissions.AGENT).toContain("finance:refund");
-    expect(standardRolePermissions.AGENT).toContain("finance:settlement");
+    expect(standardRolePermissions.AGENT).not.toContain("finance:settlement");
     expect(standardRolePermissions.AGENT).not.toContain("agent:update");
     expect(standardRolePermissions.AGENT).not.toContain("route:update");
     expect(standardRolePermissions.BRANCH_ADMIN).toContain("agent:create");

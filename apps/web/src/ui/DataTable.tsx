@@ -850,9 +850,10 @@ export function DataTable<T>({
           )}
         </div>
       )}
-      {(showSortingControls || !showCards) && (
+      {((!hideSortControls && (showSortingControls || !showCards)) ||
+        (!showCards && selectedRows.length > 0)) && (
         <div className="data-table-sorting">
-          {sortableColumns.length > 0 ? (
+          {!hideSortControls && sortableColumns.length > 0 ? (
             <div className="data-table-sorting-left">
               <span className="data-table-filter-label">{t("Sorting")}</span>
               <label>
@@ -934,7 +935,9 @@ export function DataTable<T>({
             </button>}
           </div>
         </div>
-        {(visibleFilters.length > 0 || showSortingControls || !showCards) &&
+        {(visibleFilters.length > 0 ||
+          (!hideSortControls && (showSortingControls || !showCards)) ||
+          (!showCards && selectedRows.length > 0)) &&
           (phone ? (
             <>
               <button

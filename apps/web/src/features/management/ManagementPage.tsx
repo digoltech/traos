@@ -15,6 +15,7 @@ import { Translate } from "../../i18n/Translate";
 import { useAuth } from "../auth/components/AuthProvider";
 import { isAgencyOwner, canManageTeam } from "@traos/shared/team-access";
 import { useTranslations } from "../../i18n/LocaleProvider";
+import "../../styles/record-ownership.css";
 import {
   getAgencies,
   getAgenciesPage,
@@ -419,12 +420,25 @@ export function ManagementPage({
                 },
                 {
                   id: "branch",
-                  header: "Branch",
+                  header: "Branch · Added by",
                   render: (row: Row) => (
-                    <div className="flex flex-col gap-0.5 text-sm">
-                      <span className="font-medium text-slate-800">{String(row.branchName ?? "—")}</span>
-                      <small className="text-xs text-slate-500">
-                        {t("Added by")}: {String(row.addedBy ?? "System / Owner")}
+                    <div className="record-ownership-cell">
+                      {row.branchId ? (
+                        <Link
+                          prefetch={false}
+                          className="text-link font-semibold text-xs text-slate-800"
+                          style={{ fontWeight: 600 }}
+                          href={`/dashboard/branches/${row.branchId}`}
+                        >
+                          {String(row.branchName ?? "—")}
+                        </Link>
+                      ) : (
+                        <span className="record-ownership-branches" style={{ fontWeight: 600 }}>
+                          {String(row.branchName ?? "—")}
+                        </span>
+                      )}
+                      <small style={{ color: "var(--muted)", fontSize: "11px", display: "block" }}>
+                        {t("Added by")} {String(row.addedBy ?? "System / Owner")}
                       </small>
                     </div>
                   ),

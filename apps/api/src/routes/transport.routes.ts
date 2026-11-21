@@ -21,6 +21,7 @@ import {
   getTripController,
   getTripSeriesController,
   cancelTripSeriesController,
+  deleteTripSeriesController,
   listBusesController,
   listOperatorsController,
   getOperatorController,
@@ -227,6 +228,7 @@ transportRouter.get(
 );
 transportRouter.get("/trips/:id/series", requirePermission("trip:read"), getTripSeriesController);
 transportRouter.post("/trips/:id/series/cancel", requirePermission("trip:cancel"), cancelTripSeriesController);
+transportRouter.post("/trips/:id/series/delete", requirePermission("trip:cancel"), deleteTripSeriesController);
 transportRouter.post(
   "/trips",
   requirePermission("trip:create"),
