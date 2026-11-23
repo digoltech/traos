@@ -21,7 +21,7 @@ docs           Architecture and product engineering notes
 
 ## Hostinger VPS production setup
 
-Follow [VPS_SETUP.md](VPS_SETUP.md) for the Ubuntu 24.04 deployment commands, production environment files, Supabase migrations, Nginx HTTPS, systemd services, updates, and rollback. Production web runs at `https://traos.digoltech.com`, with the API under `https://traos.digoltech.com/api`. Keep `NEXT_PUBLIC_API_URL` empty during the production build because request paths already include `/api`.
+Follow [VPS_SETUP.md](VPS_SETUP.md) for the Hostinger PM2 release layout, production environment files, Supabase migrations, Nginx HTTPS, updates, and rollback. Production web runs at `https://traos.digoltech.com`, with the API under `https://traos.digoltech.com/api`. Keep `NEXT_PUBLIC_API_URL` empty during the production build because request paths already include `/api`.
 
 Bus photos are stored by the API on the VPS. Set `BUS_UPLOAD_DIR` in the API environment to a writable persistent directory outside the release folder (for example `/home/traos/storage/bus-assets`) so deployments do not remove uploaded files. The API serves these files under `/bus-assets/`; set `BUS_ASSET_PUBLIC_BASE_URL` to the public HTTPS API origin only when the API is hosted on a separate origin. Uploads are limited to JPEG, PNG, or WebP files up to 8 MB and validated by file signature.
 
@@ -54,7 +54,7 @@ When a database is configured and a migration is needed:
 bun run prisma:migrate
 ```
 
-The Prisma schema and migrations include the current tenant, transport, booking, and finance models. With a configured database, run `bun run prisma:migrate` followed by `bun run prisma:seed`. See [docs/authentication.md](docs/authentication.md) for development accounts and authorization rules and [docs/finance.md](docs/finance.md) for Stage 3 behavior and API routes.
+The Prisma schema and migrations include the current tenant, transport, booking, and finance models. Use `bun run prisma:migrate` and `bun run prisma:seed` only for development. Production uses `prisma migrate deploy` and the separate [platform bootstrap](VPS_SETUP.md#first-platform-setup).
 
 To populate the existing development accounts with a realistic example, run `bun run prisma:seed:demo`. It adds routes, stops, boarding points, buses, drivers, seat layouts, finance settings, seven days of upcoming trips, and two bookings with passengers and payments. The sample data belongs to the `agency-a` and `agency-b` development tenants; the bookings are visible to the `agent.a1@traos.local` account. The command preserves login accounts and existing demo records when run again. It is disabled when `NODE_ENV=production`.
 
@@ -86,7 +86,7 @@ The API health endpoint is `GET http://localhost:4000/api/health` and returns `{
 
 Bus seat layouts, trip fares, agency discount caps, finance settings, payments, cancellations, refunds, commissions, settlements, and ledger entries are stored in PostgreSQL and shared across authorized users. Passenger payments and refunds are recorded manually; agency subscriptions use the separately configured Razorpay integration. Cancellation requires agency-configured tiers. Finance reports include tenant-scoped revenue, occupancy, cancellation, refund, commission, settlement, and ledger data, with CSV and PDF downloads.
 
-Stage 4 adds persisted notification preferences/history, provider-neutral SMS and WhatsApp delivery, agency ticket branding, cancellation request review, trial and plan tracking, manual subscription invoices, and audit history. Booking payments remain offline; agency subscriptions support Razorpay authorization, recurring billing, and access restrictions. See [docs/stage-4-launch.md](docs/stage-4-launch.md) for production environment setup, migration, and release checks.
+Stage 4 adds persisted notification preferences/history, provider-neutral SMS and WhatsApp delivery, agency ticket branding, cancellation request review, trial and plan tracking, manual subscription invoices, and audit history. Booking payments remain offline; agency subscriptions support Razorpay authorization, recurring billing, and access restrictions. See [the launch readiness report](docs/launch-readiness.md) and [Razorpay setup](docs/razorpay-billing.md) for release checks.
 
 ## Quality commands
 
@@ -101,9 +101,9 @@ bun run build
 
 Keep route files thin and put business logic in services and repositories. Keep Prisma access centralized. Use strict TypeScript, shared contracts for cross-app types, environment variables for configuration, and tenant ownership fields on tenant-owned records. Finance changes belong in the finance service; posted payment, refund, and ledger history is retained as records.
 
-See [docs/phase-1-audit.md](docs/phase-1-audit.md) for checklist status and evidence.
+See [docs/launch-readiness.md](docs/launch-readiness.md) for the current checklist and evidence status.
 
-Security review: [current findings and verification](docs/security-verification-2026-10-19.md), [route inventory](docs/security-route-inventory.json), and [deployment runbook](docs/security-deployment.md). Run `bun run security:supabase-audit --strict` for a read-only privilege, TLS and tenant-constraint audit. Run `bun run security:release-gate` to check the required staging and independent-test evidence. The privacy notice stays unpublished until its legal details and retention schedule are approved.
+Security review: [historical findings](docs/security-findings.md), [route inventory](docs/security-route-inventory.json), and [deployment gates](docs/security-deployment.md). Run `bun run security:supabase-audit --strict` for a read-only privilege and TLS audit. Run `bun run security:release-gate` to check required staging and independent-test evidence. Approved privacy details remain gated by configuration.
 
 Subscription billing: see [Razorpay setup and lifecycle](docs/razorpay-billing.md) for keys, webhooks, plan publication, and test-mode validation.
 

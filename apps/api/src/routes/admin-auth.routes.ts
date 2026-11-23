@@ -400,7 +400,7 @@ adminAuthRouter.get(
   adminLimit("all"),
   wrapped(async (_req, res) => {
     await prisma.$queryRaw`SELECT 1`;
-    const [pending, failed, jobs, events] = await Promise.all([
+    const [pending, failed, jobs, events, inquiries] = await Promise.all([
       prisma.billingJob.count({ where: { completedAt: null } }),
       prisma.billingJob.count({
         where: {
@@ -418,6 +418,19 @@ adminAuthRouter.get(
       prisma.adminAuthEvent.findMany({
         select: { id: true, action: true, createdAt: true },
         take: 15,
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.contactInquiry.findMany({
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phoneNumber: true,
+          subject: true,
+          message: true,
+          createdAt: true,
+        },
+        take: 20,
         orderBy: { createdAt: "desc" },
       }),
     ]);
@@ -456,6 +469,7 @@ adminAuthRouter.get(
         failed,
         jobs,
         events,
+        inquiries,
       },
     });
   }),

@@ -17,6 +17,7 @@ import { Card } from "../../../ui/Card";
 import { PasswordInput } from "./PasswordInput";
 import { useTranslations } from "../../../i18n/LocaleProvider";
 import { money, type Catalog } from "../../billing/api";
+import { trackLaunchEvent } from "../../../lib/launch-analytics";
 
 const schema = z
   .object({
@@ -89,6 +90,7 @@ export function RegisterForm({
         interval,
       });
       markBillingLogin(registration.user.id);
+      trackLaunchEvent("Registration Completed");
       router.push("/auth/verify-email");
       router.refresh();
     } catch (cause) {

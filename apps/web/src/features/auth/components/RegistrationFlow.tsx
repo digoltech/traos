@@ -2,11 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { X, ShieldCheck } from "lucide-react";
-import {
-  getCatalogWithFallback,
-  type Catalog,
-  type Interval,
-} from "../../billing/api";
+import { getCatalog, type Catalog, type Interval } from "../../billing/api";
 import { IntervalToggle } from "../../billing/Pricing";
 import { PlanCards } from "../../billing/PlanCards";
 import { RegisterForm } from "./RegisterForm";
@@ -32,12 +28,13 @@ export function RegistrationFlow({
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let active = true;
-    getCatalogWithFallback()
+    getCatalog()
       .then((value) => {
         if (!active) return;
         setCatalog(value);
         setError("");
         if (
+          !value.configured ||
           !value.plans.some(
             (plan) =>
               plan.slug === planSlug &&
@@ -64,11 +61,13 @@ export function RegistrationFlow({
       document.body.style.overflow = overflow;
     };
   }, [choosing]);
-  const valid = catalog?.plans.some(
-    (plan) =>
-      plan.slug === selection.planSlug &&
-      plan.prices.some((price) => price.interval === selection.interval),
-  );
+  const valid =
+    catalog?.configured &&
+    catalog.plans.some(
+      (plan) =>
+        plan.slug === selection.planSlug &&
+        plan.prices.some((price) => price.interval === selection.interval),
+    );
   function choose(slug: string) {
     setSelection({ planSlug: slug, interval: pickingInterval });
     setChoosing(false);
@@ -121,7 +120,10 @@ export function RegistrationFlow({
                 Choose a plan here, then create your account. You’ll review
                 payment authorization after business setup.
               </p>
-              <Button onClick={() => setChoosing(true)}>
+              <Button
+                onClick={() => setChoosing(true)}
+                disabled={catalog?.configured === false}
+              >
                 Choose your plan
               </Button>
             </>

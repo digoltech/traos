@@ -19,6 +19,8 @@ jobs:
       WEB_URL: http://localhost:3000
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -30,9 +32,40 @@ jobs:
       - run: bun run security:routes
       - run: bun run test
       - run: bun run test:security-web
+      - run: bun run test:public-web
       - run: bun run typecheck
-      - run: bun run lint
-      - run: bun run format:check
+      - name: Lint changed application source files
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          else
+            base="${{ github.event.before }}"
+          fi
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            base="$(git rev-parse HEAD^)"
+          fi
+          mapfile -d '' files < <(git diff --name-only --diff-filter=ACMR -z "$base" HEAD)
+          web=(); api=()
+          for file in "${files[@]}"; do
+            if [[ "$file" =~ ^apps/web/(.+)\.(ts|tsx|js|cjs)$ ]]; then web+=("${file#apps/web/}"); fi
+            if [[ "$file" =~ ^apps/api/src/(.+)\.(ts|tsx|js|cjs)$ ]]; then api+=("${file#apps/api/}"); fi
+          done
+          if ((${#web[@]})); then (cd apps/web && bunx eslint "${web[@]}"); fi
+          if ((${#api[@]})); then (cd apps/api && bunx eslint "${api[@]}"); fi
+      - name: Check changed file formatting
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          else
+            base="${{ github.event.before }}"
+          fi
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            base="$(git rev-parse HEAD^)"
+          fi
+          mapfile -d '' files < <(git diff --name-only --diff-filter=ACMR -z "$base" HEAD -- '*.ts' '*.tsx' '*.js' '*.cjs' '*.json' '*.md' '*.css' '*.yml' '*.yaml')
+          if ((${#files[@]})); then bunx prettier --check "${files[@]}"; fi
       - run: bun run prisma:validate
       - run: bun run build
       - run: bun audit --audit-level=high

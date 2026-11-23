@@ -54,6 +54,7 @@ import { AppearanceSettings } from "../src/ui/AppearanceSettings";
 import { PublicSiteFrame } from "../src/ui/PublicSiteFrame";
 import { getLocale } from "../src/i18n/server";
 import { indexingEnabled, siteDescription, siteOrigin } from "../src/lib/seo";
+import { LaunchAnalytics } from "../src/lib/launch-analytics";
 
 export const metadata: Metadata = {
   metadataBase: siteOrigin,
@@ -81,6 +82,7 @@ export default async function RootLayout({
       className={`${inter.variable} ${manrope.variable} ${displayFont.variable} ${fraunces.variable} ${mono.variable} ${hindi.variable} ${gujarati.variable}`}
     >
       <body>
+        <LaunchAnalytics />
         <LocaleProvider locale={locale}>
           <AppearanceSettings />
           <PublicSiteFrame>{children}</PublicSiteFrame>

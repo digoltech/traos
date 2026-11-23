@@ -36,7 +36,9 @@ function matches(row: Row, where: Row = {}): boolean {
     if (key === "NOT") return !matches(row, value);
     if (value && typeof value === "object" && !(value instanceof Date)) {
       if ("contains" in value)
-        return String(row[key] ?? "").toLowerCase().includes(String(value.contains).toLowerCase());
+        return String(row[key] ?? "")
+          .toLowerCase()
+          .includes(String(value.contains).toLowerCase());
       if ("lt" in value) return row[key] < value.lt;
       if ("lte" in value) return row[key] <= value.lte;
       if ("in" in value) return value.in.includes(row[key]);
@@ -466,25 +468,18 @@ describe("email verification resend", () => {
 });
 
 describe("Razorpay subscription lifecycle", () => {
-  test("signup offers remain selectable without Razorpay credentials or published prices", async () => {
+  test("public catalog closes signup without Razorpay credentials or published prices", async () => {
     billingConfigured = false;
     tables.billingPlan.length = 0;
     tables.billingPrice.length = 0;
     const catalog = await billing.listBillingPlans();
     expect(catalog.configured).toBe(false);
-    expect(catalog.plans.map((plan) => plan.slug)).toEqual(["plus", "pro"]);
-    expect(
-      catalog.plans[1].prices.find((price) => price.interval === "yearly")
-        ?.amountPaise,
-    ).toBe(1999000);
+    expect(catalog.plans).toHaveLength(0);
     expect((await billing.listBillingPlans(true)).plans).toHaveLength(0);
     expect(calls).toHaveLength(0);
   });
 
-  test("registration preserves the plan and grants a month of exploration without payment authorization", async () => {
-    billingConfigured = false;
-    tables.billingPlan.length = 0;
-    tables.billingPrice.length = 0;
+  test("registration preserves a published plan without authorizing payment", async () => {
     tables.role.push({ id: "owner-role", code: "AGENCY_ADMIN" });
     const user = await registerUser({
       firstName: "New",
@@ -502,10 +497,22 @@ describe("Razorpay subscription lifecycle", () => {
     expect(saved.billingInterval).toBe("yearly");
     expect(billingAccess(saved as any)).toBe("PREVIEW");
     expect(calls).toHaveLength(0);
-    await expect(
-      billing.createBillingCheckout(context, "pro", "yearly"),
-    ).rejects.toThrow("not configured");
     expect(calls).toHaveLength(0);
+  });
+
+  test("registration rejects a listed plan when billing is unconfigured", async () => {
+    billingConfigured = false;
+    await expect(
+      registerUser({
+        firstName: "New",
+        lastName: "Owner",
+        email: "closed@example.invalid",
+        password: "Synthetic-password-2026",
+        planSlug: "plus",
+        interval: "monthly",
+      }),
+    ).rejects.toThrow("selected plan is unavailable");
+    expect(tables.agency).toHaveLength(0);
   });
 
   test("registration still rejects unknown plans before account creation", async () => {
@@ -1461,12 +1468,43 @@ describe("notification delivery and preferences", () => {
       roleScope: "BRANCH" as const,
       permissions: ["booking:read"],
     };
-    expect((await notificationService.listNotifications(employee, { search: "pnr123" })).items).toHaveLength(1);
-    expect((await notificationService.listNotifications(employee, { search: "missing" })).items).toHaveLength(0);
-    expect((await notificationService.listNotifications(employee, { category: "bookings", read: "unread" })).items).toHaveLength(1);
-    await notificationService.markNotificationRead(employee, tables.notification[0].id);
-    expect((await notificationService.listNotifications(employee, { read: "read" })).items).toHaveLength(1);
-    expect((await notificationService.listNotifications(employee, { read: "unread" })).items).toHaveLength(0);
+    expect(
+      (
+        await notificationService.listNotifications(employee, {
+          search: "pnr123",
+        })
+      ).items,
+    ).toHaveLength(1);
+    expect(
+      (
+        await notificationService.listNotifications(employee, {
+          search: "missing",
+        })
+      ).items,
+    ).toHaveLength(0);
+    expect(
+      (
+        await notificationService.listNotifications(employee, {
+          category: "bookings",
+          read: "unread",
+        })
+      ).items,
+    ).toHaveLength(1);
+    await notificationService.markNotificationRead(
+      employee,
+      tables.notification[0].id,
+    );
+    expect(
+      (await notificationService.listNotifications(employee, { read: "read" }))
+        .items,
+    ).toHaveLength(1);
+    expect(
+      (
+        await notificationService.listNotifications(employee, {
+          read: "unread",
+        })
+      ).items,
+    ).toHaveLength(0);
   });
   test("unconfigured browser push never blocks email or inbox generation", async () => {
     staff("employee");

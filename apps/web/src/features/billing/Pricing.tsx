@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { getCatalogWithFallback, type Catalog, type Interval } from "./api";
+import { getCatalog, type Catalog, type Interval } from "./api";
 import "../../styles/billing.css";
 import { PlanCards } from "./PlanCards";
 
@@ -32,7 +32,7 @@ export function Pricing({ embedded = false }: { embedded?: boolean }) {
   const [interval, setInterval] = useState<Interval>("monthly");
   useEffect(() => {
     let active = true;
-    getCatalogWithFallback()
+    getCatalog()
       .then((data) => {
         if (active) setCatalog(data);
       })
@@ -56,14 +56,17 @@ export function Pricing({ embedded = false }: { embedded?: boolean }) {
           </h1>
         )}
         <p>
-          1 month free. Cancel anytime. Choose monthly or yearly billing;
-          subscription charges begin after your introductory free month.
+          {catalog?.configured && catalog.plans.length
+            ? "1 month free. Cancel anytime. Choose monthly or yearly billing; subscription charges begin after your introductory free month."
+            : "Online plans are being prepared. Contact us to discuss your agency's needs."}
         </p>
         <IntervalToggle value={interval} onChange={setInterval} />
         <p className="billing-interval-note" aria-live="polite">
-          {interval === "yearly"
-            ? "Annual savings are separate from your introductory free month. The full annual amount is billed after the trial."
-            : "Your first month is free; billing starts after the trial."}
+          {!catalog?.configured || !catalog.plans.length
+            ? "Published prices will appear here when online signup opens."
+            : interval === "yearly"
+              ? "Annual savings are separate from your introductory free month. The full annual amount is billed after the trial."
+              : "Your first month is free; billing starts after the trial."}
         </p>
       </section>
       <PlanCards catalog={catalog} interval={interval} />

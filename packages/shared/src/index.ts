@@ -147,9 +147,9 @@ export const signupPlanOffers = [
     yearlyPaise: 1_999_000,
     features: [
       "Everything in Plus",
-      "AI integration for operational insights",
-      "Advanced finance and performance reporting",
-      "Priority onboarding and support",
+      "Tour package and itinerary workflows",
+      "Finance reports and data exports",
+      "Branch and team management",
     ],
   },
 ] as const;

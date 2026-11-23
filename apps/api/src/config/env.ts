@@ -51,6 +51,7 @@ const environmentSchema = z
       ["RELOOP_API_KEY", value.RELOOP_API_KEY],
       ["MAIL_FROM", value.MAIL_FROM],
       ["AUTH_MAIL_FROM", value.AUTH_MAIL_FROM],
+      ["CONTACT_EMAIL", value.CONTACT_EMAIL],
     ] as const) {
       if (!candidate)
         context.addIssue({
@@ -65,8 +66,15 @@ const environmentSchema = z
         path: ["WEB_URL"],
         message: "WEB_URL must use HTTPS in production",
       });
-    if (value.BUS_ASSET_PUBLIC_BASE_URL && !value.BUS_ASSET_PUBLIC_BASE_URL.startsWith("https://"))
-      context.addIssue({ code: "custom", path: ["BUS_ASSET_PUBLIC_BASE_URL"], message: "BUS_ASSET_PUBLIC_BASE_URL must use HTTPS in production" });
+    if (
+      value.BUS_ASSET_PUBLIC_BASE_URL &&
+      !value.BUS_ASSET_PUBLIC_BASE_URL.startsWith("https://")
+    )
+      context.addIssue({
+        code: "custom",
+        path: ["BUS_ASSET_PUBLIC_BASE_URL"],
+        message: "BUS_ASSET_PUBLIC_BASE_URL must use HTTPS in production",
+      });
     if (value.CORS_ORIGIN && !value.CORS_ORIGIN.startsWith("https://"))
       context.addIssue({
         code: "custom",

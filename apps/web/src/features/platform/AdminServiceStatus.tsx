@@ -11,6 +11,15 @@ type Status = {
   failed: number;
   jobs: { id: string; kind: string; attempts: number; runAt: string }[];
   events: { id: string; action: string; createdAt: string }[];
+  inquiries?: {
+    id: string;
+    name: string;
+    email: string;
+    phoneNumber: string | null;
+    subject: string;
+    message: string;
+    createdAt: string;
+  }[];
 };
 export function AdminServiceStatus() {
   const [data, setData] = useState<Status | null>(null);
@@ -82,12 +91,17 @@ export function AdminServiceStatus() {
             </div>
           </section>
           <section id="jobs" className="platform-panel">
-            <h2>Billing jobs</h2>
+            <h2>Background jobs</h2>
             <p>
               {data.pending} pending · {data.failed} with recorded failures
             </p>
             {data.jobs.length ? (
-              <div className="platform-table-wrap" role="region" aria-label="Billing jobs table" tabIndex={0}>
+              <div
+                className="platform-table-wrap"
+                role="region"
+                aria-label="Background jobs table"
+                tabIndex={0}
+              >
                 <SortableTable className="platform-table">
                   <thead>
                     <tr>
@@ -111,6 +125,31 @@ export function AdminServiceStatus() {
               </div>
             ) : (
               <p>No pending jobs with recorded failures.</p>
+            )}
+          </section>
+          <section id="inquiries" className="platform-panel">
+            <h2>Recent sales inquiries</h2>
+            <p>
+              Review these records if a contact notification fails. Newest 20
+              are shown.
+            </p>
+            {data.inquiries?.length ? (
+              <div className="admin-session-list">
+                {data.inquiries.map((inquiry) => (
+                  <article key={inquiry.id}>
+                    <strong>{inquiry.subject}</strong>
+                    <span>
+                      {inquiry.name} ·{" "}
+                      <a href={`mailto:${inquiry.email}`}>{inquiry.email}</a>
+                      {inquiry.phoneNumber ? ` · ${inquiry.phoneNumber}` : ""}
+                    </span>
+                    <p>{inquiry.message}</p>
+                    <time>{new Date(inquiry.createdAt).toLocaleString()}</time>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p>No sales inquiries yet.</p>
             )}
           </section>
           <section id="security-history" className="platform-panel">

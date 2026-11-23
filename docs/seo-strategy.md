@@ -27,7 +27,7 @@ The feature pages answer commercial evaluation questions. The guides answer prac
 
 ## Activate indexing on the real deployment
 
-1. Set `NEXT_PUBLIC_SITE_URL` to the actual HTTPS public origin, without a path, query or credentials. Example syntax: `https://<your-live-domain>`. Do not use the API URL. The real domain has not yet been supplied in this session.
+1. Set `NEXT_PUBLIC_SITE_URL` to the actual HTTPS public origin, without a path, query or credentials. The planned origin is `https://traos.digoltech.com`; verify DNS and TLS on the live host before enabling indexing.
 2. Set `SEO_INDEXABLE=true` for production; use `false` for previews/staging. Rebuild and restart the frontend after changing these values. With no configured HTTPS public origin, this implementation intentionally returns noindex metadata, disallows crawling and emits an empty sitemap to avoid advertising localhost.
 3. Add the domain in Google Search Console and Bing Webmaster Tools. Set the provided `GOOGLE_SITE_VERIFICATION` and/or `BING_SITE_VERIFICATION` tokens before rebuilding if using their HTML verification method. DNS verification is another owner-controlled option.
 4. Inspect the deployed homepage and representative feature/guide URLs. Confirm HTTPS, HTTP 200, canonical host, indexable metadata, visible HTML, and public `/robots.txt` and `/sitemap.xml`. Submit the sitemap URL in the webmaster tools. Submitting a sitemap is discovery guidance, not guaranteed indexing.
@@ -54,20 +54,13 @@ Production public routes allow general search crawling. OAI-SearchBot can theref
 
 ## Verification
 
-Run a production frontend, then execute from the repository root:
+Run a production frontend, then verify the public pages, metadata, robots file, and sitemap in a browser. From the repository root, run:
 
 ```powershell
-bun scripts/check-seo.ts http://localhost:3000
-bun run lint:web
 bun run build:web
-bun run i18n:check
 ```
 
-The SEO checker covers 11 public pages: status, unique title/description, one H1, canonical paths, social metadata, parseable structured data and visible FAQ questions. It also verifies private noindex headers, unknown-content 404s, social-image delivery, sitemap exclusions and both production/preview configuration branches. The reserved `seo-test.example` origin is used only in isolated configuration tests and is not a deployment setting.
-
-Final validation passed: 133 SEO assertions across 11 public pages; frontend lint and production build (including TypeScript); translation catalog checks; 16 browser layout combinations at 320, 390, 768 and 1440 pixels. The corrected mobile header was rechecked in the final production build, with no horizontal overflow or browser errors. Hindi and Gujarati mobile headers were also checked.
-
-A manual HTML/browser audit was used because the squirrelscan CLI was unavailable. No fabricated audit score, search volume, ranking improvement or live indexing result is reported.
+The earlier SEO audit covered public metadata, visible content, sitemap exclusions, and responsive layouts. Its checker script is no longer in this repository, so those historical assertions are not a current automated gate. The current production build passes; the full lint and translation audits have outstanding repository-wide issues. Live indexing and canonical URL checks remain launch tasks in `docs/launch-readiness.md`.
 
 ## Primary references
 

@@ -27,7 +27,7 @@ export const indexingEnabled =
   Boolean(process.env.NEXT_PUBLIC_SITE_URL) &&
   siteOrigin.protocol === "https:" &&
   !["localhost", "127.0.0.1", "[::1]"].includes(siteOrigin.hostname) &&
-  process.env.SEO_INDEXABLE !== "false";
+  process.env.SEO_INDEXABLE === "true";
 
 export function absoluteUrl(path: string) {
   return new URL(path, siteOrigin).toString();

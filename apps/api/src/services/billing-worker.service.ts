@@ -1,6 +1,7 @@
 import { prisma } from "../config/prisma.js";
 import { randomUUID } from "node:crypto";
 import { sendRegistrationConfirmation } from "./email.service.js";
+import { deliverContactInquiry } from "./contact-notification.service.js";
 import {
   enqueueBillingJob,
   queueBillingEmail,
@@ -60,6 +61,8 @@ export async function runBillingJobs() {
         const payload = job.payload as Record<string, string>;
         if (job.kind === "EMAIL") {
           await dispatchBillingNotice(job, payload);
+        } else if (job.kind === "CONTACT_INQUIRY") {
+          await deliverContactInquiry(payload.inquiryId);
         } else if (job.kind === "NOTIFICATION_DELIVERY") {
           await deliverNotification(payload.deliveryId);
         } else if (job.kind === "NOTIFICATION_EVENT") {
@@ -105,6 +108,8 @@ export async function runBillingJobs() {
               where: { id: payload.eventId },
               data: { processedAt: new Date() },
             });
+        } else {
+          throw new Error(`Unsupported background job kind: ${job.kind}`);
         }
         await prisma.billingJob.updateMany({
           where: { id: job.id, lockToken: token },

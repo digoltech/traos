@@ -6,6 +6,7 @@ import { z } from "zod";
 import { LocalizedValue } from "../../i18n/LocalizedValue";
 import { Translate } from "../../i18n/Translate";
 import { sendContactInquiry } from "../auth/services/api-client";
+import { trackLaunchEvent } from "../../lib/launch-analytics";
 
 const emptyValues = {
   name: "",
@@ -79,6 +80,7 @@ export function ContactInquiry() {
         message: values.message.trim(),
       });
       setStatus("success");
+      trackLaunchEvent("Demo Inquiry Submitted");
       setValues(emptyValues);
     } catch {
       setStatus("error");

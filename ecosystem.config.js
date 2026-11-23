@@ -1,6 +1,8 @@
 const path = require("node:path");
-const bunBinary = process.env.TRAVOS_BUN_BIN || "bun";
-const webPort = process.env.TRAVOS_WEB_PORT || "3105";
+const bunBinary =
+  process.env.TRAOS_BUN_BIN || process.env.TRAVOS_BUN_BIN || "bun";
+const webPort =
+  process.env.TRAOS_WEB_PORT || process.env.TRAVOS_WEB_PORT || "3105";
 
 module.exports = {
   apps: [
@@ -26,7 +28,6 @@ module.exports = {
       env: {
         NODE_ENV: "production",
         PORT: 4105,
-        COOKIE_DOMAIN: process.env.COOKIE_DOMAIN || ".digoltech.com",
       },
     },
   ],

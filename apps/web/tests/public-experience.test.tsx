@@ -43,7 +43,7 @@ describe("public feature coverage and signup selection", () => {
     const html = renderToStaticMarkup(<WhyTraos />);
     expect(html).toContain('id="why-traos"');
     expect(html).not.toContain('id="problem"');
-    expect(html).toContain("WHY TRAOS BY DIGOLTECH");
+    expect(html).toContain("Why Traos by DigolTech");
     expect(html).toContain('href="/features/travel-finance-software"');
     expect(html).toContain('href="/features/travel-team-access-software"');
   });
@@ -58,7 +58,7 @@ describe("public feature coverage and signup selection", () => {
 
   test("shared pricing cards preserve provider prices and yearly selection", () => {
     const catalog: Catalog = {
-      configured: false,
+      configured: true,
       plans: [
         {
           id: "plus",
@@ -81,7 +81,12 @@ describe("public feature coverage and signup selection", () => {
       <PlanCards catalog={catalog} interval="yearly" onSelect={() => {}} />,
     );
     expect(picker).toContain('aria-label="Choose Plus yearly plan"');
-    expect(picker).toContain('disabled=""');
+    expect(picker).not.toContain('disabled=""');
     expect(picker).not.toContain('href="/auth/register');
+    const unavailable = renderToStaticMarkup(
+      <PlanCards catalog={null} interval="yearly" />,
+    );
+    expect(unavailable).toContain("Plans are being prepared");
+    expect(unavailable).not.toContain("₹");
   });
 });

@@ -335,6 +335,7 @@ export async function registerUser(input: {
   const { listBillingPlans } = await import("./billing.service.js");
   const catalog = await listBillingPlans();
   if (
+    !catalog.configured ||
     !catalog.plans.some(
       (plan) =>
         plan.slug === selectedPlanSlug &&

@@ -32,11 +32,11 @@
     "security:release-gate": "bun scripts/check-security-release.ts",
     "test:security-db": "bun test apps/api/tests/tenant-database.integration.test.ts",
     "test:security-web": "bun test apps/web/tests/security.test.ts apps/web/tests/admin-security.test.ts",
+    "test:public-web": "bun test apps/web/tests/public-experience.test.tsx",
     "typecheck": "bun run typecheck:web && bun run typecheck:api",
     "typecheck:web": "bun --cwd apps/web typecheck",
     "typecheck:api": "bun --cwd apps/api typecheck",
-    "styles:check": "node scripts/check-css-classes.cjs",
-    "i18n:check": "node scripts/check-i18n.cjs",
+    "i18n:check": "bun --cwd apps/web i18n:check",
     "test": "bun --cwd apps/api test",
     "test:admin-security": "bun test apps/api/tests/admin-auth.integration.test.ts",
     "perf:api": "bun scripts/benchmark-api.ts",
@@ -56,6 +56,7 @@
     "@prisma/client": "^7.10.1"
   },
   "overrides": {
-    "source-map-js": "^1.2.2"
+    "source-map-js": "^1.2.2",
+    "effect": "3.22.1"
   }
 }

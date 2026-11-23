@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { signupPlanOffers as plans } from "@traos/shared";
+import { signupPlanOffers } from "@traos/shared";
 import { Check, ArrowRight } from "lucide-react";
 import type { Catalog, Interval } from "./api";
 import "../../styles/billing.css";
@@ -20,22 +20,39 @@ export function PlanCards({
   introductoryOffer?: boolean;
   selectedSlug?: string;
 }) {
+  const availablePlans = catalog?.configured
+    ? catalog.plans.filter((plan) => plan.enabled && plan.prices.length > 0)
+    : [];
+  if (!availablePlans.length)
+    return (
+      <div className="billing-plan-grid" role="status">
+        <article className="billing-card billing-plan-card">
+          <h2>Plans are being prepared</h2>
+          <p>
+            Online signup is temporarily unavailable. Contact us to arrange a
+            demo.
+          </p>
+          <Link className="billing-primary" href="/contact">
+            Contact sales <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </article>
+      </div>
+    );
   return (
     <div className="billing-plan-grid">
-      {plans.map((plan) => {
-        const catalogPlan = catalog?.plans.find(
-          (candidate) => candidate.slug === plan.slug,
-        );
-        const publishedPrice = catalogPlan?.prices.find(
+      {availablePlans.map((plan) => {
+        const publishedPrice = plan.prices.find(
           (price) => price.interval === interval,
         );
-        const amountPaise =
-          publishedPrice?.amountPaise ??
-          (interval === "yearly" ? plan.yearlyPaise : plan.monthlyPaise);
-        const monthlyPrice =
-          catalogPlan?.prices.find((price) => price.interval === "monthly")
-            ?.amountPaise ?? (catalogPlan ? 0 : plan.monthlyPaise);
-        const savingsPaise = monthlyPrice ? monthlyPrice * 12 - amountPaise : 0;
+        const amountPaise = publishedPrice?.amountPaise;
+        const monthlyPrice = plan.prices.find(
+          (price) => price.interval === "monthly",
+        )?.amountPaise;
+        const savingsPaise =
+          monthlyPrice && amountPaise ? monthlyPrice * 12 - amountPaise : 0;
+        const features =
+          signupPlanOffers.find((offer) => offer.slug === plan.slug)
+            ?.features ?? [];
         return (
           <article
             key={plan.slug}
@@ -43,7 +60,9 @@ export function PlanCards({
           >
             <h2>{plan.name}</h2>
             <div className="billing-price">
-              {formatPrice(amountPaise)}
+              {amountPaise === undefined
+                ? "Price unavailable"
+                : formatPrice(amountPaise)}
               <small>
                 {interval === "yearly"
                   ? "per year · billed annually"
@@ -51,19 +70,25 @@ export function PlanCards({
               </small>
             </div>
             <div className="billing-offer">
-              <strong>
-                {introductoryOffer
-                  ? "1 month free. Cancel anytime."
-                  : "Cancel automatic renewal anytime."}
-              </strong>
-              <span>
-                {interval === "yearly"
-                  ? `${introductoryOffer ? "Then " : ""}${formatPrice(amountPaise)} yearly.${savingsPaise > 0 ? ` Save ${formatPrice(savingsPaise)} vs monthly.` : ""}`
-                  : `${introductoryOffer ? "Then " : ""}${formatPrice(amountPaise)} every month.`}
-              </span>
+              {amountPaise !== undefined ? (
+                <>
+                  <strong>
+                    {introductoryOffer
+                      ? "1 month free. Cancel anytime."
+                      : "Cancel automatic renewal anytime."}
+                  </strong>
+                  <span>
+                    {interval === "yearly"
+                      ? `${introductoryOffer ? "Then " : ""}${formatPrice(amountPaise)} yearly.${savingsPaise > 0 ? ` Save ${formatPrice(savingsPaise)} vs monthly.` : ""}`
+                      : `${introductoryOffer ? "Then " : ""}${formatPrice(amountPaise)} every month.`}
+                  </span>
+                </>
+              ) : (
+                <span>Choose another billing interval or contact sales.</span>
+              )}
             </div>
             <ul>
-              {plan.features.map((item) => (
+              {features.map((item) => (
                 <li key={item}>
                   <Check size={17} aria-hidden="true" />
                   {item}
@@ -86,12 +111,16 @@ export function PlanCards({
                   : `Choose ${plan.name}`}{" "}
                 <ArrowRight size={16} aria-hidden="true" />
               </button>
-            ) : (
+            ) : publishedPrice ? (
               <Link
                 className="billing-primary"
                 href={`/auth/register?plan=${plan.slug}&interval=${interval}`}
               >
                 Choose plan <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            ) : (
+              <Link className="billing-primary" href="/contact">
+                Contact sales <ArrowRight size={16} aria-hidden="true" />
               </Link>
             )}
           </article>

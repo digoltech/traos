@@ -28,6 +28,7 @@ import {
 import { SectionHeader } from "../../ui/SectionHeader";
 import "../../styles/billing.css";
 import "../../styles/settings-billing-access.css";
+import { trackLaunchEvent } from "../../lib/launch-analytics";
 
 export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
   const router = useRouter();
@@ -98,6 +99,8 @@ export function BillingWorkspace({ embedded = false }: { embedded?: boolean }) {
         ...authorization,
       });
       setSummary(next);
+      if (next.current?.authorizedAt || next.pending?.authorizedAt)
+        trackLaunchEvent("Subscription Authorized");
       setCheckout(null);
       setAgreed(false);
       setNotice(

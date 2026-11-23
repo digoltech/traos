@@ -18,7 +18,7 @@ RAZORPAY_WEBHOOK_SECRET=your_webhook_secret
 Use matching test credentials first. Enable Subscriptions for your Razorpay
 account before using live credentials. Only the public key ID is returned to
 Checkout; secrets remain on the API server. Missing configuration disables
-checkout without preventing signup, business setup, or existing-account sign-in.
+new self-service signup and checkout. Existing-account sign-in remains available.
 
 Configure an HTTPS webhook in Razorpay pointing to:
 
@@ -61,10 +61,9 @@ Open **Platform → Billing → Plans and prices**:
 3. Publish the plan to make it visible at `/pricing`.
 
 An option can only be purchased after both its plan and its price are published.
-Before Razorpay is configured, the public catalog offers the advertised Plus and
-Pro plans for registration. These are signup selections, not provider prices;
-they do not authorize access or start a trial. Owners can finish account and
-business setup while payment configuration is pending.
+Before Razorpay and published provider prices are configured, the public catalog
+contains no purchasable offers and new self-service signup remains closed.
+Existing owners can still sign in and manage their accounts.
 All current app features are included in each tier. New plans can be added from
 the same screen. Existing subscribers retain their agreed price when you publish
 a new version. Test and live price mappings are separate: after switching API

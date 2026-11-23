@@ -17,13 +17,13 @@ import {
   dateLabel,
   getCatalog,
   money,
-  signupFallbackCatalog,
   type BillingSummary,
   type Catalog,
   type Checkout,
   type Interval,
 } from "./api";
 import { useStepFocus } from "../../ui/useStepFocus";
+import { trackLaunchEvent } from "../../lib/launch-analytics";
 import "../../styles/billing-setup.css";
 
 export function BillingSetup({
@@ -36,7 +36,10 @@ export function BillingSetup({
   onExplore?: () => void;
 }) {
   const { user, refreshUser } = useAuth();
-  const [catalog, setCatalog] = useState<Catalog>(signupFallbackCatalog);
+  const [catalog, setCatalog] = useState<Catalog>({
+    configured: false,
+    plans: [],
+  });
   const [summary, setSummary] = useState<BillingSummary | null>(null);
   const [interval, setInterval] = useState<Interval>("monthly");
   const [selected, setSelected] = useState("plus");
@@ -112,12 +115,13 @@ export function BillingSetup({
     if (!checkout || !agreed) return;
     await perform(async () => {
       const authorization = await authorizeCheckout(checkout);
-      setSummary(
-        await billingRequest<BillingSummary>("/billing/verify", {
-          attemptId: checkout.attemptId,
-          ...authorization,
-        }),
-      );
+      const next = await billingRequest<BillingSummary>("/billing/verify", {
+        attemptId: checkout.attemptId,
+        ...authorization,
+      });
+      setSummary(next);
+      if (next.current?.authorizedAt || next.pending?.authorizedAt)
+        trackLaunchEvent("Subscription Authorized");
       setStep(4);
       await refreshUser();
     });
