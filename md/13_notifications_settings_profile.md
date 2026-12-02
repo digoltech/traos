@@ -1,46 +1,40 @@
 # Notifications, Settings, and Profile
 
-**Purpose:** Review workspace alerts; manage delivery preferences, personal details, account security, and display settings.
+**Purpose:** Review tour/booking alerts and manage personal profile, sign-in security, and workspace preferences.
 
-## Notification inbox and preferences
-
-```mermaid
-flowchart TD
-    A["Extra → notification quick view"] --> B{"Choose action"}
-    B -->|Open alert| C["Mark read when applicable"]
-    C --> D["Open linked workspace record"]
-    B -->|Mark read/unread| E["Update alert state"]
-    B -->|Mark all read| F["Clear unread count"]
-    B -->|View all| G["Inbox: search and filter"]
-    G --> H{"Inbox action"}
-    H -->|Open| C
-    H -->|Delete| I["Confirm → move to Deleted"]
-    H -->|Settings| J["Settings → Notifications"]
-    J --> K["Set delivery preferences"]
-    K --> L{"Browser permission granted?"}
-    L -->|Yes| M["Save preferences"]
-    L -->|No| N["Allow in browser site settings → return and retry"]
-```
-
-## Settings, profile, and security
+## Notification flow
 
 ```mermaid
 flowchart TD
-    A["Extra → Settings"] --> B{"Select tab"}
-    B -->|Profile| C["Update personal details → Save"]
-    B -->|Security| D{"Choose security action"}
-    D -->|Email| E["Confirm password and verify new email code"]
-    D -->|Password| F["Confirm email code and set password"]
-    D -->|Two-factor| G["Enable, manage, or disable verification"]
-    B -->|UI| H["Set language, theme, and display preferences"]
-    B -->|Notifications| J
-    B -->|Agency| I["Edit business contact/profile if permitted"]
-    C --> K["Saved settings"]
-    E --> K
-    F --> K
-    G --> K
-    H --> K
-    I --> K
+ A["Extra → quick notifications"] --> B{"Action"}
+ B -->|Open alert| C["Mark read when applicable"]
+ C --> D["Open linked tour or booking"]
+ B -->|Read/unread or mark all| E["Update alert state"]
+ B -->|View all| F["Inbox: search and filter"]
+ F --> G{"Action"}
+ G -->|Open| C
+ G -->|Delete| H["Confirm → move to Deleted"]
+ G -->|Settings| I["Notification preferences"]
+ I --> J{"Browser permission granted?"}
+ J -->|Yes| K["Save delivery preferences"]
+ J -->|No| L["Allow in browser site settings → retry"]
 ```
 
-The quick view closes back to the current page. The inbox supports search and status, category, branch, and employee filters; older records can be loaded. Opening an alert marks it read when applicable. Delete asks confirmation and moves the alert to Deleted. Settings tabs remain in Settings and are reflected in the URL. Canceling a security dialog leaves the operation incomplete. Browser push must be allowed in site settings before retrying.
+## Settings and profile
+
+```mermaid
+flowchart TD
+ A["Extra → Settings"] --> B{"Select tab"}
+ B -->|Profile| C["Update personal details → save"]
+ B -->|Security| D{"Email, password, or two-factor?"}
+ D --> E["Verify credentials/code → apply change"]
+ B -->|UI| F["Set language, theme, display preferences"]
+ B -->|Notifications| I
+ B -->|Agency| G["Edit business details if permitted"]
+ C --> H["Return to Settings"]
+ E --> H
+ F --> H
+ G --> H
+```
+
+Inbox supports status/category/branch/employee filters and older alerts. Quick view Close returns to the current page. Delete requires confirmation. Settings tabs remain in Settings and are reflected in the URL. Cancel a security dialog to leave account settings unchanged. Browser push requires browser permission. Alerts may link to tour, booking, or related operational records.

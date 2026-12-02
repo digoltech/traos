@@ -1,19 +1,17 @@
 # Activity
 
-**Purpose:** Review workspace changes and navigate to the related operational record.
-
-## Activity review flow
+**Purpose:** Review operational changes across tours, bookings, finance, fleet, customers, and staff.
 
 ```mermaid
 flowchart TD
-    A["Sidebar → Activity"] --> B["Search or filter event history"]
-    B --> C["Select activity entry"]
-    C --> D["Review actor, action, time, affected record"]
-    D --> E{"Related record available?"}
-    E -->|Yes| F["Open booking, trip, bus, team, or other record"]
-    F --> G["Review current record state"]
-    G --> H["Back to activity"]
-    E -->|No| I["Remain in activity history"]
+ A["Activity page"] --> B["Search or filter history"]
+ B --> C["Open event"]
+ C --> D["Review actor, action, time, affected record"]
+ D --> E{"Related record available?"}
+ E -->|Yes| F["Open tour, booking, bus, team, or finance record"]
+ F --> G["Review current state or take permitted action"]
+ G --> H["Back to Activity"]
+ E -->|No| I["Remain in event history"]
 ```
 
-Activity is an audit/review surface. Search and filters narrow events within the user's role and branch scope. If a correction is needed, open the source module and use its permitted actions; the event entry itself is not the editing form. Clear filters to broaden results. Back from related record returns to Activity.
+Activity is a review trail. Search and filters narrow events within role/branch access. Corrections are made from the source module, not the event entry. Clear filters to broaden results. Back from the source record returns to Activity.

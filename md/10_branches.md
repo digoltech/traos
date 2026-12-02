@@ -1,22 +1,22 @@
 # Branches
 
-**Purpose:** Manage operating locations and review their staff, buses, and trips.
-
-## Branch lifecycle
+**Purpose:** Manage operating locations and review their staff, buses, and tour departures.
 
 ```mermaid
 flowchart TD
-    A["Branches list"] --> B{"Action"}
-    B -->|Add branch| C["Enter required branch name and code"]
-    C --> D["Add optional contact and location details"]
-    D --> E["Validate and save"]
-    E --> F["Branch profile"]
-    B -->|Open branch| F
-    F --> G["View team members"]
-    F --> H["Review assigned buses"]
-    F --> I["Review recent trips"]
-    F --> J["Edit → save → profile"]
-    F --> K["Back to branches list"]
+ A["Branches list"] --> B{"Action"}
+ B -->|Add branch| C["Enter required name and code"]
+ C --> D["Optional contact and location details"]
+ D --> E{"Valid?"}
+ E -->|No| F["Correct field errors"]
+ F --> D
+ E -->|Yes| G["Save → branch profile"]
+ B -->|Open branch| G
+ G --> H["View assigned team"]
+ G --> I["Review buses"]
+ G --> J["Review tour departures"]
+ G --> K["Edit → save or cancel"]
+ G --> L["Back to branches list"]
 ```
 
-Name and code are required. Email, phone, address, city, state, and country are optional. Branch profile summarizes status, team count, bus count, city, and recent trips. Links open branch team, bus detail, and trip detail. Cancel create returns to list; cancel edit returns to profile. Validation remains on the form with errors identified. Delete requires confirmation and is controlled by permissions and record dependencies.
+Branch name/code are required; contact and location details are optional. Profile summarizes status, team, buses, city/contact, and recent tours. Branch assignment limits staff visibility and resource selection. Cancel create returns to list; cancel edit returns to profile. Deletion requires confirmation and permission.

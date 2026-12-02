@@ -1,41 +1,24 @@
 # Customers
 
-**Purpose:** Maintain customer contacts and enquiries, then review linked bookings and customer statistics.
-
-## Add customer and record interest
+**Purpose:** Maintain contacts and tour enquiries, then review tour booking history.
 
 ```mermaid
 flowchart TD
-    A["Customers list"] --> B{"Action"}
-    B -->|Add customer| C["Enter first name and valid phone"]
-    C --> D["Optional contact, address, lead source, notes, ID reference"]
-    D --> E{"Link interested trip?"}
-    E -->|No| H["Save customer"]
-    E -->|Yes| F["Search scheduled normal trips or tours"]
-    F --> G["Select trip or quick-create if permitted"]
-    G --> H
-    H --> I{"Valid?"}
-    I -->|No| J["Show field error; correct form"]
-    J --> H
-    I -->|Yes| K["Customer detail"]
-    B -->|Open customer| K
+ A["Customers list"] --> B{"Action"}
+ B -->|Add customer| C["Enter first name and valid phone"]
+ C --> D["Optional contact, address, lead source, notes, ID reference"]
+ D --> E{"Link an interested tour?"}
+ E -->|No| H["Save customer"]
+ E -->|Yes| F["Search scheduled tours"]
+ F --> G["Select tour or quick-create if permitted"]
+ G --> H
+ H --> I{"Valid?"}
+ I -->|No| J["Show error → correct form"]
+ J --> H
+ I -->|Yes| K["Customer detail: Info / Bookings / Stats"]
+ B -->|Open customer| K
+ K --> L["Booking PNR → Booking detail"]
+ K --> M["Tour code → Tour detail"]
 ```
 
-## Detail and return paths
-
-```mermaid
-flowchart LR
-    A["Customer detail"] --> B["Info: contact, lead, notes, interest"]
-    A --> C["Bookings: filter and search"]
-    C --> D["PNR → Booking detail"]
-    C --> E["Trip code → Trip detail"]
-    A --> F["Stats: value, volume, status, trends"]
-    A --> G{"Edit or delete"}
-    G -->|Edit| H["Change permitted fields → Save"]
-    H --> A
-    G -->|Delete| I{"Confirm?"}
-    I -->|No| A
-    I -->|Yes| J["Remove customer profile; bookings remain"]
-```
-
-Trip interest does not reserve inventory or create a booking. Bookings tab filters by status, trip type, and date. With existing bookings, first/last name and phone are locked for identity integrity. Cancel new form returns to list; cancel edit returns to profile. Delete requires confirmation and leaves existing booking records intact. The optional document fields record type/reference and selected file name in notes; this form does not store an uploaded document file.
+Trip interest is an enquiry only; it does not reserve capacity or create a booking. Search the list by name, phone, or email and filter by branch/employee. Bookings can be filtered by status and travel date; open the PNR for booking detail. With existing bookings, name and phone are locked for identity integrity. Cancel create returns to list; cancel edit returns to customer profile. Deleting a customer requires confirmation and leaves existing bookings intact.

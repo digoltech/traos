@@ -1,32 +1,21 @@
 # Buses and Drivers
 
-**Purpose:** Maintain fleet and driver records, configure seat layouts, and assign resources to departures.
-
-## Resource management
+**Purpose:** Maintain fleet/driver information and assign resources to tour departures when needed.
 
 ```mermaid
 flowchart TD
-    A["Buses or Drivers list"] --> B{"Add or open record"}
-    B -->|Add bus| C["Bus identity, operator, branch, type, capacity"]
-    C --> D["Seat layout and layout items"]
-    D --> E["Features/photos → review"]
-    E --> F["Save → bus detail"]
-    B -->|Add driver| G["Identity, contact, branch, licence"]
-    G --> H["Review → save → driver detail"]
-    B -->|Open| I["Resource profile"]
-    I --> J["View or edit record"]
+ A["Buses or Drivers list"] --> B{"Add or open record"}
+ B -->|Add bus| C["Enter bus, operator, branch, type, capacity"]
+ C --> D["Configure coach layout and features"]
+ D --> E["Review → save → bus detail"]
+ B -->|Add driver| F["Enter identity, contact, branch, licence"]
+ F --> G["Review → save → driver detail"]
+ B -->|Open/edit| H["Review or update resource"]
+ I["Tour setup or detail"] --> J["Select bus/driver if required"]
+ J --> K{"Resource available in branch scope?"}
+ K -->|No| L["Choose another or correct assignment"]
+ L --> J
+ K -->|Yes| M["Save tour assignment"]
 ```
 
-## Trip assignment and form controls
-
-```mermaid
-flowchart LR
-    A["Trip setup or trip detail"] --> B["Select bus and driver"]
-    B --> C{"Eligible in branch scope?"}
-    C -->|No| D["Choose another resource or correct branch assignment"]
-    D --> B
-    C -->|Yes| E["Save assignment"]
-    E --> F["Trip detail shows assigned resources"]
-```
-
-Seat layout and capacity must match the bus so normal-trip seat selection can use the correct map. Bus and driver can be assigned during trip creation or later from trip detail. Cancel creation returns to list; cancel editing returns to profile. Validation keeps the form open. Quick-add from trip setup returns the newly created resource to that trip form. Record actions are permission and branch scoped.
+Bus records include capacity and coach details; tours do not use passenger seat booking. Driver records contain identity/contact/licence details. Assign resources during tour setup or later from tour detail. Cancel create returns to list; cancel edit returns to profile. Validation retains the form. Quick-add from tour setup returns to the tour form with the new resource selected. Actions remain permission and branch scoped.

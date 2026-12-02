@@ -1,24 +1,17 @@
 # Dashboard
 
-**Purpose:** Role and branch scoped overview of current agency operations.
-
-## End-to-end flow
+**Purpose:** Give staff a role- and branch-scoped view of tour operations.
 
 ```mermaid
 flowchart TD
-    A["Sign in"] --> B["Dashboard overview"]
-    B --> C["Review today's bookings and sales"]
-    B --> D["Review upcoming departures and fleet"]
-    B --> E["Choose quick action or sidebar page"]
-    E --> F["Complete work in the selected module"]
-    F --> G["Return to dashboard or continue elsewhere"]
+ A["Sign in"] --> B["Dashboard"]
+ B --> C["Review today's bookings and sales"]
+ B --> D["Review upcoming tours and capacity"]
+ B --> E["Choose quick action or workspace page"]
+ E --> F["Complete work in module"]
+ F --> G["Return to dashboard or continue"]
 ```
 
-## Page interactions
+The owner sees the agency overview; branch staff see the scope they are permitted to access. Quick actions open tour booking, tour management, customers, fleet, or finance. Selecting an item opens its source record. Use the sidebar to switch modules; empty sections remain visible as empty states and restricted actions are unavailable.
 
-- The owner sees the agency-wide overview; branch staff see records permitted by role and branch scope.
-- Quick actions lead into booking or the relevant trips, fleet, finance, customer, or team page.
-- Selecting an item opens its source record. Use the sidebar to change modules.
-- Empty sections show their empty state. Restricted actions are hidden or unavailable.
-
-**Flow summary:** Sign in → Review today's operating position → Open the task or record → Continue in its module.
+**Flow:** Sign in → Review tours, bookings, and sales → Open a task or record → Continue in its module.

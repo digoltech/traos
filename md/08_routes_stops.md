@@ -1,35 +1,20 @@
-# Routes and Stops
+# Tour Locations and Itinerary Stops
 
-**Purpose:** Maintain reusable ordered routes and boarding/drop-off points for normal trips.
-
-## Route creation
+**Purpose:** Define a tour's locations and ordered day-by-day schedule. This flow replaces the route-and-stop setup for normal scheduled trips.
 
 ```mermaid
 flowchart TD
-    A["Routes list → Add route"] --> B["Route name, origin, destination, code"]
-    B --> C["Add route stops"]
-    C --> D["Set stop order and boarding/drop-off options"]
-    D --> E["Review route and stop sequence"]
-    E --> F{"Valid?"}
-    F -->|No| G["Return to route or stop issue"]
-    G --> E
-    F -->|Yes| H["Save → Route detail"]
-    H --> I["Select route in normal trip setup"]
-    I --> J["Choose passenger boarding/drop-off points"]
+ A["Tours → Create or edit package"] --> B["Enter origin and package locations"]
+ B --> C["Add itinerary items"]
+ C --> D["Choose type: travel stop, hotel, meal, activity, other"]
+ D --> E["Set day, place, date, arrival/departure time, notes"]
+ E --> F{"Add another item?"}
+ F -->|Yes| C
+ F -->|No| G["Review day-by-day preview"]
+ G --> H{"Valid?"}
+ H -->|No| I["Open affected itinerary item and correct"]
+ I --> G
+ H -->|Yes| J["Save tour package"]
 ```
 
-## Route and stop maintenance
-
-```mermaid
-flowchart LR
-    A["Route detail"] --> B["Open stop detail"]
-    B --> C{"Edit or delete?"}
-    C -->|Edit| D["Update stop → Save → Route detail"]
-    C -->|Delete/deactivate| E{"Confirm?"}
-    E -->|No| B
-    E -->|Yes| F["Apply permitted action"]
-    A --> G["Edit route/stops → Review → Save"]
-    A --> H["Back to routes list"]
-```
-
-Route code may be generated from locations. Stops should remain ordered from origin to destination. Route creation can be launched from trip setup; on successful quick-create, the route is selected in the trip wizard. Cancel create returns to list; cancel edit returns to current route. When modifying a route already used by departures, check the affected trips and bookings before saving. Tour packages maintain their own day-by-day itinerary instead of this passenger stop sequence.
+The itinerary is ordered by day and sequence and can include stays, meals, activities, and travel stops. Dates and times are constrained by the package schedule when supplied. Reorder or edit entries before review; changes to a booked tour can affect travellers. Back returns to package details or prior itinerary step with entries retained. Cancel exits the wizard using its draft/discard options. The target experience uses tour itinerary locations, not a separate passenger boarding/drop-off stop flow.

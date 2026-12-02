@@ -6,6 +6,7 @@ import { SiteHeader } from "./SiteHeader";
 import { SiteFooter } from "./SiteFooter";
 import { BranchCTA } from "./BranchCTA";
 import { Reveals } from "../features/marketing/Reveals";
+import { TourLandingFrame } from "../features/marketing/TourLandingFrame";
 import "../styles/marketing.css";
 import "../styles/landing-story.css";
 import "../styles/public-experience.css";
@@ -28,6 +29,7 @@ export function PublicSiteFrame({ children }: { children: ReactNode }) {
   const isLanding = pathname === "/";
   const isPublic = isLanding || publicRoots.includes(pathname.split("/")[1]);
   if (!isPublic) return children;
+  if (isLanding) return <TourLandingFrame>{children}</TourLandingFrame>;
   return (
     <div
       className={`ops-home public-site-shell${isLanding ? " is-landing" : ""}`}
@@ -42,7 +44,9 @@ export function PublicSiteFrame({ children }: { children: ReactNode }) {
         {children}
       </div>
       <BranchCTA />
-      <div className="public-footer-band"><SiteFooter /></div>
+      <div className="public-footer-band">
+        <SiteFooter />
+      </div>
     </div>
   );
 }

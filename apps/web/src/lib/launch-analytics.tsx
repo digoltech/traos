@@ -35,10 +35,13 @@ export function trackLaunchEvent(
   name:
     | "Registration Completed"
     | "Subscription Authorized"
+    | "Trial CTA Clicked"
     | "Demo Inquiry Submitted",
+  properties?: { location: string },
 ) {
   if (initialized)
     track(name, {
       url: `${window.location.origin}${window.location.pathname}`,
+      ...properties,
     });
 }
