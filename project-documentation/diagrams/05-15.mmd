@@ -1,0 +1,10 @@
+flowchart TD
+  A["Trip type if shown"] --> R["Normal trip route and timing"]
+  R --> S["Route stops"]
+  S --> F["Normal trip fare"]
+  F --> P["Repeat schedule for new trip"]
+  P --> V["Review"]
+  V -->|Edit prior step| R
+  V --> C{"Valid and saveable?"}
+  C -->|No| S
+  C -->|Yes| D["Persist trip; show created result or profile"]

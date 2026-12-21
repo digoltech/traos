@@ -1,0 +1,11 @@
+flowchart TD
+  A["Open cancellation review"] --> Q["Load policy quote"]
+  Q --> F["Review or enter cancellation fee"]
+  F -->|Keep booking / Escape| K["Close with booking unchanged"]
+  F --> R["Refund details stage"]
+  R -->|Back| F
+  R --> C["Confirm cancellation"]
+  C --> V{"Current status, time and amount valid?"}
+  V -->|No| R
+  V -->|Yes| S["Cancel, release inventory, post refund and reversals"]
+  S --> H["Reload booking and financial history"]

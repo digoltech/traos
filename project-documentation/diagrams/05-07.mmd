@@ -1,0 +1,9 @@
+flowchart LR
+  A["Dashboard"] --> N["Permission-filtered navigation"]
+  N --> M["Module list or detail"]
+  A --> Q["Global search input"]
+  Q --> V{"At least two characters?"}
+  V -->|No| Q
+  V -->|Yes| R["Scoped ranked results"]
+  R --> M
+  M -->|Back or navigation| A

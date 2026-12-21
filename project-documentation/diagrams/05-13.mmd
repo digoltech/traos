@@ -1,0 +1,9 @@
+flowchart TD
+  A["Directory or inline selector"] --> F["Driver/operator form"]
+  F --> V{"Valid tenant, identity and assignment?"}
+  V -->|No| F
+  V -->|Yes| S["Persist record"]
+  S --> D["Profile/list or return selected resource"]
+  F -->|Cancel| A
+  D --> X["Delete/deactivate preview when requested"]
+  X --> D

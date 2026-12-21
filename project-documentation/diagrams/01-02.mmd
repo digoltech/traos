@@ -1,0 +1,20 @@
+erDiagram
+  Agency ||--o{ Branch : contains
+  Agency ||--o{ User : employs
+  Branch o|--o{ User : primary_branch
+  Role ||--o{ User : assigned
+  Role ||--o{ RolePermission : grants
+  Permission ||--o{ RolePermission : included
+  User ||--o{ Session : signs_in
+  Agency ||--o{ Trip : schedules
+  Branch ||--o{ Trip : operates
+  Route ||--o{ Trip : reused_by
+  Route ||--o{ Stop : orders
+  Stop ||--o{ BoardingPoint : offers
+  Bus o|--o{ Trip : assigned
+  Trip ||--o{ TripSeat : inventory
+  Trip ||--o{ Booking : receives
+  Booking ||--o{ BookingPassenger : contains
+  Booking ||--o{ PaymentRecord : collects
+  Booking ||--o{ RefundRecord : refunds
+  Agency ||--o| Subscription : subscribes

@@ -1,0 +1,10 @@
+flowchart TD
+  B["Confirmed booking"] --> P["Record passenger collection"]
+  P --> L["Payment record and finance ledger"]
+  B --> Q["Request cancellation quote"]
+  Q --> T["Policy tiers or fixed fee; validate departure"]
+  T --> C["Authorized cancellation transaction"]
+  C --> I["Release applicable inventory and record cancellation"]
+  I --> R["Automatically record eligible refund; no transfer"]
+  R --> RL["Refund record and ledger history"]
+  C --> CM["Commission adjustments and notification event"]

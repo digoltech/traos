@@ -1,0 +1,9 @@
+flowchart LR
+  A["Agency and branch"] --> R["Route with ordered stops and points"]
+  B["Bus, layout, driver and operator"] --> T["Trip configuration"]
+  R --> T
+  T --> D["Saved draft"]
+  D --> T
+  T --> P["Single departure or recurrence preview"]
+  P --> C["Commit scheduled trip or series"]
+  C --> I["Bookable inventory or tour capacity"]

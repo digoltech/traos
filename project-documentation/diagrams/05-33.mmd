@@ -1,0 +1,9 @@
+flowchart TD
+  A["Inbox or notification settings"] --> P["Save channel/category preferences"]
+  A --> I["Read/unread/delete or restore inbox item"]
+  A --> B{"Enable this browser?"}
+  B -->|Unsupported/blocked| E["Unavailable or browser-settings guidance"]
+  B -->|Permission granted| D["Register current session device"]
+  D --> T["Queue test or eligible event delivery"]
+  T --> R["Provider acceptance or retry/expiry"]
+  I --> A

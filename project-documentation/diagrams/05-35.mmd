@@ -1,0 +1,9 @@
+flowchart TD
+  A["Authorized member profile"] --> L["Load personal details/documents"]
+  L --> U["Select image, label and document type"]
+  U --> V{"Valid JPEG/PNG/WebP at most 1 MB?"}
+  V -->|No| U
+  V -->|Yes| S["Store private bytes and metadata"]
+  S --> R["Read authorized data URL"]
+  R --> D["Delete or eligible restore"]
+  D --> L

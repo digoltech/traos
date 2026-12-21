@@ -1,0 +1,19 @@
+flowchart TD
+  subgraph A["1. Reserve places"]
+    direction LR
+    P["Tour and quantities"] --> V{"Eligible capacity?"}
+    V -->|No| P
+    V -->|Yes| H["Ten-minute hold"]
+  end
+  subgraph B["2. Prepare booking"]
+    direction LR
+    T["Traveller details"] --> F["Price and payment"]
+    F -->|Back| T
+  end
+  subgraph C["3. Commit"]
+    direction LR
+    Q["Confirm under Trip lock"] --> R{"Valid live hold?"}
+    R -->|Yes| S["Persist and show ticket"]
+    R -->|No| E["Return to stage 1 and reserve"]
+  end
+  A --> B --> C

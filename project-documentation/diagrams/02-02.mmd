@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant U as Signed-in user
+  participant W as Web feature
+  participant A as Express middleware
+  participant S as Controller and service
+  participant D as PostgreSQL
+  U->>W: Open screen or submit action
+  W->>A: Credentialed API request
+  A->>D: Validate session, active user and current access
+  A->>A: Check billing, platform boundary and permissions
+  A->>S: Validated request context
+  S->>S: Validate input and tenant/resource ownership
+  S->>D: Read or transactionally update records
+  D-->>S: Result
+  S-->>W: Data envelope or structured error
+  W-->>U: Refresh UI or show action-specific error

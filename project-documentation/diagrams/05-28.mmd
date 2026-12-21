@@ -1,0 +1,10 @@
+flowchart TD
+  A["Finance filters and period"] --> R["Reports, ledger and cancellation activity"]
+  R --> D["Inspect linked record"]
+  D -->|Back| R
+  R --> E["XLSX/PDF export"]
+  A --> S["Operator settlement form"]
+  S --> V{"Valid party, amount and scope?"}
+  V -->|No| S
+  V -->|Yes| P["Post settlement and ledger"]
+  P --> R

@@ -1,0 +1,10 @@
+flowchart TD
+  A["Report with employee, branch, period and timezone"] --> O["Open settlement"]
+  O --> P["Choose amount/percentage and calculate preview"]
+  P --> E{"Valid target and available payout?"}
+  E -->|No| P
+  E -->|Yes| C["Enter payout, method and reference"]
+  C -->|Change calculation| P
+  C --> S["Post using stable idempotency key"]
+  S -->|Stale balance| P
+  S --> H["Linked booking allocations, ledger and settlement history"]

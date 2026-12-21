@@ -1,0 +1,17 @@
+flowchart TD
+  subgraph I["1. Select and validate"]
+    direction LR
+    A["Tour and traveller count"] --> V["Validate eligible tour"] --> L["Lock Trip row"]
+  end
+  subgraph II["2. Reserve capacity"]
+    direction LR
+    C["Count passengers and holds"] --> Q{"Enough places?"}
+    Q -->|"No"| E["Availability conflict"]
+    Q -->|"Yes"| H["10-minute hold"]
+  end
+  subgraph III["3. Confirm"]
+    direction LR
+    P["Travellers and pricing"] --> F["Lock and validate hold"] --> B["Persist booking and event"]
+  end
+  I --> II
+  H --> III

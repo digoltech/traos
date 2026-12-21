@@ -1,0 +1,11 @@
+flowchart TD
+  A["Route details and route type"] --> V{"Name, source, agency and required destination?"}
+  V -->|No| A
+  V -->|Yes| S["Stops step"]
+  S -->|Back| A
+  S --> E["Add/edit/reorder stop draft"]
+  E --> S
+  S --> C["Create route with stops"]
+  C --> P["Route profile"]
+  P --> I["Existing stop/point edits save immediately"]
+  I --> P

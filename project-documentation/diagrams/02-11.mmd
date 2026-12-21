@@ -1,0 +1,7 @@
+stateDiagram-v2
+  [*] --> Visible
+  Visible --> Deleted: Authorized delete with retention metadata
+  Deleted --> Visible: Restore within six calendar months
+  Deleted --> PurgeEligible: UTC retention deadline reached
+  PurgeEligible --> Removed: Unreferenced record
+  PurgeEligible --> RetainedStub: Required historical reference

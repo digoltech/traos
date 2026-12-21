@@ -1,0 +1,18 @@
+sequenceDiagram
+  participant U as Booking employee
+  participant A as Booking API
+  participant D as PostgreSQL
+  participant J as Durable notification jobs
+  U->>A: Search trips and read availability
+  A->>D: Load authorized eligible trips and inventory
+  D-->>U: Current availability through API
+  U->>A: Hold selected seats
+  A->>D: Transaction: lock selected TripSeat rows
+  A->>D: Check conflicts and persist 10-minute hold
+  A-->>U: Hold token and expiry
+  U->>A: Confirm passengers, points, fares and hold
+  A->>D: Transaction: lock rows and revalidate live hold
+  A->>D: Create booking, passengers, financial snapshot and PNR
+  A->>D: Mark seats BOOKED
+  A->>J: Persist notification event in transaction
+  A-->>U: Confirmed booking and ticket details

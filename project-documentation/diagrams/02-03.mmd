@@ -1,0 +1,10 @@
+flowchart TD
+  A["Published pricing offer"] --> R["Register agency owner"]
+  R --> V["Verify email"]
+  V --> O["Business onboarding"]
+  O --> P{"Current billing access?"}
+  P -->|"PREVIEW, LEGACY, TRIAL, ACTIVE or GRACE"| W["Authorized operational workspace"]
+  P -->|"SETUP_REQUIRED or RESTRICTED"| B["Billing and recovery workspace"]
+  B --> C["Authorize or renew subscription"]
+  C --> S["Provider verification and reconciliation"]
+  S --> P

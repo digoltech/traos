@@ -1,0 +1,21 @@
+flowchart TD
+  subgraph A["1. Find departure"]
+    direction LR
+    S["Search/browse"] --> B{"Bus assigned?"}
+    B -->|No| X["Prompt; return to results"]
+    B -->|Yes| G["Open seat dialog"]
+  end
+  subgraph H["2. Reserve and enter details"]
+    direction LR
+    C["Choose seats"] --> V{"Hold acquired?"}
+    V -->|Conflict| C
+    V -->|Yes| P["Travellers and journey points"]
+  end
+  subgraph R["3. Review and confirm"]
+    direction LR
+    F["Price and payment"] --> Q["Confirmation dialog"]
+    Q -->|Cancel| F
+    Q -->|Confirm| D["Atomic save and PNR"]
+  end
+  A --> H --> R
+  R -->|Back: preserve hold| H

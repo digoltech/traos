@@ -1,0 +1,11 @@
+flowchart TD
+  A["Agency list and filters"] --> D["Agency detail"]
+  A --> N["New agency form"]
+  D --> E["Edit identity/status"]
+  N --> V{"Valid and authorized?"}
+  E --> V
+  V -->|No| E
+  V -->|Yes| S["Save and refresh detail"]
+  D --> X["Confirm delete or restore"]
+  X -->|Cancel| D
+  X --> S

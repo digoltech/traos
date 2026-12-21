@@ -1,0 +1,9 @@
+flowchart TD
+  A["Unfinished wizard"] --> C{"Leave choice?"}
+  C -->|Keep editing| A
+  C -->|Save draft| D["Persist TripDraft JSON"]
+  C -->|Remove everything| X["Delete existing draft and leave"]
+  D --> L["Draft list"]
+  L --> R["Resume saved stage/data"]
+  R --> A
+  A --> S["Save real trip then complete/remove draft"]

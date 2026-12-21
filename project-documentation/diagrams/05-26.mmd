@@ -1,0 +1,20 @@
+flowchart TD
+  subgraph A["1. Submit request"]
+    direction LR
+    B["Confirmed booking"] --> V{"Already pending?"}
+    V -->|Yes| E["Inspect existing request"]
+    V -->|No| P["Persist PENDING and notify"]
+  end
+  subgraph R["2. Review"]
+    direction LR
+    D{"Decision"} -->|Reject| J["Record rejection"]
+    D -->|Approve| C["Cancel booking atomically"]
+  end
+  subgraph F["3. Financial record"]
+    direction LR
+    G["Eligible refund auto-recorded"] --> Q{"Any unrecorded balance?"}
+    Q -->|No| X["No further refund allowed"]
+    Q -->|Yes| U["Separate refund endpoint"]
+  end
+  A --> R
+  R -->|Approval only| F
