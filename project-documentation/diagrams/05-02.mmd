@@ -1,0 +1,9 @@
+flowchart LR
+  A["Public page"] --> B{"Action?"}
+  B -->|Inquiry| C["Validate contact form"]
+  C --> D["Persist inquiry; queue email"]
+  C -->|Invalid| C
+  B -->|Newsletter| N["Subscribe email"]
+  N --> T["Confirmation link"]
+  T --> S["Confirmed subscription"]
+  S --> U["Unsubscribe link"]

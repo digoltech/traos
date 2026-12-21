@@ -1,0 +1,10 @@
+flowchart LR
+  E["Booking, cancellation, billing or inquiry event"] --> J["Persist durable job"]
+  J --> W["Worker resolves current recipients"]
+  W --> P["Role, agency, branch and preference policy"]
+  P --> I["In-app history"]
+  P --> D["NotificationDelivery records"]
+  D --> EM["ReLoop email"]
+  D --> BP["Browser push device endpoints"]
+  D --> SP["Configured SMS or WhatsApp provider"]
+  D --> RET["Retry with backoff or terminal failure"]

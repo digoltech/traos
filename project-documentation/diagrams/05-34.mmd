@@ -1,0 +1,9 @@
+flowchart TD
+  A["Settings/profile"] --> F["Edit own profile or eligible agency identity"]
+  F --> S["Save and refresh user"]
+  A --> C["Sensitive account-change dialog"]
+  C --> V["Start and confirm required challenge"]
+  V -->|Wrong/expired| V
+  V -->|Valid| P["Commit email/password/MFA change"]
+  C -->|Close| A
+  A --> U["Language and local appearance controls"]

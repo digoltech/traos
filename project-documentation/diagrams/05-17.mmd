@@ -1,0 +1,10 @@
+flowchart TD
+  A["Choose dates or weekly schedule"] --> P["Preview dated occurrences"]
+  P -->|Adjust dates/times| A
+  P --> C["Commit each occurrence"]
+  C --> R["Created and skipped results"]
+  R --> D["Inspect series"]
+  D --> X{"Cancel or delete from cutoff?"}
+  X -->|No| D
+  X -->|Cancel| S["Mark scheduled occurrences cancelled"]
+  X -->|Delete| T["Soft delete eligible occurrences"]

@@ -1,0 +1,10 @@
+flowchart TD
+  A["Type and tour package details"] --> I["Itinerary"]
+  I --> P["Tour category pricing and discounts"]
+  P --> R["Repeat tour package"]
+  R --> V["Review and preview"]
+  V -->|Edit| I
+  V --> C{"Dates, itinerary and prices valid?"}
+  C -->|No| P
+  C -->|Yes| S["Save package departure(s)"]
+  S --> B["Created page, brochure and booking entry"]

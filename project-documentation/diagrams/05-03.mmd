@@ -1,0 +1,9 @@
+flowchart TD
+  A["Pricing or registration"] --> C{"Catalog configured?"}
+  C -->|No| X["No purchasable offers; existing login available"]
+  C -->|Yes| P["Choose plan and monthly/yearly interval"]
+  P --> R["Registration fields"]
+  R -->|Change plan| P
+  R --> V{"Valid matching passwords?"}
+  V -->|No| R
+  V -->|Yes| S["Register account and agency"]

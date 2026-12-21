@@ -1,0 +1,10 @@
+flowchart TD
+  A["Email and password"] --> V{"Valid active account?"}
+  V -->|No| A
+  V -->|Yes| M{"Account MFA enabled?"}
+  M -->|No| S["Create session and route by account state"]
+  M -->|Yes| C["Email or authenticator code"]
+  C -->|Valid code or permitted recovery code| S
+  C -->|Error| C
+  C -->|Different account| A
+  S --> L["Logout revokes session and clears private browser data"]

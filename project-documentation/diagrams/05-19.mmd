@@ -1,0 +1,10 @@
+flowchart TD
+  A["Trip profile"] --> B["Bookings, stats or cancellations tab"]
+  A --> R["Branch/bus/driver assignment dialog"]
+  R --> V{"Valid active scope/resources?"}
+  V -->|No| R
+  V -->|Yes| S["Update trip and reload"]
+  R -->|Cancel| A
+  A --> P["Price, itinerary or share preview"]
+  P -->|Close| A
+  P --> D["Download/copy/share"]

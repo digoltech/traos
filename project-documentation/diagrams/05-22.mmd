@@ -1,0 +1,10 @@
+flowchart LR
+  A["Customer directory"] --> P["Profile, statistics and bookings"]
+  A --> F["New customer form"]
+  P --> F
+  F --> V{"Valid details and linked trip in scope?"}
+  V -->|No| F
+  V -->|Yes| S["Save and open profile"]
+  P --> B["Open booking/ticket"]
+  P --> D["Confirm customer deletion"]
+  D --> A

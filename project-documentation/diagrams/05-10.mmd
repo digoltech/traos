@@ -1,0 +1,10 @@
+flowchart TD
+  A["Team list"] --> F["Member details, branches and role"]
+  F --> V{"Eligible manager, role and active branches?"}
+  V -->|No| F
+  V -->|Yes| P{"Explicit password supplied?"}
+  P -->|No| I["Create user and seven-day invitation"]
+  I --> AC["Recipient accepts token and password"]
+  P -->|Yes| W["Create user and send welcome"]
+  AC --> L["Normal login and verification checks"]
+  W --> L

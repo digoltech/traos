@@ -1,0 +1,9 @@
+flowchart TD
+  A["Plan administration"] --> E["Edit description/order/published state"]
+  E --> S["Save plan"]
+  S --> P["Publish monthly/yearly price version"]
+  P --> C["Public catalog when plan and price published"]
+  A --> I["Agency manual invoice"]
+  I --> V{"Provider-managed invoice?"}
+  V -->|Yes| R["Provider reconciliation only"]
+  V -->|No and OPEN| M["Record manual paid method/reference"]

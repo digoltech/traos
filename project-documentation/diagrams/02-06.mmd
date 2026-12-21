@@ -1,0 +1,6 @@
+stateDiagram-v2
+  [*] --> AVAILABLE
+  AVAILABLE --> HELD: Valid hold transaction
+  HELD --> AVAILABLE: Release or expiry
+  HELD --> BOOKED: Valid confirmation transaction
+  BOOKED --> AVAILABLE: Applicable cancellation releases inventory

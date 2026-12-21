@@ -1,0 +1,19 @@
+flowchart TD
+  subgraph A["1. Prepare branding"]
+    direction LR
+    L["Load agency form"] --> U["Choose logo/signature"]
+    U --> V{"Valid image and config?"}
+    V -->|No| U
+  end
+  subgraph B["2. Upload asset"]
+    direction LR
+    S["Supabase object upload"] --> C{"Public read works?"}
+    C -->|No| E["Storage error: retry stage 1"]
+    C -->|Yes| R["Return public URL"]
+  end
+  subgraph D["3. Save business settings"]
+    direction LR
+    F["Edit form and image URL"] --> P["Save agency record"]
+  end
+  A --> B
+  B -->|Upload succeeded| D

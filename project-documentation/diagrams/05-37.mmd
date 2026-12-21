@@ -1,0 +1,19 @@
+flowchart TD
+  subgraph A["1. Choose action"]
+    direction LR
+    R["Existing record"] --> C{"Action"}
+    C -->|Deactivate| I["Confirm INACTIVE"]
+    C -->|Generic delete| P["Dependency preview"]
+  end
+  subgraph B["2. Delete decision"]
+    direction LR
+    V{"Dependency block?"} -->|Yes| K["Keep; resolve block"]
+    V -->|No| D["Confirm deletion group"]
+  end
+  subgraph F["3. Retention"]
+    direction LR
+    Q{"Restore eligible?"} -->|Yes| O["Restore supported rows"]
+    Q -->|Expired| S["Purge or retain stub"]
+  end
+  A -->|Generic delete only| B
+  B -->|Confirmed deletion only| F

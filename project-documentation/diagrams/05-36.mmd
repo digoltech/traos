@@ -1,0 +1,9 @@
+flowchart TD
+  A["Public subject or signed-in staff request"] --> P["PENDING request"]
+  P --> V{"Authorized reviewer verifies identity?"}
+  V -->|Reject| J["REJECTED"]
+  V -->|Yes| Q["VERIFIED"]
+  Q --> E["Export verified subject data"]
+  Q --> R{"Complete or retain?"}
+  R -->|Retention required| T["RETAINED with reason"]
+  R -->|Eligible access/erasure| C["COMPLETED and audit event"]

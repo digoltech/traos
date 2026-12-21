@@ -1,0 +1,10 @@
+flowchart TD
+  A["Current mandate and access windows"] --> D{"Owner action or provider event?"}
+  D -->|Change| N["Authorize replacement mandate"]
+  N -->|Not authorized| A
+  N -->|Authorized| S["Schedule replacement; cancel old mandate as defined"]
+  D -->|Cancel| C["Confirm mandate/pending-change cancellation"]
+  C --> A
+  D -->|Webhook / renewal| W["Persist event/job and fetch provider state"]
+  W --> R["Reconcile invoices and access windows"]
+  R --> A

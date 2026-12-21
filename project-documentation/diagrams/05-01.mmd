@@ -1,0 +1,11 @@
+flowchart TD
+  A["Protected page"] --> B{"Session valid?"}
+  B -->|No| L["Realm-specific login"]
+  L --> A
+  B -->|Yes| V{"Email verified?"}
+  V -->|No| E["Verify email then return"]
+  E --> A
+  V -->|Yes| G["Onboarding and billing gate"]
+  G --> P["Action permission and resource policy"]
+  P -->|Allowed| C["Execute action"]
+  P -->|Denied| D["Error; correct scope or assignment"]

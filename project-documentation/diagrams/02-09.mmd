@@ -1,0 +1,18 @@
+sequenceDiagram
+  participant O as Agency owner
+  participant A as Billing API
+  participant R as Razorpay
+  participant D as PostgreSQL jobs and state
+  participant W as API worker
+  O->>A: Request checkout for published price
+  A->>D: Persist billing attempt
+  A->>R: Create or recover subscription mandate
+  R-->>O: Checkout authorization UI
+  R->>A: Signed lifecycle webhook
+  A->>D: Persist deduplicated webhook event and job
+  A-->>R: Acknowledge
+  W->>D: Claim due work with database lease
+  W->>R: Fetch authoritative current provider state
+  W->>D: Reconcile periods, invoices and access
+  O->>A: Refresh billing/session
+  A-->>O: Current access and renewal state

@@ -1,0 +1,10 @@
+flowchart LR
+  B["HTTPS browser"] --> N["Nginx: public 443"]
+  N -->|"Pages and india-cities API"| W["PM2 travos-web: 127.0.0.1:3105"]
+  N -->|"Other API and bus-assets"| A["PM2 travos-api: 127.0.0.1:4105"]
+  A -->|"Verified TLS runtime role"| D[("Supabase PostgreSQL")]
+  A --> S["Shared persistent bus-assets"]
+  A --> E["Razorpay and messaging providers"]
+  R["Immutable releases"] --> C["current symlink"]
+  C -.-> W
+  C -.-> A

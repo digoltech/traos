@@ -1,0 +1,9 @@
+flowchart TD
+  A["Load current settings and cap"] --> E["Edit GST, commission and tier rows"]
+  E --> V{"Valid rates, values and unique tier hours?"}
+  V -->|No| E
+  V -->|Yes| S["Persist FinanceSettings and tiers"]
+  A --> C["Enable/type/value discount cap"]
+  C --> D{"Owner and valid cap?"}
+  D -->|No| C
+  D -->|Yes| P["Persist agency discount limits"]

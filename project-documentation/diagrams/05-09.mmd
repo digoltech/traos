@@ -1,0 +1,9 @@
+flowchart LR
+  A["Branch directory"] --> D["Branch profile"]
+  D --> E["Edit branch or add branch"]
+  E --> V{"Own agency and valid fields?"}
+  V -->|No| E
+  V -->|Yes| S["Save branch and refresh"]
+  E -->|Cancel| A
+  D --> R["Deactivate, delete or eligible restore"]
+  R --> D

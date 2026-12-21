@@ -1,0 +1,12 @@
+flowchart TD
+  A["Bus details"] --> B["Seats and coach"]
+  B --> C["Seat layout and restrictions"]
+  C --> D["Bus layout items"]
+  D --> E["Features and photos"]
+  E --> R["Review"]
+  R -->|Edit prior step| A
+  R --> V{"Valid details, features and layout?"}
+  V -->|No| C
+  V -->|Yes| S["Create/update bus then save layout"]
+  S -->|Layout fails| R
+  S -->|Both saved| P["Profile or parent callback"]

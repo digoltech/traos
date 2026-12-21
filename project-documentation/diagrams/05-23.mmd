@@ -1,0 +1,9 @@
+flowchart TD
+  A["PNR lookup or booking row"] --> V{"Accessible booking?"}
+  V -->|No| E["Error or return to list"]
+  V -->|Yes| D["Booking/ticket detail"]
+  D --> S["Share dialog or ticket export menu"]
+  S --> C["Copy link, browser share or download"]
+  C -->|Failure| S
+  S -->|Close| D
+  D --> F["Permitted payment/cancellation action"]

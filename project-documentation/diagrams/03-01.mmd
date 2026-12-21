@@ -1,0 +1,12 @@
+flowchart TB
+  P["Public site and registration"] --> A["Account and agency setup"]
+  A --> O["Operational workspace"]
+  O --> T["Fleet, operators, routes and trips"]
+  T --> B["Bookings, customers and tickets"]
+  B --> F["Finance and reporting"]
+  O --> S["Settings, team and activity"]
+  C["Platform console"] --> BILL["Plans, prices and agency subscriptions"]
+  BILL -.-> O
+  N["Notifications, privacy and retention"] -.-> A
+  N -.-> B
+  N -.-> F

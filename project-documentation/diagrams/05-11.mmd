@@ -1,0 +1,10 @@
+flowchart TD
+  A["Role list or member access"] --> E["Choose scope and permissions"]
+  E --> V{"Valid agency permission set?"}
+  V -->|No| E
+  V -->|Yes| S["Save custom role or assignment"]
+  S --> R["Refresh roles and member context"]
+  A --> D{"Delete role still assigned?"}
+  D -->|Yes| U["Reassign users/invitations first"]
+  U --> A
+  D -->|No| X["Soft delete; eligible restore"]

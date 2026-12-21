@@ -1,0 +1,14 @@
+flowchart TD
+  subgraph I["1. Identity and access state"]
+    direction LR
+    R["Current session"] --> S["Realm, active user, verification"] --> B["Subscription access"]
+  end
+  subgraph II["2. Action authorization"]
+    direction LR
+    P["Platform mutation boundary"] --> M["Permission or exact role"] --> V["Input validation"]
+  end
+  subgraph III["3. Scoped execution"]
+    direction LR
+    T["Tenant, branch, record policy"] --> D["Transaction and integrity"] --> A["Result, audit and jobs"]
+  end
+  I --> II --> III

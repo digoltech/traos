@@ -1,0 +1,10 @@
+flowchart TD
+  A["Booking payment view"] --> S{"Booking confirmed?"}
+  S -->|No| X["Cannot collect on cancelled booking"]
+  S -->|Yes| F["Amount, method and reference"]
+  F --> V{"Positive amount within remaining balance?"}
+  V -->|No| F
+  V -->|Yes| L["Lock booking and recheck payments"]
+  L -->|Concurrent balance conflict| F
+  L --> P["Payment record, ledger and audit"]
+  P --> R["Reload balance and history"]

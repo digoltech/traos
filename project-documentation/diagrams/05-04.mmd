@@ -1,0 +1,11 @@
+flowchart TD
+  A["Created or invited account"] --> V{"Email verified?"}
+  V -->|No| T["Open verification link or resend"]
+  T -->|Invalid/expired| T
+  T -->|Confirmed| O
+  V -->|Yes| O{"Owner needs setup?"}
+  O -->|Yes| F["Agency name, main branch, phone"]
+  F -->|Validation fails| F
+  F --> W["Refresh user and enter workspace"]
+  O -->|No| W
+  W --> G["Complete or skip guided walkthrough"]

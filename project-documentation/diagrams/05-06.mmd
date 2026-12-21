@@ -1,0 +1,9 @@
+flowchart TD
+  A["Admin email and password"] --> V{"Active verified Super Admin?"}
+  V -->|No| A
+  V -->|Yes| D["Four-hour admin session"]
+  D --> C["Safe requested console path"]
+  C --> R{"Sensitive password/session action?"}
+  R -->|Yes| P["Password reauthentication within five minutes"]
+  P --> C
+  C -->|Logout or idle expiry| A

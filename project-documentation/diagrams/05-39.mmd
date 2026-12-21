@@ -1,0 +1,8 @@
+flowchart LR
+  A["Reviewed release and staging evidence"] --> B["Backup and compatible migration plan"]
+  B --> D["Build, migrate, switch release and reload"]
+  D --> H{"Local and public checks pass?"}
+  H -->|No| R["Restore compatible app release; DB recovery separate"]
+  H -->|Yes| M["Monitor process, DB, delivery and billing work"]
+  M --> J["Retry durable jobs and reconcile provider state"]
+  J --> M

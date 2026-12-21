@@ -1,0 +1,10 @@
+flowchart TD
+  A["Current access and published offers"] --> P["Choose plan/interval"]
+  P --> Q["Create or recover checkout attempt"]
+  Q --> R["Review renewal and trial timing"]
+  R -->|Change plan / Back| P
+  R --> C["Explicit terms agreement"]
+  C --> K["Razorpay authorization modal"]
+  K -->|Dismiss/fail| R
+  K -->|Authorization| V["Server verify and provider reconcile"]
+  V --> S["Refresh access or pending status"]

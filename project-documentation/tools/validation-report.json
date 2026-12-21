@@ -1,0 +1,82 @@
+{
+  "generated_at_utc": "2026-12-21T13:30:46.140798+00:00",
+  "baseline_commit": "e0f6a2bf23439bad83017d7bb5d6c8c096fdf297",
+  "express_registrations": 220,
+  "prisma_models": 61,
+  "schema_enums": 20,
+  "next_page_files": 134,
+  "standard_permission_codes": 43,
+  "mermaid_diagrams_rendered": 61,
+  "local_markdown_links_checked": 632,
+  "broken_local_links": [],
+  "local_html_links_checked": 724,
+  "broken_local_html_links": [],
+  "documents": [
+    {
+      "document": "01-system-architecture",
+      "pdf_pages": 22,
+      "pdf_bytes": 365528,
+      "embedded_diagrams": 3,
+      "broken_images": 0,
+      "html_horizontal_overflow_px": 0
+    },
+    {
+      "document": "02-system-flow",
+      "pdf_pages": 13,
+      "pdf_bytes": 594930,
+      "embedded_diagrams": 11,
+      "broken_images": 0,
+      "html_horizontal_overflow_px": 0
+    },
+    {
+      "document": "03-modules-and-features",
+      "pdf_pages": 13,
+      "pdf_bytes": 264861,
+      "embedded_diagrams": 1,
+      "broken_images": 0,
+      "html_horizontal_overflow_px": 0
+    },
+    {
+      "document": "04-roles-and-ownership",
+      "pdf_pages": 13,
+      "pdf_bytes": 452674,
+      "embedded_diagrams": 6,
+      "broken_images": 0,
+      "html_horizontal_overflow_px": 0
+    },
+    {
+      "document": "05-module-flows",
+      "pdf_pages": 64,
+      "pdf_bytes": 2306524,
+      "embedded_diagrams": 40,
+      "broken_images": 0,
+      "html_horizontal_overflow_px": 0
+    }
+  ],
+  "pdf_total_pages": 125,
+  "pdf_sha256": {
+    "01-system-architecture.pdf": "bdefba878d75ebd4faf06b8f463aa79deb478cdc8017090448dea60498151422",
+    "02-system-flow.pdf": "bc2520e0eb4f572a109b2eac2c7bb263460711e225db51463a87448bc3c2f565",
+    "03-modules-and-features.pdf": "a5536c589716827540e54865b54e8237d7afec09dcd47c9304fcc6312df3b438",
+    "04-roles-and-ownership.pdf": "2bd13a80a83bc0692ff8142c04729614f46142a56a09b22615279e78d8e64c78",
+    "05-module-flows.pdf": "6da3470f738c383d8861d434e56990ee52b998aee0606f034d008d80575c5986"
+  },
+  "application_tests_rerun": false,
+  "production_verified": false,
+  "visual_review": {
+    "completed": true,
+    "coverage": "All 61 diagram designs reviewed in PDF context; entire initial module-flow export and rechecks of all revised diagram pages; representative opening, table and ending pages of the other documents",
+    "result": "Reformatted dense diagrams into legible stages. No clipping or overlap observed in reviewed pages. PDF hashes identify this final export."
+  },
+  "pdf_text_outside_page_bounds": [],
+  "module_flow_sections": 40,
+  "markdown_format_check": "passed",
+  "exporter_python_compile": "passed",
+  "documentation_source_sha256": {
+    "01-system-architecture.md": "b404e0ef296d2eed4970e9b9faec827d93641c8a8ab06c498c35e4446846022e",
+    "02-system-flow.md": "4e9858d8b1e390a41541b48be5d2272f92aaf2616bdfb465f876ae28f32d03e5",
+    "03-modules-and-features.md": "9a679a95284c476fe8ec9e0ae294e6b40484d49eedcca9583891917ac6ee33f3",
+    "04-roles-and-ownership.md": "5490eb2785e2bba2eddff30e0c2e34b9cc9e86f81b28688db325a0817f343352",
+    "05-module-flows.md": "8ce6e6ebc08b5ea565aa897130d5e04fa84271b3d8ca0d2b8efbe4124ed52d70"
+  }
+}

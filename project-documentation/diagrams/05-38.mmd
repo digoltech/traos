@@ -1,0 +1,10 @@
+flowchart TD
+  A["Select entity and agency"] --> T["Download template/export or choose CSV"]
+  T --> P["Parse rows and request validation preview"]
+  P --> V{"Invalid rows?"}
+  V -->|Yes| E["Edit CSV/preview and validate again"]
+  E --> P
+  V -->|Reviewed| C["Confirm import"]
+  C -->|Cancel| P
+  C --> S["Process rows individually; report successes/failures"]
+  S --> R["Download failed-row errors; inspect saved records"]

@@ -1,0 +1,16 @@
+flowchart TB
+  U["Agency staff and platform administrators"] --> W["Next.js App Router"]
+  V["Public visitors and share recipients"] --> W
+  W --> C["Feature components and credentialed API client"]
+  C --> A["Express middleware and mounted routers"]
+  A --> CT["Controllers: parse and validate HTTP input"]
+  CT --> S["Services: tenant policy and business rules"]
+  S --> P["Prisma Client with PostgreSQL adapter"]
+  P --> DB[("PostgreSQL")]
+  SH["Shared contracts and standard permissions"] -.-> C
+  SH -.-> S
+  WK["API background timers"] --> S
+  S --> RP["Razorpay subscription API"]
+  S --> EM["ReLoop and configured delivery providers"]
+  S --> FS["Persistent bus image directory"]
+  S --> ST["Public Supabase branding bucket"]

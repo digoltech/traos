@@ -1,0 +1,12 @@
+flowchart LR
+  P["Platform administrator"] --> C["Agency lifecycle and billing oversight"]
+  O["Agency owner"] --> SET["Branches, team, routes and finance settings"]
+  M["Branch admin"] --> OPS["Assigned branch operations"]
+  E["Employee"] --> OPS
+  SET --> OPS
+  OPS --> T["Transport departures and tour packages"]
+  T --> B["Passenger booking and ticket"]
+  B --> F["Collections, cancellation, refunds and settlement"]
+  B --> N["Notifications and shared customer views"]
+  C --> ACCESS["Agency subscription access"]
+  ACCESS -.-> OPS
